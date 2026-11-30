@@ -97,6 +97,11 @@ data class RemoteScreenState(
     /** Native create or delete dialog for the calendar page. */
     val calendarDialog: CalendarDialogState? = null,
     val navigationDrawer: tech.shaffersoftworks.remotescreens.shared.NavigationDrawer? = null,
+    /**
+     * Values a local prediction applied that Home Assistant has not confirmed yet.
+     * Only the pre-tap value is ignored briefly; corrections, rounded setpoints, and timeouts apply.
+     */
+    val pendingOptimistic: Map<String, PendingOptimistic> = emptyMap(),
 ) {
     val hasMainDocument: Boolean get() = Slot.MAIN in documents
 
@@ -178,9 +183,16 @@ data class RemoteScreenState(
     fun withDocument(message: ServerMessage.Document, bytes: ByteArray): RemoteScreenState {
         val document = SlotDocument(message.rev, bytes, message.predictions.toMutableMap())
 
+        val (mergedValues, nextPending) = mergeIncoming(
+            current = values,
+            pending = pendingOptimistic,
+            incoming = message.vars.associateBy(VarValue::name),
+        )
+
         val updated = copy(
             documents = documents + (message.slot to document),
-            values = values + message.vars.associateBy(VarValue::name),
+            values = mergedValues,
+            pendingOptimistic = nextPending,
             videos = videos - message.slot,
             maps = maps - message.slot,
             searches = searches - message.slot,
@@ -208,7 +220,13 @@ data class RemoteScreenState(
             for (document in documents.values) document.predictions.putAll(message.predictions)
         }
 
-        return copy(values = values + message.vars.associateBy(VarValue::name))
+        val (mergedValues, nextPending) = mergeIncoming(
+            current = values,
+            pending = pendingOptimistic,
+            incoming = message.vars.associateBy(VarValue::name),
+        )
+
+        return copy(values = mergedValues, pendingOptimistic = nextPending)
     }
 
     fun withCalendarDialog(message: ServerMessage.CalendarDialog): RemoteScreenState = when (message.mode) {
@@ -251,8 +269,20 @@ data class RemoteScreenState(
     /** What a tap will change, applied before Home Assistant answers. Null when the tap predicts nothing. */
     fun withPrediction(slot: Slot, metadata: String): RemoteScreenState? {
         val predictedValues = documents[slot]?.predictions?.get(metadata) ?: return null
+        val applied = predictedValues.associateBy(VarValue::name)
+        val nowMs = System.currentTimeMillis()
 
-        return copy(values = values + predictedValues.associateBy(VarValue::name))
+        val pending = pendingOptimistic.toMutableMap()
+
+        for ((name, value) in applied) {
+            pending[name] = PendingOptimistic(
+                expected = value,
+                previous = values[name],
+                sinceMs = nowMs,
+            )
+        }
+
+        return copy(values = values + applied, pendingOptimistic = pending)
     }
 
     fun withBitmap(name: String, bitmap: Bitmap): RemoteScreenState = copy(
@@ -363,6 +393,7 @@ data class RemoteScreenState(
         copy(
             documents = emptyMap(),
             values = emptyMap(),
+            pendingOptimistic = emptyMap(),
             bitmaps = emptyMap(),
             videos = emptyMap(),
             maps = emptyMap(),
@@ -373,6 +404,54 @@ data class RemoteScreenState(
             calendarDialog = null,
             navigationDrawer = null,
         )
+}
+
+/** A predicted value waiting for Home Assistant, with the pre-tap value used to detect stale echoes. */
+data class PendingOptimistic(
+    val expected: VarValue,
+    val previous: VarValue?,
+    val sinceMs: Long,
+)
+
+/** How long to ignore only the pre-tap value before accepting a corrective or failed resync. */
+private const val STALE_GUARD_MS = 1_500L
+
+/**
+ * Merges [incoming] into [current]. The pre-tap value is ignored briefly so a stale push cannot snap
+ * back; any other value (confirm, rounded setpoint, or failed-call resync after the guard) applies.
+ */
+private fun mergeIncoming(
+    current: Map<String, VarValue>,
+    pending: Map<String, PendingOptimistic>,
+    incoming: Map<String, VarValue>,
+    nowMs: Long = System.currentTimeMillis(),
+): Pair<Map<String, VarValue>, Map<String, PendingOptimistic>> {
+    if (pending.isEmpty()) {
+        return (current + incoming) to pending
+    }
+
+    val nextPending = pending.toMutableMap()
+    val merged = current.toMutableMap()
+
+    for ((name, value) in incoming) {
+        val held = nextPending[name]
+
+        when {
+            held == null -> merged[name] = value
+            held.expected == value -> {
+                merged[name] = value
+                nextPending.remove(name)
+            }
+            held.previous == value && nowMs - held.sinceMs < STALE_GUARD_MS ->
+                merged[name] = held.expected
+            else -> {
+                merged[name] = value
+                nextPending.remove(name)
+            }
+        }
+    }
+
+    return merged to nextPending
 }
 
 /**

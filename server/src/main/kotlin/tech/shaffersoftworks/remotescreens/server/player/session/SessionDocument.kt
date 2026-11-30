@@ -35,7 +35,7 @@ internal class SessionDocument(
 
     /** States, language, theme, and capabilities used to build a document for this tablet. */
     fun renderInput(renderData: RenderData) = RenderInput(
-        states = homeAssistant.states.value,
+        states = host.displayStates(),
         i18n = context.languageRepository.current(),
         homeAssistantConfig = homeAssistant.config.value,
         data = renderData,
@@ -74,7 +74,7 @@ internal class SessionDocument(
         wakeOnShow: Boolean = host.currentAlert?.wake ?: true,
         force: Boolean = false,
     ) {
-        val states = homeAssistant.states.value
+        val states = host.displayStates()
         val previous = shownDocuments[slot]
 
         if (!force && previous != null && previous.renderedDoc.hasSameContent(renderedDoc)) {
@@ -261,10 +261,13 @@ internal class SessionDocument(
         }
     }
 
-    /** Sends what changed in [states]; a document whose structure depends on a changed entity is built again. */
-    suspend fun refresh(states: Map<String, EntityState>) {
+    /**
+     * Sends what changed in [states]. When [allowRebuild] is true, a document whose structure depends
+     * on a changed entity is built again. Optimistic setpoint pushes pass false so they never flash.
+     */
+    suspend fun refresh(states: Map<String, EntityState>, allowRebuild: Boolean = true) {
         for (shown in shownDocuments.values.toList()) {
-            if (shown.renderedDoc.stale(states)) {
+            if (allowRebuild && shown.renderedDoc.stale(states)) {
                 if (calendarStructureChanged(shown.renderedDoc, states)) {
                     context.renderDataRepository.calendarAgenda.invalidate()
                 }
@@ -274,7 +277,10 @@ internal class SessionDocument(
             }
 
             sendChangedVars(shown = shown, renderedDoc = shown.renderedDoc, states = states)
-            sendLiveAttachments(shown = shown, states = states, isForced = false)
+
+            if (allowRebuild) {
+                sendLiveAttachments(shown = shown, states = states, isForced = false)
+            }
         }
     }
 
@@ -318,10 +324,11 @@ internal class SessionDocument(
         }
     }
 
-    /** Sends every value again: after a tap whose prediction Home Assistant did not confirm. */
-    suspend fun resendAllVars() {
-        val states = homeAssistant.states.value
-
+    /**
+     * Sends every value again: after a tap whose prediction Home Assistant did not confirm.
+     * The default keeps pending setpoint and fan overlays so a lagging snapshot cannot snap the dial back.
+     */
+    suspend fun resendAllVars(states: Map<String, EntityState> = host.displayStates()) {
         for (shown in shownDocuments.values) {
             val vars = shown.renderedDoc.vars(states)
             shown.sentVars = vars

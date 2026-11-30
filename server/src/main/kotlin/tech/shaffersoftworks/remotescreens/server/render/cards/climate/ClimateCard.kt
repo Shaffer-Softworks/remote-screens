@@ -184,8 +184,8 @@ private fun DocContext.rememberClimateStructure(entityId: String) {
         val lists = listOf(climate?.hvacModes, climate?.presetModes, climate?.fanModes, climate?.swingModes)
             .joinToString("|") { modes -> modes?.joinToString().orEmpty() }
 
-        listOf(lists, it?.state, it.usesDualSetpoint(), climate?.targetTempHigh, climate?.targetTempLow)
-            .joinToString("|")
+        // Setpoints are bindings/vars — do not rebuild the document on every +/− step.
+        listOf(lists, it?.state, it.usesDualSetpoint()).joinToString("|")
     }
 }
 

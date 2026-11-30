@@ -21,6 +21,8 @@ import tech.shaffersoftworks.remotescreens.server.render.HaRenderFlags
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.panels.alarm.alarmDotVar
 import tech.shaffersoftworks.remotescreens.server.render.panels.alarm.isAlarmPage
+import tech.shaffersoftworks.remotescreens.server.render.panels.thermostat.FAN_NEXT
+import tech.shaffersoftworks.remotescreens.server.render.panels.thermostat.nextFanMode
 import tech.shaffersoftworks.remotescreens.shared.VarValue
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.CalendarDialogMode
@@ -95,8 +97,11 @@ class ActionRouter(
         memory: TapMemory,
         nowMs: Long = System.currentTimeMillis(),
     ): TapOutcome {
+        memory.clearCaughtUp(states = homeAssistant.states.value, nowMs = nowMs)
+
         val target = resolveTapTarget(ref, screen) ?: return TapOutcome.Ignored
-        val entity = target.entityId?.let { homeAssistant.states.value[it] }
+        val live = target.entityId?.let { homeAssistant.states.value[it] }
+        val entity = live?.let(memory::apply)
         val verb = resolveVerb(verb = ref.verb, target = target, entity = entity)
 
         return try {
@@ -223,15 +228,16 @@ class ActionRouter(
 
         val prediction = spec?.predict?.get(verb) ?: return null
         val action = spec.actions[verb]
+        val tapArg = resolveActionArg(verb = verb, arg = ref.arg, entity = entity)
 
         val arg = if (action != null) {
             ServiceDataBuilder.resolveArg(
                 action = action,
-                arg = ref.arg,
+                arg = tapArg,
                 entity = entity,
             )
         } else {
-            ref.arg
+            tapArg
         }
 
         val attributes = prediction.attributes.mapValues { (_, value) ->
@@ -318,20 +324,38 @@ class ActionRouter(
             nowMs = nowMs,
         ) ?: run {
             val code = memory.codes.remove(entityId)
+            val tapArg = resolveActionArg(verb = verb, arg = ref.arg, entity = entity)
 
             val data = ServiceDataBuilder.build(
                 action = action,
                 verb = verb,
-                arg = ref.arg,
+                arg = tapArg,
                 entity = entity,
                 code = code,
             )
 
-            homeAssistant.callNamedService(
+            val outcome = homeAssistant.callNamedService(
                 serviceText = action.service,
                 target = listOf(EntityId(entityId)),
-                data = data
+                data = data,
             )
+
+            if (outcome == TapOutcome.Done && entity != null) {
+                // Keep what the service sent (both range sides after pairing) so the next
+                // relative tap does not start from a stale Home Assistant attribute.
+                val attrs = data.withoutTarget().fields
+
+                if (attrs.isNotEmpty() && (action.relative != null || verb == "fan")) {
+                    memory.remember(
+                        entityId = entityId,
+                        state = null,
+                        attributes = attrs,
+                        nowMs = nowMs,
+                    )
+                }
+            }
+
+            outcome
         }
     }
 
@@ -588,6 +612,16 @@ class ActionRouter(
     companion object {
         const val CONFIRM_MS = 4000L
     }
+}
+
+/** `fan|next` becomes the next mode from the entity's current fan list. */
+private fun resolveActionArg(verb: String, arg: String, entity: EntityState?): String {
+    if (verb != "fan" || arg != FAN_NEXT) return arg
+
+    return nextFanMode(
+        current = entity?.climate?.fanMode,
+        fans = entity?.climate?.fanModes.orEmpty(),
+    ) ?: arg
 }
 
 /** Calls a `domain.service` named by the catalogue or a layout; a name without both parts fails the tap. */

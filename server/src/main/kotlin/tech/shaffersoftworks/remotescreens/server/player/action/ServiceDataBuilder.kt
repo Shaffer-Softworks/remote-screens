@@ -28,6 +28,8 @@ private const val DEFAULT_MAX_VALUE = 100.0
 private const val MAX_WHOLE_NUMBER = 1e9
 private const val FAHRENHEIT_FREEZE_POINT = 32.0
 private const val FAHRENHEIT_SCALE = 1.8
+/** ESPHome/mini-split signal that 1°F steps are not real device steps. */
+private const val MINI_SPLIT_FAHRENHEIT_STEP = 2.0
 private const val ARG_PLACEHOLDER = "\$arg"
 private const val CODE_PLACEHOLDER = "\$code"
 private val ARG_PART = Regex("\\\$arg[0-9]")
@@ -185,7 +187,8 @@ object ServiceDataBuilder {
 
     /**
      * Mini-splits that only accept whole °C look jumpy in °F: 64−2 → 62, then the unit reports 63.
-     * Snap the display value to the °F that whole °C round-trips to, so predict and HA agree.
+     * Snap only when `target_temp_step` is at least 2 (the device's signal that 1°F steps are not real).
+     * Normal 1°F thermostats keep true ±1.
      */
     private fun snapClimateFahrenheitToWholeCelsius(
         value: Double,
@@ -209,8 +212,9 @@ object ServiceDataBuilder {
             relativeTo in setOf(ATTR_TEMPERATURE, ATTR_TARGET_TEMP_LOW, ATTR_TARGET_TEMP_HIGH)
 
         val unit = entity.climate.temperatureUnit?.trim().orEmpty()
+        val step = entity.climate.targetTempStep ?: return false
 
-        return isClimateTemperature && unit in FAHRENHEIT_UNIT_MARKERS
+        return isClimateTemperature && unit in FAHRENHEIT_UNIT_MARKERS && step >= MINI_SPLIT_FAHRENHEIT_STEP
     }
 
     /** `$arg`, `$arg*2.55` or `$arg/100`, as a number where the argument is one. */
