@@ -291,3 +291,207 @@
   .dashboard .pairing-row { grid-template-columns: minmax(0, 1fr); }
   .dashboard .pairing-code, .dashboard .pairing-select, .dashboard .pair-button { grid-column: 1; }
 }
+
+.dashboard .layout-switch {
+  display: inline-flex;
+  flex: none;
+  border: 1px solid #55585e;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.dashboard .layout-switch button {
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 13px;
+}
+.dashboard .layout-switch button + button { border-left: 1px solid #55585e; }
+.dashboard .layout-switch button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* The new dashboard is the design demo: narrower page, pill controls, stacked screen cards. */
+.dashboard.layout-new {
+  --bg: #121316;
+  --card: #1b1d22;
+  --line: #2c2f36;
+  --ink: #f3f4f6;
+  --muted: #9b9ca6;
+  --accent: #3d7fd6;
+  --accent-ink: #fff;
+  font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif;
+  font-size: 15px;
+}
+.dashboard.layout-new .dashboard-header {
+  justify-content: space-between;
+  min-height: 0;
+  padding: 16px 32px;
+  background: transparent;
+  gap: 24px;
+}
+.dashboard.layout-new .brand {
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+.dashboard.layout-new .brand-icon { width: 22px; height: 22px; border-radius: 6px; }
+.dashboard.layout-new .dashboard-header nav {
+  align-self: center;
+  gap: 4px;
+  border: 0;
+  padding: 0;
+}
+.dashboard.layout-new button.nav-tab {
+  min-height: 0;
+  padding: 8px 14px;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 500;
+}
+.dashboard.layout-new button.nav-tab.selected { background: #242830; color: white; font-weight: 500; }
+.dashboard.layout-new button.nav-tab.selected::after { content: none; }
+.dashboard.layout-new .header-end { display: flex; align-items: center; gap: 16px; margin-left: auto; }
+.dashboard.layout-new .connection { margin: 0; gap: 8px; color: var(--muted); font-size: 15px; }
+.dashboard.layout-new .dot { width: 8px; height: 8px; }
+.dashboard.layout-new .dot.on { background: #3ddc97; }
+.dashboard.layout-new .layout-switch { border-color: var(--line); }
+.dashboard.layout-new .layout-switch button { color: var(--muted); font-size: 13px; }
+.dashboard.layout-new .layout-switch button[aria-pressed="true"] { background: #242830; color: white; }
+.dashboard.layout-new .dashboard-content { max-width: 1120px; padding: 28px 32px 36px; }
+.dashboard.layout-new .section-heading { align-items: end; gap: 16px; margin: 8px 0 14px; }
+.dashboard.layout-new .section-heading h1,
+.dashboard.layout-new .section-heading h2 {
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+.dashboard.layout-new .section-heading p { margin: 4px 0 0; font-size: 15px; }
+.dashboard.layout-new .pill-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.dashboard.layout-new .pill-actions button,
+.dashboard.layout-new .pill-actions a,
+.dashboard.layout-new button.ghost {
+  min-height: 0;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.dashboard.layout-new .pill-actions button:hover,
+.dashboard.layout-new .pill-actions a:hover,
+.dashboard.layout-new button.ghost:hover:not(:disabled) { border-color: #6a6e78; background: var(--card); }
+.dashboard.layout-new .pill-actions button.active { border-color: #3d7fd6; color: #9ec4f5; }
+.dashboard.layout-new .pill-actions .primary,
+.dashboard.layout-new button.primary {
+  background: #3d7fd6;
+  border-color: #3d7fd6;
+  color: white;
+}
+.dashboard.layout-new .pill-actions .primary:hover,
+.dashboard.layout-new button.primary:hover:not(:disabled) { background: #4d8cde; border-color: #4d8cde; }
+.dashboard.layout-new .screens { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.dashboard.layout-new .screen {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: none;
+}
+.dashboard.layout-new .screen:hover { border-color: #5c6574; }
+.dashboard.layout-new button.screen-open {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+}
+.dashboard.layout-new button.screen-open:hover { background: none; border: 0; }
+.dashboard.layout-new .screen > .menu { position: absolute; right: 8px; bottom: 8px; z-index: 2; }
+.dashboard.layout-new .screen-preview {
+  height: 168px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: #101114;
+}
+.dashboard.layout-new .screen-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding-right: 32px;
+}
+.dashboard.layout-new .screen-copy strong { font-size: 16px; font-weight: 650; }
+.dashboard.layout-new .screen-copy > span { color: var(--muted); font-size: 13px; }
+.dashboard.layout-new .tablet-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.dashboard.layout-new .tablet-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 3px 6px;
+  border-radius: 7px;
+  background: #2b2d30;
+  color: var(--ink);
+  font-size: 11px;
+}
+.dashboard.layout-new .tablet-chip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.dashboard.layout-new .unassigned { color: var(--muted); font-size: 13px; }
+.dashboard.layout-new .screen > .menu .popup { top: auto; bottom: 40px; }
+.dashboard.layout-new .tablet-section { margin-top: 28px; padding-top: 0; border-top: 0; }
+.dashboard.layout-new .device-list { border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+.dashboard.layout-new .device-row {
+  grid-template-columns: minmax(200px, 1.5fr) 110px 96px minmax(160px, 1fr) auto;
+  gap: 12px;
+  min-height: 0;
+  padding: 11px 16px;
+}
+.dashboard.layout-new .device-row.labels {
+  min-height: 0;
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+}
+.dashboard.layout-new .device-row.waiting { background: #231f16; }
+.dashboard.layout-new .device-row.offline { opacity: 0.62; }
+.dashboard.layout-new .device-name { gap: 10px; font-weight: 650; }
+.dashboard.layout-new .device-name svg { color: var(--muted); }
+.dashboard.layout-new .device-name small { gap: 6px; font-size: 13px; }
+.dashboard.layout-new .device-status { gap: 8px; }
+.dashboard.layout-new .device-status.online { color: var(--ink); }
+.dashboard.layout-new .device-status.standby { color: #f5a524; }
+.dashboard.layout-new .device-status.online .dot { background: #3ddc97; }
+.dashboard.layout-new .device-status.standby .dot,
+.dashboard.layout-new .device-row.waiting .device-status .dot { background: #f5a524; }
+.dashboard.layout-new .battery { gap: 6px; }
+.dashboard.layout-new .device-actions { gap: 8px; }
+.dashboard.layout-new button.identify { min-height: 0; padding: 6px 12px; font-size: 15px; }
+.dashboard.layout-new select { background: #121316; border-color: var(--line); border-radius: 8px; }
+.dashboard.layout-new .integration,
+.dashboard.layout-new .diagnostics { margin-top: 14px; border-radius: 14px; background: var(--card); }
+@media (min-width: 1600px) {
+  .dashboard.layout-new .screens { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .dashboard.layout-new .screens { grid-template-columns: minmax(0, 1fr); }
+  .dashboard.layout-new .dashboard-header { justify-content: flex-start; }
+  .dashboard.layout-new .header-end { width: 100%; margin: 0 0 8px; }
+}
+
