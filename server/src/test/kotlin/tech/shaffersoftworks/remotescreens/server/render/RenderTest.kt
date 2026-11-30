@@ -301,6 +301,7 @@ class RenderTest : RenderFixture() {
         assertTrue("c1|temperature_low|+0.5" in doc.docContext.predicted)
         assertTrue("c1|temperature_high|-0.5" in doc.docContext.predicted)
         assertTrue("c1|fan|on" in doc.docContext.predicted)
+        assertTrue("c1|fan|next" in doc.docContext.predicted)
         assertEquals("Auto", vars["t.c1.fan"]?.value)
     }
 
@@ -882,6 +883,44 @@ class RenderPanelsTest : RenderFixture() {
         assertTrue(
             doc.structureChanged(states),
             "switching Heat/Cool ↔ Heat must rebuild the dial and keys",
+        )
+    }
+
+    @Test
+    fun thermostatSetpointAndFanModeDoNotRebuildTheDocument() {
+        val doc = ScreenRenderer.render(DemoLayout.screen(), tablet, input())
+        val states = ha.states.value
+        val climate = states.getValue("climate.living_room")
+
+        assertFalse(
+            doc.structureChanged(
+                states + (
+                    "climate.living_room" to climate.with(
+                        attrs = mapOf(
+                            "target_temp_low" to JsonPrimitive(19.0),
+                            "target_temp_high" to JsonPrimitive(23.0),
+                            "temperature" to JsonPrimitive(20.0),
+                        ),
+                    )
+                    ),
+            ),
+            "setpoints are vars — rebuilding would flash the screen on every +/−",
+        )
+
+        assertFalse(
+            doc.structureChanged(
+                states + (
+                    "climate.living_room" to climate.with(
+                        attrs = mapOf("fan_mode" to JsonPrimitive("on")),
+                    )
+                    ),
+            ),
+            "current fan mode is a var — rebuilding would flash on every Fan tap",
+        )
+
+        assertTrue(
+            doc.structureChanged(states + ("climate.living_room" to climate.with("heat"))),
+            "HVAC mode still rebuilds dual vs single dial layout",
         )
     }
 

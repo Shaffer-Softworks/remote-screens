@@ -55,4 +55,10 @@ internal interface SessionHost {
     fun connectedVar(): VarValue
     fun deviceVars(): List<VarValue>
     fun foresee(ref: ActionRef, entity: EntityState): EntityState?
+
+    /**
+     * States the tablet should paint. Pending setpoint and fan overlays stand in for Home Assistant
+     * attributes that have not caught up, so a new card or a resync cannot flash the pre-tap value.
+     */
+    fun displayStates(): Map<String, EntityState>
 }

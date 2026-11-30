@@ -198,10 +198,26 @@ class PlayerSession(
     }
 
     private fun foresee(ref: ActionRef, entity: EntityState): EntityState? =
-        context.actionRouter.foresee(ref = ref, target = context.actionRouter.target(ref, screen()), entity = entity)
+        context.actionRouter.foresee(
+            ref = ref,
+            target = context.actionRouter.target(ref, screen()),
+            entity = tapMemory.apply(entity),
+        )
+
+    /** Live HA states with this session's pending relative-step overlays merged in. */
+    private fun statesWithOptimistic(
+        states: Map<String, EntityState> = homeAssistant.states.value,
+    ): Map<String, EntityState> {
+        if (!tapMemory.hasOptimistic) return states
+
+        return states.mapValues { (_, state) -> tapMemory.apply(state) }
+    }
 
     /** Sends what changed in [states]; a document whose structure depends on a changed entity is built again. */
-    suspend fun refresh(states: Map<String, EntityState>) = documents.refresh(states)
+    suspend fun refresh(states: Map<String, EntityState>) {
+        tapMemory.clearCaughtUp(states)
+        documents.refresh(statesWithOptimistic(states))
+    }
 
     suspend fun sendVars(vars: List<VarValue>) {
         if (screenId != null && vars.isNotEmpty()) send(ServerMessage.Vars(vars))
@@ -231,6 +247,9 @@ class PlayerSession(
     suspend fun tick(states: Map<String, EntityState>) {
         if (!isAwake) return
 
+        // Drop expired optimistic setpoints even when Home Assistant stays quiet.
+        tapMemory.clearCaughtUp(states)
+
         for (shown in shownDocuments.values.toList()) {
             val docContext = shown.renderedDoc.docContext
 
@@ -241,7 +260,8 @@ class PlayerSession(
             }
         }
 
-        documents.tickProgress(states)
+        // Vars must see the overlay — raw HA would snap the dial back while still catching up.
+        documents.tickProgress(statesWithOptimistic(states))
     }
 
     /** Rebuilds every document when night switches the screen to or from its dark theme. */
@@ -418,7 +438,14 @@ class PlayerSession(
             )
             is TapOutcome.Failed -> {
                 send(ServerMessage.Toast(outcome.message))
-                documents.resync()
+                // Keep other entities' pending setpoints. The player ignores the pre-tap value during
+                // its stale guard, so send again after that window when this tap itself left no overlay.
+                documents.resync(states = statesWithOptimistic())
+
+                jobs += context.scope.launch {
+                    delay(FAIL_RESYNC_MS.milliseconds)
+                    documents.resync(states = statesWithOptimistic())
+                }
             }
             else -> error("Unexpected feedback outcome: ${outcome::class.simpleName}")
         }
@@ -431,9 +458,17 @@ class PlayerSession(
                 kind = outcome.kind,
                 accent = outcome.accent,
             )
-            TapOutcome.Done -> jobs += context.scope.launch {
-                delay(RESYNC_MS.milliseconds)
-                documents.resync()
+            TapOutcome.Done -> {
+                // Vars only — never rebuild here (session-document-rebuild / DocumentFlash).
+                if (tapMemory.hasOptimistic) {
+                    documents.refresh(states = statesWithOptimistic(), allowRebuild = false)
+                }
+
+                jobs += context.scope.launch {
+                    delay(RESYNC_MS.milliseconds)
+                    // Keep the overlay while Home Assistant lags so this cannot undo a pending step.
+                    documents.resync(states = statesWithOptimistic())
+                }
             }
             TapOutcome.Rebuild -> shownDocuments[Slot.MAIN]?.let { documents.rebuild(it) }
             else -> error("Unexpected document outcome: ${outcome::class.simpleName}")
@@ -762,6 +797,8 @@ class PlayerSession(
         override fun deviceVars(): List<VarValue> = this@PlayerSession.deviceVars()
         override fun foresee(ref: ActionRef, entity: EntityState): EntityState? =
             this@PlayerSession.foresee(ref, entity)
+
+        override fun displayStates(): Map<String, EntityState> = this@PlayerSession.statesWithOptimistic()
     }
 
     companion object {
@@ -784,6 +821,8 @@ class PlayerSession(
             Protocol.CAPABILITY_SCREENSAVER,
         )
         const val RESYNC_MS = 3000L
+        /** Past the player's sticky stale-guard so a failed-tap resync is not ignored forever. */
+        const val FAIL_RESYNC_MS = 2_000L
         const val AGENDA_NOTICE_MS = 4_000L
     }
 }
