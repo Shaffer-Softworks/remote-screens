@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.73
+
+### What's Changed
+* chore(release): sync 0.3.72 on main by @github-actions[bot] in https://github.com/Shaffer-Softworks/remote-screens/pull/230
+* Fix/screen save fix by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/231
+* Add a switch between the production dashboard and the new layout by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/232
+* Keep optimistic thermostat setpoints and fan mode until Home Assistan… by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/234
+* Rename action and session methods to clearer names by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/235
+
+
+**Full Changelog**: https://github.com/Shaffer-Softworks/remote-screens/compare/v0.3.72...v0.3.73
+
 ## 0.3.72
 
 ### What's Changed
