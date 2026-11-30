@@ -7,7 +7,8 @@ import tech.shaffersoftworks.remotescreens.server.render.panels.cameras.cameraEn
 class CamerasActions(
     private val renderData: RenderDataRepository?,
 ) {
-    fun handle(arg: String, target: TapTarget): TapOutcome {
+    /** Selects the camera [arg] when the tile lists it. Returns [TapOutcome.Ignored] otherwise. */
+    fun dispatch(arg: String, target: TapTarget): TapOutcome {
         val tile = target.tile
         val isListed = tile != null && tile.cameraEntries().any { it.entityId == arg }
 

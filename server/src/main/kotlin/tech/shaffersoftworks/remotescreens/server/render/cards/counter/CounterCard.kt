@@ -12,7 +12,7 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardChrome
-import tech.shaffersoftworks.remotescreens.server.render.cards.ref
+import tech.shaffersoftworks.remotescreens.server.render.cards.entityAction
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
@@ -30,7 +30,7 @@ internal fun DocContext.counterCard(entityId: String, @Suppress(
         val doc = this@counterCard
 
         doc.key(
-            ref = ref(entityId, "decrement"),
+            ref = entityAction(entityId, "decrement"),
             icon = "minus",
             heightDp = CardChrome.STEPPER_KEY_DP,
             widthDp = CardChrome.STEPPER_KEY_DP,
@@ -48,7 +48,7 @@ internal fun DocContext.counterCard(entityId: String, @Suppress(
         }
 
         doc.key(
-            ref = ref(entityId, "increment"),
+            ref = entityAction(entityId, "increment"),
             icon = "plus",
             heightDp = CardChrome.STEPPER_KEY_DP,
             widthDp = CardChrome.STEPPER_KEY_DP,
@@ -59,7 +59,7 @@ internal fun DocContext.counterCard(entityId: String, @Suppress(
     spacer(CardChrome.CARD_GAP_DP)
 
     key(
-        ref = ref(entityId, "reset"),
+        ref = entityAction(entityId, "reset"),
         text = i18n.t("ui.reset"),
         heightDp = CardChrome.FLOW_KEY_H_DP,
         modifier = Modifier.fillMaxWidth(),

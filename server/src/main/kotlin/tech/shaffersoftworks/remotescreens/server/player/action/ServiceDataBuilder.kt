@@ -62,7 +62,7 @@ object ServiceDataBuilder {
         for ((key, template) in action.data) {
             if (key in serviceData) continue
 
-            val filled = fill(template = template, arg = resolvedArg, code = code)
+            val filled = substitutePlaceholders(template = template, arg = resolvedArg, code = code)
 
             if (filled != JsonNull) serviceData[key] = filled
         }
@@ -104,13 +104,13 @@ object ServiceDataBuilder {
 
         if (!changedLow) {
             entity.climate.targetTempLow?.let {
-                serviceData[ATTR_TARGET_TEMP_LOW] = JsonPrimitive(wholeOrDecimal(it))
+                serviceData[ATTR_TARGET_TEMP_LOW] = JsonPrimitive(integerWhenWhole(it))
             }
         }
 
         if (!changedHigh) {
             entity.climate.targetTempHigh?.let {
-                serviceData[ATTR_TARGET_TEMP_HIGH] = JsonPrimitive(wholeOrDecimal(it))
+                serviceData[ATTR_TARGET_TEMP_HIGH] = JsonPrimitive(integerWhenWhole(it))
             }
         }
 
@@ -130,9 +130,9 @@ object ServiceDataBuilder {
 
         val oldTemp = entity.climate.temperature ?: ((low + high) / 2.0)
         val delta = newTemp - oldTemp
-        val limits = limits(entity, "temperature")
-        serviceData[ATTR_TARGET_TEMP_LOW] = JsonPrimitive(wholeOrDecimal((low + delta).coerceIn(limits)))
-        serviceData[ATTR_TARGET_TEMP_HIGH] = JsonPrimitive(wholeOrDecimal((high + delta).coerceIn(limits)))
+        val range = allowedRange(entity, "temperature")
+        serviceData[ATTR_TARGET_TEMP_LOW] = JsonPrimitive(integerWhenWhole((low + delta).coerceIn(range)))
+        serviceData[ATTR_TARGET_TEMP_HIGH] = JsonPrimitive(integerWhenWhole((high + delta).coerceIn(range)))
         coerceTemperatureRange(serviceData = serviceData, changedLow = true, changedHigh = true)
     }
 
@@ -148,11 +148,11 @@ object ServiceDataBuilder {
 
         when {
             changedLow && !changedHigh ->
-                serviceData[ATTR_TARGET_TEMP_HIGH] = JsonPrimitive(wholeOrDecimal(low))
+                serviceData[ATTR_TARGET_TEMP_HIGH] = JsonPrimitive(integerWhenWhole(low))
             changedHigh && !changedLow ->
-                serviceData[ATTR_TARGET_TEMP_LOW] = JsonPrimitive(wholeOrDecimal(high))
+                serviceData[ATTR_TARGET_TEMP_LOW] = JsonPrimitive(integerWhenWhole(high))
             else ->
-                serviceData[ATTR_TARGET_TEMP_HIGH] = JsonPrimitive(wholeOrDecimal(low))
+                serviceData[ATTR_TARGET_TEMP_HIGH] = JsonPrimitive(integerWhenWhole(low))
         }
     }
 
@@ -176,7 +176,7 @@ object ServiceDataBuilder {
 
         return scaledValue(relativeTo, entity)
             ?.let { base ->
-                val stepped = (base + delta).coerceIn(limits(entity, relativeTo))
+                val stepped = (base + delta).coerceIn(allowedRange(entity, relativeTo))
 
                 formatNumber(
                     snapClimateFahrenheitToWholeCelsius(value = stepped, relativeTo = relativeTo, entity = entity)
@@ -240,11 +240,12 @@ object ServiceDataBuilder {
                     value.roundToInt(),
                 )
             } else {
-                JsonPrimitive(wholeOrDecimal(value))
+                JsonPrimitive(integerWhenWhole(value))
             }
         }
     }
 
+    /** True when [text] starts with `$arg`, including scaled forms such as `$arg*2.55` and `$arg0`. */
     fun isArgExpression(text: String): Boolean = text.startsWith(ARG_PLACEHOLDER)
 
     /** A number as the tablet shows it: whole numbers without a decimal point, others with at most two decimals. */
@@ -281,7 +282,8 @@ object ServiceDataBuilder {
         }
     }
 
-    private fun limits(entity: EntityState, relativeTo: String): ClosedFloatingPointRange<Double> = when {
+    /** The min and max [entity] accepts for [relativeTo]. */
+    private fun allowedRange(entity: EntityState, relativeTo: String): ClosedFloatingPointRange<Double> = when {
         entity.domain == Domain.CLIMATE || entity.domain == Domain.WATER_HEATER ->
             (entity.climate.minTemp ?: DEFAULT_CLIMATE_MIN_TEMPERATURE)..
                 (entity.climate.maxTemp ?: DEFAULT_CLIMATE_MAX_TEMPERATURE)
@@ -293,18 +295,23 @@ object ServiceDataBuilder {
         else -> DEFAULT_MIN_VALUE..DEFAULT_MAX_VALUE
     }
 
-    private fun fill(template: Any, arg: String, code: String?): JsonElement = when (template) {
+    /** Replaces `$arg`, `$argN`, and `$code` in [template]. A missing code or argument part becomes JSON null. */
+    private fun substitutePlaceholders(template: Any, arg: String, code: String?): JsonElement = when (template) {
         is String -> when {
             template == CODE_PLACEHOLDER -> code?.let { JsonPrimitive(it) } ?: JsonNull
-            ARG_PART.matches(template) -> argPart(template, arg)
+            ARG_PART.matches(template) -> argumentPart(template, arg)
             isArgExpression(template) -> argValue(template, arg)
             else -> JsonPrimitive(template)
         }
-        is List<*> -> JsonArray(template.filterNotNull().map { fill(template = it, arg = arg, code = code) })
+        is List<*> -> JsonArray(
+            template.filterNotNull().map {
+                substitutePlaceholders(template = it, arg = arg, code = code)
+            },
+        )
         is Map<*, *> -> JsonObject(
             template.entries
                 .filter { (_, value) -> value != null }
-                .associate { (key, value) -> key.toString() to fill(
+                .associate { (key, value) -> key.toString() to substitutePlaceholders(
                     template = checkNotNull(value),
                     arg = arg,
                     code = code,
@@ -316,13 +323,14 @@ object ServiceDataBuilder {
     }
 
     /** `$arg1` is the second comma-separated part of the argument, so `255,0,0` fills `[$arg0, $arg1, $arg2]`. */
-    private fun argPart(template: String, arg: String): JsonElement {
+    private fun argumentPart(template: String, arg: String): JsonElement {
         val part = arg.split(',').getOrNull(template.removePrefix(ARG_PLACEHOLDER).toInt())?.trim()
             ?: return JsonNull
 
         return argValue(ARG_PLACEHOLDER, part)
     }
 
-    private fun wholeOrDecimal(value: Double): Number =
+    /** A whole number as a long, otherwise [value] itself. */
+    private fun integerWhenWhole(value: Double): Number =
         if (value % 1.0 == 0.0 && abs(value) < MAX_WHOLE_NUMBER) value.toLong() else value
 }

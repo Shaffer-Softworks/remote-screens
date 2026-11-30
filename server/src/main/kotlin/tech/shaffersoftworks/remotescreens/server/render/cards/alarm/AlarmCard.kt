@@ -16,7 +16,7 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardChrome
-import tech.shaffersoftworks.remotescreens.server.render.cards.ref
+import tech.shaffersoftworks.remotescreens.server.render.cards.entityAction
 import tech.shaffersoftworks.remotescreens.server.render.cards.section
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
@@ -68,7 +68,7 @@ internal fun DocContext.alarmCard(entityId: String, entityState: EntityState?, w
                 ),
             ) {
                 doc.key(
-                    ref = ref(entityId, mode),
+                    ref = entityAction(entityId, mode),
                     text = doc.i18n.state(
                         Domain.ALARM_PANEL.value,
                         if (mode == AlarmVerb.DISARM) {
@@ -128,19 +128,19 @@ internal fun DocContext.keypad(entityId: String, w: Float) {
 
                 when (digit) {
                     "clear" -> doc.key(
-                        ref = ref(entityId, "code_clear"),
+                        ref = entityAction(entityId, "code_clear"),
                         icon = "close",
                         heightDp = CardChrome.MEDIA_CTRL_DP,
                         widthDp = keyW,
                     )
                     "back" -> doc.key(
-                        ref = ref(entityId, "code_back"),
+                        ref = entityAction(entityId, "code_back"),
                         icon = "backspace-outline",
                         heightDp = CardChrome.MEDIA_CTRL_DP,
                         widthDp = keyW,
                     )
                     else -> doc.key(
-                        ref = ref(entityId = entityId, verb = "code_digit", arg = digit),
+                        ref = entityAction(entityId = entityId, verb = "code_digit", arg = digit),
                         text = digit,
                         heightDp = CardChrome.MEDIA_CTRL_DP,
                         widthDp = keyW,

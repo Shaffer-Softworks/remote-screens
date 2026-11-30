@@ -50,15 +50,27 @@ internal interface SessionHost {
     /** The page the tablet last reported, baked into rebuilt main documents so they do not flash home. */
     val page: Int
 
+    /** The screen this tablet is showing, including an editor preview when one is active. */
     fun screen(): Screen?
+
+    /** Writes one protocol message to the tablet. A closed socket is counted and swallowed. */
     suspend fun send(message: ServerMessage)
-    fun connectedVar(): VarValue
-    fun deviceVars(): List<VarValue>
-    fun foresee(ref: ActionRef, entity: EntityState): EntityState?
+
+    /** 1 when Home Assistant is connected, otherwise 0, for the connection indicator. */
+    fun connectionVar(): VarValue
+
+    /** Tablet battery and Wi-Fi for the top bar. */
+    fun deviceStatusVars(): List<VarValue>
+
+    /**
+     * The state Home Assistant is expected to report after [ref], or null when that next state
+     * cannot be told.
+     */
+    fun predictState(ref: ActionRef, entity: EntityState): EntityState?
 
     /**
      * States the tablet should paint. Pending setpoint and fan overlays stand in for Home Assistant
-     * attributes that have not caught up, so a new card or a resync cannot flash the pre-tap value.
+     * attributes that have not caught up, so a new card or a full var send cannot flash the pre-tap value.
      */
     fun displayStates(): Map<String, EntityState>
 }

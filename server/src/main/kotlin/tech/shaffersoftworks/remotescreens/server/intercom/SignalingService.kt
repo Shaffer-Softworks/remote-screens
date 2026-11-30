@@ -27,6 +27,7 @@ class SignalingService(
     private val hub = SignalingHub()
     private val sockets = ConcurrentHashMap<String, WebSocketSession>()
 
+    /** Sends a signaling ping on every open socket until the scope is cancelled. */
     fun start() {
         scope.launch {
             while (isActive) {
@@ -40,6 +41,7 @@ class SignalingService(
         }
     }
 
+    /** Reads one tablet or panel socket until it closes, then drops that station from the roster. */
     suspend fun serve(socket: WebSocketSession) {
         val sessionId = UUID.randomUUID().toString()
         sockets[sessionId] = socket
@@ -56,8 +58,9 @@ class SignalingService(
         }
     }
 
-    suspend fun clientsBody(): String {
-        val (views, closeSessionIds) = hub.poll()
+    /** The `/api/clients` JSON. Idle stations are dropped and their sockets closed first. */
+    suspend fun clientsJson(): String {
+        val (views, closeSessionIds) = hub.dropStaleAndList()
 
         for (sessionId in closeSessionIds) {
             closeSocket(sessionId)
@@ -107,6 +110,6 @@ fun Route.signalingRoutes(signaling: SignalingService) {
     webSocket("/webrtc") { signaling.serve(this) }
 
     get("/api/clients") {
-        call.respondText(signaling.clientsBody(), ContentType.Application.Json)
+        call.respondText(signaling.clientsJson(), ContentType.Application.Json)
     }
 }

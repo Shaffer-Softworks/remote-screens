@@ -15,7 +15,7 @@ import tech.shaffersoftworks.remotescreens.server.render.cards.CardChrome
 import tech.shaffersoftworks.remotescreens.server.render.cards.bar
 import tech.shaffersoftworks.remotescreens.server.render.cards.bigToggle
 import tech.shaffersoftworks.remotescreens.server.render.cards.flowKeys
-import tech.shaffersoftworks.remotescreens.server.render.cards.ref
+import tech.shaffersoftworks.remotescreens.server.render.cards.entityAction
 import tech.shaffersoftworks.remotescreens.server.render.cards.section
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
@@ -37,15 +37,15 @@ internal fun DocContext.humidifierCard(
     val max = entityState?.humidifier?.maxHumidity ?: DEFAULT_HUMIDITY_MAX
     val step = entityState?.humidifier?.humidityStep ?: DEFAULT_HUMIDITY_STEP
     bigToggle(entityId, entityState)
-    predict(ref(entityId = entityId, verb = "humidity", arg = "+$step"), entityId)
-    predict(ref(entityId = entityId, verb = "humidity", arg = "-$step"), entityId)
+    predict(entityAction(entityId = entityId, verb = "humidity", arg = "+$step"), entityId)
+    predict(entityAction(entityId = entityId, verb = "humidity", arg = "-$step"), entityId)
     section(i18n.t("ui.target_humidity"))
 
     rcScope.Row(Modifier.fillMaxWidth(), vertical = RcVerticalPositioning.Center) {
         val doc = this@humidifierCard
 
         doc.key(
-            ref = ref(entityId = entityId, verb = "humidity", arg = "-$step"),
+            ref = entityAction(entityId = entityId, verb = "humidity", arg = "-$step"),
             icon = "minus",
             heightDp = CardChrome.STEPPER_KEY_DP,
             widthDp = CardChrome.STEPPER_KEY_DP,
@@ -63,7 +63,7 @@ internal fun DocContext.humidifierCard(
         }
 
         doc.key(
-            ref = ref(entityId = entityId, verb = "humidity", arg = "+$step"),
+            ref = entityAction(entityId = entityId, verb = "humidity", arg = "+$step"),
             icon = "plus",
             heightDp = CardChrome.STEPPER_KEY_DP,
             widthDp = CardChrome.STEPPER_KEY_DP,

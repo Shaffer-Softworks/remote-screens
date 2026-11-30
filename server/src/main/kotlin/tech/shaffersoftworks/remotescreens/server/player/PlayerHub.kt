@@ -218,7 +218,7 @@ class PlayerHub(
             )
         }
 
-        session?.adopted(token)
+        session?.completePairing(token)
         playersChanged.notifyChanged()
 
         return true
@@ -367,7 +367,7 @@ class PlayerHub(
 
             for (session in sessions.values) {
                 session.sendVars(clockVars)
-                session.checkNight()
+                session.applyNightTheme()
             }
         }
     }
@@ -378,9 +378,9 @@ class PlayerHub(
             val states = homeAssistant.states.value
 
             for (session in sessions.values) {
-                runCatching { session.tick(
+                runCatching { session.advanceTimedContent(
                     states,
-                ) }.onFailure { logger.debug("Tick failed: {}", it.message) }
+                ) }.onFailure { logger.debug("Timed update failed: {}", it.message) }
             }
         }
     }

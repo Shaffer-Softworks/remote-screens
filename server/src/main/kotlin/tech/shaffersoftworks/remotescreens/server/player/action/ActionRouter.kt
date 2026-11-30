@@ -46,7 +46,7 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.SwitchState
 private const val MAX_CODE_LENGTH = 12
 private const val ENTITY_TILE_PREFIX = "e:"
 
-/** Turns a tap on a document into a Home Assistant service call, and foresees the state it will lead to. */
+/** Turns a tap on a document into a Home Assistant service call, and predicts the state it will lead to. */
 class ActionRouter(
     private val homeAssistant: HomeAssistant,
     private val i18n: () -> I18n,
@@ -58,7 +58,8 @@ class ActionRouter(
     private val panelUiActions = PanelUiActions(homeAssistant, renderData)
     private val energyDashboardActions = EnergyDashboardActions(renderData)
 
-    fun target(
+    /** The tile or entity [ref] names, or null for a card chrome tap and for a tile that is not on [screen]. */
+    fun resolveTapTarget(
         ref: ActionRef,
         screen: Screen?,
     ): TapTarget? = when {
@@ -86,9 +87,11 @@ class ActionRouter(
             }
     }
 
-    // Any failure of a tap is shown on the tablet rather than ending its session.
+    /**
+     * Turns [ref] into a tap outcome. A failure is returned to the tablet instead of ending the session.
+     */
     @Suppress("TooGenericExceptionCaught")
-    suspend fun handle(
+    suspend fun dispatch(
         ref: ActionRef,
         screen: Screen?,
         memory: TapMemory,
@@ -96,7 +99,7 @@ class ActionRouter(
     ): TapOutcome {
         memory.clearCaughtUp(states = homeAssistant.states.value, nowMs = nowMs)
 
-        val target = target(ref, screen) ?: return TapOutcome.Ignored
+        val target = resolveTapTarget(ref, screen) ?: return TapOutcome.Ignored
         val live = target.entityId?.let { homeAssistant.states.value[it] }
         val entity = live?.let(memory::apply)
         val verb = resolveVerb(verb = ref.verb, target = target, entity = entity)
@@ -165,7 +168,7 @@ class ActionRouter(
                 target = target,
                 memory = memory,
             )
-            "alarm_arm", "alarm_zone", "alarm_dismiss" -> alarmActions.handle(
+            "alarm_arm", "alarm_zone", "alarm_dismiss" -> alarmActions.dispatch(
                 verb = verb,
                 arg = ref.arg,
                 target = target,
@@ -173,13 +176,13 @@ class ActionRouter(
             )
             "lights_room", "lights_detail", "lights_dismiss", "lights_mode", "lights_palette",
             "lights_effects", "lights_effect",
-            -> lightsActions.handle(verb = verb, arg = ref.arg, target = target)
+            -> lightsActions.dispatch(verb = verb, arg = ref.arg, target = target)
             "blinds_room", "cameras_select", "security_section",
             "vacuum_select", "vacuum_rooms", "vacuum_rooms_dismiss", "vacuum_rooms_toggle", "vacuum_rooms_clean",
-            -> panelUiActions.handle(verb = verb, arg = ref.arg, target = target)
+            -> panelUiActions.dispatch(verb = verb, arg = ref.arg, target = target)
             "energy_dash_prev", "energy_dash_next", "energy_dash_now", "energy_dash_period" ->
-                energyDashboardActions.handle(verb, target)
-            "intercom_call", "intercom_hangup", "intercom_mute" -> IntercomActions.handle(verb, ref.arg)
+                energyDashboardActions.dispatch(verb, target)
+            "intercom_call", "intercom_hangup", "intercom_mute" -> IntercomActions.dispatch(verb, ref.arg)
             "browse_type", "listen_mode", "primary_tab", "load_more",
             "clear_queue", "play_uri", "enqueue_uri",
             "volume_up", "volume_down",
@@ -205,7 +208,7 @@ class ActionRouter(
     ): String = ServiceDataBuilder.resolveArg(action = action, arg = arg, entity = entity)
 
     /** The state Home Assistant will most likely report once [ref] is done, or null when it cannot be told. */
-    fun foresee(
+    fun predictState(
         ref: ActionRef,
         target: TapTarget?,
         entity: EntityState,

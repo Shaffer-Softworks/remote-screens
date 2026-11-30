@@ -14,7 +14,7 @@ import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardChrome
 import tech.shaffersoftworks.remotescreens.server.render.cards.flowKeys
-import tech.shaffersoftworks.remotescreens.server.render.cards.ref
+import tech.shaffersoftworks.remotescreens.server.render.cards.entityAction
 import tech.shaffersoftworks.remotescreens.server.render.cards.section
 import tech.shaffersoftworks.remotescreens.server.render.panels.thermostat.usesDualSetpoint
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
@@ -131,8 +131,8 @@ private fun DocContext.temperatureLabel(temperature: Double?): String =
     temperature?.let { i18n.number(it, if (it % 1.0 == 0.0) 0 else 1) + "°" } ?: "–"
 
 private fun DocContext.predictTemperature(entityId: String, field: String, step: Double) {
-    predict(ref(entityId = entityId, verb = field, arg = "+$step"), entityId)
-    predict(ref(entityId = entityId, verb = field, arg = "-$step"), entityId)
+    predict(entityAction(entityId = entityId, verb = field, arg = "+$step"), entityId)
+    predict(entityAction(entityId = entityId, verb = field, arg = "-$step"), entityId)
 }
 
 private fun DocContext.temperatureStepper(
@@ -169,7 +169,7 @@ private fun DocContext.temperatureStepper(
 
 private fun DocContext.stepKey(entityId: String, field: String, amount: String, icon: String) {
     key(
-        ref = ref(entityId = entityId, verb = field, arg = amount),
+        ref = entityAction(entityId = entityId, verb = field, arg = amount),
         icon = icon,
         heightDp = CardChrome.STEPPER_KEY_DP,
         widthDp = CardChrome.STEPPER_KEY_DP,

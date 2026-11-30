@@ -11,7 +11,7 @@ import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.cards.bar
 import tech.shaffersoftworks.remotescreens.server.render.cards.bigToggle
 import tech.shaffersoftworks.remotescreens.server.render.cards.flowKeys
-import tech.shaffersoftworks.remotescreens.server.render.cards.ref
+import tech.shaffersoftworks.remotescreens.server.render.cards.entityAction
 import tech.shaffersoftworks.remotescreens.server.render.cards.section
 import tech.shaffersoftworks.remotescreens.server.render.cards.swatches
 
@@ -36,7 +36,7 @@ internal fun DocContext.lightCard(
                 h / HUE_DEGREES,
                 HUE_SATURATION,
                 1f,
-            ) to ref(entityId = entityId, verb = "hue", arg = h.toString()) },
+            ) to entityAction(entityId = entityId, verb = "hue", arg = h.toString()) },
         )
     }
 
@@ -46,7 +46,7 @@ internal fun DocContext.lightCard(
         swatches(
             KELVINS.map { kelvin -> kelvinColor(
                 kelvin,
-            ) to ref(entityId = entityId, verb = "kelvin", arg = kelvin.toString()) },
+            ) to entityAction(entityId = entityId, verb = "kelvin", arg = kelvin.toString()) },
         )
     }
 

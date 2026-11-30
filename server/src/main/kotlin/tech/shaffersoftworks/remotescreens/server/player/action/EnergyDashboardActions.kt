@@ -13,7 +13,8 @@ private val ENERGY_DASH_VERBS = setOf(
 class EnergyDashboardActions(
     private val renderData: RenderDataRepository?,
 ) {
-    fun handle(verb: String, target: TapTarget): TapOutcome {
+    /** Moves the energy dashboard period. Returns [TapOutcome.Ignored] when [verb] is not a period-bar verb. */
+    fun dispatch(verb: String, target: TapTarget): TapOutcome {
         val tile = target.tile
         val store = renderData?.energyDashboardUi
 

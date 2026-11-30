@@ -21,7 +21,7 @@ internal class SessionLifecycle(
     private val layoutRepository get() = context.layoutRepository
     private val shownDocuments get() = host.shownDocuments
 
-    /** Greets the player: with its screen when it is adopted and its token matches, else with a pairing code. */
+    /** Greets the player: with its screen when it is paired and its token matches, else with a pairing code. */
     suspend fun welcome() {
         val record = layoutRepository.layout.value.players.firstOrNull { it.deviceId == host.hello.deviceId }
         val isTrusted = PlayerAuth.isTrusted(host.hello.token, record?.tokenHash)
@@ -83,10 +83,14 @@ internal class SessionLifecycle(
             ),
         )
 
-        begin(screen)
+        presentScreen(screen)
     }
 
-    suspend fun adopted(token: String?) {
+    /**
+     * Sends a Welcome for the screen just assigned to this tablet, including [token] when a new one
+     * was issued. Returns to pairing when that screen is gone.
+     */
+    suspend fun completePairing(token: String?) {
         host.pairingCode = null
 
         host.screenId = layoutRepository.layout.value.players.firstOrNull {
@@ -106,9 +110,10 @@ internal class SessionLifecycle(
             ),
         )
 
-        begin(screen)
+        presentScreen(screen)
     }
 
+    /** The clock zone sent in Welcome, so the tablet shows the add-on's local time. */
     fun timeZoneId(): String = context.screenClock.zone().id
 
     /** Picks the screen's theme for now, day or dark; true when it is another than before. */
@@ -121,7 +126,11 @@ internal class SessionLifecycle(
         return newThemeId != previousThemeId
     }
 
-    suspend fun begin(screen: Screen) {
+    /**
+     * Applies the theme, sends settings and intercom config, shows the main document, and offers an
+     * APK update when a newer one is stored.
+     */
+    suspend fun presentScreen(screen: Screen) {
         applyTheme(screen.settings)
         sendChrome(screen)
         documents.showMain(screen)
@@ -138,7 +147,7 @@ internal class SessionLifecycle(
     }
 
     /** Rebuilds every document when night switches the screen to or from its dark theme. */
-    suspend fun checkNight() {
+    suspend fun applyNightTheme() {
         val screen = host.screen() ?: return
 
         if (applyTheme(screen.settings)) {
@@ -148,8 +157,12 @@ internal class SessionLifecycle(
         }
     }
 
+    /**
+     * Drops a preview. A removed screen returns the tablet to pairing. Otherwise the main document
+     * is rebuilt, or shown for the first time.
+     */
     suspend fun layoutChanged(screen: Screen?) {
-        endPreview()
+        cancelPreview()
 
         if (host.screenId != null && screen == null) {
             closeAll()
@@ -170,8 +183,9 @@ internal class SessionLifecycle(
         }
     }
 
+    /** Shows [screen] for five minutes, then returns to the tablet's own screen. */
     suspend fun showPreview(screen: Screen) {
-        endPreview()
+        cancelPreview()
         host.previewScreen = screen
         showWithSettings(screen)
 
@@ -182,12 +196,14 @@ internal class SessionLifecycle(
         }.also { host.jobs += it }
     }
 
-    fun endPreview() {
+    /** Stops the preview timer and clears the preview screen. */
+    fun cancelPreview() {
         host.previewJob?.cancel()
         host.previewJob = null
         host.previewScreen = null
     }
 
+    /** Applies [screen]'s theme, sends its settings, and shows it as the main document. */
     suspend fun showWithSettings(screen: Screen) {
         applyTheme(screen.settings)
         sendChrome(screen)
@@ -219,6 +235,7 @@ internal class SessionLifecycle(
         )
     }
 
+    /** Closes the overlay and alert slots and clears the current alert. */
     suspend fun closeAll() {
         for (slot in listOf(Slot.OVERLAY, Slot.ALERT)) {
             if (shownDocuments.remove(slot) != null) {

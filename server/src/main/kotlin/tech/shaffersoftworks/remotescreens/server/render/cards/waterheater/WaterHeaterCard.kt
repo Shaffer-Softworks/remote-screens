@@ -16,7 +16,7 @@ import tech.shaffersoftworks.remotescreens.server.render.cards.climate.DEFAULT_C
 import tech.shaffersoftworks.remotescreens.server.render.cards.climate.DEFAULT_CLIMATE_LIKE_MIN
 import tech.shaffersoftworks.remotescreens.server.render.cards.bar
 import tech.shaffersoftworks.remotescreens.server.render.cards.flowKeys
-import tech.shaffersoftworks.remotescreens.server.render.cards.ref
+import tech.shaffersoftworks.remotescreens.server.render.cards.entityAction
 import tech.shaffersoftworks.remotescreens.server.render.cards.section
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
@@ -29,15 +29,15 @@ internal fun DocContext.waterHeaterCard(entityId: String, entityState: EntitySta
     val min = entityState?.climate?.minTemp ?: DEFAULT_CLIMATE_LIKE_MIN
     val max = entityState?.climate?.maxTemp ?: DEFAULT_CLIMATE_LIKE_MAX
     val step = entityState?.climate?.targetTempStep ?: 1.0
-    predict(ref(entityId = entityId, verb = "temperature", arg = "+$step"), entityId)
-    predict(ref(entityId = entityId, verb = "temperature", arg = "-$step"), entityId)
+    predict(entityAction(entityId = entityId, verb = "temperature", arg = "+$step"), entityId)
+    predict(entityAction(entityId = entityId, verb = "temperature", arg = "-$step"), entityId)
     spacer(CardChrome.PANEL_CORNER_DP)
 
     rcScope.Row(Modifier.fillMaxWidth(), vertical = RcVerticalPositioning.Center) {
         val doc = this@waterHeaterCard
 
         doc.key(
-            ref = ref(entityId = entityId, verb = "temperature", arg = "-$step"),
+            ref = entityAction(entityId = entityId, verb = "temperature", arg = "-$step"),
             icon = "minus",
             heightDp = CardChrome.STEPPER_KEY_DP,
             widthDp = CardChrome.STEPPER_KEY_DP,
@@ -62,7 +62,7 @@ internal fun DocContext.waterHeaterCard(entityId: String, entityState: EntitySta
         }
 
         doc.key(
-            ref = ref(entityId = entityId, verb = "temperature", arg = "+$step"),
+            ref = entityAction(entityId = entityId, verb = "temperature", arg = "+$step"),
             icon = "plus",
             heightDp = CardChrome.STEPPER_KEY_DP,
             widthDp = CardChrome.STEPPER_KEY_DP,

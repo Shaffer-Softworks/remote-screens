@@ -33,6 +33,7 @@ internal class SessionDocument(
     private val shownDocuments get() = host.shownDocuments
     private val buildMutex get() = host.buildMutex
 
+    /** States, language, theme, and capabilities used to build a document for this tablet. */
     fun renderInput(renderData: RenderData) = RenderInput(
         states = host.displayStates(),
         i18n = context.languageRepository.current(),
@@ -45,6 +46,7 @@ internal class SessionDocument(
         intercom = host.intercomView,
     )
 
+    /** Builds the main document for [screen], opening on the page the tablet last reported. */
     suspend fun renderScreen(screen: Screen): RenderedDoc =
         ScreenRenderer.render(
             screen = screen,
@@ -53,12 +55,17 @@ internal class SessionDocument(
             initialPage = host.page,
         )
 
+    /** Builds [screen] and publishes it in the main slot. */
     suspend fun showMain(screen: Screen) {
         val rebuild: suspend () -> RenderedDoc? = { host.screen()?.let { renderScreen(it) } }
         val renderedDoc = buildMutex.withLock { renderScreen(screen) }
         show(slot = Slot.MAIN, renderedDoc = renderedDoc, rebuild = rebuild)
     }
 
+    /**
+     * Publishes [renderedDoc] in [slot]. When the bytes match what is already showing, only changed
+     * vars and pictures are sent.
+     */
     suspend fun show(
         slot: Slot,
         renderedDoc: RenderedDoc,
@@ -81,7 +88,7 @@ internal class SessionDocument(
             return
         }
 
-        val shown = adoptShownDocument(
+        val shown = installShownDocument(
             slot = slot,
             renderedDoc = renderedDoc,
             rebuild = rebuild,
@@ -117,7 +124,7 @@ internal class SessionDocument(
     }
 
     /** Installs a new [ShownDocument] for [slot] and bumps the session revision. */
-    private fun adoptShownDocument(
+    private fun installShownDocument(
         slot: Slot,
         renderedDoc: RenderedDoc,
         rebuild: suspend () -> RenderedDoc?,
@@ -156,7 +163,7 @@ internal class SessionDocument(
                 rev = shown.revision,
                 data = Base64.getEncoder().encodeToString(bytes),
                 vars = documentVars(slot = shown.slot, renderedDoc = renderedDoc, states = states),
-                predictions = renderedDoc.predictions(states, host::foresee),
+                predictions = renderedDoc.predictions(states, host::predictState),
                 homePage = renderedDoc.homePage,
                 pageCount = renderedDoc.pageIds.size.coerceAtLeast(1),
                 swipePages = renderedDoc.swipePages,
@@ -191,8 +198,8 @@ internal class SessionDocument(
 
         return renderedDoc.vars(states).values +
             context.screenClock.clockVars() +
-            host.connectedVar() +
-            host.deviceVars() +
+            host.connectionVar() +
+            host.deviceStatusVars() +
             intercomVars
     }
 
@@ -209,7 +216,7 @@ internal class SessionDocument(
             host.send(
                 ServerMessage.Vars(
                     changed,
-                    renderedDoc.predictions(states, host::foresee),
+                    renderedDoc.predictions(states, host::predictState),
                 ),
             )
         }
@@ -282,7 +289,7 @@ internal class SessionDocument(
      * time since `media_position_updated_at` (RPI `NowPlayingTrackTime`). A var update,
      * not a rebuild — Home Assistant does not publish that attribute on a timer.
      */
-    suspend fun tickProgress(states: Map<String, EntityState>) {
+    suspend fun sendElapsedVars(states: Map<String, EntityState>) {
         for (shown in shownDocuments.values.toList()) {
             val vars = shown.renderedDoc.vars(states)
             val changed = vars.values.filter { shown.sentVars[it.name] != it }
@@ -294,12 +301,13 @@ internal class SessionDocument(
             host.send(
                 ServerMessage.Vars(
                     changed,
-                    shown.renderedDoc.predictions(states, host::foresee),
+                    shown.renderedDoc.predictions(states, host::predictState),
                 ),
             )
         }
     }
 
+    /** Builds [shown] again and publishes it when that slot still holds the same document. */
     suspend fun rebuild(shown: ShownDocument) {
         val renderedDoc = buildMutex.withLock {
             runCatching { shown.rebuild() }
@@ -320,7 +328,7 @@ internal class SessionDocument(
      * Sends every value again: after a tap whose prediction Home Assistant did not confirm.
      * The default keeps pending setpoint and fan overlays so a lagging snapshot cannot snap the dial back.
      */
-    suspend fun resync(states: Map<String, EntityState> = host.displayStates()) {
+    suspend fun resendAllVars(states: Map<String, EntityState> = host.displayStates()) {
         for (shown in shownDocuments.values) {
             val vars = shown.renderedDoc.vars(states)
             shown.sentVars = vars
@@ -328,12 +336,13 @@ internal class SessionDocument(
             host.send(
                 ServerMessage.Vars(
                     vars.values.toList(),
-                    shown.renderedDoc.predictions(states, host::foresee),
+                    shown.renderedDoc.predictions(states, host::predictState),
                 ),
             )
         }
     }
 
+    /** Opens an entity card in the overlay slot. A camera stream is warmed while the card builds. */
     suspend fun openCard(entityId: String?, kind: String?, accent: String? = null) {
         // Start the HLS stream while the card builds so the first frame is not waiting on camera/stream.
         media.warmCameraStream(entityId = entityId, kind = kind)
@@ -363,6 +372,7 @@ internal class SessionDocument(
         )
     }
 
+    /** Opens [alert] in the alert slot, waking the tablet when the alert asks for it. */
     suspend fun showAlert(alert: Alert) {
         host.currentAlert = alert
         media.warmCameraStream(camera = alert.camera)

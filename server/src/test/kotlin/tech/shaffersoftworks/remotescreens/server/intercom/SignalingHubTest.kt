@@ -19,7 +19,7 @@ class SignalingHubTest {
         hub.handleMessage("s1", register("c1"))
         val second = hub.handleMessage("s2", register("c1"))
         assertTrue(second.closeSessionIds.contains("s1"))
-        assertEquals(listOf("c1"), hub.poll().first.map { it.clientId })
+        assertEquals(listOf("c1"), hub.dropStaleAndList().first.map { it.clientId })
     }
 
     @Test
@@ -30,7 +30,7 @@ class SignalingHubTest {
         clock += SignalingHub.STALE_CLIENT_MS + 1_000L
         val joined = hub.handleMessage("new", register("b"))
         assertTrue(joined.closeSessionIds.contains("old"))
-        assertEquals(listOf("b"), hub.poll().first.map { it.clientId })
+        assertEquals(listOf("b"), hub.dropStaleAndList().first.map { it.clientId })
     }
 
     @Test
@@ -39,7 +39,7 @@ class SignalingHubTest {
         hub.handleMessage("s1", register("c1"))
         val pong = hub.handleMessage("s1", """{"type":"pong"}""")
         assertTrue(pong.sends.isEmpty())
-        assertEquals("c1", hub.poll().first.single().clientId)
+        assertEquals("c1", hub.dropStaleAndList().first.single().clientId)
     }
 
     @Test
@@ -59,7 +59,7 @@ class SignalingHubTest {
         val message = Json.parseToJsonElement(offer.sends.single().json).jsonObject
         assertEquals("unavailable", message.field("type"))
         assertEquals("offline", message.field("reason"))
-        assertFalse(hub.poll().first.single().inCall)
+        assertFalse(hub.dropStaleAndList().first.single().inCall)
     }
 
     @Test
@@ -94,9 +94,9 @@ class SignalingHubTest {
         hub.handleMessage("s2", register("b", "Hall"))
         val offer = hub.handleMessage("s1", """{"type":"offer","sdp":"v=0","to":"b"}""")
         assertTrue(offer.sends.any { it.sessionId == "s2" && it.json.contains("\"type\":\"offer\"") })
-        assertTrue(hub.poll().first.all { it.inCall })
+        assertTrue(hub.dropStaleAndList().first.all { it.inCall })
         hub.handleMessage("s1", """{"type":"hangup","to":"b"}""")
-        assertTrue(hub.poll().first.none { it.inCall })
+        assertTrue(hub.dropStaleAndList().first.none { it.inCall })
     }
 
     private fun register(clientId: String, displayName: String? = null): String = buildJsonObject {

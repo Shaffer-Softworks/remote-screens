@@ -19,7 +19,11 @@ class VacuumActions(
     private val homeAssistant: HomeAssistant,
     private val renderData: RenderDataRepository?,
 ) {
-    suspend fun handle(verb: String, arg: String, target: TapTarget): TapOutcome {
+    /**
+     * Applies a vacuum-page [verb]. A room clean calls Home Assistant.
+     * Returns [TapOutcome.Ignored] when it does not apply.
+     */
+    suspend fun dispatch(verb: String, arg: String, target: TapTarget): TapOutcome {
         val repository = renderData ?: return TapOutcome.Ignored
         val store = repository.vacuumUi
         val tileId = target.tileId
