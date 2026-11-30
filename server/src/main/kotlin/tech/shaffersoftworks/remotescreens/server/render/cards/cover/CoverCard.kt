@@ -13,7 +13,7 @@ import tech.shaffersoftworks.remotescreens.server.render.HaRenderFlags
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardChrome
 import tech.shaffersoftworks.remotescreens.server.render.cards.bar
-import tech.shaffersoftworks.remotescreens.server.render.cards.ref
+import tech.shaffersoftworks.remotescreens.server.render.cards.entityAction
 import tech.shaffersoftworks.remotescreens.server.render.cards.section
 import tech.shaffersoftworks.remotescreens.server.render.widgets.key
 import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
@@ -29,7 +29,7 @@ internal fun DocContext.coverCard(entityId: String, entityState: EntityState?, w
         val doc = this@coverCard
 
         doc.key(
-            ref = ref(entityId, verbs.open),
+            ref = entityAction(entityId, verbs.open),
             text = doc.i18n.t("ui.open"),
             icon = "arrow-up",
             heightDp = 56f,
@@ -39,7 +39,7 @@ internal fun DocContext.coverCard(entityId: String, entityState: EntityState?, w
         Spacer(Modifier.width(doc.units.px(CardChrome.PANEL_CORNER_DP)))
 
         doc.key(
-            ref = ref(entityId, verbs.stop),
+            ref = entityAction(entityId, verbs.stop),
             text = doc.i18n.t("ui.stop"),
             icon = "stop",
             heightDp = 56f,
@@ -49,7 +49,7 @@ internal fun DocContext.coverCard(entityId: String, entityState: EntityState?, w
         Spacer(Modifier.width(doc.units.px(CardChrome.PANEL_CORNER_DP)))
 
         doc.key(
-            ref = ref(entityId, verbs.close),
+            ref = entityAction(entityId, verbs.close),
             text = doc.i18n.t("ui.close_cover"),
             icon = "arrow-down",
             heightDp = 56f,

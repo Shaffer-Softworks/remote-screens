@@ -67,7 +67,7 @@ private const val BASE_W = 1280f
 private const val BASE_H = 360f
 
 /** Small labels stop shrinking here so they stay readable on 7" panels. */
-private fun small(base: Float, layoutScale: Float) = maxOf(base * layoutScale, MIN_LABEL_SP)
+private fun minimumScaledSp(base: Float, layoutScale: Float) = maxOf(base * layoutScale, MIN_LABEL_SP)
 
 /**
  * The RPI home page: weather and the next event on the home colour, and who is home on a white strip below.
@@ -146,7 +146,7 @@ private fun DocContext.homeWeather(tileId: String, weather: String?, wDp: Float,
 
         doc.label(
             text = doc.i18n.t("ui.outside_now").uppercase(doc.i18n.locale),
-            sp = small(SECTION_GAP_DP, layoutScale),
+            sp = minimumScaledSp(SECTION_GAP_DP, layoutScale),
             color = doc.role(Role.INK),
         )
 
@@ -192,7 +192,7 @@ private fun DocContext.homeEvent(tileId: String, wDp: Float, layoutScale: Float)
 
         doc.label(
             text = doc.i18n.t("ui.next_event").uppercase(doc.i18n.locale),
-            sp = small(SECTION_CAPTION_SP, layoutScale),
+            sp = minimumScaledSp(SECTION_CAPTION_SP, layoutScale),
             color = doc.role(Role.INK),
             weight = Weight.MEDIUM,
         )
@@ -217,7 +217,7 @@ private fun DocContext.homeEvent(tileId: String, wDp: Float, layoutScale: Float)
 
         doc.label(
             text = doc.text(Vars.tile(tileId, "ev.title")),
-            sp = small(EVENT_TITLE_SP, layoutScale),
+            sp = minimumScaledSp(EVENT_TITLE_SP, layoutScale),
             color = doc.role(Role.INK),
             lines = 2,
         )
@@ -226,7 +226,7 @@ private fun DocContext.homeEvent(tileId: String, wDp: Float, layoutScale: Float)
 
         doc.label(
             text = doc.text(Vars.tile(tileId, "ev.meta")),
-            sp = small(EVENT_META_SP, layoutScale),
+            sp = minimumScaledSp(EVENT_META_SP, layoutScale),
             color = doc.role(Role.INK_SOFT),
         )
     }

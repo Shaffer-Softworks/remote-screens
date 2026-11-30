@@ -45,7 +45,7 @@ class ActionRouterTest {
     private fun tap(meta: String, memory: TapMemory = TapMemory(), now: Long = 0) =
         runBlocking {
             val action = checkNotNull(ActionRef.decode(meta))
-            router.handle(action, screen, memory, now)
+            router.dispatch(action, screen, memory, now)
         }
 
     @Test
@@ -179,7 +179,7 @@ class ActionRouterTest {
     private val alarmScreen = screen.copy(pages = screen.pages + DemoLayout.alarmPage())
 
     private fun alarmTap(meta: String, memory: TapMemory) = runBlocking {
-        router.handle(checkNotNull(ActionRef.decode(meta)), alarmScreen, memory, 0)
+        router.dispatch(checkNotNull(ActionRef.decode(meta)), alarmScreen, memory, 0)
     }
 
     private fun typePin(pin: String, memory: TapMemory) {
@@ -265,19 +265,19 @@ class ActionRouterTest {
     private val lightsScreen = screen.copy(pages = screen.pages + DemoLayout.lightsPage())
 
     private fun lightsTap(meta: String) = runBlocking {
-        router.handle(checkNotNull(ActionRef.decode(meta)), lightsScreen, TapMemory(), 0)
+        router.dispatch(checkNotNull(ActionRef.decode(meta)), lightsScreen, TapMemory(), 0)
     }
 
     private val camerasScreen = screen.copy(pages = screen.pages + DemoLayout.camerasPage())
 
     private fun camerasTap(meta: String) = runBlocking {
-        router.handle(checkNotNull(ActionRef.decode(meta)), camerasScreen, TapMemory(), 0)
+        router.dispatch(checkNotNull(ActionRef.decode(meta)), camerasScreen, TapMemory(), 0)
     }
 
     private val vacuumScreen = screen.copy(pages = screen.pages + DemoLayout.vacuumPage())
 
     private fun vacuumTap(meta: String) = runBlocking {
-        router.handle(checkNotNull(ActionRef.decode(meta)), vacuumScreen, TapMemory(), 0)
+        router.dispatch(checkNotNull(ActionRef.decode(meta)), vacuumScreen, TapMemory(), 0)
     }
 
     @Test
@@ -341,7 +341,7 @@ class ActionRouterTest {
         val noEntityScreen = screen.copy(pages = screen.pages + page)
 
         val outcome = runBlocking {
-            router.handle(checkNotNull(ActionRef.decode("va2|vacuum_rooms|")), noEntityScreen, TapMemory(), 0)
+            router.dispatch(checkNotNull(ActionRef.decode("va2|vacuum_rooms|")), noEntityScreen, TapMemory(), 0)
         }
 
         assertEquals(TapOutcome.Rebuild, outcome)
@@ -457,9 +457,9 @@ class ActionRouterTest {
         )
 
         runBlocking {
-            router.handle(checkNotNull(ActionRef.decode("both|run|tap")), custom, TapMemory())
+            router.dispatch(checkNotNull(ActionRef.decode("both|run|tap")), custom, TapMemory())
             assertEquals("script" to "turn_on", ha.calls.last().first to ha.calls.last().second)
-            router.handle(checkNotNull(ActionRef.decode("both|run|hold")), custom, TapMemory())
+            router.dispatch(checkNotNull(ActionRef.decode("both|run|hold")), custom, TapMemory())
             assertEquals("light" to "turn_off", ha.calls.last().first to ha.calls.last().second)
         }
     }
@@ -476,7 +476,7 @@ class ActionRouterTest {
     fun aToggleIsForeseen() {
         val lamp = ha.states.value.getValue("light.table_lamp")
         val ref = ActionRef("t2", "toggle")
-        assertEquals("on", router.foresee(ref, router.target(ref, screen), lamp)?.state)
+        assertEquals("on", router.predictState(ref, router.resolveTapTarget(ref, screen), lamp)?.state)
     }
 
     @Test
@@ -533,13 +533,13 @@ class ActionRouterTest {
         )
 
         renderData.forScreen(calendarScreen)
-        val create = router.handle(ActionRef("cal", "calendar_create"), calendarScreen, TapMemory())
+        val create = router.dispatch(ActionRef("cal", "calendar_create"), calendarScreen, TapMemory())
         val opened = assertIs<TapOutcome.OpenCalendar>(create)
         assertEquals(CalendarDialogMode.CREATE, opened.mode)
         assertTrue(opened.calendars.any { it.entityId == "calendar.family" && it.canCreate })
 
         val arg = listOf("calendar.family", "demo-dentist", "").joinToString(AGENDA_FIELD_SEPARATOR)
-        val delete = router.handle(ActionRef("cal", "calendar_delete", arg), calendarScreen, TapMemory())
+        val delete = router.dispatch(ActionRef("cal", "calendar_delete", arg), calendarScreen, TapMemory())
         val confirm = assertIs<TapOutcome.OpenCalendar>(delete)
         assertEquals(CalendarDialogMode.DELETE, confirm.mode)
         assertEquals("Dentist appointment", confirm.event?.summary)

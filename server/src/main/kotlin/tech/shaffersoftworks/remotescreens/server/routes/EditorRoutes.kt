@@ -143,7 +143,7 @@ private fun Route.screenRoutes(screenService: ScreenService, backgrounds: Backgr
             val screenId = call.parameters.getOrFail("id")
             val pageId = call.parameters.getOrFail("pageId")
 
-            if (!screenService.exists(screenId)) {
+            if (!screenService.containsScreen(screenId)) {
                 call.respond(HttpStatusCode.NotFound)
 
                 return@post

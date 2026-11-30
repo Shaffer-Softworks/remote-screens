@@ -111,17 +111,20 @@ class RenderedDoc(
         return out
     }
 
-    /** For each action that can be foreseen: the values that will change once Home Assistant has done it. */
+    /**
+     * For each predicted action: the values that will change once Home Assistant has done it.
+     * [predictState] returns null when the next state cannot be told.
+     */
     fun predictions(
         states: Map<String, EntityState>,
-        foresee: (ActionRef, EntityState) -> EntityState?,
+        predictState: (ActionRef, EntityState) -> EntityState?,
     ): Map<String, List<VarValue>> {
         val now = vars(states)
         val out = LinkedHashMap<String, List<VarValue>>()
 
         for ((meta, pair) in docContext.predicted) {
             val (ref, entityId) = pair
-            val next = states[entityId]?.let { foresee(ref, it) } ?: continue
+            val next = states[entityId]?.let { predictState(ref, it) } ?: continue
             val after = HashMap(states).also { it[entityId] = next }
 
             val changed = docContext.bindings.filter { it.entityId == entityId }

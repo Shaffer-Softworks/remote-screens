@@ -826,7 +826,7 @@ class FreeFormBindingTest : FreeFormFixture() {
         val s = screen(everyType)
         val router = ActionRouter(ha, { i18n })
         val memory = TapMemory()
-        fun tap(ref: ActionRef) = runBlocking { router.handle(ref, s, memory) }
+        fun tap(ref: ActionRef) = runBlocking { router.dispatch(ref, s, memory) }
         tap(ActionRef("remote", "next"))
 
         assertEquals(

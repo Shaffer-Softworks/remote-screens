@@ -7,7 +7,8 @@ import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderDataRepo
 class BlindsActions(
     private val renderData: RenderDataRepository?,
 ) {
-    fun handle(
+    /** Selects the blinds room named by [arg]. Returns [TapOutcome.Ignored] when the tile is missing. */
+    fun dispatch(
         verb: String,
         arg: String,
         target: TapTarget,

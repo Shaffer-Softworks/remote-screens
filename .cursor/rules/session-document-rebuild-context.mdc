@@ -23,7 +23,7 @@ One Remote Compose document holds every page. Live values are USER vars (no redr
 - A two-state icon (binary sensor, cover, person) is `toggleIcon` on `USER` on/off. Do not `structural` that glyph: motion, a door, or someone arriving used to rebuild the one document and force-send every picture.
 - A sensor reading, an `update` entity, and the weather temperature are variables. Only a baked drawing (the weather condition icon, a forecast list, a history line, the calendar agenda) is `structural` or `refreshEvery`.
 - `beginPictureFetch` does not fetch a source key the player already has. A replaced document copies those bitmaps onto the hidden buffer. Camera stills still update when `refreshSeconds` elapses or the source key changes. Video and search stay on the forced (new document) path.
-- Music playhead: HA `media_position` is a snapshot plus `media_position_updated_at`. RPI's `NowPlayingTrackTime` adds elapsed time while playing. `mediaPosition()` does that math; `tickProgress` sends only the changed `pos` / `progress` vars — no rebuild. `PlayerHub` applies each debounced snapshot (`conflate` + `collect`, so a slow refresh is not cancelled).
+- Music playhead: HA `media_position` is a snapshot plus `media_position_updated_at`. RPI's `NowPlayingTrackTime` adds elapsed time while playing. `mediaPosition()` does that math; `sendElapsedVars` sends only the changed `pos` / `progress` vars — no rebuild. `PlayerHub` applies each debounced snapshot (`conflate` + `collect`, so a slow refresh is not cancelled).
 
 ## Energy dashboard across rebuilds
 

@@ -21,7 +21,7 @@ import tech.shaffersoftworks.remotescreens.server.data.vacuum.VacuumUiState
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardChrome
 import tech.shaffersoftworks.remotescreens.server.render.cards.flowKeys
-import tech.shaffersoftworks.remotescreens.server.render.cards.ref
+import tech.shaffersoftworks.remotescreens.server.render.cards.entityAction
 import tech.shaffersoftworks.remotescreens.server.render.cards.section
 import tech.shaffersoftworks.remotescreens.server.render.panels.vacuum.vacuumRoomsDialog
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
@@ -71,7 +71,7 @@ internal fun DocContext.vacuumCard(
             }
 
             doc.key(
-                ref = ref(entityId, action.verb),
+                ref = entityAction(entityId, action.verb),
                 text = doc.i18n.t(action.labelKey),
                 icon = action.icon,
                 heightDp = VACUUM_ACTION_KEY_DP,
@@ -132,7 +132,7 @@ private fun DocContext.vacuumLocateRow(entityId: String, uiTileId: String, ui: V
         val doc = this@vacuumLocateRow
 
         doc.key(
-            ref = ref(entityId, "locate"),
+            ref = entityAction(entityId, "locate"),
             text = doc.i18n.t("ui.locate"),
             icon = "map-marker",
             heightDp = CardChrome.FLOW_KEY_H_DP,

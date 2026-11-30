@@ -66,7 +66,8 @@ internal object CardChrome {
     const val SOURCES_TAKE = 16
 }
 
-internal fun ref(
+/** An action on the entity card for [entityId], stored on the tile id `e:` plus that id. */
+internal fun entityAction(
     entityId: String,
     verb: String,
     arg: String = "",
@@ -134,7 +135,7 @@ internal fun DocContext.bigToggle(
     verb: String = "toggle",
 ) {
     val spec = Catalogue.of(entityState?.domain?.value.orEmpty())
-    val action = ref(entityId, verb)
+    val action = entityAction(entityId, verb)
     predict(action, entityId)
 
     rcScope.Box(
@@ -210,7 +211,7 @@ internal fun DocContext.bar(
     ) { step ->
         val value = min + (max - min) * step / CardChrome.LEVEL_STEPS.toDouble()
 
-        val action = ref(
+        val action = entityAction(
             entityId = entityId,
             verb = verb,
             arg = if (value % 1.0 == 0.0) {
@@ -271,7 +272,7 @@ internal fun DocContext.flowKeys(
             scopeId = entityId,
             group = verb,
             choices = choices,
-            refFor = { ref(entityId = entityId, verb = verb, arg = it) },
+            refFor = { entityAction(entityId = entityId, verb = verb, arg = it) },
             heightDp = CardChrome.FLOW_KEY_SEG_H_DP,
         )
 
@@ -291,7 +292,7 @@ internal fun DocContext.flowKeys(
                 ),
             ) {
                 doc.key(
-                    ref = ref(entityId = entityId, verb = verb, arg = value),
+                    ref = entityAction(entityId = entityId, verb = verb, arg = value),
                     text = word,
                     bg = doc.color(
                         Vars.option(

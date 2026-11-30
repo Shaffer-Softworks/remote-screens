@@ -7,7 +7,8 @@ import tech.shaffersoftworks.remotescreens.server.data.security.SecuritySection
 class SecurityActions(
     private val renderData: RenderDataRepository?,
 ) {
-    fun handle(arg: String, target: TapTarget): TapOutcome {
+    /** Selects the security section named by [arg]. Returns [TapOutcome.Ignored] when [arg] is not a section. */
+    fun dispatch(arg: String, target: TapTarget): TapOutcome {
         val tileId = target.tile?.id
         val section = SecuritySection.of(arg)
 

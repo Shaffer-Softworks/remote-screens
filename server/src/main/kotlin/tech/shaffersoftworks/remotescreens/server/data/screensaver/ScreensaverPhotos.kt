@@ -40,7 +40,8 @@ class ScreensaverPhotos(
 ) {
     private val logger = LoggerFactory.getLogger(ScreensaverPhotos::class.java)
 
-    suspend fun list(settings: ScreensaverSettings): List<ScreensaverSlide> = runCatching {
+    /** Image slides for [settings], at most 500. An empty list means the source failed or has no photos. */
+    suspend fun slides(settings: ScreensaverSettings): List<ScreensaverSlide> = runCatching {
         val slides = when (settings.source) {
             ScreensaverSettings.SOURCE_IMMICH -> immichSlides(settings)
             else -> homeAssistantSlides(settings.mediaId)
@@ -49,7 +50,16 @@ class ScreensaverPhotos(
         slides.take(MAX_LISTED)
     }.onFailure { logger.warn("Screensaver list failed: {}", it.toString()) }.getOrElse { emptyList() }
 
-    suspend fun jpeg(settings: ScreensaverSettings, slide: ScreensaverSlide, widthPx: Int, heightPx: Int): ByteArray? =
+    /**
+     * A JPEG of [slide] fitted to the tablet, or null when the source has no picture or the bytes
+     * are not an image.
+     */
+    suspend fun slideJpeg(
+        settings: ScreensaverSettings,
+        slide: ScreensaverSlide,
+        widthPx: Int,
+        heightPx: Int,
+    ): ByteArray? =
         runCatching {
             val bytes = when (settings.source) {
                 ScreensaverSettings.SOURCE_IMMICH -> immichPreview(settings, slide.id)

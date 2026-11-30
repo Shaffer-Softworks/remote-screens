@@ -12,7 +12,7 @@ import tech.shaffersoftworks.remotescreens.server.render.HaRenderFlags
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardChrome
 import tech.shaffersoftworks.remotescreens.server.render.cards.bigToggle
-import tech.shaffersoftworks.remotescreens.server.render.cards.ref
+import tech.shaffersoftworks.remotescreens.server.render.cards.entityAction
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
@@ -40,7 +40,7 @@ internal fun DocContext.lockCard(entityId: String, entityState: EntityState?) {
         spacer(CardChrome.HEADER_GAP_DP)
 
         key(
-            ref = ref(entityId, "open"),
+            ref = entityAction(entityId, "open"),
             text = i18n.t("ui.open_door"),
             icon = "door-open",
             heightDp = CardChrome.LEVEL_BAR_H_DP,

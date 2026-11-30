@@ -45,12 +45,16 @@ class ScreenService(
         )
     }
 
+    /** Every saved screen. */
     fun screens(): List<Screen> = layoutRepository.layout.value.screens
 
-    fun exists(screenId: String): Boolean = screens().any { it.id == screenId }
+    /** True when a screen with [screenId] is saved. */
+    fun containsScreen(screenId: String): Boolean = screens().any { it.id == screenId }
 
+    /** Editor preferences, including Sentry settings. */
     fun preferences(): Preferences = layoutRepository.layout.value.preferences
 
+    /** Stores [preferences] after validating Sentry settings. Throws when those settings are invalid. */
     fun updatePreferences(preferences: Preferences): Preferences {
         val sentry = try {
             preferences.sentry.validated()
@@ -61,6 +65,7 @@ class ScreenService(
         return layoutRepository.update { it.copy(preferences = preferences.copy(sentry = sentry)) }.preferences
     }
 
+    /** Adds a screen from [request], with one Home page, and returns it. */
     fun createScreen(request: CreateScreenRequest): Screen {
         val designSize = if (request.widthDp != null && request.heightDp != null) {
             ScreenValidator.coerceDesignSize(DeviceSize(request.widthDp, request.heightDp))
@@ -154,7 +159,7 @@ class ScreenService(
     fun updateScreen(screenId: String, screen: Screen): Screen? {
         val validated = ScreenValidator.validate(screen.copy(id = screenId))
 
-        if (!exists(screenId)) return null
+        if (!containsScreen(screenId)) return null
 
         layoutRepository.update { layout ->
             layout.copy(screens = layout.screens.map { if (it.id == screenId) validated else it })
@@ -202,7 +207,7 @@ class ScreenService(
 
     /** Merges the fields in [patch] into the settings of [screenId]; false when there is no such screen. */
     fun patchSettings(screenId: String, patch: JsonObject): Boolean {
-        if (!exists(screenId)) return false
+        if (!containsScreen(screenId)) return false
 
         updateSettings(screenId) { current ->
             val json = LayoutRepository.JSON

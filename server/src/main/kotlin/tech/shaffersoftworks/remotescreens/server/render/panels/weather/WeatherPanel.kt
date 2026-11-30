@@ -149,7 +149,7 @@ private class PortraitPage(
 }
 
 /** Small labels stop shrinking here so they stay readable on 7" panels. */
-private fun small(base: Float, layoutScale: Float) = maxOf(base * layoutScale, MIN_LABEL_SP)
+private fun minimumScaledSp(base: Float, layoutScale: Float) = maxOf(base * layoutScale, MIN_LABEL_SP)
 
 /** The current conditions under the temperature, in the order the RPI page writes them. */
 private val DETAILS = listOf("wind_speed", "humidity", "pressure")
@@ -284,7 +284,7 @@ private fun DocContext.landscapeHero(
 
     label(
         text = i18n.state(Domain.WEATHER.value, entityState?.state ?: Availability.UNKNOWN.wire),
-        sp = small(CONDITION_LABEL_SP, layoutScale),
+        sp = minimumScaledSp(CONDITION_LABEL_SP, layoutScale),
         color = ink,
         align = RcTextAlign.Center,
     )
@@ -299,7 +299,7 @@ private fun DocContext.landscapeHero(
 
             label(
                 text = text(Vars.tile(tile.id, key)),
-                sp = small(DETAIL_GAP_BASE_DP, layoutScale),
+                sp = minimumScaledSp(DETAIL_GAP_BASE_DP, layoutScale),
                 color = ink,
             )
         }
@@ -330,7 +330,7 @@ private fun DocContext.landscapeForecast(
             ) {
                 label(
                     text = i18n.fullWeekday(day.time.withZoneSameInstant(zone)),
-                    sp = small(WEEKDAY_SP, layoutScale),
+                    sp = minimumScaledSp(WEEKDAY_SP, layoutScale),
                     color = ink,
                     align = RcTextAlign.Center,
                 )
@@ -347,7 +347,7 @@ private fun DocContext.landscapeForecast(
 
                 label(
                     text = i18n.state(Domain.WEATHER.value, day.condition),
-                    sp = small(CONDITION_SP, layoutScale),
+                    sp = minimumScaledSp(CONDITION_SP, layoutScale),
                     color = soft,
                     align = RcTextAlign.Center,
                 )
@@ -357,14 +357,14 @@ private fun DocContext.landscapeForecast(
                 rcScope.Row(vertical = RcVerticalPositioning.Bottom) {
                     label(
                         text = day.high?.let { "${it.roundToInt()}°" } ?: "–",
-                        sp = small(HIGH_TEMP_SP, layoutScale),
+                        sp = minimumScaledSp(HIGH_TEMP_SP, layoutScale),
                         color = ink,
                         weight = Weight.MEDIUM,
                     )
 
                     label(
                         text = day.low?.let { " / ${it.roundToInt()}°" }.orEmpty(),
-                        sp = small(LOW_TEMP_SP, layoutScale),
+                        sp = minimumScaledSp(LOW_TEMP_SP, layoutScale),
                         color = soft,
                     )
                 }

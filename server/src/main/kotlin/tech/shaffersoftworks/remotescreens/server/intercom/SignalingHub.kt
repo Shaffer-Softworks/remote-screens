@@ -75,6 +75,7 @@ internal class SignalingHub(
         }
     }
 
+    /** Removes [sessionId] and tells its peer the call ended. An unknown session changes nothing. */
     fun handleDisconnect(sessionId: String): Outcome = synchronized(lock) {
         val info = sessions.remove(sessionId) ?: return Outcome()
 
@@ -87,9 +88,9 @@ internal class SignalingHub(
     }
 
     /** Drops idle sessions and returns who is still registered, plus the sockets to close. */
-    fun poll(): Pair<List<ClientView>, List<String>> = synchronized(lock) {
+    fun dropStaleAndList(): Pair<List<ClientView>, List<String>> = synchronized(lock) {
         val closed = pruneStale()
-        views() to closed
+        clientViews() to closed
     }
 
     private fun register(sessionId: String, frame: SignalingFrame.Register): Outcome {
@@ -234,7 +235,7 @@ internal class SignalingHub(
         return expired
     }
 
-    private fun views(): List<ClientView> = clientSessions.mapNotNull { (clientId, sessionId) ->
+    private fun clientViews(): List<ClientView> = clientSessions.mapNotNull { (clientId, sessionId) ->
         val info = sessions[sessionId] ?: return@mapNotNull null
         ClientView(clientId = clientId, displayName = info.displayName, inCall = info.inCallWith != null)
     }
@@ -245,7 +246,8 @@ internal class SignalingHub(
         return clientSessions.values.distinct().map { Outbound(it, json) }
     }
 
-    private fun rosterJson(): String = SignalingFrame.encode(SignalingFrame.ClientsList(views().map { it.toClient() }))
+    private fun rosterJson(): String =
+        SignalingFrame.encode(SignalingFrame.ClientsList(clientViews().map { it.toClient() }))
 
     companion object {
         const val STALE_CLIENT_MS = 90_000L

@@ -22,7 +22,7 @@ import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardChrome
 import tech.shaffersoftworks.remotescreens.server.render.cards.bar
 import tech.shaffersoftworks.remotescreens.server.render.cards.flowKeys
-import tech.shaffersoftworks.remotescreens.server.render.cards.ref
+import tech.shaffersoftworks.remotescreens.server.render.cards.entityAction
 import tech.shaffersoftworks.remotescreens.server.render.cards.section
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
@@ -44,7 +44,7 @@ internal fun DocContext.mediaCard(entityId: String, entityState: EntityState?, w
     val art = minOf(width, MEDIA_ART_MAX_DP)
     mediaArtwork(entityId, art)
     bindNowPlaying(entityId)
-    predict(ref(entityId, "play_pause"), entityId)
+    predict(entityAction(entityId, "play_pause"), entityId)
     nowPlaying(entityId, art)
     section(i18n.t("ui.volume"))
     bar(entityId = entityId, verb = ControlVerb.VOLUME, width = width)
@@ -143,7 +143,7 @@ private fun DocContext.transport(entityId: String) {
 
 private fun DocContext.mediaKey(entityId: String, verb: String, icon: String) {
     key(
-        ref = ref(entityId, verb),
+        ref = entityAction(entityId, verb),
         icon = icon,
         heightDp = CardChrome.MEDIA_CTRL_DP,
         widthDp = CardChrome.MEDIA_CTRL_DP,
@@ -157,7 +157,7 @@ private fun DocContext.playPauseKey(entityId: String) {
             Modifier.size(units.px(PLAY_KEY_DP), units.px(PLAY_KEY_DP))
                 .clip(rounded(PLAY_KEY_DP / 2f))
                 .background(role(Role.KEY_ON)),
-            ref(entityId, "play_pause"),
+            entityAction(entityId, "play_pause"),
         ),
         horizontal = RcHorizontalPositioning.Center,
         vertical = RcVerticalPositioning.Center,
@@ -204,7 +204,7 @@ private fun DocContext.mediaLibrary(entityId: String) {
 
     for ((title, contentId, contentType) in library) {
         key(
-            ref = ref(entityId = entityId, verb = "play_media", arg = "$contentType|$contentId"),
+            ref = entityAction(entityId = entityId, verb = "play_media", arg = "$contentType|$contentId"),
             text = title,
             icon = "play-circle-outline",
             heightDp = CardChrome.FLOW_KEY_H_DP,

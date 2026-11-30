@@ -8,7 +8,7 @@ import androidx.compose.remote.creation.dsl.fillMaxWidth
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardChrome
-import tech.shaffersoftworks.remotescreens.server.render.cards.ref
+import tech.shaffersoftworks.remotescreens.server.render.cards.entityAction
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
@@ -30,7 +30,7 @@ internal fun DocContext.inputTextCard(entityId: String, entityState: EntityState
     spacer(CardChrome.CARD_GAP_DP)
 
     key(
-        ref = ref(entityId, "clear"),
+        ref = entityAction(entityId, "clear"),
         text = i18n.t("ui.clear"),
         icon = "close",
         heightDp = CardChrome.FLOW_KEY_H_DP,

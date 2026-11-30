@@ -8,7 +8,7 @@ import androidx.compose.remote.creation.dsl.horizontalWeight
 import androidx.compose.remote.creation.dsl.width
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardChrome
-import tech.shaffersoftworks.remotescreens.server.render.cards.ref
+import tech.shaffersoftworks.remotescreens.server.render.cards.entityAction
 import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
 import tech.shaffersoftworks.remotescreens.server.render.widgets.key
 import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
@@ -20,7 +20,7 @@ internal fun DocContext.lawnMowerCard(entityId: String) {
         val doc = this@lawnMowerCard
 
         doc.key(
-            ref = ref(entityId, "start"),
+            ref = entityAction(entityId, "start"),
             text = doc.i18n.t("ui.start"),
             icon = "play",
             heightDp = 56f,
@@ -30,7 +30,7 @@ internal fun DocContext.lawnMowerCard(entityId: String) {
         Spacer(Modifier.width(doc.units.px(CardChrome.PANEL_CORNER_DP)))
 
         doc.key(
-            ref = ref(entityId, "pause"),
+            ref = entityAction(entityId, "pause"),
             text = doc.i18n.t("ui.pause"),
             icon = "pause",
             heightDp = 56f,
@@ -40,7 +40,7 @@ internal fun DocContext.lawnMowerCard(entityId: String) {
         Spacer(Modifier.width(doc.units.px(CardChrome.PANEL_CORNER_DP)))
 
         doc.key(
-            ref = ref(entityId, "dock"),
+            ref = entityAction(entityId, "dock"),
             text = doc.i18n.t("ui.dock"),
             icon = "home-import-outline",
             heightDp = 56f,

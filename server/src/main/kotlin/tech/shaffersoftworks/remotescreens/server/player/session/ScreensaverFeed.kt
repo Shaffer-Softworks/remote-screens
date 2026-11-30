@@ -38,11 +38,13 @@ class ScreensaverFeed(
     private val logger = LoggerFactory.getLogger(ScreensaverFeed::class.java)
     private val showing = MutableStateFlow(false)
 
+    /** True while the tablet is showing the screensaver, so the next photo is sent ahead of time. */
     fun setShowing(isShowing: Boolean) {
         showing.value = isShowing
     }
 
-    suspend fun run() {
+    /** Watches weather and photos until the coroutine is cancelled. */
+    suspend fun collect() {
         coroutineScope {
             launch { watchWeather() }
             launch { watchPhotos() }
@@ -92,7 +94,7 @@ class ScreensaverFeed(
                 val refreshMs = PLAYLIST_REFRESH_HOURS.hours.inWholeMilliseconds
 
                 if (playlist.isEmpty() || now - refreshedAt >= refreshMs) {
-                    playlist = photos.list(settings).shuffled()
+                    playlist = photos.slides(settings).shuffled()
                     index = 0
                     refreshedAt = now
                     lastSentId = null
@@ -121,7 +123,12 @@ class ScreensaverFeed(
     }
 
     private suspend fun sendPhoto(settings: ScreensaverSettings, slide: ScreensaverSlide) {
-        val jpeg = photos.jpeg(settings = settings, slide = slide, widthPx = widthPx, heightPx = heightPx) ?: return
+        val jpeg = photos.slideJpeg(
+            settings = settings,
+            slide = slide,
+            widthPx = widthPx,
+            heightPx = heightPx,
+        ) ?: return
 
         send(ServerMessage.ScreensaverPhoto(id = slide.id, data = Base64.getEncoder().encodeToString(jpeg)))
         logger.debug("Screensaver photo {}", slide.id)

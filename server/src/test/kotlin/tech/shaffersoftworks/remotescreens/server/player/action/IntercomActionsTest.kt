@@ -25,6 +25,6 @@ class IntercomActionsTest {
     }
 
     private fun tap(metadata: String): TapOutcome = runBlocking {
-        router.handle(checkNotNull(ActionRef.decode(metadata)), screen, TapMemory(), 0)
+        router.dispatch(checkNotNull(ActionRef.decode(metadata)), screen, TapMemory(), 0)
     }
 }

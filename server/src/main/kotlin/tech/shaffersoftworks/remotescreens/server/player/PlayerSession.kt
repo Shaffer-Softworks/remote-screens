@@ -145,15 +145,17 @@ class PlayerSession(
 
     init {
         if (Protocol.CAPABILITY_SCREENSAVER in hello.capabilities) {
-            jobs += context.scope.launch { screensaverFeed.run() }
+            jobs += context.scope.launch { screensaverFeed.collect() }
         }
     }
 
+    /** Asks the tablet to send a test event to Sentry. */
     suspend fun testSentry() = diagnostics.test()
 
     private fun screen(): Screen? =
         previewScreen ?: layoutRepository.layout.value.screens.firstOrNull { it.id == screenId }
 
+    /** Writes one protocol message to this tablet. A closed socket is counted and swallowed. */
     suspend fun send(message: ServerMessage) {
         val text = Protocol.encode(message)
 
@@ -168,24 +170,31 @@ class PlayerSession(
         }
     }
 
+    /** Closes the tablet's WebSocket. */
     suspend fun close() {
         runCatching { socket.close() }
     }
 
+    /** Cancels session jobs, including the screensaver feed and diagnostics. */
     fun stop() {
         diagnostics.stop()
         jobs.forEach { it.cancel() }
     }
 
+    /** Greets the tablet: its screen when the stored token matches, otherwise a pairing code. */
     suspend fun welcome() = lifecycle.welcome()
 
-    suspend fun adopted(token: String?) = lifecycle.adopted(token)
+    /**
+     * Sends a Welcome for the screen just assigned to this tablet, including [token] when a new one
+     * was issued.
+     */
+    suspend fun completePairing(token: String?) = lifecycle.completePairing(token)
 
-    private fun connectedVar(): VarValue =
+    private fun connectionVar(): VarValue =
         VarValue.int(Vars.CONNECTED, if (homeAssistant.isConnected.value) 1 else 0)
 
     /** Tablet battery and Wi‑Fi for the top bar; updated whenever the player sends [PlayerMessage.DeviceState]. */
-    private fun deviceVars(): List<VarValue> {
+    private fun deviceStatusVars(): List<VarValue> {
         val i18n = context.languageRepository.current()
         val isCharging = charging == true
 
@@ -197,17 +206,27 @@ class PlayerSession(
         )
     }
 
-    private fun foresee(ref: ActionRef, entity: EntityState): EntityState? =
-        context.actionRouter.foresee(ref = ref, target = context.actionRouter.target(ref, screen()), entity = entity)
+    /**
+     * The state Home Assistant is expected to report after [ref], or null when that next state
+     * cannot be told.
+     */
+    private fun predictState(ref: ActionRef, entity: EntityState): EntityState? =
+        context.actionRouter.predictState(
+            ref = ref,
+            target = context.actionRouter.resolveTapTarget(ref, screen()),
+            entity = entity,
+        )
 
     /** Sends what changed in [states]; a document whose structure depends on a changed entity is built again. */
     suspend fun refresh(states: Map<String, EntityState>) = documents.refresh(states)
 
+    /** Sends [vars] when this tablet has a screen. An empty list is skipped. */
     suspend fun sendVars(vars: List<VarValue>) {
         if (screenId != null && vars.isNotEmpty()) send(ServerMessage.Vars(vars))
     }
 
-    suspend fun sendConnected() = sendVars(listOf(connectedVar()))
+    /** Pushes the Home Assistant connection indicator. */
+    suspend fun sendConnected() = sendVars(listOf(connectionVar()))
 
     private suspend fun applyIntercom(report: PlayerMessage.IntercomReport) {
         val previousIds = intercomReport?.stations?.map { it.clientId }
@@ -228,7 +247,7 @@ class PlayerSession(
     )
 
     /** Once a second: rebuilds timed documents, sends pictures that are due, and pushes current music vars. */
-    suspend fun tick(states: Map<String, EntityState>) {
+    suspend fun advanceTimedContent(states: Map<String, EntityState>) {
         if (!isAwake) return
 
         for (shown in shownDocuments.values.toList()) {
@@ -241,14 +260,16 @@ class PlayerSession(
             }
         }
 
-        documents.tickProgress(states)
+        documents.sendElapsedVars(states)
     }
 
     /** Rebuilds every document when night switches the screen to or from its dark theme. */
-    suspend fun checkNight() = lifecycle.checkNight()
+    suspend fun applyNightTheme() = lifecycle.applyNightTheme()
 
+    /** Rebuilds the main document after this tablet's saved layout changes. A missing screen returns it to pairing. */
     suspend fun layoutChanged(screen: Screen?) = lifecycle.layoutChanged(screen)
 
+    /** Shows [screen] for a few minutes, then returns to the tablet's own screen. */
     suspend fun showPreview(screen: Screen) = lifecycle.showPreview(screen)
 
     /** Exhaustive protocol dispatch, split so each branch stays under the complexity budget. */
@@ -325,7 +346,7 @@ class PlayerSession(
 
         if (hasStatusChanged) onStatusChanged()
 
-        sendVars(deviceVars())
+        sendVars(deviceStatusVars())
     }
 
     private fun applySettings(message: PlayerMessage.SettingsChanged) {
@@ -362,7 +383,7 @@ class PlayerSession(
                 if (message.slot == Slot.ALERT) currentAlert = null
             }
             else -> {
-                val outcome = context.actionRouter.handle(ref = ref, screen = screen(), memory = tapMemory)
+                val outcome = context.actionRouter.dispatch(ref = ref, screen = screen(), memory = tapMemory)
 
                 // Start HLS while the cameras page rebuilds, as openCard does for the camera dialog.
                 if (outcome == TapOutcome.Rebuild && ref.verb == "cameras_select") {
@@ -418,7 +439,7 @@ class PlayerSession(
             )
             is TapOutcome.Failed -> {
                 send(ServerMessage.Toast(outcome.message))
-                documents.resync()
+                documents.resendAllVars()
             }
             else -> error("Unexpected feedback outcome: ${outcome::class.simpleName}")
         }
@@ -433,7 +454,7 @@ class PlayerSession(
             )
             TapOutcome.Done -> jobs += context.scope.launch {
                 delay(RESYNC_MS.milliseconds)
-                documents.resync()
+                documents.resendAllVars()
             }
             TapOutcome.Rebuild -> shownDocuments[Slot.MAIN]?.let { documents.rebuild(it) }
             else -> error("Unexpected document outcome: ${outcome::class.simpleName}")
@@ -459,8 +480,13 @@ class PlayerSession(
         }
     }
 
+    /** Opens [alert] in the alert slot and wakes the tablet when the alert asks for it. */
     suspend fun showAlert(alert: Alert) = documents.showAlert(alert)
 
+    /**
+     * Shows [request] as an alert or a banner. Returns `unsupported` when this tablet cannot show
+     * it, otherwise `sent`.
+     */
     suspend fun notify(request: NotificationRequest): String {
         val supportsNotifications = Protocol.CAPABILITY_NOTIFICATIONS in hello.capabilities
 
@@ -683,6 +709,10 @@ class PlayerSession(
         }
     }
 
+    /**
+     * Wakes the tablet and opens the page whose id, title, or 1-based index is [pageId].
+     * Does nothing when that page is missing.
+     */
     suspend fun openPage(pageId: String) {
         val screen = screen() ?: return
 
@@ -696,6 +726,7 @@ class PlayerSession(
         send(ServerMessage.OpenPage(pageIndex))
     }
 
+    /** Clears the banner and closes the overlay and alert slots. */
     suspend fun closeAll() {
         notificationMutex.lock()
 
@@ -758,10 +789,10 @@ class PlayerSession(
 
         override fun screen(): Screen? = this@PlayerSession.screen()
         override suspend fun send(message: ServerMessage) = this@PlayerSession.send(message)
-        override fun connectedVar(): VarValue = this@PlayerSession.connectedVar()
-        override fun deviceVars(): List<VarValue> = this@PlayerSession.deviceVars()
-        override fun foresee(ref: ActionRef, entity: EntityState): EntityState? =
-            this@PlayerSession.foresee(ref, entity)
+        override fun connectionVar(): VarValue = this@PlayerSession.connectionVar()
+        override fun deviceStatusVars(): List<VarValue> = this@PlayerSession.deviceStatusVars()
+        override fun predictState(ref: ActionRef, entity: EntityState): EntityState? =
+            this@PlayerSession.predictState(ref, entity)
     }
 
     companion object {

@@ -6,7 +6,7 @@ import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.fillMaxWidth
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardChrome
-import tech.shaffersoftworks.remotescreens.server.render.cards.ref
+import tech.shaffersoftworks.remotescreens.server.render.cards.entityAction
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
 import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
@@ -28,7 +28,7 @@ internal fun DocContext.todoCard(entityId: String) {
 
     items.take(TODO_CARD_TAKE).forEach { item ->
         key(
-            ref = ref(entityId = entityId, verb = "complete", arg = item.uid),
+            ref = entityAction(entityId = entityId, verb = "complete", arg = item.uid),
             text = item.summary,
             icon = "checkbox-blank-outline",
             heightDp = CardChrome.FLOW_KEY_H_DP,

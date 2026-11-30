@@ -19,7 +19,11 @@ class AlarmActions(
     private val i18n: () -> I18n,
     private val renderData: RenderDataRepository?,
 ) {
-    suspend fun handle(
+    /**
+     * Applies an alarm-page [verb]. Calls Home Assistant when arming.
+     * Returns [TapOutcome.Ignored] when the tile is missing.
+     */
+    suspend fun dispatch(
         verb: String,
         arg: String,
         target: TapTarget,

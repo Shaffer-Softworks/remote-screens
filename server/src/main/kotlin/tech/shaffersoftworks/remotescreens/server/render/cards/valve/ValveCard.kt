@@ -11,7 +11,7 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardChrome
 import tech.shaffersoftworks.remotescreens.server.render.cards.bar
-import tech.shaffersoftworks.remotescreens.server.render.cards.ref
+import tech.shaffersoftworks.remotescreens.server.render.cards.entityAction
 import tech.shaffersoftworks.remotescreens.server.render.cards.section
 import tech.shaffersoftworks.remotescreens.server.render.widgets.key
 import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
@@ -23,7 +23,7 @@ internal fun DocContext.valveCard(entityId: String, entityState: EntityState?, w
         val doc = this@valveCard
 
         doc.key(
-            ref = ref(entityId, "open"),
+            ref = entityAction(entityId, "open"),
             text = doc.i18n.t("ui.open"),
             icon = "valve-open",
             heightDp = 56f,
@@ -33,7 +33,7 @@ internal fun DocContext.valveCard(entityId: String, entityState: EntityState?, w
         Spacer(Modifier.width(doc.units.px(CardChrome.PANEL_CORNER_DP)))
 
         doc.key(
-            ref = ref(entityId, "stop"),
+            ref = entityAction(entityId, "stop"),
             text = doc.i18n.t("ui.stop"),
             icon = "stop",
             heightDp = 56f,
@@ -43,7 +43,7 @@ internal fun DocContext.valveCard(entityId: String, entityState: EntityState?, w
         Spacer(Modifier.width(doc.units.px(CardChrome.PANEL_CORNER_DP)))
 
         doc.key(
-            ref = ref(entityId, "close"),
+            ref = entityAction(entityId, "close"),
             text = doc.i18n.t("ui.close_cover"),
             icon = "valve-closed",
             heightDp = 56f,

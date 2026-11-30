@@ -13,7 +13,7 @@ import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardChrome
 import tech.shaffersoftworks.remotescreens.server.render.cards.bar
-import tech.shaffersoftworks.remotescreens.server.render.cards.ref
+import tech.shaffersoftworks.remotescreens.server.render.cards.entityAction
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
@@ -31,7 +31,7 @@ internal fun DocContext.numberCard(entityId: String, entityState: EntityState?, 
         val doc = this@numberCard
 
         doc.key(
-            ref = ref(entityId = entityId, verb = "value", arg = "-$step"),
+            ref = entityAction(entityId = entityId, verb = "value", arg = "-$step"),
             icon = "minus",
             heightDp = CardChrome.TOGGLE_ICON_DP,
             widthDp = CardChrome.TOGGLE_ICON_DP,
@@ -49,7 +49,7 @@ internal fun DocContext.numberCard(entityId: String, entityState: EntityState?, 
         }
 
         doc.key(
-            ref = ref(entityId = entityId, verb = "value", arg = "+$step"),
+            ref = entityAction(entityId = entityId, verb = "value", arg = "+$step"),
             icon = "plus",
             heightDp = CardChrome.TOGGLE_ICON_DP,
             widthDp = CardChrome.TOGGLE_ICON_DP,

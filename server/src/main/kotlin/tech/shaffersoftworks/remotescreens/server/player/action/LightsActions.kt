@@ -18,7 +18,11 @@ class LightsActions(
     private val homeAssistant: HomeAssistant,
     private val renderData: RenderDataRepository?,
 ) {
-    suspend fun handle(
+    /**
+     * Applies a lights-page [verb]. A swatch or effect calls `light.turn_on`.
+     * Returns [TapOutcome.Ignored] when the tile is missing.
+     */
+    suspend fun dispatch(
         verb: String,
         arg: String,
         target: TapTarget,

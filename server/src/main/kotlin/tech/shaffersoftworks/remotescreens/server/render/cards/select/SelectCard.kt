@@ -9,7 +9,7 @@ import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.bindChoices
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardChrome
-import tech.shaffersoftworks.remotescreens.server.render.cards.ref
+import tech.shaffersoftworks.remotescreens.server.render.cards.entityAction
 import tech.shaffersoftworks.remotescreens.server.render.widgets.key
 import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
 
@@ -21,7 +21,7 @@ internal fun DocContext.selectCard(entityId: String, entityState: EntityState?) 
 
     options.forEachIndexed { i, o ->
         key(
-            ref = ref(entityId = entityId, verb = "option", arg = o),
+            ref = entityAction(entityId = entityId, verb = "option", arg = o),
             text = o,
             heightDp = CardChrome.LEVEL_BAR_H_DP,
             modifier = Modifier.fillMaxWidth(),

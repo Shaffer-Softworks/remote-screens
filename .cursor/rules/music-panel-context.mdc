@@ -15,7 +15,7 @@ Do the same math. Reading the raw attribute each second leaves the bar frozen. A
 - `mediaPosition()` (`MusicBind.kt`) reads `media_position`, and while playing adds seconds since `media_position_updated_at` (capped at `media_duration`). Paused stays on the snapshot. No timestamp → snapshot only (demo player).
 - `bindMusicNowPlaying` (full music tile) and `bindMediaBar` (free-form now-playing bar) bind `pos`, `dur`, and `progress` from that helper.
 - `PlayerHub` debounces `homeAssistant.states`, then `conflate().collect` so `session.refresh` finishes. `collectLatest` cancelled a slow refresh and dropped later vars.
-- `PlayerSession.tick` calls `SessionDocument.tickProgress` once a second so interpolated `pos` / `progress` are sent. That is a var update, not a document rebuild — a timed `refreshEvery` on the music tile flashes home (see `session-document-rebuild-context.mdc`).
+- `PlayerSession.advanceTimedContent` calls `SessionDocument.sendElapsedVars` once a second so interpolated `pos` / `progress` are sent. That is a var update, not a document rebuild — a timed `refreshEvery` on the music tile flashes home (see `session-document-rebuild-context.mdc`).
 
 ## Layout (already shipped)
 

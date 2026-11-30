@@ -36,7 +36,8 @@ import tech.shaffersoftworks.remotescreens.shared.Tile
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HvacMode
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
 
-private fun small(base: Float, layoutScale: Float) = maxOf(
+/** Scaled [base], never below the small-label minimum. */
+private fun minimumScaledSp(base: Float, layoutScale: Float) = maxOf(
     base * layoutScale,
     ThermostatMetrics.SMALL_LABEL_MIN_SP,
 )
@@ -170,7 +171,7 @@ private fun DocContext.thermostatHeader(layoutScale: Float) {
             text = this@thermostatHeader.i18n.t(
                 "ui.adjust_temperature",
             ).uppercase(this@thermostatHeader.i18n.locale),
-            sp = small(ThermostatMetrics.ADJUST_CAPTION_SP, layoutScale),
+            sp = minimumScaledSp(ThermostatMetrics.ADJUST_CAPTION_SP, layoutScale),
             color = ink,
         )
     }
@@ -402,7 +403,7 @@ private fun DocContext.thermostatModes(
 
                                 doc.label(
                                     text = doc.i18n.state(Domain.CLIMATE.value, mode),
-                                    sp = small(ThermostatMetrics.MODE_LABEL_SP, layoutScale),
+                                    sp = minimumScaledSp(ThermostatMetrics.MODE_LABEL_SP, layoutScale),
                                     color = ink,
                                 )
                             }
@@ -449,13 +450,13 @@ private fun DocContext.thermostatModes(
                         Column {
                             doc.label(
                                 text = doc.i18n.t("ui.fan_mode"),
-                                sp = small(ThermostatMetrics.FAN_CAPTION_SP, layoutScale),
+                                sp = minimumScaledSp(ThermostatMetrics.FAN_CAPTION_SP, layoutScale),
                                 color = ink,
                             )
 
                             doc.label(
                                 text = doc.text(Vars.tile(tileId, "fan")),
-                                sp = small(ThermostatMetrics.FAN_VALUE_SP, layoutScale),
+                                sp = minimumScaledSp(ThermostatMetrics.FAN_VALUE_SP, layoutScale),
                                 color = ink,
                                 weight = Weight.MEDIUM,
                             )
@@ -505,7 +506,7 @@ private fun DocContext.reading(caption: String, varName: String, layoutScale: Fl
 
         doc.label(
             text = caption.uppercase(doc.i18n.locale),
-            sp = small(ThermostatMetrics.READING_CAPTION_SP, layoutScale),
+            sp = minimumScaledSp(ThermostatMetrics.READING_CAPTION_SP, layoutScale),
             color = doc.role(Role.ACCENT_DARK),
             align = RcTextAlign.Center,
         )
