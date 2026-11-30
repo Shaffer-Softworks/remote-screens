@@ -92,7 +92,7 @@ fun DocContext.thermostatPanel(tile: Tile, box: TileBox) {
             s?.state.orEmpty(),
             s?.climate?.hvacModes?.joinToString().orEmpty(),
             s?.climate?.fanModes?.joinToString().orEmpty(),
-            s?.climate?.fanMode.orEmpty(),
+            // Current fanMode is a bind/var — do not rebuild (and flash) on every Fan tap.
             s.usesDualSetpoint().toString(),
             (s?.climate?.currentHumidity != null).toString(),
         ).joinToString("|")
@@ -111,6 +111,9 @@ fun DocContext.thermostatPanel(tile: Tile, box: TileBox) {
     for (mode in modes) predict(ActionRef(tile = tile.id, verb = "mode", arg = mode), id)
 
     for (mode in fans) predict(ActionRef(tile = tile.id, verb = "fan", arg = mode), id)
+
+    // Server resolves "next" from live/optimistic fan mode so the button need not rebuild.
+    if (fans.isNotEmpty()) predict(ActionRef(tile = tile.id, verb = "fan", arg = FAN_NEXT), id)
 
     bindThermostat(tileId = tile.id, entityId = id, modes = modes, dual = dual)
 
@@ -319,8 +322,6 @@ private fun DocContext.thermostatModes(
         )
     }
 
-    val nextFan = nextFanMode(states[entityId]?.climate?.fanMode, fans)
-
     rcScope.Box(
         Modifier.fillMaxWidth().padding(
             start = 0f,
@@ -411,7 +412,7 @@ private fun DocContext.thermostatModes(
                 }
             }
 
-            if (fans.isNotEmpty() && nextFan != null) {
+            if (fans.isNotEmpty()) {
                 Spacer(
                     Modifier.width(doc.units.px(ThermostatMetrics.MODE_ROW_GAP_DP * layoutScale)),
                 )
@@ -434,7 +435,7 @@ private fun DocContext.thermostatModes(
                                 .clip(doc.rounded(innerCorner))
                                 .background(doc.fill(Role.PAGE))
                                 .padding(start = fanPad, top = 0f, end = fanPad, bottom = 0f),
-                            ActionRef(tile = tileId, verb = "fan", arg = nextFan),
+                            ActionRef(tile = tileId, verb = "fan", arg = FAN_NEXT),
                         ),
                         vertical = RcVerticalPositioning.Center,
                     ) {
@@ -489,8 +490,11 @@ private fun haModes(available: List<String>): List<String> {
     }.ifEmpty { available.take(HA_MODES.size) }
 }
 
+/** Arg for the Fan button: the add-on picks the next mode from live/optimistic state. */
+internal const val FAN_NEXT = "next"
+
 /** The next fan mode after [current], for cycling the Fan mode button. */
-private fun nextFanMode(current: String?, fans: List<String>): String? {
+internal fun nextFanMode(current: String?, fans: List<String>): String? {
     if (fans.isEmpty()) return null
 
     val index = fans.indexOf(current).takeIf { it >= 0 } ?: -1

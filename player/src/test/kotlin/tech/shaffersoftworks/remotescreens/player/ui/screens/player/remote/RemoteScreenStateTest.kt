@@ -155,6 +155,130 @@ class RemoteScreenStateTest {
     }
 
     @Test
+    fun `stale vars after a prediction do not snap the setpoint back`() {
+        val document = ServerMessage.Document(
+            slot = Slot.MAIN,
+            rev = 1,
+            data = "",
+            vars = listOf(
+                VarValue.string("target", "70°"),
+                VarValue.float("sweep", 180f),
+            ),
+            predictions = mapOf(
+                "c1|temperature|+1" to listOf(
+                    VarValue.string("target", "71°"),
+                    VarValue.float("sweep", 190f),
+                ),
+            ),
+        )
+
+        val predicted = RemoteScreenState()
+            .withDocument(document, documentBytes)
+            .withPrediction(Slot.MAIN, "c1|temperature|+1")
+
+        checkNotNull(predicted)
+        assertEquals("71°", predicted.values.getValue("target").value)
+        assertEquals(190f, predicted.values.getValue("sweep").asFloat())
+
+        val afterStale = predicted.withVars(
+            ServerMessage.Vars(
+                vars = listOf(
+                    VarValue.string("target", "70°"),
+                    VarValue.float("sweep", 180f),
+                ),
+            ),
+        )
+
+        assertEquals("71°", afterStale.values.getValue("target").value)
+        assertEquals(190f, afterStale.values.getValue("sweep").asFloat())
+        assertEquals("71°", afterStale.pendingOptimistic.getValue("target").expected.value)
+    }
+
+    @Test
+    fun `a corrective setpoint that is not the pre-tap value is accepted`() {
+        val document = ServerMessage.Document(
+            slot = Slot.MAIN,
+            rev = 1,
+            data = "",
+            vars = listOf(VarValue.string("target", "70°")),
+            predictions = mapOf(
+                "c1|temperature|+1" to listOf(VarValue.string("target", "72°")),
+            ),
+        )
+
+        val predicted = checkNotNull(
+            RemoteScreenState()
+                .withDocument(document, documentBytes)
+                .withPrediction(Slot.MAIN, "c1|temperature|+1"),
+        )
+
+        // Device rounded/snapped to a value that is neither the old nor the predicted setpoint.
+        val corrected = predicted.withVars(
+            ServerMessage.Vars(vars = listOf(VarValue.string("target", "71°"))),
+        )
+
+        assertEquals("71°", corrected.values.getValue("target").value)
+        assertTrue(corrected.pendingOptimistic.isEmpty())
+    }
+
+    @Test
+    fun `confirming vars clear pending optimistic values`() {
+        val document = ServerMessage.Document(
+            slot = Slot.MAIN,
+            rev = 1,
+            data = "",
+            vars = listOf(VarValue.string("target", "70°")),
+            predictions = mapOf(
+                "c1|temperature|+1" to listOf(VarValue.string("target", "71°")),
+            ),
+        )
+
+        val predicted = checkNotNull(
+            RemoteScreenState()
+                .withDocument(document, documentBytes)
+                .withPrediction(Slot.MAIN, "c1|temperature|+1"),
+        )
+
+        val confirmed = predicted.withVars(
+            ServerMessage.Vars(vars = listOf(VarValue.string("target", "71°"))),
+        )
+
+        assertEquals("71°", confirmed.values.getValue("target").value)
+        assertTrue(confirmed.pendingOptimistic.isEmpty())
+    }
+
+    @Test
+    fun `a second relative prediction tap does not extrapolate float fields past the server step`() {
+        val document = ServerMessage.Document(
+            slot = Slot.MAIN,
+            rev = 1,
+            data = "",
+            vars = listOf(
+                VarValue.string("target", "70°"),
+                VarValue.float("sweep", 180f),
+            ),
+            predictions = mapOf(
+                "c1|temperature|+1" to listOf(
+                    VarValue.string("target", "71°"),
+                    VarValue.float("sweep", 190f),
+                ),
+            ),
+        )
+
+        val first = checkNotNull(
+            RemoteScreenState()
+                .withDocument(document, documentBytes)
+                .withPrediction(Slot.MAIN, "c1|temperature|+1"),
+        )
+
+        val second = checkNotNull(first.withPrediction(Slot.MAIN, "c1|temperature|+1"))
+
+        // Same absolute prediction again — do not invent a further local step past the max.
+        assertEquals(190f, second.values.getValue("sweep").asFloat())
+        assertEquals("71°", second.values.getValue("target").value)
+    }
+
+    @Test
     fun `time zone is kept when documents are cleared`() {
         val state = RemoteScreenState().withTimeZone("America/New_York").cleared()
 

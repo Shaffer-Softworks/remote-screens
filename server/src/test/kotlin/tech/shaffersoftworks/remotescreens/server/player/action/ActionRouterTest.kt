@@ -30,6 +30,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -133,6 +134,188 @@ class ActionRouterTest {
         val climate = checkNotNull(Catalogue.of(Domain.CLIMATE.value)).actions.getValue("temperature")
         val entityState = ha.states.value.getValue("climate.living_room")
         assertEquals("30", router.resolveArg(climate, "+50", entityState))
+    }
+
+    @Test
+    fun rapidTemperatureStepsUseOptimisticBaseWhenHaLags() {
+        val memory = TapMemory()
+
+        assertEquals(TapOutcome.Done, tap("c1|temperature_low|+0.5", memory))
+        assertEquals(18.5, (ha.calls.last().third["target_temp_low"] as JsonPrimitive).doubleOrNull)
+
+        // Simulate Home Assistant still reporting the pre-tap setpoint.
+        ha.set(
+            "climate.living_room",
+            "heat_cool",
+            mapOf(
+                "temperature" to JsonPrimitive(21.0),
+                "target_temp_low" to JsonPrimitive(18.0),
+                "target_temp_high" to JsonPrimitive(24.0),
+            ),
+        )
+
+        assertEquals(TapOutcome.Done, tap("c1|temperature_low|+0.5", memory))
+        assertEquals(19.0, (ha.calls.last().third["target_temp_low"] as JsonPrimitive).doubleOrNull)
+    }
+
+    @Test
+    fun rapidTemperatureDownStepsUseOptimisticBaseWhenHaLags() {
+        val memory = TapMemory()
+
+        assertEquals(TapOutcome.Done, tap("c1|temperature_high|-0.5", memory))
+        assertEquals(23.5, (ha.calls.last().third["target_temp_high"] as JsonPrimitive).doubleOrNull)
+
+        ha.set(
+            "climate.living_room",
+            "heat_cool",
+            mapOf(
+                "temperature" to JsonPrimitive(21.0),
+                "target_temp_low" to JsonPrimitive(18.0),
+                "target_temp_high" to JsonPrimitive(24.0),
+            ),
+        )
+
+        assertEquals(TapOutcome.Done, tap("c1|temperature_high|-0.5", memory))
+        assertEquals(23.0, (ha.calls.last().third["target_temp_high"] as JsonPrimitive).doubleOrNull)
+    }
+
+    @Test
+    fun optimisticOverlayClearsWhenHomeAssistantCatchesUp() {
+        val memory = TapMemory()
+
+        assertEquals(TapOutcome.Done, tap("c1|temperature_low|+0.5", memory))
+        assertTrue(memory.hasOptimistic)
+
+        // Demo already applied 18.5 — clearCaughtUp should drop the overlay.
+        memory.clearCaughtUp(ha.states.value)
+        assertFalse(memory.hasOptimistic)
+
+        // With no overlay, a lagging HA state is the base again.
+        ha.set(
+            "climate.living_room",
+            "heat_cool",
+            mapOf(
+                "temperature" to JsonPrimitive(21.0),
+                "target_temp_low" to JsonPrimitive(18.0),
+                "target_temp_high" to JsonPrimitive(24.0),
+            ),
+        )
+
+        assertEquals(TapOutcome.Done, tap("c1|temperature_low|+0.5", memory))
+        assertEquals(18.5, (ha.calls.last().third["target_temp_low"] as JsonPrimitive).doubleOrNull)
+    }
+
+    @Test
+    fun optimisticOverlayExpiresWithoutHomeAssistantUpdate() {
+        val memory = TapMemory()
+
+        assertEquals(TapOutcome.Done, tap("c1|temperature_low|+0.5", memory, now = 1_000))
+        assertTrue(memory.hasOptimistic)
+
+        ha.set(
+            "climate.living_room",
+            "heat_cool",
+            mapOf(
+                "temperature" to JsonPrimitive(21.0),
+                "target_temp_low" to JsonPrimitive(18.0),
+                "target_temp_high" to JsonPrimitive(24.0),
+            ),
+        )
+
+        memory.clearCaughtUp(states = ha.states.value, nowMs = 1_000 + 5_001)
+        assertFalse(memory.hasOptimistic)
+    }
+
+    @Test
+    fun pairedRangeOverlayKeepsBothSidesForTheNextTap() {
+        val memory = TapMemory()
+
+        // Raising low past high also raises high — remember both sides from the service payload.
+        assertEquals(TapOutcome.Done, tap("c1|temperature_low|+10", memory))
+        assertEquals(28.0, (ha.calls.last().third["target_temp_low"] as JsonPrimitive).doubleOrNull)
+        assertEquals(28.0, (ha.calls.last().third["target_temp_high"] as JsonPrimitive).doubleOrNull)
+
+        ha.set(
+            "climate.living_room",
+            "heat_cool",
+            mapOf(
+                "temperature" to JsonPrimitive(21.0),
+                "target_temp_low" to JsonPrimitive(18.0),
+                "target_temp_high" to JsonPrimitive(24.0),
+            ),
+        )
+
+        assertEquals(TapOutcome.Done, tap("c1|temperature_high|-0.5", memory))
+        assertEquals(27.5, (ha.calls.last().third["target_temp_high"] as JsonPrimitive).doubleOrNull)
+    }
+
+    @Test
+    fun fanNextCyclesFromOptimisticModeWhenHaLags() {
+        val memory = TapMemory()
+
+        assertEquals(TapOutcome.Done, tap("c1|fan|next", memory))
+        assertEquals("on", (ha.calls.last().third["fan_mode"] as JsonPrimitive).content)
+
+        ha.set(
+            "climate.living_room",
+            "heat_cool",
+            mapOf("fan_mode" to JsonPrimitive("auto")),
+        )
+
+        assertEquals(TapOutcome.Done, tap("c1|fan|next", memory))
+        assertEquals("auto", (ha.calls.last().third["fan_mode"] as JsonPrimitive).content)
+    }
+
+    @Test
+    fun fahrenheitSnapOnlyWhenTargetTempStepIsAtLeastTwo() {
+        val climate = checkNotNull(Catalogue.of(Domain.CLIMATE.value)).actions.getValue("temperature")
+
+        ha.set(
+            "climate.living_room",
+            "heat",
+            mapOf(
+                "temperature" to JsonPrimitive(70.0),
+                "temperature_unit" to JsonPrimitive("°F"),
+                "target_temp_step" to JsonPrimitive(1.0),
+                "min_temp" to JsonPrimitive(60),
+                "max_temp" to JsonPrimitive(80),
+            ),
+        )
+
+        assertEquals(
+            "71",
+            router.resolveArg(climate, "+1", ha.states.value.getValue("climate.living_room")),
+        )
+
+        ha.set(
+            "climate.living_room",
+            "heat",
+            mapOf(
+                "temperature" to JsonPrimitive(70.0),
+                "temperature_unit" to JsonPrimitive("°F"),
+                "target_temp_step" to JsonPrimitive(2.0),
+                "min_temp" to JsonPrimitive(60),
+                "max_temp" to JsonPrimitive(80),
+            ),
+        )
+
+        assertEquals(
+            "72",
+            router.resolveArg(climate, "+1", ha.states.value.getValue("climate.living_room")),
+        )
+
+        ha.set(
+            "climate.living_room",
+            "heat_cool",
+            mapOf(
+                "temperature" to JsonPrimitive(21.0),
+                "target_temp_low" to JsonPrimitive(18.0),
+                "target_temp_high" to JsonPrimitive(24.0),
+                "target_temp_step" to JsonPrimitive(0.5),
+                "min_temp" to JsonPrimitive(7),
+                "max_temp" to JsonPrimitive(30),
+            ),
+        )
     }
 
     @Test
