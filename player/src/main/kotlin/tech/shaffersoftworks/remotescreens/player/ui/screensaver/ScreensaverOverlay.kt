@@ -96,6 +96,10 @@ private const val EMPTY_HOUR = 10
 private const val EMPTY_MINUTE = 18
 private const val CHROME_DRIFT_X_DP = 72f
 private const val CHROME_DRIFT_Y_DP = 40f
+private const val BURN_SHIFT_X_DP = 72f
+private const val BURN_SHIFT_Y_DP = 40f
+private const val BURN_SHIFT_X_MS = 180_000
+private const val BURN_SHIFT_Y_MS = 240_000
 
 private val SCRIM = Brush.verticalGradient(
     0f to Color.Black.copy(alpha = SCRIM_ALPHA),
@@ -134,6 +138,9 @@ private data class PhotoBlend(
     val amount: Float,
 )
 
+/** How far the clock and weather have wandered from their corners, in dp. */
+data class BurnShift(val xDp: Float, val yDp: Float)
+
 /** Full-screen photo, clock, and weather. The first touch is consumed so the dashboard underneath is not clicked. */
 @Composable
 internal fun ScreensaverOverlay(
@@ -147,10 +154,12 @@ internal fun ScreensaverOverlay(
     heldPrevious: Bitmap? = null,
     heldBlend: Float? = null,
     heldDrift: Float? = null,
+    heldBurn: BurnShift? = null,
 ) {
     val shownNow = now ?: rememberNow()
     val blend = rememberPhotoBlend(photo = photo, heldPrevious = heldPrevious, heldBlend = heldBlend)
     val drift = heldDrift ?: rememberDrift()
+    val burn = heldBurn ?: rememberBurnShift()
     val driftsRight = blend.current.hashCode() % 2 == 0
 
     Box(
@@ -190,6 +199,7 @@ internal fun ScreensaverOverlay(
             modifier = Modifier
                 .padding(EDGE_PADDING_DP.dp)
                 .chromeDrift(drift = drift, rises = false),
+                .burnShift(shift = burn, rises = false),
         ) {
             Text(
                 text = formatScreensaverTime(time = shownNow),
@@ -214,7 +224,10 @@ internal fun ScreensaverOverlay(
                 temperature = temperature.orEmpty(),
                 icon = icon,
                 drift = drift,
-                modifier = Modifier.align(Alignment.BottomStart).padding(EDGE_PADDING_DP.dp),
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(EDGE_PADDING_DP.dp)
+                    .burnShift(shift = burn, rises = true),
             )
         }
     }
@@ -322,13 +335,37 @@ private fun rememberDrift(): Float {
     return drift
 }
 
-/** Clock moves down and the weather chip moves up, from the same drift as the photo. */
-private fun Modifier.chromeDrift(drift: Float, rises: Boolean): Modifier = graphicsLayer {
-    val distance = (drift - DRIFT_START) / (OPAQUE - DRIFT_START)
+/** Clock wanders down from the top corner. Weather wanders up from the bottom, on a different period. */
+@Composable
+private fun rememberBurnShift(): BurnShift {
+    val transition = rememberInfiniteTransition(label = "screensaverBurn")
 
-    translationX = distance * CHROME_DRIFT_X_DP.dp.toPx()
-    val vertical = distance * CHROME_DRIFT_Y_DP.dp.toPx()
-    translationY = if (rises) -vertical else vertical
+    val across by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = OPAQUE,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = BURN_SHIFT_X_MS, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "burnX",
+    )
+
+    val down by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = OPAQUE,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = BURN_SHIFT_Y_MS, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "burnY",
+    )
+
+    return BurnShift(xDp = across * BURN_SHIFT_X_DP, yDp = down * BURN_SHIFT_Y_DP)
+}
+
+private fun Modifier.burnShift(shift: BurnShift, rises: Boolean): Modifier = graphicsLayer {
+    translationX = shift.xDp.dp.toPx()
+    translationY = if (rises) -shift.yDp.dp.toPx() else shift.yDp.dp.toPx()
 }
 
 @Composable
@@ -379,6 +416,8 @@ private fun swatch(color: Int): Bitmap {
 private fun previewNow(hour: Int, minute: Int): LocalDateTime =
     LocalDateTime.of(PREVIEW_YEAR, PREVIEW_MONTH, PREVIEW_DAY, hour, minute)
 
+private val RESTING_BURN = BurnShift(xDp = 0f, yDp = 0f)
+
 /** Short local time: 12-hour or 24-hour, and the locale's own AM/PM marker. */
 internal fun formatScreensaverTime(time: LocalDateTime, locale: Locale = Locale.getDefault()): String =
     time.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale))
@@ -399,6 +438,7 @@ private fun ScreensaverOverlayPreview() {
             onDismiss = {},
             now = previewNow(hour = DAY_HOUR, minute = DAY_MINUTE),
             heldDrift = DRIFT_START,
+            heldBurn = RESTING_BURN,
         )
     }
 }
@@ -415,6 +455,7 @@ private fun ScreensaverOverlayNightPreview() {
             onDismiss = {},
             now = previewNow(hour = NIGHT_HOUR, minute = NIGHT_MINUTE),
             heldDrift = OPAQUE,
+            heldBurn = RESTING_BURN,
         )
     }
 }
@@ -433,6 +474,7 @@ private fun ScreensaverOverlayCrossfadePreview() {
             heldPrevious = swatch(DAY_SWATCH),
             heldBlend = PREVIEW_BLEND,
             heldDrift = DRIFT_START,
+            heldBurn = RESTING_BURN,
         )
     }
 }
@@ -449,6 +491,7 @@ private fun ScreensaverOverlayEmptyPreview() {
             onDismiss = {},
             now = previewNow(hour = EMPTY_HOUR, minute = EMPTY_MINUTE),
             heldDrift = DRIFT_START,
+            heldBurn = RESTING_BURN,
         )
     }
 }
