@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted } from 'vue'
+import AlternateDashboard from './components/AlternateDashboard.vue'
 import ScreensView from './components/ScreensView.vue'
 import ScreenEditor from './components/ScreenEditor.vue'
+import { dashboardLayout } from './model/dashboardLayout'
 import { dirty, editing, load, open, pollPlayers, state } from './store'
 import type { Screen } from './model/types'
 
@@ -31,6 +33,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
     </div>
     <p v-else-if="!state.layout" class="muted loading">Loading…</p>
     <ScreenEditor v-else-if="editing" :key="editing.id" @close="edit(null)" />
+    <AlternateDashboard v-else-if="dashboardLayout === 'new'" @edit="edit" />
     <ScreensView v-else @edit="edit" />
     <div v-if="state.toast" class="toast">{{ state.toast }}</div>
   </div>
