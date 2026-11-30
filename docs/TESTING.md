@@ -84,6 +84,19 @@ adb shell am start -n tech.shaffersoftworks.remotescreens.player/.MainActivity -
 The Remote Compose JVM spike is covered by `RcSpikeTest`; this section is the on-device check that taps reach the
 add-on and live variables update.
 
+## Screensaver
+
+Photo protocol and settings, the Immich metadata search, and the clock format:
+
+```sh
+./gradlew :shared:test --tests '*Screensaver*' \
+  :server:test --tests '*ScreensaverCatalogTest' \
+  :player:testDebugUnitTest --tests '*ScreensaverClockTest'
+```
+
+`ScreenServiceTest.patchKeepsTheImmichKeyWhenTheScreensaverSwitchChanges` checks that toggling the Home
+Assistant screensaver switch keeps the stored Immich key.
+
 ## Intercom checks
 
 Use two connected tablets on the local network, both showing an Intercom page. Call between them,

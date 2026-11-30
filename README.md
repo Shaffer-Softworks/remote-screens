@@ -81,6 +81,13 @@ Call tablets from a full-page Intercom tile, **Tablets → Intercom** in the edi
 dashboard card. Browser calls need HTTPS and microphone permission; audio needs a direct local network path.
 See [Intercom](docs/INTERCOM.md) for setup and audio troubleshooting.
 
+## Screensaver
+
+After the standby time, a screen can show photos from a Home Assistant media folder or an Immich album, with
+a clock and an optional weather chip, then turn the panel off. Setup and the empty-library pitfalls are in
+[addon/DOCS.md](addon/DOCS.md#screensaver). How the add-on fetches the slides is in
+[docs/SCREENSAVER.md](docs/SCREENSAVER.md).
+
 ## Kiosk lock
 
 A screen's **Kiosk lock** (a switch in Home Assistant, or a setting in the editor) keeps its tablet on Remote
@@ -117,6 +124,8 @@ python -m pip install -r requirements_test.txt && python -m pytest   # the integ
 
 [ADB integration](docs/ADB.md) covers Android Studio deployment tasks and wireless tablet management from the editor.
 [Screen orientation](docs/ORIENTATION.md) covers the portrait and landscape lock, and large tablets that ignore it after wake.
+[Photo screensaver](docs/SCREENSAVER.md) covers the standby photo feed, Immich metadata search, and why an empty
+album still shows the clock.
 
 A made-up home makes it possible to work without Home Assistant — see [docs/DEMO.md](docs/DEMO.md):
 

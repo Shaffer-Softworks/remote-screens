@@ -131,6 +131,24 @@ alerts over a search field, and video teardown during standby/intercom or naviga
 - One `StateLayout` driven by the named integer `USER:page` holds every page of a screen. The player changes the
   page with `setUserLocalInt("page", i)`, from a page dot or the navigation bar.
 
+## Rebuilding the document
+
+One document holds every page. A named variable updates in place. Baking a live reading into the document
+(`structural`, or `refreshEvery` on a value that is not the tree itself) replaces that document. Replacing it
+and then resending every picture makes the tablet decode those JPEGs on the page that is already showing.
+
+- A two-state icon (binary sensor, cover, person) is `toggleIcon` on an on/off variable.
+- A sensor reading, an update entity, and the weather temperature are variables. The weather condition icon,
+  a forecast, a history line, and the calendar agenda stay in the document.
+- `beginPictureFetch` skips a source key the player already has. Camera stills still refresh when their own
+  timer elapses.
+- `DocumentFlash` (`detekt-rules`) fails `:server:detekt` when a `structural` lambda reads a live value
+  (`temperature`, `temperatureUnit`, `currentTemperature`, `humidity`, `pressure`, `windSpeed`,
+  `numericState`, `updatedLabel`, `lastChanged`) or when `beginPictureFetch` / `sendPictures` take `isForced`.
+
+The covered front/back swap, scroll restore, and the November 2026 picture-decode incident are in
+`.cursor/rules/session-document-rebuild-context.mdc`.
+
 ## Pictures
 
 - A named bitmap (`remoteNamedBitmap("USER:pic.<id>", placeholder)`) reserves a picture in the document; the

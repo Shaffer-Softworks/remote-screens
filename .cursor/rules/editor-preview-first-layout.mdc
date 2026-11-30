@@ -10,6 +10,8 @@ alwaysApply: false
 
 The screen editor ships **one** shell: Preview first (canvas-first). Do **not** reintroduce a layout switcher or parallel Classic / Insert-Layers / Side-activities shells unless the user explicitly asks to experiment again.
 
+The screens list is a different surface. `ScreensView.vue` and `AlternateDashboard.vue` share `useScreenDashboard`, and `DashboardLayoutSwitch` stores **Current** or **New** in `localStorage` under `rs.dashboardLayout` (default Current). New is the darker home, content width 1120px against the usual 1760px, with Settings in the header nav. That switch is not the screen-editor layout switcher this rule removed. The tablet is unchanged either way.
+
 ## Structure
 
 | Piece | Role |

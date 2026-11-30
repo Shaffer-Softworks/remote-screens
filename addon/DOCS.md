@@ -26,6 +26,13 @@ The full guide (editor, free-form components, architecture, troubleshooting) is 
 **Export** on a screen downloads that screen as a file. **Import** adds the file as a new screen, and
 **Duplicate** makes the same copy without a file. Tablets stay on the original screen.
 
+### Screens home
+
+The header of the screens list has **Current** and **New**. Both work on the same screens, themes, and tablets.
+**Current** is the usual home: Themes is a tab, and Settings is the gear. **New** is a darker, narrower
+arrangement of that same home, with Settings in the top navigation. The choice is kept in this browser only
+and does not change the tablet. Opening a screen uses the same editor either way.
+
 If the app does not find the add-on (mDNS blocked between VLANs, for example), tap **Enter address** and give the
 address of your Home Assistant host with port 8100.
 
@@ -35,17 +42,55 @@ address of your Home Assistant host with port 8100.
   the tablet starts and after every update, and the Home button cannot leave it.
 - If you would rather keep your launcher, open the app's settings (long press the top bar) and choose **Open by
   itself after a restart or update**. Android calls this permission "Display over other apps".
-- Keep the tablet plugged in. The screen dims on its own after the standby time and at night.
+- Keep the tablet plugged in. The screen dims on its own after the standby time and at night, unless the
+  screensaver is on (then the photos use the day or night brightness).
 - To turn the screen fully off in standby instead of dimming it, tick **Turn the screen off in standby** for the
   screen, then on the tablet open the app's settings and choose **Allow turning the screen off in standby** (Android
   asks to activate Remote Screens as a device admin). A screen that is off does not wake on a touch: press the power
   button, or call `remote_screens.wake` from Home Assistant.
-- A screen can show photos instead of dimming. Under Standby, tick **Screensaver**. The standby time is then how long
-  the dashboard sits idle before the photos start. The clock is always on the picture. Set **Turn the screen off
-  after** to leave the photos (0 keeps them up until something wakes the tablet). Photos come from a Home Assistant
-  media folder or an Immich album. The Immich API key stays in the screen file: it is not sent to the tablet and it
-  is not a Home Assistant entity. The **Screensaver** switch in Home Assistant only turns the photos on or off.
-  An old tablet that does not know the screensaver keeps dimming.
+- A screen can show photos after it has been idle, then turn the panel off. See [Screensaver](#screensaver).
+
+## Screensaver
+
+Under **Standby**, tick **Screensaver**. The standby time is then **Show the screensaver after**: how long the
+dashboard sits idle before the photos start. `0` never starts them. The panel stays at its day or night
+brightness while the photos are up.
+
+The clock is always on the picture, in the tablet's own language (12-hour or 24-hour, and the weekday and
+month). The clock and the weather chip drift with the photo so the type does not rest on one set of pixels.
+**Weather entity** (for example `weather.home`) adds a condition chip. Leave it blank to hide the chip.
+
+**Seconds on each photo** runs from 5 to 120. A new screensaver starts at 20. **Turn the screen off after**
+is how long the photos stay up, from 0 to 240 minutes, and a new screensaver starts at 30. `0` leaves them up
+until something wakes the tablet. A time above 0 uses the same screen-off permission as **Turn the screen off
+in standby**: on the tablet, open the app's settings and choose **Allow turning the screen off in standby**.
+Without that permission the tablet dims when the photo time ends. When face wake is on, that ending stays a
+black screen so the camera can keep running. A touch cannot wake a panel that is fully off: use the power
+button or `remote_screens.wake`.
+
+A touch dismisses the photos and does not also press the tile underneath. A face, the proximity sensor, Assist
+starting a command, opening a card, or `remote_screens.wake` brings the dashboard back and starts the idle
+time again. An alert hides the photos as well. Turning the screensaver off, or setting the standby time to 0,
+hides photos that are already up. Saving other screen settings does not count as a touch.
+
+**Photos** is **Home Assistant media** or **Immich**. The add-on fetches the pictures. The tablet does not
+talk to Home Assistant or Immich for them. The list is shuffled about once an hour.
+
+- **Media folder** is a Home Assistant media source, such as `media-source://media_source/local/Photos`.
+  The add-on takes image files in that folder and in the folders directly inside it.
+- **Immich** needs the server address (for example `http://immich.local:2283`) and an API key. The key is
+  saved in the screen file. The copy of the settings sent to the tablet has the key cleared. The
+  **Screensaver** switch in Home Assistant only turns the photos on or off, and that change keeps the stored
+  key. **Album** is the album's name, matched without regard to case. A blank album uses the whole library.
+  Videos and archived photos are left out. A named album is loaded with Immich's metadata search: since
+  Immich 3.4 the album response itself no longer includes the photos.
+
+When the folder, album, address, or key yields no photos, the tablet still shows the clock (and the weather
+chip, when one is set) on a dark background and tries again about every 30 seconds. A wrong key looks the
+same as an empty library. The add-on log line `Screensaver list failed` is an exception while listing. A
+refused key or a failed search stays quiet and looks empty.
+
+An older tablet app keeps dimming. Update the player with the add-on.
 
 ## Waking from standby
 
@@ -171,6 +216,12 @@ card); a long press opens the card with everything else (brightness and colour, 
 history). The editor lets you change the tap and the long press to: toggle, open the card, run a service, go to a
 page, open a URL on the tablet, fire a Home Assistant event, or nothing.
 
+**Colour** in the tile drawer is a pastel. It colours that tile's header line. On a full-page panel it also
+fills the page, the side strip, and the accent marks, and the tile's card opens in that colour. Titles and
+other lettering stay on the theme. While the entity is off, a chosen colour keeps its hue and the header line
+is lighter; a tile with no colour keeps the theme's soft accent line. **Border colour** is the card edge on a
+tile that sits in a card. Clearing it restores the theme's card edge. A full-page panel has no border control.
+
 Tiles that are not an entity: clock, bedside clock, page navigation, history graph, energy flow, map, and a
 favourite (a playlist on a player). Dedicated domain tiles cover the usual Home Assistant domains (lights,
 covers, climate, media, cameras, calendars, timers, humidifiers, and more); entities without a dedicated tile
@@ -282,7 +333,7 @@ English in other languages.
 ## Settings from Home Assistant
 
 The **Remote Screens** integration (installed with HACS) adds, for each screen, entities for brightness, dark
-mode, standby, night mode, back-to-home, the page shown, kiosk lock, and wake-on-proximity /
+mode, standby, the screensaver, night mode, back-to-home, the page shown, kiosk lock, and wake-on-proximity /
 wake-on-face, and the services `remote_screens.show_alert`, `remote_screens.open_page`, `remote_screens.wake`,
 `remote_screens.close`, and `remote_screens.send_notification`. In the editor, open **Settings** and choose
 **Install integration** to open HACS on this repository (or add it as a custom repository of type Integration
