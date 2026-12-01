@@ -39,6 +39,8 @@ complexity:
 # Match Shaffer-Softworks/RPI: braced multiline if/else for statements; short
 # expression ifs may stay one line (e.g. `if (debug) a else b`).
 style:
+  StringShouldBeRawString:
+    active: false
   UnusedPrivateFunction:
     active: true
     # Compose previews are private on purpose and are referenced by the preview tooling.
