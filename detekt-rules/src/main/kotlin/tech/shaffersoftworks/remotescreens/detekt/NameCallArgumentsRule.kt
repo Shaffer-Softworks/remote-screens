@@ -1,5 +1,6 @@
 package tech.shaffersoftworks.remotescreens.detekt
 
+import dev.detekt.api.AutoCorrectable
 import dev.detekt.api.Config
 import dev.detekt.api.RequiresAnalysisApi
 import dev.detekt.api.Rule
@@ -19,7 +20,7 @@ import org.jetbrains.kotlin.psi.KtValueArgument
 class NameCallArgumentsRule(config: Config) : Rule(
     config,
     "Calls with more than two arguments name every argument.",
-), RequiresAnalysisApi {
+), RequiresAnalysisApi, AutoCorrectable {
     override val ruleName: RuleName = RuleName("NameCallArguments")
 
     private val insertions = mutableListOf<NameInsertion>()
