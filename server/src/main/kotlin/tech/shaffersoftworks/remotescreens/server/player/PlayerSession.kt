@@ -235,6 +235,20 @@ class PlayerSession(
 
     suspend fun layoutChanged(screen: Screen?) = lifecycle.layoutChanged(screen)
 
+    /** Shows [screen] when this player's assignment changed, and rebuilds it when the page did. */
+    suspend fun followAssignment(screen: Screen?) {
+        if (screen?.id == screenId) {
+            layoutChanged(screen)
+            return
+        }
+        if (screen == null) {
+            layoutChanged(screen = null)
+            return
+        }
+        screenId = screen.id
+        layoutChanged(screen)
+    }
+
     suspend fun showPreview(screen: Screen) = lifecycle.showPreview(screen)
 
     /** Exhaustive protocol dispatch, split so each branch stays under the complexity budget. */

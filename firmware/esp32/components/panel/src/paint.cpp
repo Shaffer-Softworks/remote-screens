@@ -15,6 +15,11 @@ constexpr float CENTER_ALIGN = 3.f;
 constexpr int ALIGN_CENTER = 3;
 constexpr int ALIGN_RIGHT = 2;
 constexpr float TEXT_WIDTH_FACTOR = 0.55f;
+constexpr float LINE_STROKE = 2.f;
+constexpr float FONT_DPI = 96.f;
+constexpr float POINTS_PER_INCH = 72.f;
+
+bool ensureEngine(const char* fontPath);
 
 struct Channels {
     uint8_t red;
@@ -109,17 +114,57 @@ void addPath(tvg::Shape* shape, const std::vector<float>& points, float originX,
     }
 }
 
+float pointSize(float pixelSize) {
+    return std::max(1.f, pixelSize) * POINTS_PER_INCH / FONT_DPI;
+}
+
+bool measureText(const char* words, float pixelSize, float* width, float* line) {
+    if (!ensureEngine(nullptr)) return false;
+    auto text = tvg::Text::gen();
+    text->font("Roboto");
+    if (text->size(pointSize(pixelSize)) != tvg::Result::Success) {
+        delete text;
+        return false;
+    }
+    bool measured = true;
+    if (line != nullptr) {
+        tvg::TextMetrics metrics;
+        if (text->metrics(metrics) != tvg::Result::Success) measured = false;
+        else *line = metrics.ascent - metrics.descent;
+    }
+    if (measured && width != nullptr) {
+        float advance = 0;
+        const char* cursor = words == nullptr ? "" : words;
+        while (*cursor != '\0') {
+            tvg::GlyphMetrics glyph;
+            const char* next = nullptr;
+            if (text->metrics(cursor, glyph, &next) != tvg::Result::Success || next == nullptr || next == cursor) {
+                measured = false;
+                break;
+            }
+            advance += glyph.advance;
+            cursor = next;
+        }
+        if (measured) *width = advance;
+    }
+    delete text;
+    return measured;
+}
+
 float estimatedWidth(const PanelDocument* document, const PanelNode* node) {
     const std::string* text = document->text(node->textId);
     size_t letters = text == nullptr ? 1 : std::max<size_t>(1, text->size());
-    return static_cast<float>(letters) * node->fontSize * TEXT_WIDTH_FACTOR;
+    float fallback = static_cast<float>(letters) * node->fontSize * TEXT_WIDTH_FACTOR;
+    float measured = 0;
+    if (text != nullptr && measureText(text->c_str(), node->fontSize, &measured, nullptr) && measured > 0.f) return measured;
+    return fallback;
 }
 
 void addText(tvg::Canvas* canvas, const char* words, float size, uint32_t argb, float x, float y) {
     if (words == nullptr || words[0] == '\0') return;
     auto text = tvg::Text::gen();
     text->font("Roboto");
-    text->size(std::max(1.f, size));
+    text->size(pointSize(size));
     text->text(words);
     Channels color = channelsOf(argb);
     text->fill(color.red, color.green, color.blue);
@@ -159,12 +204,44 @@ void paintNode(
         float left = node->x;
         if (node->align == ALIGN_CENTER) left = node->x + (node->w - width) / 2.f;
         if (node->align == ALIGN_RIGHT) left = node->x + node->w - width;
-        float top = node->y + std::max(0.f, (node->h - node->fontSize) / 2.f);
+        float line = 0;
+        if (!measureText(nullptr, node->fontSize, nullptr, &line) || line <= 0.f) line = node->fontSize;
+        float top = node->y + std::max(0.f, (node->h - line) / 2.f);
         addText(canvas, words == nullptr ? "" : words->c_str(), node->fontSize, argb, left, top);
     }
     if (node->op == 40 && node->hasPaint) {
         *paintColor = inkOf(node->paintIsRef ? document->colorOf(node->paintColorId, 0xFFFFFFFFu) : node->paintColor);
         if (node->fontSize > 0.f) *textSize = node->fontSize;
+    }
+    if (node->op == 42 || node->op == 51 || node->op == 56 || node->op == 46 || node->op == 47) {
+        auto shape = tvg::Shape::gen();
+        float left = originX + node->boxLeft;
+        float top = originY + node->boxTop;
+        float right = originX + node->boxRight;
+        float bottom = originY + node->boxBottom;
+        if (node->op == 46) {
+            shape->appendCircle(left, top, node->radiusX, node->radiusY);
+        } else if (node->op == 47) {
+            shape->moveTo(left, top);
+            shape->lineTo(right, bottom);
+        } else if (node->op == 56) {
+            float rx = right > left ? (right - left) / 2.f : (left - right) / 2.f;
+            float ry = bottom > top ? (bottom - top) / 2.f : (top - bottom) / 2.f;
+            shape->appendCircle((left + right) / 2.f, (top + bottom) / 2.f, rx, ry);
+        } else {
+            float width = right - left;
+            float height = bottom - top;
+            if (width > 0.5f && height > 0.5f) {
+                shape->appendRect(left, top, width, height, std::max(0.f, node->radiusX), std::max(0.f, node->radiusY));
+            }
+        }
+        Channels color = channelsOf(inkOf(*paintColor));
+        if (node->op == 47) {
+            shape->strokeWidth(LINE_STROKE);
+            shape->strokeFill(color.red, color.green, color.blue, color.alpha == 0 ? CHANNEL_MASK : color.alpha);
+        }
+        else shape->fill(color.red, color.green, color.blue, color.alpha == 0 ? CHANNEL_MASK : color.alpha);
+        canvas->add(shape);
     }
     if (node->op == 124) {
         auto found = document->paths.find(node->pathId);
@@ -181,6 +258,8 @@ void paintNode(
         float size = *textSize > 0.f ? *textSize : DEFAULT_TEXT_SIZE;
         float letters = words == nullptr ? 1.f : static_cast<float>(std::max<size_t>(1, words->size()));
         float width = letters * size * TEXT_WIDTH_FACTOR;
+        float measured = 0;
+        if (words != nullptr && measureText(words->c_str(), size, &measured, nullptr) && measured > 0.f) width = measured;
         float left = originX + node->anchorX - width * (node->panX + 1.f) / 2.f;
         float top = originY + node->anchorY - size * (node->panY + 1.f) / CENTER_ALIGN;
         addText(canvas, words == nullptr ? "" : words->c_str(), size, inkOf(*paintColor), left, top);
@@ -212,6 +291,18 @@ bool ensureEngine(const char* fontPath) {
 void panelSetFont(const uint8_t* bytes, size_t size) {
     fontBytes = bytes;
     fontSize = size;
+}
+
+float panelTextWidth(const char* words, float pixelSize) {
+    float width = 0;
+    if (words == nullptr || !measureText(words, pixelSize, &width, nullptr)) return 0;
+    return width;
+}
+
+float panelTextLine(float pixelSize) {
+    float line = 0;
+    if (!measureText(nullptr, pixelSize, nullptr, &line)) return 0;
+    return line;
 }
 
 bool panelPaint(PanelDocument* document, uint32_t* pixels, int width, int height, const char* fontPath, PanelFrame* frame) {

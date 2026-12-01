@@ -207,7 +207,7 @@ bool panelTakeMessage(
         const char* dataAt = findKey(json, "data");
         if (dataAt != nullptr && documentBase64 != nullptr) readJsonString(dataAt, documentBase64);
     }
-    if (*type == "vars" && vars != nullptr) {
+    if ((*type == "vars" || *type == "document") && vars != nullptr) {
         const char* list = findKey(json, "vars");
         if (list == nullptr) return true;
         const std::string body(list);

@@ -62,6 +62,12 @@ struct PanelNode {
     float y = 0;
     float w = 0;
     float h = 0;
+    float boxLeft = 0;
+    float boxTop = 0;
+    float boxRight = 0;
+    float boxBottom = 0;
+    float radiusX = 0;
+    float radiusY = 0;
     bool shown = true;
     bool takesSpace = true;
 };
@@ -90,6 +96,12 @@ struct PanelDocument {
 };
 
 void panelSetFont(const uint8_t* bytes, size_t size);
+
+/** Width of [words] in pixels, or 0 when the font is not ready. */
+float panelTextWidth(const char* words, float pixelSize);
+
+/** Line height of a label in pixels, or 0 when the font is not ready. */
+float panelTextLine(float pixelSize);
 
 bool panelPaint(
     PanelDocument* document,

@@ -10,32 +10,33 @@ import tech.shaffersoftworks.remotescreens.shared.Tile
 import tech.shaffersoftworks.remotescreens.shared.TileKind
 
 /**
- * The page a panel hello is allowed to draw: one page, the screen's own top and bottom bars,
- * long-press removed. A free-form page keeps the layout the editor shows. A grid keeps the
- * tiles whose drawing stays inside the opcode budget (no full-page panels, pictures, or maps).
+ * The pages a panel hello is allowed to draw: every page, in order, with the screen's own top and
+ * bottom bars and long-press removed. A free-form page keeps the layout the editor shows. A grid
+ * keeps the tiles whose drawing stays inside the opcode budget (no full-page panels, pictures, or maps).
+ * Page order is the navigation index, so the second button still opens the second page.
  */
 internal fun Screen.panelProfile(): Screen {
-    val source = pages.firstOrNull { page -> page.id == homePage } ?: pages.firstOrNull()
-    val pageId = source?.id ?: HOME_PAGE_ID
-    val root = source?.root?.withoutHolds()
-    val kept = if (root != null) {
-        source.tiles.map { tile -> tile.copy(hold = TapAction(type = TapType.NONE)) }
-    } else {
-        panelTiles(source).take(PANEL_TILE_CAP)
+    val kept = pages.map { page -> page.forPanel() }.ifEmpty {
+        listOf(Page(id = HOME_PAGE_ID, title = name))
     }
+    val home = kept.firstOrNull { page -> page.id == homePage }?.id ?: kept.first().id
 
     return copy(
-        pages = listOf(
-            Page(
-                id = pageId,
-                title = source?.title ?: name,
-                tiles = kept,
-                root = root,
-            ),
-        ),
-        homePage = pageId,
+        pages = kept,
+        homePage = home,
         drawer = Drawer(style = DRAWER_OFF),
     )
+}
+
+private fun Page.forPanel(): Page {
+    val keptRoot = root?.withoutHolds()
+    val keptTiles = if (keptRoot != null) {
+        tiles.map { tile -> tile.copy(hold = TapAction(type = TapType.NONE)) }
+    } else {
+        panelTiles(this).take(PANEL_TILE_CAP)
+    }
+
+    return copy(tiles = keptTiles, root = keptRoot)
 }
 
 private fun Node.withoutHolds(): Node = copy(
@@ -44,9 +45,9 @@ private fun Node.withoutHolds(): Node = copy(
     tile = tile?.copy(hold = TapAction(type = TapType.NONE)),
 )
 
-private fun panelTiles(source: Page?): List<Tile> {
-    val placed = source?.tiles.orEmpty().filter { tile -> tile.drawsOnPanel() }
-    val tiles = if (placed.isNotEmpty()) placed else source?.allTiles().orEmpty().filter { tile -> tile.drawsOnPanel() }
+private fun panelTiles(source: Page): List<Tile> {
+    val placed = source.tiles.filter { tile -> tile.drawsOnPanel() }
+    val tiles = if (placed.isNotEmpty()) placed else source.allTiles().filter { tile -> tile.drawsOnPanel() }
 
     return tiles.map { tile -> tile.copy(hold = TapAction(type = TapType.NONE)) }
 }

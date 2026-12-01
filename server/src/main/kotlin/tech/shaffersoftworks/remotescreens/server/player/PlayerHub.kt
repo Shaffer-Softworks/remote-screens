@@ -71,8 +71,12 @@ class PlayerHub(
 
         scope.launch {
             layoutRepository.layout.collectLatest { layout ->
-                for (session in sessions.values) {
-                    session.layoutChanged(layout.screens.firstOrNull { it.id == session.screenId })
+                for (session in sessions.values.toList()) {
+                    val assignedId = layout.players
+                        .firstOrNull { player -> player.deviceId == session.hello.deviceId }
+                        ?.screenId
+                    val assigned = layout.screens.firstOrNull { screen -> screen.id == assignedId }
+                    session.followAssignment(assigned)
                 }
             }
         }

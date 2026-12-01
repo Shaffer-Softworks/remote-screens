@@ -20,4 +20,11 @@ config PANEL_HEIGHT
     default 720
     range 1 1920
 
+config PANEL_SERVER
+    string "Server address"
+    default ""
+    help
+        host:port of the Remote Screens server, for example 10.10.0.59:18100.
+        Leave empty to discover _remotescreens._tcp.
+
 endmenu

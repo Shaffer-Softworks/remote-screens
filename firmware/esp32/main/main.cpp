@@ -2,6 +2,7 @@
 #include "panel_player.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -37,6 +38,7 @@ constexpr int SHOT_FALLBACK_LOOPS = 12;
 constexpr uint32_t BYTE_MASK = 0xFFu;
 constexpr int TOKEN_CAP = 64;
 constexpr int PAINT_STACK_BYTES = 15360;
+constexpr char PAGE_TURN[] = "_|page|";
 constexpr char TOKEN_KEY[] = "token";
 
 struct PaintJob {
@@ -53,6 +55,7 @@ struct Link {
     std::string token;
     int revision = 0;
     bool adopted = false;
+    bool pageReady = false;
     PanelDocument document;
     uint32_t* pixels = nullptr;
     int width = CONFIG_PANEL_WIDTH;
@@ -191,20 +194,28 @@ void paintTask(void* arg) {
         xSemaphoreGive(paintLock);
         bool ready = false;
         if (job.hasDocument) {
+            PanelDocument next;
             std::string error;
-            if (!session.document.load(job.bytes.data(), job.bytes.size(), &error)) {
+            if (!next.load(job.bytes.data(), job.bytes.size(), &error)) {
                 ESP_LOGE(TAG, "document rejected: %s", error.c_str());
             } else {
+                session.document = std::move(next);
                 session.revision = job.revision;
                 session.adopted = true;
+                session.pageReady = true;
                 ready = true;
             }
         }
         bool changed = false;
-        for (const auto& var : job.vars) {
-            changed = session.document.setVar(std::get<0>(var), std::get<1>(var), std::get<2>(var)) || changed;
+        bool pageTurn = false;
+        if (session.pageReady && (!job.hasDocument || ready)) {
+            for (const auto& var : job.vars) {
+                changed = session.document.setVar(std::get<0>(var), std::get<1>(var), std::get<2>(var)) || changed;
+                if (std::get<0>(var) == "page") pageTurn = true;
+            }
         }
-        if (ready || changed) showDocument();
+        if (pageTurn && changed) session.document.dirty = PanelRect{0, 0, session.width, session.height};
+        if (session.pageReady && (ready || changed)) showDocument();
     }
 }
 
@@ -234,6 +245,7 @@ void onMessage(const std::string& json) {
         }
         job.hasDocument = true;
         job.revision = revision;
+        job.vars = std::move(vars);
         enqueue(job);
         return;
     }
@@ -290,6 +302,11 @@ std::string deviceId() {
     return created;
 }
 
+std::string configuredServer() {
+    if (CONFIG_PANEL_SERVER[0] == '\0') return {};
+    return std::string("ws://") + CONFIG_PANEL_SERVER + "/player";
+}
+
 bool discover(std::string* uri) {
     mdns_result_t* results = nullptr;
     if (mdns_query_ptr("_remotescreens", "_tcp", SEARCH_TIMEOUT_MS, 4, &results) != ESP_OK || results == nullptr) {
@@ -320,6 +337,13 @@ void connect(const std::string& uri) {
     esp_websocket_client_start(session.socket);
 }
 
+bool pageTurn(const std::string& action, int* page) {
+    const size_t prefix = sizeof(PAGE_TURN) - 1;
+    if (action.compare(0, prefix, PAGE_TURN) != 0) return false;
+    *page = std::atoi(action.c_str() + prefix);
+    return *page >= 0;
+}
+
 void touchTask(void* arg) {
     (void)arg;
     bool wasDown = false;
@@ -330,8 +354,15 @@ void touchTask(void* arg) {
         if (panel_read_touch(&x, &y, &down) && down && !wasDown && session.adopted && session.socket != nullptr) {
             std::string action = session.document.hit(static_cast<float>(x), static_cast<float>(y));
             if (!action.empty()) {
-                std::string message = panelAction(session.revision, action);
-                esp_websocket_client_send_text(session.socket, message.c_str(), static_cast<int>(message.size()), portMAX_DELAY);
+                int page = 0;
+                if (pageTurn(action, &page)) {
+                    PaintJob job;
+                    job.vars.emplace_back("page", "int", std::to_string(page));
+                    enqueue(job);
+                } else {
+                    std::string message = panelAction(session.revision, action);
+                    esp_websocket_client_send_text(session.socket, message.c_str(), static_cast<int>(message.size()), portMAX_DELAY);
+                }
             }
         }
         wasDown = down;
@@ -383,9 +414,10 @@ extern "C" void app_main(void) {
     while (true) {
         bool connected = session.socket != nullptr && esp_websocket_client_is_connected(session.socket);
         if (!connected) {
-            std::string uri;
-            if (discover(&uri)) {
-                ESP_LOGI(TAG, "add-on %s", uri.c_str());
+            std::string uri = configuredServer();
+            if (uri.empty()) discover(&uri);
+            if (!uri.empty()) {
+                ESP_LOGI(TAG, "server %s", uri.c_str());
                 connect(uri);
             }
         }

@@ -9,7 +9,13 @@ namespace {
 
 constexpr int OP_HEADER = 0;
 constexpr int OP_WIDTH = 16;
+constexpr int OP_CLIP_RECT = 39;
 constexpr int OP_PAINT = 40;
+constexpr int OP_DRAW_RECT = 42;
+constexpr int OP_DRAW_CIRCLE = 46;
+constexpr int OP_DRAW_LINE = 47;
+constexpr int OP_DRAW_ROUND_RECT = 51;
+constexpr int OP_DRAW_OVAL = 56;
 constexpr int OP_ROUNDED_CLIP = 54;
 constexpr int OP_BACKGROUND = 55;
 constexpr int OP_PADDING = 58;
@@ -18,12 +24,19 @@ constexpr int OP_HEIGHT = 67;
 constexpr int OP_TEXT = 102;
 constexpr int OP_PATH = 123;
 constexpr int OP_DRAW_PATH = 124;
+constexpr int OP_MATRIX_SCALE = 126;
+constexpr int OP_MATRIX_TRANSLATE = 127;
+constexpr int OP_MATRIX_SKEW = 128;
+constexpr int OP_MATRIX_ROTATE = 129;
 constexpr int OP_MATRIX_SAVE = 130;
 constexpr int OP_MATRIX_RESTORE = 131;
 constexpr int OP_DRAW_TEXT = 133;
 constexpr int OP_NAMED = 137;
 constexpr int OP_COLOR = 138;
 constexpr int OP_INT = 140;
+constexpr int OP_FLOAT = 80;
+constexpr int OP_FLOAT_EXPRESSION = 81;
+constexpr int EXPRESSION_LIMIT = 256;
 constexpr int OP_FIT_BOX = 176;
 constexpr int OP_ROOT = 200;
 constexpr int OP_CONTENT = 201;
@@ -380,6 +393,7 @@ void readHeader(Reader* reader, PanelDocument* document) {
     }
 }
 
+float literal(const PanelDocument* document, float value);
 bool readNode(Reader* reader, int op, PanelNode* node, PanelDocument* document);
 
 bool readChildren(Reader* reader, PanelNode* parent, PanelDocument* document) {
@@ -473,6 +487,31 @@ bool readNode(Reader* reader, int op, PanelNode* node, PanelDocument* document) 
             node->id = id;
             break;
         }
+        case OP_FLOAT: {
+            int id = reader->i32();
+            document->floats[id] = reader->f32();
+            node->id = id;
+            break;
+        }
+        case OP_FLOAT_EXPRESSION: {
+            int id = reader->i32();
+            int length = reader->i32();
+            int valueCount = length & 0xFFFF;
+            int animationCount = (length >> 16) & 0xFFFF;
+            if (valueCount > EXPRESSION_LIMIT || animationCount > EXPRESSION_LIMIT) {
+                reader->fail("bad float expression");
+                break;
+            }
+            float value = 0;
+            for (int index = 0; index < valueCount; index++) {
+                float item = reader->f32();
+                if (index == 0) value = literal(document, item);
+            }
+            for (int index = 0; index < animationCount; index++) reader->f32();
+            if (valueCount == 1) document->floats[id] = value;
+            node->id = id;
+            break;
+        }
         case OP_PATH: {
             int packed = reader->i32();
             int id = packed & 0xFFFFFF;
@@ -501,6 +540,34 @@ bool readNode(Reader* reader, int op, PanelNode* node, PanelDocument* document) 
         case OP_PAINT:
             readPaint(reader, node);
             break;
+        case OP_CLIP_RECT:
+            reader->f32();
+            reader->f32();
+            reader->f32();
+            reader->f32();
+            break;
+        case OP_DRAW_RECT:
+        case OP_DRAW_OVAL:
+        case OP_DRAW_LINE:
+            node->boxLeft = literal(document, reader->f32());
+            node->boxTop = literal(document, reader->f32());
+            node->boxRight = literal(document, reader->f32());
+            node->boxBottom = literal(document, reader->f32());
+            break;
+        case OP_DRAW_CIRCLE:
+            node->boxLeft = literal(document, reader->f32());
+            node->boxTop = literal(document, reader->f32());
+            node->radiusX = literal(document, reader->f32());
+            node->radiusY = node->radiusX;
+            break;
+        case OP_DRAW_ROUND_RECT:
+            node->boxLeft = literal(document, reader->f32());
+            node->boxTop = literal(document, reader->f32());
+            node->boxRight = literal(document, reader->f32());
+            node->boxBottom = literal(document, reader->f32());
+            node->radiusX = literal(document, reader->f32());
+            node->radiusY = literal(document, reader->f32());
+            break;
         case OP_HOST_META: {
             reader->i32();
             int metadataId = reader->i32();
@@ -522,6 +589,22 @@ bool readNode(Reader* reader, int op, PanelNode* node, PanelDocument* document) 
             reader->u8();
             reader->u8();
             reader->u8();
+            break;
+        case OP_MATRIX_TRANSLATE:
+        case OP_MATRIX_SKEW:
+            reader->f32();
+            reader->f32();
+            break;
+        case OP_MATRIX_ROTATE:
+            reader->f32();
+            reader->f32();
+            reader->f32();
+            break;
+        case OP_MATRIX_SCALE:
+            reader->f32();
+            reader->f32();
+            reader->f32();
+            reader->f32();
             break;
         case OP_MATRIX_SAVE:
         case OP_MATRIX_RESTORE:
@@ -581,6 +664,11 @@ float literal(const PanelDocument* document, float value) {
 
 bool fills(int type) {
     return type < 0 || type == TYPE_FILL || type == TYPE_WEIGHT || type == TYPE_FILL_MAX_WIDTH || type == TYPE_FILL_MAX_HEIGHT;
+}
+
+bool stretches(const PanelNode* node, int type) {
+    if (node->op == OP_CORE_TEXT && type < 0) return false;
+    return fills(type);
 }
 
 void absorb(PanelNode* node) {
@@ -657,8 +745,18 @@ std::vector<PanelNode*> layoutKids(PanelNode* node) {
 
 float textWidth(const PanelDocument* document, const PanelNode* node) {
     const std::string* text = document->text(node->textId);
+    if (text != nullptr && !text->empty()) {
+        float measured = panelTextWidth(text->c_str(), node->fontSize);
+        if (measured > 0.f) return measured;
+    }
     float letters = text == nullptr ? 1.f : static_cast<float>(std::max<size_t>(1, text->size()));
     return letters * node->fontSize * TEXT_WIDTH_FACTOR;
+}
+
+float textLine(const PanelNode* node) {
+    float measured = panelTextLine(node->fontSize);
+    if (measured > 0.f) return measured;
+    return node->fontSize * TEXT_LINE_FACTOR;
 }
 
 struct Frame {
@@ -675,8 +773,8 @@ float along(const PanelDocument* document, PanelNode* node, float available, boo
     float value = literal(document, horizontal ? node->widthValue : node->heightValue);
     if (type == TYPE_EXACT) return value;
     if (type == TYPE_EXACT_DP) return value * document->density;
-    if (type == TYPE_WRAP) {
-        if (node->op == OP_CORE_TEXT) return horizontal ? textWidth(document, node) : node->fontSize * TEXT_LINE_FACTOR;
+    if (type == TYPE_WRAP || (node->op == OP_CORE_TEXT && type < 0)) {
+        if (node->op == OP_CORE_TEXT) return horizontal ? textWidth(document, node) : textLine(node);
         return available;
     }
     return available;
@@ -718,8 +816,8 @@ void placeKids(PanelDocument* document, PanelNode* node, Frame inner) {
     if (!row && !column) {
         for (PanelNode* kid : kids) {
             if (!kid->takesSpace) continue;
-            float width = fills(kid->widthType) ? inner.w : along(document, kid, inner.w, true);
-            float height = fills(kid->heightType) ? inner.h : along(document, kid, inner.h, false);
+            float width = stretches(kid, kid->widthType) ? inner.w : along(document, kid, inner.w, true);
+            float height = stretches(kid, kid->heightType) ? inner.h : along(document, kid, inner.h, false);
             float x = inner.x;
             float y = inner.y;
             if (node->alignH == POS_END) x += inner.w - width;
@@ -739,7 +837,7 @@ void placeKids(PanelDocument* document, PanelNode* node, Frame inner) {
     for (PanelNode* kid : kids) {
         if (!kid->takesSpace) continue;
         count++;
-        bool stretch = row ? fills(kid->widthType) : fills(kid->heightType);
+        bool stretch = row ? stretches(kid, kid->widthType) : stretches(kid, kid->heightType);
         if (stretch) flex++;
         else used += row ? along(document, kid, inner.w, true) : along(document, kid, inner.h, false);
     }
@@ -766,10 +864,10 @@ void placeKids(PanelDocument* document, PanelNode* node, Frame inner) {
     int crossAlign = row ? node->alignV : node->alignH;
     for (PanelNode* kid : kids) {
         if (!kid->takesSpace) continue;
-        bool stretch = row ? fills(kid->widthType) : fills(kid->heightType);
+        bool stretch = row ? stretches(kid, kid->widthType) : stretches(kid, kid->heightType);
         float main = stretch ? share : (row ? along(document, kid, inner.w, true) : along(document, kid, inner.h, false));
         float crossAvail = row ? inner.h : inner.w;
-        bool crossFill = row ? fills(kid->heightType) : fills(kid->widthType);
+        bool crossFill = row ? stretches(kid, kid->heightType) : stretches(kid, kid->widthType);
         float crossSize = crossFill ? crossAvail : (row ? along(document, kid, inner.h, false) : along(document, kid, inner.w, true));
         float cross = row ? inner.y : inner.x;
         if (crossAlign == POS_CENTER) cross += (crossAvail - crossSize) / 2.f;
@@ -908,7 +1006,17 @@ bool PanelDocument::setVar(const std::string& name, const std::string& type, con
     if (!changed) return false;
     PanelRect next;
         for (PanelNode& root : roots) mark(&root, id, &next);
-    if (next.w > 0) dirty = next;
+    if (next.w <= 0) return true;
+    if (dirty.w <= 0) {
+        dirty = next;
+        return true;
+    }
+    int farX = std::max(dirty.x + dirty.w, next.x + next.w);
+    int farY = std::max(dirty.y + dirty.h, next.y + next.h);
+    dirty.x = std::min(dirty.x, next.x);
+    dirty.y = std::min(dirty.y, next.y);
+    dirty.w = farX - dirty.x;
+    dirty.h = farY - dirty.y;
     return true;
 }
 

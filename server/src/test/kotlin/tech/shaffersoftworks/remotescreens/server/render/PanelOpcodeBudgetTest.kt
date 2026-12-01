@@ -116,6 +116,37 @@ class PanelOpcodeBudgetTest : RenderFixture() {
     }
 
     @Test
+    fun aSecondPageStaysInOrder() {
+        val clock = Node(
+            id = "face",
+            type = "column",
+            children = listOf(Node(id = "time", type = "clock", props = mapOf("show" to "time"))),
+        )
+        val screen = panelScreen().copy(
+            topBar = TopBar(show = true),
+            navBar = NavBar(show = true),
+            pages = panelScreen().pages + Page(id = "more", title = "Page 2", root = clock),
+        )
+
+        val profile = screen.panelProfile()
+
+        assertEquals(listOf("home", "more"), profile.pages.map { page -> page.id })
+        assertEquals("home", profile.homePage)
+        assertEquals("time", profile.pages[1].root?.children?.single()?.id)
+
+        val doc = ScreenRenderer.render(profile, panelDevice(), input())
+        val document = CoreDocument()
+
+        document.initFromBuffer(RemoteComposeBuffer.fromInputStream(ByteArrayInputStream(doc.bytes)))
+
+        val names = everyOperation(documentRoots(document)).map { operation ->
+            "${operation.javaClass.simpleName}#${opcodeOf(operation)}"
+        }.toSortedSet()
+
+        assertTrue(names.all { entry -> entry in PANEL_OPCODES }, "outside the budget: $names")
+    }
+
+    @Test
     fun aFreeFormPageKeepsTheLayoutTheEditorShows() {
         val designed = panelScreen().copy(
             pages = listOf(
