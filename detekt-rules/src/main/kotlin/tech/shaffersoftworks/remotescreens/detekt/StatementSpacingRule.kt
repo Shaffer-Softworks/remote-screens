@@ -3,6 +3,7 @@ package tech.shaffersoftworks.remotescreens.detekt
 import com.intellij.psi.PsiComment
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiWhiteSpace
+import dev.detekt.api.AutoCorrectable
 import dev.detekt.api.Config
 import dev.detekt.api.Entity
 import dev.detekt.api.Finding
@@ -26,7 +27,7 @@ import org.jetbrains.kotlin.psi.KtWhenExpression
 class StatementSpacingRule(config: Config) : Rule(
     config,
     "Logical blocks inside a code block are separated by a blank line.",
-) {
+), AutoCorrectable {
     override val ruleName: RuleName = RuleName("StatementSpacing")
 
     private val insertionOffsets = mutableListOf<Int>()

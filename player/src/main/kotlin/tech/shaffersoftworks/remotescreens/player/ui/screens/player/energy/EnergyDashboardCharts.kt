@@ -7,34 +7,31 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
+import com.patrykandpatrick.vico.compose.cartesian.axis.HorizontalAxis
+import com.patrykandpatrick.vico.compose.cartesian.axis.VerticalAxis
 import com.patrykandpatrick.vico.compose.cartesian.axis.rememberAxisLabelComponent
-import com.patrykandpatrick.vico.compose.cartesian.axis.rememberBottom
-import com.patrykandpatrick.vico.compose.cartesian.axis.rememberStart
-import com.patrykandpatrick.vico.compose.cartesian.layer.grouped
+import com.patrykandpatrick.vico.compose.cartesian.data.CartesianChartModel
+import com.patrykandpatrick.vico.compose.cartesian.data.CartesianChartModelProducer
+import com.patrykandpatrick.vico.compose.cartesian.data.ColumnCartesianLayerModel
+import com.patrykandpatrick.vico.compose.cartesian.data.columnModel
+import com.patrykandpatrick.vico.compose.cartesian.layer.ColumnCartesianLayer
 import com.patrykandpatrick.vico.compose.cartesian.layer.rememberColumnCartesianLayer
-import com.patrykandpatrick.vico.compose.cartesian.layer.stacked
 import com.patrykandpatrick.vico.compose.cartesian.rememberCartesianChart
+import com.patrykandpatrick.vico.compose.common.Fill
+import com.patrykandpatrick.vico.compose.common.component.LineComponent
 import com.patrykandpatrick.vico.compose.common.component.rememberLineComponent
-import com.patrykandpatrick.vico.compose.common.fill
-import com.patrykandpatrick.vico.core.cartesian.axis.HorizontalAxis
-import com.patrykandpatrick.vico.core.cartesian.axis.VerticalAxis
-import com.patrykandpatrick.vico.core.cartesian.data.CartesianChartModel
-import com.patrykandpatrick.vico.core.cartesian.data.CartesianChartModelProducer
-import com.patrykandpatrick.vico.core.cartesian.data.ColumnCartesianLayerModel
-import com.patrykandpatrick.vico.core.cartesian.data.columnSeries
-import com.patrykandpatrick.vico.core.cartesian.layer.ColumnCartesianLayer
-import com.patrykandpatrick.vico.core.common.Fill
-import com.patrykandpatrick.vico.core.common.component.LineComponent
-import com.patrykandpatrick.vico.core.common.data.ExtraStore
-import com.patrykandpatrick.vico.core.common.shape.CorneredShape
 import tech.shaffersoftworks.remotescreens.player.ui.theme.RemoteScreensTheme
 import tech.shaffersoftworks.remotescreens.shared.EnergyBarSeries
 import tech.shaffersoftworks.remotescreens.shared.EnergyNamedSeries
@@ -45,6 +42,7 @@ private const val STACKED_CHART_HEIGHT_DP = 140
 private const val COLUMN_THICKNESS_DP = 6
 private const val COLUMN_COLLECTION_SPACING_DP = 18
 private const val COLUMN_CORNER_PERCENT = 20
+private const val AXIS_LABEL_SIZE_SP = 12
 
 internal val PREVIEW_ELECTRICITY_VALUES = listOf(
     0.4, 0.3, 0.2, 0.5, 0.9, 1.4, 1.8, 2.1, 1.9, 1.6, 1.3, 1.1,
@@ -76,19 +74,19 @@ internal fun ElectricityChart(series: EnergyBarSeries) {
     val values = series.values.ifEmpty { listOf(0.0) }
 
     val column = rememberLineComponent(
-        fill = fill(LocalEnergyColors.current.accent),
+        fill = Fill(LocalEnergyColors.current.accent),
         thickness = COLUMN_THICKNESS_DP.dp,
-        shape = CorneredShape.rounded(allPercent = COLUMN_CORNER_PERCENT),
+        shape = RoundedCornerShape(percent = COLUMN_CORNER_PERCENT),
     )
 
     EnergyColumnChartHost(
         columnProvider = ColumnCartesianLayer.ColumnProvider.series(column),
-        mergeMode = { ColumnCartesianLayer.MergeMode.grouped() },
+        stackKeyProvider = ColumnCartesianLayer.StackKeyProvider.Grouped,
         buildModel = {
             ColumnCartesianLayerModel.build { series(values) }
         },
         updateProducer = {
-            columnSeries { series(values) }
+            columnModel { series(values) }
         },
         producerKeys = values,
         modifier = Modifier.fillMaxWidth().height(CHART_HEIGHT_DP.dp),
@@ -100,16 +98,16 @@ internal fun DevicesStackedChart(series: List<EnergyNamedSeries>) {
     val columns = remember(series) {
         series.map { named ->
             LineComponent(
-                fill = Fill(named.colorArgb.toInt()),
-                thicknessDp = COLUMN_THICKNESS_DP.toFloat(),
-                shape = CorneredShape.rounded(allPercent = COLUMN_CORNER_PERCENT),
+                fill = Fill(Color(named.colorArgb.toInt())),
+                thickness = COLUMN_THICKNESS_DP.dp,
+                shape = RoundedCornerShape(percent = COLUMN_CORNER_PERCENT),
             )
         }
     }
 
     EnergyColumnChartHost(
         columnProvider = ColumnCartesianLayer.ColumnProvider.series(columns),
-        mergeMode = { ColumnCartesianLayer.MergeMode.stacked() },
+        stackKeyProvider = ColumnCartesianLayer.StackKeyProvider.Stacked,
         buildModel = {
             ColumnCartesianLayerModel.build {
                 series.forEach { named ->
@@ -118,7 +116,7 @@ internal fun DevicesStackedChart(series: List<EnergyNamedSeries>) {
             }
         },
         updateProducer = {
-            columnSeries {
+            columnModel {
                 series.forEach { named ->
                     series(named.values.ifEmpty { listOf(0.0) })
                 }
@@ -137,19 +135,21 @@ internal fun DevicesStackedChart(series: List<EnergyNamedSeries>) {
 @Composable
 internal fun EnergyColumnChartHost(
     columnProvider: ColumnCartesianLayer.ColumnProvider,
-    mergeMode: (ExtraStore) -> ColumnCartesianLayer.MergeMode,
+    stackKeyProvider: ColumnCartesianLayer.StackKeyProvider,
     buildModel: () -> ColumnCartesianLayerModel,
     updateProducer: CartesianChartModelProducer.Transaction.() -> Unit,
     producerKeys: Any?,
     modifier: Modifier,
 ) {
-    val axisLabel = rememberAxisLabelComponent(color = LocalEnergyColors.current.inkDim)
+    val axisLabel = rememberAxisLabelComponent(
+        style = TextStyle(color = LocalEnergyColors.current.inkDim, fontSize = AXIS_LABEL_SIZE_SP.sp),
+    )
 
     val chart = rememberCartesianChart(
         rememberColumnCartesianLayer(
             columnProvider = columnProvider,
-            columnCollectionSpacing = COLUMN_COLLECTION_SPACING_DP.dp,
-            mergeMode = mergeMode,
+            groupSpacing = COLUMN_COLLECTION_SPACING_DP.dp,
+            stackKeyProvider = stackKeyProvider,
         ),
         startAxis = VerticalAxis.rememberStart(label = axisLabel),
         bottomAxis = HorizontalAxis.rememberBottom(label = axisLabel),
@@ -213,19 +213,19 @@ private fun EnergyColumnChartHostPreview() {
     RemoteScreensTheme {
         Box(Modifier.background(LocalEnergyColors.current.card).padding(12.dp)) {
             val column = rememberLineComponent(
-                fill = fill(LocalEnergyColors.current.accent),
+                fill = Fill(LocalEnergyColors.current.accent),
                 thickness = COLUMN_THICKNESS_DP.dp,
-                shape = CorneredShape.rounded(allPercent = COLUMN_CORNER_PERCENT),
+                shape = RoundedCornerShape(percent = COLUMN_CORNER_PERCENT),
             )
 
             EnergyColumnChartHost(
                 columnProvider = ColumnCartesianLayer.ColumnProvider.series(column),
-                mergeMode = { ColumnCartesianLayer.MergeMode.grouped() },
+                stackKeyProvider = ColumnCartesianLayer.StackKeyProvider.Grouped,
                 buildModel = {
                     ColumnCartesianLayerModel.build { series(PREVIEW_ELECTRICITY_VALUES) }
                 },
                 updateProducer = {
-                    columnSeries { series(PREVIEW_ELECTRICITY_VALUES) }
+                    columnModel { series(PREVIEW_ELECTRICITY_VALUES) }
                 },
                 producerKeys = PREVIEW_ELECTRICITY_VALUES,
                 modifier = Modifier.fillMaxWidth().height(CHART_HEIGHT_DP.dp),

@@ -39,7 +39,7 @@ Player-native UI split:
 
 Compose rows/Canvas cover rank, gauge, distribution, and Sankey. Every UI composable has a same-file `@Preview`. Vico samples use ≈24 day buckets so content-zoom does not fatten columns. Devices detail charts when `series` is non-empty (labels optional).
 
-Vico deps: `compose` / `core` / `compose-m3` (see player `build.gradle.kts`).
+Vico deps: `compose` / `compose-m3` (see player `build.gradle.kts`).
 
 ## Verify
 
