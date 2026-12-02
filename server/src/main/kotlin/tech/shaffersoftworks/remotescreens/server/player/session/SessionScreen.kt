@@ -25,7 +25,11 @@ internal interface ShownScreen {
  * One tablet's screen state: paired or pairing, an editor preview, and the theme it wears. Only
  * [SessionLifecycle] calls the functions that change it.
  */
-internal class SessionScreen(private val layout: () -> LayoutData) : ShownScreen {
+internal class SessionScreen(
+    private val layout: () -> LayoutData,
+    /** A pairing code no other connected tablet shows. */
+    private val newPairingCode: () -> String,
+) : ShownScreen {
     override var screenId: String? = null
         private set
     override var pairingCode: String? = null
@@ -38,10 +42,13 @@ internal class SessionScreen(private val layout: () -> LayoutData) : ShownScreen
 
     override fun screen(): Screen? = previewScreen ?: layout().screens.firstOrNull { it.id == screenId }
 
-    /** Unpaired: no screen, and [code] on show. */
-    fun showPairingCode(code: String) {
+    /** Unpaired: no screen, and a pairing code on show, the one already shown if any. Returns that code. */
+    fun showPairingCode(): String {
+        val code = pairingCode ?: newPairingCode()
         screenId = null
         pairingCode = code
+
+        return code
     }
 
     /** Paired with [id] (null when that screen is gone); the pairing code goes. */

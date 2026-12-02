@@ -21,7 +21,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * What a session sends today, pinned before its state moves out of the session host. Each test drives a real
+ * What a session sends, pinned while its state and helpers were split out of `PlayerSession`. Each test drives a real
  * [tech.shaffersoftworks.remotescreens.server.player.PlayerSession] through [SessionHarness].
  */
 class SessionCharacterisationTest {

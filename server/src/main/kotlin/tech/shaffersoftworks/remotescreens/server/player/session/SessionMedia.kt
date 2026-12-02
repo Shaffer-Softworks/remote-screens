@@ -26,27 +26,28 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
 private const val MAP_CARD_PICTURE = "map.card"
 private const val ARGB_MASK = 0xFFFFFFFFL
 
-/** Camera video streams, interactive maps, music search, and picture bitmaps for a [SessionHost]. */
+/** Camera video streams, interactive maps, music search, and picture bitmaps for one tablet. */
 internal class SessionMedia(
-    private val host: SessionHost,
+    private val link: TabletLink,
+    private val slots: SlotDocuments,
+    private val shownScreen: ShownScreen,
+    private val services: MediaServices,
 ) {
     private val logger = LoggerFactory.getLogger(SessionMedia::class.java)
-    private val context get() = host.context
-    private val slots get() = host.slots
 
     /**
      * Starts [video]'s stream and tells the player where it is. A camera card without a stream falls back to its
      * still; an alert keeps its still under the overlay as before.
      */
     fun sendVideo(shown: ShownDocument, video: LiveVideo) {
-        context.scope.launch {
-            if (!host.capabilities.video) {
+        services.scope.launch {
+            if (!link.capabilities.video) {
                 showCameraStillFallback(shown, video)
 
                 return@launch
             }
 
-            val path = context.cameraStreamService.hlsPath(video.entityId)
+            val path = services.cameraStreamService.hlsPath(video.entityId)
 
             if (!slots.isShowing(shown)) return@launch
 
@@ -56,7 +57,7 @@ internal class SessionMedia(
                 return@launch
             }
 
-            host.send(
+            link.send(
                 ServerMessage.Video(
                     slot = shown.slot,
                     rev = shown.revision,
@@ -75,9 +76,9 @@ internal class SessionMedia(
         map: LiveMap,
         states: Map<String, EntityState>,
     ) {
-        if (!host.capabilities.map) return
+        if (!link.capabilities.map) return
 
-        context.scope.launch {
+        services.scope.launch {
             if (!slots.isShowing(shown)) return@launch
 
             val markers = map.entityIds.mapNotNull { entityId ->
@@ -96,12 +97,12 @@ internal class SessionMedia(
                 )
             }
 
-            host.send(
+            link.send(
                 ServerMessage.LiveMap(
                     slot = shown.slot,
                     rev = shown.revision,
                     componentId = map.componentId,
-                    tileUrl = context.mapTileUrl,
+                    tileUrl = services.mapTileUrl,
                     dark = map.dark,
                     markers = markers,
                 ),
@@ -111,14 +112,14 @@ internal class SessionMedia(
 
     /** Sends the native Energy dashboard payload; older players keep the RC update stub. */
     fun sendEnergyDashboard(shown: ShownDocument, dashboard: LiveEnergyDashboard) {
-        if (!host.capabilities.energyDashboard) return
+        if (!link.capabilities.energyDashboard) return
 
-        context.scope.launch {
+        services.scope.launch {
             if (!slots.isShowing(shown)) return@launch
 
             val snapshot = shown.renderedDoc.docContext.data.energyDashboards[dashboard.tileId] ?: return@launch
 
-            host.send(
+            link.send(
                 ServerMessage.EnergyDashboard(
                     slot = shown.slot,
                     rev = shown.revision,
@@ -144,15 +145,15 @@ internal class SessionMedia(
 
     /** Sends the native Assist page shell. Live lines stay on the tablet. Older players keep the update stub. */
     fun sendAssist(shown: ShownDocument, assist: LiveAssist) {
-        if (!host.capabilities.assist) return
+        if (!link.capabilities.assist) return
 
-        context.scope.launch {
+        services.scope.launch {
             if (!slots.isShowing(shown)) return@launch
 
-            val settings = host.screenState.screen()?.settings
+            val settings = shownScreen.screen()?.settings
             val pipelineId = settings?.assistPipeline
 
-            host.send(
+            link.send(
                 ServerMessage.AssistPage(
                     slot = shown.slot,
                     rev = shown.revision,
@@ -170,7 +171,7 @@ internal class SessionMedia(
     private suspend fun pipelineLabel(pipelineId: String?): String {
         if (pipelineId.isNullOrBlank()) return PREFERRED_PIPELINE
 
-        val name = runCatching { context.assistRuns.listPipelines() }.getOrNull()
+        val name = runCatching { services.assistRuns.listPipelines() }.getOrNull()
             ?.pipelines
             ?.firstOrNull { it.id == pipelineId }
             ?.name
@@ -180,11 +181,11 @@ internal class SessionMedia(
 
     /** Opens the native Music Assistant search overlay; no-op for older players. */
     suspend fun sendSearch(shown: ShownDocument, search: LiveSearch) {
-        if (!host.capabilities.musicSearch) return
+        if (!link.capabilities.musicSearch) return
 
         if (!slots.isShowing(shown)) return
 
-        host.send(
+        link.send(
             ServerMessage.LiveSearch(
                 slot = shown.slot,
                 rev = shown.revision,
@@ -202,14 +203,14 @@ internal class SessionMedia(
 
     /** Runs Music Assistant search and pushes [ServerMessage.SearchResults] to the player. */
     fun runSearchQuery(tileId: String, query: String) {
-        context.scope.launch {
+        services.scope.launch {
             val fromDoc = slots.all()
                 .asSequence()
                 .mapNotNull { it.renderedDoc.docContext.data.musicConfigEntry[tileId] }
                 .firstOrNull()
 
             val configEntryId = fromDoc ?: run {
-                val screen = host.screenState.screen() ?: return@launch
+                val screen = shownScreen.screen() ?: return@launch
 
                 val tile = screen.pages.flatMap { it.allTiles() }.firstOrNull { it.id == tileId }
                     ?: return@launch
@@ -217,10 +218,10 @@ internal class SessionMedia(
                 val entityId = tile.entityId ?: return@launch
 
                 tile.options["config_entry_id"]
-                    ?: context.renderDataRepository.music.configEntryIdForEntity(entityId)
+                    ?: services.music.configEntryIdForEntity(entityId)
             } ?: return@launch
 
-            val rows = context.renderDataRepository.music.search(configEntryId, query)
+            val rows = services.music.search(configEntryId, query)
                 .map { row ->
                     MusicSearchRow(
                         title = row.title,
@@ -230,7 +231,7 @@ internal class SessionMedia(
                     )
                 }
 
-            host.send(ServerMessage.SearchResults(tileId = tileId, rows = rows))
+            link.send(ServerMessage.SearchResults(tileId = tileId, rows = rows))
         }
     }
 
@@ -253,7 +254,7 @@ internal class SessionMedia(
                 message.httpCode,
             )
 
-            context.scope.launch { showCameraStillFallback(shown, video) }
+            services.scope.launch { showCameraStillFallback(shown, video) }
         }
     }
 
@@ -265,7 +266,7 @@ internal class SessionMedia(
 
         if (!slots.isShowing(shown)) return
 
-        host.send(
+        link.send(
             ServerMessage.Vars(
                 listOf(
                     VarValue.int(waiting, Vars.GONE),
@@ -287,10 +288,10 @@ internal class SessionMedia(
 
         // Interactive map players draw OSM themselves; skip the server-drawn map still.
         val pictures = shown.renderedDoc.docContext.pictures
-            .filterNot { host.capabilities.map && it.name == MAP_CARD_PICTURE }
+            .filterNot { link.capabilities.map && it.name == MAP_CARD_PICTURE }
 
         for (picture in pictures) {
-            val sourceKey = context.pictureRepository.sourceKey(picture, states)
+            val sourceKey = services.pictureRepository.sourceKey(picture, states)
 
             if (!shown.beginPictureFetch(
                     name = picture.name,
@@ -302,17 +303,17 @@ internal class SessionMedia(
                 continue
             }
 
-            context.scope.launch {
+            services.scope.launch {
                 var isSuccess = false
 
                 try {
-                    val bytes = context.pictureRepository.load(picture, states) ?: return@launch
+                    val bytes = services.pictureRepository.load(picture, states) ?: return@launch
 
                     if (!slots.isShowing(shown)) return@launch
 
                     if (shown.pictureInflightKeys[picture.name] != sourceKey) return@launch
 
-                    host.send(
+                    link.send(
                         ServerMessage.Bitmap(
                             picture.name,
                             Base64.getEncoder().encodeToString(bytes),
@@ -338,7 +339,7 @@ internal class SessionMedia(
         kind: String? = null,
         camera: String? = null,
     ) {
-        if (!host.capabilities.video) return
+        if (!link.capabilities.video) return
 
         val id = when {
             !camera.isNullOrBlank() -> camera
@@ -347,8 +348,8 @@ internal class SessionMedia(
             else -> return
         }
 
-        context.scope.launch {
-            runCatching { context.cameraStreamService.hlsPath(id) }
+        services.scope.launch {
+            runCatching { services.cameraStreamService.hlsPath(id) }
         }
     }
 
