@@ -23,7 +23,7 @@ One Remote Compose document holds every page. Live values are USER vars (no redr
 - A two-state icon (binary sensor, cover, person) is `toggleIcon` on `USER` on/off. Do not `rebuildWhenChanged` that glyph: motion, a door, or someone arriving used to rebuild the one document and force-send every picture.
 - A sensor reading, an `update` entity, and the weather temperature are variables. Only a baked drawing (the weather condition icon, a forecast list, a history line, the calendar agenda) is `rebuildWhenChanged` or `rebuildEvery`.
 - `beginPictureFetch` does not fetch a source key the player already has. A replaced document copies those bitmaps onto the hidden buffer. Camera stills still update when `refreshSeconds` elapses or the source key changes. Video and search stay on the forced (new document) path.
-- Music playhead: HA `media_position` is a snapshot plus `media_position_updated_at`. RPI's `NowPlayingTrackTime` adds elapsed time while playing. `mediaPosition()` does that math; `sendElapsedVars` sends only the changed `pos` / `progress` vars — no rebuild. `PlayerHub` applies each debounced snapshot (`conflate` + `collect`, so a slow refresh is not cancelled).
+- Music playhead: HA `media_position` is a snapshot plus `media_position_updated_at`. RPI's `NowPlayingTrackTime` adds elapsed time while playing. `mediaPosition()` does that math; `sendTimeDrivenVars` sends only the changed `pos` / `progress` vars — no rebuild. `PlayerHub` applies each debounced snapshot (`conflate` + `collect`, so a slow refresh is not cancelled).
 
 ## Energy dashboard across rebuilds
 
@@ -41,13 +41,13 @@ A MAIN rebuild used to clear `energyDashboards`, so the native charts vanished u
 
 ## Rebuild and the card overlay
 
-`TapOutcome.Rebuild` rebuilds `Slot.MAIN`. A card is its own document in `Slot.OVERLAY` (`SessionDocument.openCard`), so card-local UI state changed by a tap is not redrawn by that alone. `PlayerSession.rebuildTappedOverlay` also rebuilds the slot the tap came from when it is not MAIN; `show` skips the send when the bytes are unchanged. A card that reads session UI state also needs it from `RenderDataRepository.forCard`, which returns only what each card kind asks for (the vacuum card gets `vacuumUi` and `vacuumRooms`).
+`TapOutcome.Rebuild` rebuilds `Slot.MAIN`. A card is its own document in `Slot.OVERLAY` (`SessionDocument.openCard`), so card-local UI state changed by a tap is not redrawn by that alone. `PlayerSession.rebuildTappedOverlay` also rebuilds the slot the tap came from when it is not MAIN; `publishDocument` skips the send when the bytes are unchanged. A card that reads session UI state also needs it from `RenderDataRepository.forCard`, which returns only what each card kind asks for (the vacuum card gets `vacuumUi` and `vacuumRooms`).
 
 ## Helpers
 
 - `RenderedDoc.drawnContentChanged` / `isTimedRefreshDue` — split from `needsRebuild` for clearer session host logic.
 - Thermostat: mode in `rebuildWhenChanged` when layout depends on `usesDualSetpoint()` so Heat ↔ Heat/Cool rebuilds the dial keys.
-- `SessionDocument.show` skips send when `RenderedDoc.hasSameContent` (bytes + navigationDrawer).
+- `SessionDocument.publishDocument` skips send when `RenderedDoc.hasSameContent` (bytes + navigationDrawer).
 
 ## Scroll survives a rebuild
 
@@ -55,7 +55,7 @@ Replacing the document used to start every `verticalScroll` / `horizontalScroll`
 
 - `keptVerticalScroll` / `keptHorizontalScroll` (`ScrollKeep.kt`) put a stable component id on each scroller. Ids are `0x60_0000` plus a hash of a name (`lights.<tile>.rooms`, `calendar.<tile>`, `freeform.<node>`, …), above video (`0x5C`), map (`0x5D`) and search (`0x5E`).
 - The player copies those offsets onto the new document (`DocumentScroll.kt`) **before** the covered swap is shown. The position float is what paint reads; the touch expression would otherwise write 0 back until the next drag. Copy `mMaxScrollY` / `mMaxScrollX` (and the touch expression's max) with the offset.
-- When the new bytes match the document already on screen, `SessionDocument.show` keeps that document and only sends changed vars and pictures.
+- When the new bytes match the document already on screen, `SessionDocument.publishDocument` keeps that document and only sends changed vars and pictures.
 
 ## Nov 24 2026 flash (not released)
 
