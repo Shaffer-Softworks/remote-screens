@@ -41,7 +41,10 @@ import tech.shaffersoftworks.remotescreens.shared.VarValue
 import io.ktor.websocket.Frame
 import io.ktor.websocket.WebSocketSession
 import io.ktor.websocket.close
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -123,6 +126,11 @@ class PlayerSession(
     private val jobs = mutableListOf<Job>()
     private val sendFailures = AtomicLong()
 
+    /** Where this tablet's media fetches run: a child of the hub's scope that [stop] cancels. */
+    private val mediaScope = CoroutineScope(
+        context.scope.coroutineContext + SupervisorJob(parent = context.scope.coroutineContext[Job]),
+    )
+
     private val link = TabletLink(hello = hello, capabilities = capabilities, sender = ::send)
     private val values = LiveValues(
         states = { statesWithOptimistic() },
@@ -136,7 +144,7 @@ class PlayerSession(
         link = link,
         slots = slots,
         shownScreen = screenState,
-        services = MediaServices.from(context),
+        services = MediaServices.from(context = context, scope = mediaScope),
     )
     private val documents = SessionDocument(
         link = link,
@@ -204,11 +212,15 @@ class PlayerSession(
         runCatching { socket.close() }
     }
 
-    /** Cancels session jobs, including the screensaver feed, diagnostics and an editor preview's timer. */
+    /**
+     * Cancels session jobs, including the screensaver feed, diagnostics, an editor preview's timer, and any picture,
+     * camera, map or Assist fetch still running.
+     */
     fun stop() {
         diagnostics.stop()
         screenState.cancelPreview()
         jobs.forEach { it.cancel() }
+        mediaScope.cancel()
     }
 
     /** Greets the tablet: its screen when the stored token matches, otherwise a pairing code. */

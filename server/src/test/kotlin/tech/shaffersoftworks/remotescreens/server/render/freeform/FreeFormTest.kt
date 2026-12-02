@@ -1,6 +1,8 @@
 package tech.shaffersoftworks.remotescreens.server.render.freeform
 
 
+import tech.shaffersoftworks.remotescreens.server.render.overlaysOf
+import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveVideo
 import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.core.Operation
 import androidx.compose.remote.core.RemoteComposeBuffer
@@ -359,7 +361,7 @@ class FreeFormTest : FreeFormFixture() {
         )
 
         val doc = ScreenRenderer.render(screen(root), tablet, input())
-        val video = doc.docContext.videos.single()
+        val video = doc.docContext.overlaysOf<LiveVideo>().single()
         assertEquals("camera.front_door", video.entityId)
         assertTrue(doc.docContext.declares(Vars.entity("camera.front_door", Vars.KEY_CAM_WAITING)))
         assertTrue(doc.docContext.declares(Vars.entity("camera.front_door", Vars.KEY_CAM_STILL)))

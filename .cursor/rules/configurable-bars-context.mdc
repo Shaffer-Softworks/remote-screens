@@ -1,6 +1,6 @@
 ---
 description: Configurable top bar, bottom navigation bar and native modal navigation drawer — sizes in the grid math, how the renderer draws them, and the editor controls
-globs: shared/src/main/kotlin/**/Layout.kt,shared/src/main/kotlin/**/Grid.kt,shared/src/test/kotlin/**/GridParityTest.kt,tests/fixtures/grid_parity.json,server/src/main/kotlin/**/render/ScreenRenderer.kt,server/src/main/kotlin/**/render/NavDrawer.kt,server/src/main/kotlin/**/validation/ScreenValidator.kt,editor/src/model/grid.ts,editor/src/model/grid.test.ts,editor/src/components/ScreenPanel.vue,editor/src/components/GridMockup.vue
+globs: shared/src/main/kotlin/**/Layout.kt,shared/src/main/kotlin/**/Grid.kt,shared/src/test/kotlin/**/GridParityTest.kt,tests/fixtures/grid_parity.json,server/src/main/kotlin/**/render/ScreenRenderer.kt,server/src/main/kotlin/**/render/chrome/*.kt,server/src/main/kotlin/**/validation/ScreenValidator.kt,editor/src/model/grid.ts,editor/src/model/grid.test.ts,editor/src/components/ScreenPanel.vue,editor/src/components/GridMockup.vue
 alwaysApply: false
 ---
 
@@ -20,7 +20,7 @@ alwaysApply: false
 - `editor/src/model/grid.ts` mirrors it with `Math.fround`. Its `spec` takes `(size, w, h, topBar, nav)`.
 - `tests/fixtures/grid_parity.json` is the shared answer key. Regenerate with `./gradlew :shared:test -PupdateFixtures` and review the resulting diff.
 
-## Renderer (`ScreenRenderer.kt`)
+## Renderer (`render/chrome/`: `TopBar.kt`, `NavBar.kt`, `NavDrawer.kt`)
 
 - Top bar scale `k = (spec.topBar / Grid.TOP_BAR).coerceIn(0.7, 2)` multiplies the header text, the icons, the Back key (capped at `topBar - 6`) and the spacers. The date shows only when `date` is on and the screen is at least `Grid.NARROW` wide.
 - A weather temperature entity draws `weatherStateIcon` for its current condition (the weather page’s coloured sun, cloud and rain). The condition is structural, so a change rebuilds the document. A temperature sensor keeps the blue thermometer.
@@ -28,7 +28,7 @@ alwaysApply: false
 - Bottom bar scale is the bar height against that width's default bar, so the defaults draw as before. `navArrangement()` picks the row arrangement. `fill` makes each button `width / count` wide; the other layouts use square buttons.
 - `GridMockup.vue` repeats this sizing. Change the renderer and the mockup together. Sliders need `v-range` (see `editor-sliders-and-theme-preview-context.mdc`).
 - Content that spans the page (free-form root, edge-to-edge panels, page photo, empty-page message) uses `spec.widthDp`, below the top bar and above the bottom bar. Full-screen dialogs (the lights dialog) use the whole screen.
-- `navItems()` builds the bottom bar's buttons (visible pages, then Settings). `render/NavDrawer.kt` builds the native drawer metadata separately.
+- `navItems()` builds the bottom bar's buttons (visible pages, then Settings). `render/chrome/NavDrawer.kt` builds the native drawer metadata separately. `ScreenRenderer.page` only calls `topBar`, `navBar` and the menu keys.
 - Modal drawer: the menu key sits in the top bar on the drawer's side (`menuKey`), or in the page's top corner when the top bar is hidden (`floatingMenuKey`). It sends `_|set|drawer|1`. The Android player renders `ModalNavigationDrawer`, `ModalDrawerSheet` and `NavigationDrawerItem` in `PlayerNavigationDrawer.kt`; the remote document contains no drawer panel or scrim. `RenderedDoc.navigationDrawer` carries the title, visible page indices, localized Settings label, SVG icon paths, width, side and resolved theme colors through `ServerMessage.Document.navigationDrawer`. Drawer gestures update the same local integer; choosing a row uses the existing local page/Settings actions. The player suspends the drawer while overlays, dialogs or standby are shown. Metadata changes force a document send even when the remote bytes match.
 - Player: `RemoteScreenState.withDrawerClosed()` runs on every `showPage` and on Settings. `onBack` closes an open drawer after an overlay and before going home.
 

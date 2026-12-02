@@ -2,6 +2,8 @@
 
 package tech.shaffersoftworks.remotescreens.server.render.cards.map
 
+import tech.shaffersoftworks.remotescreens.server.render.overlaysOf
+import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveMap
 import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcContentScale
 import androidx.compose.remote.creation.dsl.background
@@ -92,8 +94,11 @@ internal fun DocContext.mapCard(entityId: String, width: Float, height: Float) {
 
 /** The component id to give the box an interactive map of [entityIds] plays over, with `Modifier.componentId`. */
 internal fun DocContext.liveMap(entityIds: List<String>): Int {
-    val componentId = LiveMap.FIRST_COMPONENT_ID + maps.size
-    maps += LiveMap(entityIds = entityIds, componentId = componentId, dark = palette.dark)
-
-    return componentId
+    return outputs.addOverlay(
+        LiveMap(
+            entityIds = entityIds,
+            componentId = LiveMap.FIRST_COMPONENT_ID + overlaysOf<LiveMap>().size,
+            dark = palette.dark,
+        ),
+    )
 }

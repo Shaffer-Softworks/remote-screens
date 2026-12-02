@@ -1,9 +1,12 @@
 package tech.shaffersoftworks.remotescreens.server.render
 
+import tech.shaffersoftworks.remotescreens.server.render.overlaysOf
+import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveEnergyDashboard
+import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveAssist
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardRenderer
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardType
-import tech.shaffersoftworks.remotescreens.server.render.cards.camera.LiveVideo
-import tech.shaffersoftworks.remotescreens.server.render.cards.map.LiveMap
+import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveVideo
+import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveMap
 
 import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.core.RemoteComposeBuffer
@@ -364,7 +367,7 @@ class RenderTest : RenderFixture() {
         val text = String(doc.bytes, Charsets.ISO_8859_1)
 
         assertContains(text, "Update the tablet app for Assist")
-        val assist = doc.docContext.assistPages.single()
+        val assist = doc.docContext.overlaysOf<LiveAssist>().single()
         assertEquals("as1", assist.tileId)
         assertTrue(assist.componentId >= 0x62_0000)
         assertEveryValueIsDeclared(doc)
@@ -374,7 +377,7 @@ class RenderTest : RenderFixture() {
     fun aFullEnergyDashboardTileRegistersNativeOverlayAndUpdateStub() {
         val (doc, text) = renderEnergyDashboard()
         assertContains(text, "Update the tablet app for the Energy dashboard")
-        val dashboard = doc.docContext.energyDashboards.single()
+        val dashboard = doc.docContext.overlaysOf<LiveEnergyDashboard>().single()
         assertEquals("ed1", dashboard.tileId)
         assertTrue(dashboard.componentId >= 0x5F_0000)
         assertTrue(doc.docContext.data.energyDashboards.containsKey("ed1"))
@@ -390,7 +393,7 @@ class RenderTest : RenderFixture() {
         assertContains(text, "cm1|cameras_select|camera.front_door")
         assertContains(text, "cm1|cameras_select|camera.driveway")
         assertFalse("cm1|card|" in text, "the page itself opens no card")
-        assertTrue(doc.docContext.videos.isEmpty(), "nothing plays until a camera is chosen")
+        assertTrue(doc.docContext.overlaysOf<LiveVideo>().isEmpty(), "nothing plays until a camera is chosen")
         assertTrue(doc.docContext.pictures.any { it.name == "cam.list.camera.front_door" })
         assertEveryValueIsDeclared(doc)
     }
@@ -398,7 +401,7 @@ class RenderTest : RenderFixture() {
     @Test
     fun aChosenCameraPlaysItsLiveVideoOverASpinner() {
         val (doc, text) = renderCameras(CamerasUiState(selectedCamera = "camera.driveway"))
-        val video = doc.docContext.videos.single()
+        val video = doc.docContext.overlaysOf<LiveVideo>().single()
         assertEquals("camera.driveway", video.entityId)
         assertFalse(video.crop, "the stream is fitted like the camera card's")
         assertEquals(1, video.page, "the video belongs to the cameras page")
@@ -1116,7 +1119,7 @@ class RenderPanelsTest : RenderFixture() {
             input(),
         )
 
-        val video = doc.docContext.videos.single()
+        val video = doc.docContext.overlaysOf<LiveVideo>().single()
 
         assertEquals(
             LiveVideo("camera.front_door", LiveVideo.FIRST_COMPONENT_ID, crop = true),
@@ -1133,7 +1136,7 @@ class RenderPanelsTest : RenderFixture() {
         assertEquals(1, doc.docContext.pictures.size)
         assertTrue(doc.docContext.declares(Vars.entity("camera.front_door", Vars.KEY_CAM_WAITING)))
         assertTrue(doc.docContext.declares(Vars.entity("camera.front_door", Vars.KEY_CAM_STILL)))
-        val video = doc.docContext.videos.single()
+        val video = doc.docContext.overlaysOf<LiveVideo>().single()
 
         assertEquals(
             LiveVideo("camera.front_door", LiveVideo.FIRST_COMPONENT_ID, crop = false),
@@ -1167,7 +1170,7 @@ class RenderPanelsTest : RenderFixture() {
         )
 
         val doc = ScreenRenderer.render(Screen("s", "S", pages = listOf(page)), tablet, input())
-        val video = doc.docContext.videos.single()
+        val video = doc.docContext.overlaysOf<LiveVideo>().single()
         assertEquals("camera.front_door", video.entityId)
         assertEquals(0, video.page)
         assertTrue(doc.docContext.declares(Vars.entity("camera.front_door", Vars.KEY_CAM_WAITING)))
@@ -1182,7 +1185,7 @@ class RenderPanelsTest : RenderFixture() {
     @Test
     fun anAlertWithoutACameraHasNoVideo() {
         assertTrue(
-            AlertRenderer.render(Alert("Washer done"), tablet, input()).docContext.videos.isEmpty(),
+            AlertRenderer.render(Alert("Washer done"), tablet, input()).docContext.overlaysOf<LiveVideo>().isEmpty(),
         )
     }
 
@@ -1191,7 +1194,7 @@ class RenderPanelsTest : RenderFixture() {
         val doc = CardRenderer.render("person.sam", null, tablet, input())
 
         assertTrue(doc.docContext.pictures.any { it.name == "map.card" })
-        val map = doc.docContext.maps.single()
+        val map = doc.docContext.overlaysOf<LiveMap>().single()
         assertEquals(listOf("person.sam"), map.entityIds)
         assertEquals(LiveMap.FIRST_COMPONENT_ID, map.componentId)
         assertTrue(map.dark)

@@ -2,6 +2,7 @@
 
 package tech.shaffersoftworks.remotescreens.server.render.panels.vacuum
 
+import tech.shaffersoftworks.remotescreens.server.render.OverBarsLayer
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.data.vacuum.VacuumUiState
 import tech.shaffersoftworks.remotescreens.server.data.vacuum.selectedVacuumId
@@ -59,6 +60,11 @@ fun DocContext.vacuumPanel(tile: Tile, box: TileBox) {
         doc.vacuumList(tileId = tile.id, vacuums = vacuums, selectedId = selectedId, layout = layout)
         doc.vacuumDetail(tileId = tile.id, selected = selected, ui = ui, layout = layout)
     }
+}
+
+/** [vacuumDialogLayer] as the page's layer over the bars. */
+internal val VacuumDialogLayer = OverBarsLayer { doc, tile, _, spec ->
+    doc.vacuumDialogLayer(tile = tile, screenW = spec.widthDp)
 }
 
 /**

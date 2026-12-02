@@ -2,6 +2,8 @@
 
 package tech.shaffersoftworks.remotescreens.server.render.cards.camera
 
+import tech.shaffersoftworks.remotescreens.server.render.overlaysOf
+import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveVideo
 import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcContentScale
 import androidx.compose.remote.creation.dsl.RcHorizontalPositioning
@@ -79,4 +81,5 @@ internal fun DocContext.cameraCard(
 
 
 /** True when this page already registered a live stream (one decoder per visible page). */
-internal fun DocContext.hasLiveVideoOnCurrentPage(): Boolean = videos.any { it.page == renderingPage }
+internal fun DocContext.hasLiveVideoOnCurrentPage(): Boolean =
+    overlaysOf<LiveVideo>().any { it.page == renderingPage }

@@ -2,8 +2,13 @@
 
 package tech.shaffersoftworks.remotescreens.server.render
 
+import tech.shaffersoftworks.remotescreens.server.render.chrome.bindSystem
+import tech.shaffersoftworks.remotescreens.server.render.chrome.floatingMenuKey
+import tech.shaffersoftworks.remotescreens.server.render.chrome.navBar
+import tech.shaffersoftworks.remotescreens.server.render.chrome.navItems
+import tech.shaffersoftworks.remotescreens.server.render.chrome.navigationDrawer
+import tech.shaffersoftworks.remotescreens.server.render.chrome.topBar
 import tech.shaffersoftworks.remotescreens.server.render.freeform.freeForm
-import tech.shaffersoftworks.remotescreens.server.render.freeform.colorForKey
 import tech.shaffersoftworks.remotescreens.server.render.theme.Palette
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.theme.Themes
@@ -19,17 +24,11 @@ import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderData
 import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcContentScale
-import androidx.compose.remote.creation.dsl.RcColor
-import androidx.compose.remote.creation.dsl.RcColumnVerticalPositioning
 import androidx.compose.remote.creation.dsl.RcHorizontalPositioning
-import androidx.compose.remote.creation.dsl.RcRowHorizontalPositioning
 import androidx.compose.remote.creation.dsl.RcTextAlign
 import androidx.compose.remote.creation.dsl.RcVerticalPositioning
 import androidx.compose.remote.creation.dsl.background
-import androidx.compose.remote.creation.dsl.fillMaxHeight
 import androidx.compose.remote.creation.dsl.fillMaxSize
-import androidx.compose.remote.creation.dsl.height
-import androidx.compose.remote.creation.dsl.horizontalWeight
 import androidx.compose.remote.creation.dsl.padding
 import androidx.compose.remote.creation.dsl.size
 import androidx.compose.remote.creation.dsl.width
@@ -37,49 +36,23 @@ import tech.shaffersoftworks.remotescreens.server.i18n.I18n
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistantConfig
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
-import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
 import tech.shaffersoftworks.remotescreens.server.render.widgets.placeAt
-import tech.shaffersoftworks.remotescreens.server.render.panels.lights.lightsDialogLayer
-import tech.shaffersoftworks.remotescreens.server.render.panels.vacuum.vacuumDialogLayer
-import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
-import tech.shaffersoftworks.remotescreens.server.render.widgets.key
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
-import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
-import tech.shaffersoftworks.remotescreens.server.render.widgets.weatherStateIcon
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
-import tech.shaffersoftworks.remotescreens.shared.AssistLayout
 import tech.shaffersoftworks.remotescreens.shared.Catalogue
 import tech.shaffersoftworks.remotescreens.shared.Grid
 import tech.shaffersoftworks.remotescreens.shared.GridSpec
-import tech.shaffersoftworks.remotescreens.shared.NavBar
 import tech.shaffersoftworks.remotescreens.shared.Page
 import tech.shaffersoftworks.remotescreens.shared.Reflow
 import tech.shaffersoftworks.remotescreens.shared.Screen
 import tech.shaffersoftworks.remotescreens.shared.VarValue
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.PresenceState
 import tech.shaffersoftworks.remotescreens.shared.NavigationDrawer
 import tech.shaffersoftworks.remotescreens.shared.Tile
 import tech.shaffersoftworks.remotescreens.shared.TileKind
 import tech.shaffersoftworks.remotescreens.shared.PlayerCapabilities
 
-private const val CLOCK_WIDTH_SHARE = 0.42f
-private const val NAV_BOTH_ICON_SHARE = 0.4f
 private const val TOP_BAR_MIN_SCALE = 0.7f
-private const val CLOCK_MAX_WIDTH_DP = 350f
-private const val NAV_LABEL_BASE_SP = 10f
-private const val STAT_GAP_DP = 15f
-private const val STAT_ICON_DP = 26f
-private const val NAV_BOTH_ICON_MAX_DP = 40f
-private const val STAT_ICON_GAP_DP = 4f
-private const val NAV_ICON_LABEL_GAP_DP = 5f
-private const val CLOCK_PAD_EXTRA_DP = 8f
 private const val MS_PER_SECOND = 1000L
-private const val PERCENT = 100f
-private const val LAYOUT_SCALE_MAX = 2f
-private const val BACK_KEY_BASE_DP = 34f
-private const val BACK_KEY_INSET_DP = 6f
-private const val MENU_KEY_GAP_DP = 8f
 
 /** The screen a document is built for, in density-independent pixels, and its pixel density. */
 data class Device(val widthDp: Int, val heightDp: Int, val density: Float) {
@@ -290,27 +263,23 @@ object ScreenRenderer {
 
         if (screen.navBar.show) navBar(bar = screen.navBar, spec = spec, items = items)
 
-        for (placement in placed.filter { it.tile.tileKind() == TileKind.LIGHTS && it.tile.edgeToEdge() }) {
-            val box = tileBox(spec = spec, placement = placement, contentH = contentH)
-
-            placeAt(0f, 0f) {
-                lightsDialogLayer(
-                    tile = placement.tile,
-                    box = box,
-                    screenW = spec.widthDp,
-                    screenH = spec.heightDp,
-                )
-            }
-        }
-
-        for ((tile) in placed.filter { it.tile.tileKind() == TileKind.VACUUM && it.tile.edgeToEdge() }) {
-            placeAt(0f, 0f) {
-                vacuumDialogLayer(tile = tile, screenW = spec.widthDp)
-            }
-        }
+        overBarsLayers(placed = placed, spec = spec, contentH = contentH)
 
         if (screen.drawer.modal) {
             if (!showBar) floatingMenuKey(drawer = screen.drawer, spec = spec)
+        }
+    }
+
+    /** Each edge-to-edge panel's layer over the bars (see [OverBarsLayer]), kind by kind in [OVER_BARS_LAYERS]. */
+    private fun DocContext.overBarsLayers(placed: List<Reflow.Placed>, spec: GridSpec, contentH: Float) {
+        for ((kind, layer) in OVER_BARS_LAYERS) {
+            for (placement in placed.filter { it.tile.tileKind() == kind && it.tile.edgeToEdge() }) {
+                val box = tileBox(spec = spec, placement = placement, contentH = contentH)
+
+                placeAt(0f, 0f) {
+                    layer.draw(doc = this@overBarsLayers, tile = placement.tile, box = box, spec = spec)
+                }
+            }
         }
     }
 
@@ -439,406 +408,5 @@ object ScreenRenderer {
         val spec = Catalogue.of(tile.effectiveKind())
 
         return spec != null && (tile.entityId != null || !spec.needsEntity)
-    }
-
-    /**
-     * The RPI header: the time and date on a dark block at the left, the outdoor temperature and who is home at the
-     * right. A hidden page puts a Back key and its title in between. Text and icons grow and shrink with the bar.
-     */
-    private fun DocContext.topBar(
-        screen: Screen,
-        page: Page,
-        spec: GridSpec,
-        back: Boolean,
-        home: Int,
-    ) {
-        val bar = screen.topBar
-        val ink = role(Role.INK)
-        val layoutScale = (spec.topBar / Grid.TOP_BAR).coerceIn(TOP_BAR_MIN_SCALE, LAYOUT_SCALE_MAX)
-        val headerSp = HEADER_SP * layoutScale
-
-        val clockW = bar.clockWidth?.let { spec.widthDp * it / PERCENT } ?: minOf(
-            CLOCK_MAX_WIDTH_DP,
-            spec.widthDp * CLOCK_WIDTH_SHARE,
-        )
-
-        val background = bar.background?.let { colorForKey(it) } ?: role(Role.HEADER)
-        val clockBackground = bar.clockBackground?.let { colorForKey(it) } ?: role(Role.HEADER_DARK)
-        val keyDp = minOf(BACK_KEY_BASE_DP * layoutScale, spec.topBar - BACK_KEY_INSET_DP)
-        val drawer = screen.drawer
-
-        rcScope.Row(
-            Modifier.size(units.px(spec.widthDp), units.px(spec.topBar)).background(background),
-            vertical = RcVerticalPositioning.Center,
-        ) {
-            val doc = this@topBar
-            doc.menuKey(drawer = drawer, end = false, sizeDp = keyDp, gapDp = MENU_KEY_GAP_DP)
-
-            if (bar.clock) {
-                Row(
-                    modifier = Modifier.width(
-                        doc.units.px(clockW),
-                    ).fillMaxHeight().background(clockBackground),
-                    horizontal = RcRowHorizontalPositioning.SpaceEvenly,
-                    vertical = RcVerticalPositioning.Center,
-                ) {
-                    doc.label(text = doc.text(Vars.TIME), sp = headerSp, color = ink, weight = Weight.BOLD)
-
-                    if (bar.date && spec.widthDp >= Grid.NARROW) {
-                        doc.label(
-                            text = doc.text(Vars.DAY),
-                            sp = headerSp,
-                            color = ink,
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.width(doc.units.px(spec.padding + CLOCK_PAD_EXTRA_DP)))
-
-            Row(Modifier.horizontalWeight(1f), vertical = RcVerticalPositioning.Center) {
-                if (back) {
-                    val backRef = ActionRef(tile = "_", verb = "back", arg = home.toString())
-
-                    doc.key(
-                        ref = backRef,
-                        icon = "arrow-left",
-                        heightDp = keyDp,
-                        widthDp = keyDp,
-                        round = true,
-                    )
-
-                    Spacer(Modifier.width(doc.units.px(NAV_LABEL_BASE_SP * layoutScale)))
-                    doc.label(text = page.title, sp = Type.TITLE * layoutScale, color = ink, weight = Weight.MEDIUM)
-                }
-            }
-
-            doc.topBarTrailing(screen = screen, headerSp = headerSp, layoutScale = layoutScale, ink = ink)
-
-            if (!doc.menuKey(drawer = drawer, end = true, sizeDp = keyDp, gapDp = MENU_KEY_GAP_DP)) {
-                Spacer(Modifier.width(doc.units.px(NAV_ICON_LABEL_GAP_DP)))
-            }
-        }
-    }
-
-    /** Outdoor temperature, people at home, Wi‑Fi and battery on the right of the header. */
-    private fun DocContext.topBarTrailing(screen: Screen, headerSp: Float, layoutScale: Float, ink: RcColor) {
-        val bar = screen.topBar
-
-        if (screen.settings.assist) topBarAssistMic(layoutScale)
-
-        val temperatureEntity = bar.temperatureEntity
-
-        if (temperatureEntity != null) {
-            val entityState = states[temperatureEntity]
-
-            if (entityState?.domain == Domain.WEATHER) {
-                weatherStateIcon(
-                    condition = entityState.state,
-                    sizeDp = STAT_ICON_DP * layoutScale,
-                    fallbackColor = ink,
-                )
-
-                rcScope.Spacer(Modifier.width(units.px(STAT_ICON_GAP_DP * layoutScale)))
-                label(text = text(Vars.TEMP), sp = headerSp, color = ink)
-                rcScope.Spacer(Modifier.width(units.px(STAT_GAP_DP * layoutScale)))
-            } else {
-                topBarStat(
-                    icon = "thermometer",
-                    value = Vars.TEMP,
-                    headerSp = headerSp,
-                    layoutScale = layoutScale,
-                    ink = ink,
-                    iconColor = role(Role.BLUE),
-                )
-            }
-        }
-
-        if (bar.people) {
-            topBarStat(
-                icon = "home-account",
-                value = Vars.PEOPLE,
-                headerSp = headerSp,
-                layoutScale = layoutScale,
-                ink = ink,
-            )
-        }
-
-        if (bar.wifi) {
-            topBarStat(
-                icon = "wifi",
-                value = Vars.WIFI,
-                headerSp = headerSp,
-                layoutScale = layoutScale,
-                ink = ink,
-            )
-        }
-
-        if (bar.battery) topBarBattery(headerSp = headerSp, layoutScale = layoutScale, ink = ink)
-    }
-
-    /** Assist microphone, same size as the other header icons. A tap mutes. */
-    private fun DocContext.topBarAssistMic(layoutScale: Float) {
-        val sizeDp = STAT_ICON_DP * layoutScale
-        val tint = role(Role.ACCENT_SOFT)
-
-        rcScope.Box(
-            withTapAction(
-                modifier = Modifier.size(units.px(sizeDp), units.px(sizeDp)),
-                ref = ActionRef(tile = "_", verb = "assist"),
-            ),
-        ) {
-            icon(
-                name = "microphone",
-                sizeDp = sizeDp,
-                color = tint,
-                visible = int(name = AssistLayout.MIC_VARIABLE, initial = AssistLayout.VISIBLE),
-            )
-
-            icon(
-                name = "microphone-off",
-                sizeDp = sizeDp,
-                color = tint,
-                visible = int(name = AssistLayout.MUTED_VARIABLE, initial = AssistLayout.GONE),
-            )
-        }
-
-        rcScope.Spacer(Modifier.width(units.px(STAT_GAP_DP * layoutScale)))
-    }
-
-    /** An icon and a value on the right of the header, with the usual gap after it. */
-    private fun DocContext.topBarStat(
-        icon: String,
-        value: String,
-        headerSp: Float,
-        layoutScale: Float,
-        ink: RcColor,
-        iconColor: RcColor = role(Role.ACCENT_SOFT),
-    ) {
-        this.icon(name = icon, sizeDp = STAT_ICON_DP * layoutScale, color = iconColor)
-        rcScope.Spacer(Modifier.width(units.px(STAT_ICON_GAP_DP * layoutScale)))
-        label(text = text(value), sp = headerSp, color = ink)
-        rcScope.Spacer(Modifier.width(units.px(STAT_GAP_DP * layoutScale)))
-    }
-
-    /** Battery level with the idle / charging icons swapped by visibility. */
-    private fun DocContext.topBarBattery(headerSp: Float, layoutScale: Float, ink: RcColor) {
-        val tint = role(Role.ACCENT_SOFT)
-
-        rcScope.Box(
-            Modifier.size(
-                units.px(STAT_ICON_DP * layoutScale),
-                units.px(STAT_ICON_DP * layoutScale),
-            ),
-        ) {
-            icon(
-                name = "battery",
-                sizeDp = STAT_ICON_DP * layoutScale,
-                color = tint,
-                visible = int(Vars.BATTERY_IDLE),
-            )
-
-            icon(
-                name = "battery-charging",
-                sizeDp = STAT_ICON_DP * layoutScale,
-                color = tint,
-                visible = int(Vars.BATTERY_CHARGING),
-            )
-        }
-
-        rcScope.Spacer(Modifier.width(units.px(STAT_ICON_GAP_DP * layoutScale)))
-        label(text = text(Vars.BATTERY), sp = headerSp, color = ink)
-        rcScope.Spacer(Modifier.width(units.px(STAT_GAP_DP * layoutScale)))
-    }
-
-    /**
-     * The RPI navigation bar: a teal line over a dark row of buttons, one per visible page and Settings last, the
-     * current page's button filled teal. Square buttons narrow when there are more than the width holds.
-     */
-    private fun DocContext.navBar(bar: NavBar, spec: GridSpec, items: List<NavItem>) {
-        val barH = spec.navBar - NAV_LINE
-        val count = items.size
-
-        val buttonW = if (bar.layout == "fill") {
-            spec.widthDp / count
-        } else {
-            minOf(
-                barH,
-                spec.widthDp / count,
-            )
-        }
-
-        val layoutScale = barH / (Grid.navBar(spec.widthDp) - NAV_LINE)
-
-        val style = NavStyle(
-            labels = bar.labels,
-            layoutScale = layoutScale,
-            on = bar.active?.let { colorForKey(it) } ?: role(Role.NAV_ON),
-        )
-
-        val lineColor = bar.line?.let { colorForKey(it) } ?: role(Role.NAV_LINE)
-        val background = bar.background?.let { colorForKey(it) } ?: role(Role.NAV)
-
-        placeAt(
-            0f,
-            spec.heightDp - spec.navBar,
-        ) { rcScope.Column(Modifier.size(units.px(spec.widthDp), units.px(spec.navBar))) {
-            val doc = this@navBar
-
-            Box(
-                Modifier.size(
-                    doc.units.px(spec.widthDp),
-                    doc.units.px(NAV_LINE),
-                ).background(lineColor),
-            )
-
-            Row(
-                modifier = Modifier.size(
-                    doc.units.px(spec.widthDp),
-                    doc.units.px(barH),
-                ).background(background),
-                horizontal = navArrangement(bar.layout, count),
-                vertical = RcVerticalPositioning.Center,
-            ) {
-                for (item in items) doc.navButton(item = item, wDp = buttonW, hDp = barH, style = style)
-            }
-        } }
-    }
-
-    /** A button per visible page, the current one lit, then Settings for the bottom navigation bar. */
-    private fun DocContext.navItems(screen: Screen, visible: List<Int>, current: Int, home: Int): List<NavItem> =
-        visible.map { pageNumber ->
-            val page = screen.pages[pageNumber]
-
-            NavItem(
-                title = page.title,
-                icon = page.icon ?: if (pageNumber == home) "home" else "view-dashboard",
-                ref = ActionRef(tile = "_", verb = "page", arg = pageNumber.toString()),
-                isCurrent = pageNumber == current,
-            )
-        } + NavItem(
-            title = i18n.t("ui.settings"),
-            icon = "cog",
-            ref = ActionRef("_", "settings"),
-            isCurrent = false,
-        )
-
-    /** Spread out spaces the buttons apart, centred packs them in the middle, fill stretches them to the width. */
-    private fun navArrangement(layout: String, count: Int) = when {
-        layout == "center" -> RcRowHorizontalPositioning.Center
-        layout == "fill" -> RcRowHorizontalPositioning.Start
-        count > 2 -> RcRowHorizontalPositioning.SpaceBetween
-        else -> RcRowHorizontalPositioning.SpaceEvenly
-    }
-
-    /** How navigation buttons look: icon, word or both, scaled against the default bar. */
-    private class NavStyle(val labels: String, val layoutScale: Float, val on: RcColor)
-
-    private fun DocContext.navButton(item: NavItem, wDp: Float, hDp: Float, style: NavStyle) {
-        val icon = item.icon
-        var modifier = Modifier.size(units.px(wDp), units.px(hDp))
-
-        if (item.isCurrent) modifier = modifier.background(style.on)
-
-        rcScope.Column(
-            modifier = withTapAction(modifier, item.ref),
-            horizontal = RcHorizontalPositioning.Center,
-            vertical = RcColumnVerticalPositioning.Center,
-        ) {
-            val doc = this@navButton
-            val word = item.title.uppercase(doc.i18n.locale)
-            val wordW = Modifier.width(doc.units.px(wDp - STAT_ICON_GAP_DP))
-            // Icon and label stay page ink on the teal pill (selected does not flip to KEY_ON_INK).
-            val ink = doc.role(Role.INK)
-
-            when (style.labels) {
-                "icons" -> doc.icon(
-                    name = icon,
-                    sizeDp = minOf(NAV_ICON_ONLY_MAX, hDp * NAV_ICON_ONLY_SHARE),
-                    color = ink
-                )
-                "text" -> {
-                    val sp = (NAV_WORD_ONLY_SP * style.layoutScale).coerceIn(
-                        NAV_WORD_ONLY_MIN_SP,
-                        NAV_WORD_ONLY_MAX_SP,
-                    )
-
-                    doc.label(
-                        text = word,
-                        sp = sp,
-                        color = ink,
-                        weight = Weight.MEDIUM,
-                        lines = 2,
-                        align = RcTextAlign.Center,
-                        modifier = wordW,
-                    )
-                }
-                else -> {
-                    doc.icon(name = icon, sizeDp = minOf(NAV_BOTH_ICON_MAX_DP, hDp * NAV_BOTH_ICON_SHARE), color = ink)
-
-                    Spacer(
-                        Modifier.height(
-                            doc.units.px(
-                                NAV_ICON_LABEL_GAP_DP * style.layoutScale.coerceAtMost(
-                                    NAV_GAP_MAX_SCALE,
-                                ),
-                            ),
-                        ),
-                    )
-
-                    val sp = (NAV_LABEL_BASE_SP * style.layoutScale).coerceIn(
-                        NAV_LABEL_MIN_SP,
-                        NAV_LABEL_MAX_SP,
-                    )
-
-                    doc.label(text = word, sp = sp, color = ink, align = RcTextAlign.Center, modifier = wordW)
-                }
-            }
-        }
-    }
-
-    private const val HEADER_SP = 20f
-    private const val NAV_LINE = 2f
-    private const val NAV_ICON_ONLY_MAX = 48f
-    private const val NAV_ICON_ONLY_SHARE = 0.55f
-    private const val NAV_WORD_ONLY_SP = 14f
-    private const val NAV_WORD_ONLY_MIN_SP = NAV_LABEL_BASE_SP
-    private const val NAV_WORD_ONLY_MAX_SP = 24f
-    private const val NAV_LABEL_MIN_SP = 9f
-    private const val NAV_LABEL_MAX_SP = 16f
-    private const val NAV_GAP_MAX_SCALE = 1.5f
-
-    /** The clock, the outdoor temperature and who is home: values every page shows. */
-    private fun DocContext.bindSystem(screen: Screen) {
-        val tempEntity = screen.topBar.temperatureEntity
-
-        if (tempEntity != null && states[tempEntity]?.domain == Domain.WEATHER) {
-            rebuildWhenChanged(tempEntity) { it?.state.orEmpty() }
-        }
-
-        bindValues(tempEntity) { states ->
-            val entityState = tempEntity?.let { states[it] }
-
-            val text = when {
-                entityState == null -> ""
-                entityState.domain == Domain.WEATHER ->
-                    entityState.weather.temperature?.let { i18n.number(it, 0) + "°" }.orEmpty()
-                else -> entityState.numericState()?.let { i18n.number(
-                    it,
-                    0,
-                ) + "°" } ?: entityState.state
-            }
-
-            listOf(VarValue.string(Vars.TEMP, text))
-        }
-
-        for (personId in states.keys.filter(Domain.PERSON::owns)) {
-            bindValues(personId) { emptyList() }
-        }
-
-        bindValues(null) { states ->
-            val home = states.values.count { it.domain == Domain.PERSON && it.presenceState == PresenceState.HOME }
-            listOf(VarValue.string(Vars.PEOPLE, home.toString()))
-        }
     }
 }

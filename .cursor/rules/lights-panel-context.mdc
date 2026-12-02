@@ -1,6 +1,6 @@
 ---
 description: RPI lights page — full lights tile kind, HA areas with device inheritance, light/switch/cover rows, lights-on counts, full-screen RPI light detail dialog (Oct 2026)
-globs: server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/render/panels/lights/*.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/data/lights/*.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/player/action/LightsActions.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/player/action/ServiceDataBuilder.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/render/ScreenRenderer.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/render/tiles/Tiles.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/render/tiles/TileBox.kt,catalogue/_kinds.yaml,catalogue/light.yaml,catalogue/cover.yaml,editor/src/components/GridMockup.vue,editor/src/components/TileDrawer.vue,editor/src/components/EntityLibrary.vue
+globs: server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/render/panels/lights/*.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/data/lights/*.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/player/action/LightsActions.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/player/action/ServiceDataBuilder.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/render/ScreenRenderer.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/render/tiles/Tiles.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/render/tiles/TileBox.kt,catalogue/_kinds.yaml,catalogue/light.yaml,catalogue/cover.yaml,editor/src/components/GridMockup.vue,editor/src/components/TileDrawer.vue,editor/src/components/EntityLibrary.vue,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/render/OverBarsLayer.kt
 alwaysApply: false
 ---
 
@@ -30,7 +30,7 @@ RPI computes `numberOfLightsOn` and the wording, then passes `subText = ""`. Her
 
 ## Dialog over the whole screen
 
-- Not a platform dialog. `ScreenRenderer.page` draws tiles, then the nav bar, then `lightsDialogLayer` with `at(0f, 0f)`, so the backdrop and card cover the bars. Drawn inside the tile it sat under the nav bar and never reached the top bar.
+- Not a platform dialog. `ScreenRenderer.page` draws tiles, then the nav bar, then each `OverBarsLayer` (`LightsDialogLayer` calls `lightsDialogLayer`) at `(0, 0)`, so the backdrop and card cover the bars. A new panel that draws over the bars adds its layer to `OVER_BARS_LAYERS` in `render/OverBarsLayer.kt`. Drawn inside the tile it sat under the nav bar and never reached the top bar.
 - Backdrop is `role(Role.SCRIM)`. A `constantColor(0x99000000)` backdrop did not show on the tablet; use the theme role, as the alarm and entity-card dialogs do.
 - The card scroller has an exact viewport height (`cardH` minus padding), `requiredHeightIn(max)` and an `RcShape.Rectangle` clip, as `MusicPanel`'s lists. Remote Compose ignores `verticalWeight` on a scroller: the content painted past the card from top bar to nav bar. The effect menu is capped the same way.
 - The layout keeps the page's scale (from the tile box) but centres on the screen size.

@@ -2,6 +2,8 @@
 
 package tech.shaffersoftworks.remotescreens.server.render.panels.energydashboard
 
+import tech.shaffersoftworks.remotescreens.server.render.overlaysOf
+import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveEnergyDashboard
 import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcHorizontalPositioning
 import androidx.compose.remote.creation.dsl.RcVerticalPositioning
@@ -23,12 +25,12 @@ import tech.shaffersoftworks.remotescreens.shared.Tile
  */
 @Suppress("UnusedParameter")
 fun DocContext.energyDashboardPanel(tile: Tile, box: TileBox) {
-    val componentId = LiveEnergyDashboard.FIRST_COMPONENT_ID + energyDashboards.size
-
-    energyDashboards += LiveEnergyDashboard(
-        tileId = tile.id,
-        page = renderingPage,
-        componentId = componentId,
+    val componentId = outputs.addOverlay(
+        LiveEnergyDashboard(
+            tileId = tile.id,
+            page = renderingPage,
+            componentId = LiveEnergyDashboard.FIRST_COMPONENT_ID + overlaysOf<LiveEnergyDashboard>().size,
+        ),
     )
 
     rcScope.Box(

@@ -33,7 +33,10 @@ internal class DocumentServices(
 
 /** The shared services [SessionMedia] sends video, maps, Assist, music search and pictures with. */
 internal class MediaServices(
-    /** Where video, map, Assist, search and picture fetches run. */
+    /**
+     * Where video, map, Assist, search and picture fetches run: the session's own scope, so a fetch still running
+     * when the tablet leaves is cancelled with it.
+     */
     val scope: CoroutineScope,
     val cameraStreamService: CameraStreamService,
     val pictureRepository: PictureRepository,
@@ -43,8 +46,9 @@ internal class MediaServices(
     val mapTileUrl: String,
 ) {
     companion object {
-        fun from(context: PlayerSessionContext) = MediaServices(
-            scope = context.scope,
+        /** The media services in [context], with fetches running in [scope], the session's own. */
+        fun from(context: PlayerSessionContext, scope: CoroutineScope) = MediaServices(
+            scope = scope,
             cameraStreamService = context.cameraStreamService,
             pictureRepository = context.pictureRepository,
             music = context.renderDataRepository.music,

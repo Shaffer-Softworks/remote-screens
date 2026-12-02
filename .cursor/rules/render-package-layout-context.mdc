@@ -10,7 +10,9 @@ alwaysApply: false
 
 | Package | Holds |
 |---|---|
-| `render` | Document session only: `ScreenRenderer`, `DocContext`, `Binding`, `Rc`, `Vars`, `EntityPresenter`, `HaRenderFlags`, `Alerts`. Overlay types (`LiveVideo`, `LiveMap`, `LiveSearch`, `LiveEnergyDashboard`) live beside the feature that registers them and do not import `DocContext` |
+| `render` | Document session only: `ScreenRenderer`, `DocContext` (with `DocInputs`, what a document is drawn from, and `DocOutputs`, what it leaves for the session), `Binding`, `Rc`, `Vars`, `EntityPresenter`, `HaRenderFlags`, `Alerts`, `OverBarsLayer` (the layers full-page panels draw over the bars) |
+| `render.chrome` | What every page has around its content: `TopBar`, `NavBar`, `NavDrawer` (the menu keys and the native drawer's metadata) |
+| `render.overlay` | `LiveOverlay`, sealed, and its kinds `LiveVideo`, `LiveMap`, `LiveSearch`, `LiveEnergyDashboard`, `LiveAssist`: native views the player draws over a box. They do not import `DocContext`; a renderer registers one with `outputs.addOverlay` |
 | `render.theme` | `Color` (`Rpi`, `Light`, `Oled`, `Contrast`), `ThemeModel` (`Role`, `Pastel`, `Palette`, `Units`), `Themes` |
 | `render.widgets` | Shared building blocks: `Widgets` (`Type`, `Weight`, `label`, `key`, `icon`, `gap`, ...), `Controls`, `Icons`, `HaWeatherIcons`, `QrBitmaps`, `MarkdownLines` |
 | `render.panels.<feature>` | Full-page tiles (`alarm`, `blinds`, `calendar`, `cameras`, `energy`, `energydashboard`, `home`, `intercom`, `lights`, `music`, `security`, `thermostat`, `vacuum`, `weather`). Each keeps its `*Panel`, `*Bind`, `*Metrics` together. A card or diagram the page draws (`vacuumCard`, `energyFlow`) lives in that panel package |

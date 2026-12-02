@@ -1,6 +1,7 @@
 package tech.shaffersoftworks.remotescreens.server.player.session
 
 import tech.shaffersoftworks.remotescreens.server.data.apk.PlayerApkRepository
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistant
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoHome
 import tech.shaffersoftworks.remotescreens.server.data.layout.LayoutRepository
 import tech.shaffersoftworks.remotescreens.server.data.pictures.BackgroundStore
@@ -94,8 +95,11 @@ class SessionHarness(
     val screen: Screen = SCREEN,
     isPaired: Boolean = true,
     capabilities: List<String> = ALL_CAPABILITIES,
+    /** The Home Assistant the services talk to: the demo home, or a test's wrapper around it. */
+    wrapHome: (DemoHome) -> HomeAssistant = { it },
 ) {
     val homeAssistant = DemoHome()
+    private val home = wrapHome(homeAssistant)
     val socket = FakePlayerSocket()
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val dataDir = Files.createTempDirectory("session").toFile()
@@ -134,27 +138,27 @@ class SessionHarness(
             )
         }
 
-        val languageRepository = LanguageRepository(homeAssistant, layoutRepository)
-        val renderDataRepository = RenderDataRepository(homeAssistant)
+        val languageRepository = LanguageRepository(home, layoutRepository)
+        val renderDataRepository = RenderDataRepository(home)
 
         context = PlayerSessionContext(
             serverVersion = "test",
-            homeAssistant = homeAssistant,
+            homeAssistant = home,
             layoutRepository = layoutRepository,
             screenService = ScreenService(layoutRepository, BackgroundStore(dataDir)),
             renderDataRepository = renderDataRepository,
-            pictureRepository = PictureRepository(homeAssistant = homeAssistant, httpClient = httpClient),
-            cameraStreamService = CameraStreamService(homeAssistant),
+            pictureRepository = PictureRepository(homeAssistant = home, httpClient = httpClient),
+            cameraStreamService = CameraStreamService(home),
             languageRepository = languageRepository,
             playerApkRepository = PlayerApkRepository(null),
             actionRouter = ActionRouter(
-                homeAssistant = homeAssistant,
+                homeAssistant = home,
                 i18n = { languageRepository.current() },
                 renderData = renderDataRepository,
             ),
-            screenClock = ScreenClock(homeAssistant, languageRepository),
+            screenClock = ScreenClock(home, languageRepository),
             scope = scope,
-            screensaverPhotos = ScreensaverPhotos(homeAssistant = homeAssistant, httpClient = httpClient),
+            screensaverPhotos = ScreensaverPhotos(homeAssistant = home, httpClient = httpClient),
         )
     }
 
