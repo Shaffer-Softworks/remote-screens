@@ -28,7 +28,11 @@ import androidx.compose.remote.creation.dsl.verticalWeight
 import androidx.compose.remote.creation.dsl.width
 import tech.shaffersoftworks.remotescreens.shared.Node
 
-internal fun DocContext.resolve(
+/**
+ * The size in dp that [node] takes in its parent's inner space [avail], laid out along [axis].
+ * [share] is the room a `fill` or `weight:N` child gets on the main axis.
+ */
+internal fun DocContext.resolveNodeSize(
     node: Node,
     avail: Dims,
     axis: Axis,
@@ -36,7 +40,11 @@ internal fun DocContext.resolve(
 ): Dims {
     val nat = node.natural()
 
-    fun one(
+    /**
+     * One side of the node: a `fill` takes [shared] on the [main] axis and [room] across it, a weight takes
+     * [shared], a dp size is exact, and a `wrap` takes its [natural] size up to [room].
+     */
+    fun resolveAxisSize(
         spec: Spec,
         room: Float,
         shared: Float,
@@ -50,14 +58,14 @@ internal fun DocContext.resolve(
     }
 
     return Dims(
-        one(
+        resolveAxisSize(
             spec = Spec.of(node.size.width),
             room = avail.w,
             shared = if (axis == Axis.ROW) share.w else avail.w,
             natural = nat.w,
             main = axis == Axis.ROW,
         ),
-        one(
+        resolveAxisSize(
             spec = Spec.of(node.size.height),
             room = avail.h,
             shared = if (axis == Axis.COLUMN) share.h else avail.h,
@@ -67,13 +75,13 @@ internal fun DocContext.resolve(
     )
 }
 
-/** [sized], with a wrapped side set to what the server worked out, for components that draw to a known size. */
+/** [sizeModifier], with a wrapped side set to what the server worked out, for components that draw to a known size. */
 internal fun DocContext.measured(
     node: Node,
     axis: Axis,
     self: Dims
 ): Modifier {
-    var modifier = sized(node, axis)
+    var modifier = sizeModifier(node, axis)
 
     if (node.size.width == "wrap") modifier = modifier.width(units.px(self.w))
 
@@ -82,8 +90,9 @@ internal fun DocContext.measured(
     return modifier
 }
 
+/** [sizeModifier] for a `spacer`. One that wraps both sides is a square of the default spacer size. */
 internal fun DocContext.spacerSize(node: Node, axis: Axis): Modifier {
-    val modifier = sized(node, axis)
+    val modifier = sizeModifier(node, axis)
 
     return if (node.size.width == "wrap" && node.size.height == "wrap") {
         modifier.size(units.px(Metrics.SPACER_DEFAULT_DP), units.px(Metrics.SPACER_DEFAULT_DP))
@@ -92,8 +101,9 @@ internal fun DocContext.spacerSize(node: Node, axis: Axis): Modifier {
     }
 }
 
+/** [sizeModifier] for a `divider`. One that wraps both sides is a thin line across [axis]. */
 internal fun DocContext.dividerSize(node: Node, axis: Axis): Modifier {
-    var modifier = sized(node, axis)
+    var modifier = sizeModifier(node, axis)
 
     if (node.size.width == "wrap" && node.size.height == "wrap") {
         modifier = if (axis == Axis.ROW) {
@@ -111,11 +121,11 @@ internal fun Node.looseChildren(looseW: Boolean, looseH: Boolean): List<Node> =
     children.filter { child -> !child.hidden }.map { child ->
         var size = child.size
 
-        if (looseW && fills(size.width)) {
+        if (looseW && isFillSpec(size.width)) {
             size = size.copy(width = "wrap")
         }
 
-        if (looseH && fills(size.height)) {
+        if (looseH && isFillSpec(size.height)) {
             size = size.copy(height = "wrap")
         }
 
@@ -132,6 +142,10 @@ private data class Wrap(
     val pinW: Boolean
 )
 
+/**
+ * Draws a `row`, `column`, `box` or `flow` [node] in [given] dp and lays out its children.
+ * A wrapped container whose children fill it is pinned to its content size, as the editor's CSS draws it.
+ */
 internal fun DocContext.container(
     node: Node,
     given: Dims,
@@ -171,7 +185,7 @@ internal fun DocContext.container(
         gap = gap
     )
 
-    var base = sized(node, axis)
+    var base = sizeModifier(node, axis)
 
     if (wrap.pinH) base = base.height(units.px(self.h))
 
@@ -205,8 +219,8 @@ private fun Node.wrap(): Wrap {
     val looseW = (type == "row" || type == "box") && size.width == "wrap"
     val looseH = (type == "column" || type == "box") && size.height == "wrap"
     val children = looseChildren(looseW = looseW, looseH = looseH)
-    val pinH = (type == "row" || type == "box") && size.height == "wrap" && children.any { fills(it.size.height) }
-    val pinW = (type == "column" || type == "box") && size.width == "wrap" && children.any { fills(it.size.width) }
+    val pinH = (type == "row" || type == "box") && size.height == "wrap" && children.any { isFillSpec(it.size.height) }
+    val pinW = (type == "column" || type == "box") && size.width == "wrap" && children.any { isFillSpec(it.size.width) }
 
     return Wrap(children = children, pinH = pinH, pinW = pinW)
 }
@@ -503,7 +517,7 @@ internal fun DocContext.childSizes(
 ): List<Dims> {
     if (axis == Axis.BOX) {
         return children.map {
-            resolve(
+            resolveNodeSize(
                 node = it,
                 avail = inner,
                 axis = Axis.BOX,
@@ -532,7 +546,7 @@ internal fun DocContext.childSizes(
 
     val fixed = children.filter { weightOf(it) == 0f }.sumOf {
         main(
-            resolve(
+            resolveNodeSize(
                 node = it,
                 avail = inner,
                 axis = axis,
@@ -554,7 +568,7 @@ internal fun DocContext.childSizes(
             0f
         }
 
-        resolve(
+        resolveNodeSize(
             node = child,
             avail = inner,
             axis = axis,
@@ -567,18 +581,24 @@ internal fun DocContext.childSizes(
     }
 }
 
+/** A box child's horizontal position from an `align` spec: `center`, `end`, or start for anything else. */
 internal fun horizontal(spec: String?): RcHorizontalPositioning = when (spec) {
     "center" -> RcHorizontalPositioning.Center
     "end" -> RcHorizontalPositioning.End
     else -> RcHorizontalPositioning.Start
 }
 
+/** A box child's vertical position from an `align` spec: `center`, `end` or `bottom`, or top for anything else. */
 internal fun vertical(spec: String?): RcVerticalPositioning = when (spec) {
     "center" -> RcVerticalPositioning.Center
     "end", "bottom" -> RcVerticalPositioning.Bottom
     else -> RcVerticalPositioning.Top
 }
 
+/**
+ * How a row spreads its children along its width: `center`, `end`, `spaceBetween`, `spaceEvenly`,
+ * `spaceAround`, or start for anything else.
+ */
 internal fun rowArrangement(spec: String?): RcRowHorizontalPositioning = when (spec) {
     "center" -> RcRowHorizontalPositioning.Center
     "end" -> RcRowHorizontalPositioning.End
@@ -588,6 +608,10 @@ internal fun rowArrangement(spec: String?): RcRowHorizontalPositioning = when (s
     else -> RcRowHorizontalPositioning.Start
 }
 
+/**
+ * How a column spreads its children down its height: `center`, `end`, `spaceBetween`, `spaceEvenly`,
+ * `spaceAround`, or top for anything else.
+ */
 internal fun columnArrangement(spec: String?): RcColumnVerticalPositioning = when (spec) {
     "center" -> RcColumnVerticalPositioning.Center
     "end" -> RcColumnVerticalPositioning.Bottom
@@ -597,6 +621,7 @@ internal fun columnArrangement(spec: String?): RcColumnVerticalPositioning = whe
     else -> RcColumnVerticalPositioning.Top
 }
 
+/** Text alignment from an `align` prop: `center`, `end`, or start for anything else. */
 internal fun align(spec: String?): RcTextAlign = when (spec) {
     "center" -> RcTextAlign.Center
     "end" -> RcTextAlign.End

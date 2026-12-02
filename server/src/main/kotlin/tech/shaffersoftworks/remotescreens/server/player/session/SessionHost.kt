@@ -19,6 +19,10 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * Shared mutable state and hooks that [SessionDocument], [SessionMedia], and [SessionLifecycle] use.
  * Implemented by [tech.shaffersoftworks.remotescreens.server.player.PlayerSession].
+ *
+ * The bridge between the public [tech.shaffersoftworks.remotescreens.server.player.PlayerSession] and the helpers
+ * it was split into: they read and change the session's state through this interface, so that state stays private
+ * on the public type. It is a stopgap and will be removed in Phase 5.
  */
 internal interface SessionHost {
     val context: PlayerSessionContext

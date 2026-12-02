@@ -308,4 +308,5 @@ internal fun content(node: Node): Dims {
     )
 }
 
-internal fun fills(spec: String) = spec == "fill" || spec.startsWith("weight:")
+/** True when a size [spec] is `fill` or `weight:N`, the specs that take their room from the parent. */
+internal fun isFillSpec(spec: String) = spec == "fill" || spec.startsWith("weight:")

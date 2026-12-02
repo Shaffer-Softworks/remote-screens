@@ -22,7 +22,13 @@ import org.slf4j.LoggerFactory
 import java.util.Base64
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
 
-/** Builds and publishes documents for each [Slot] on a [SessionHost]. */
+/**
+ * Builds and publishes documents for each [Slot] on a [SessionHost].
+ *
+ * The end of both flows. A state change reaches [applyStateChange], which sends the vars that changed or rebuilds a
+ * document whose drawing depends on a changed entity. A tap's outcome reaches [openCard], [rebuild] or
+ * [resendAllVars].
+ */
 internal class SessionDocument(
     private val host: SessionHost,
     private val media: SessionMedia,
@@ -57,19 +63,19 @@ internal class SessionDocument(
 
     /** Builds [screen] and publishes it in the main slot. */
     suspend fun showMain(screen: Screen) {
-        val rebuild: suspend () -> RenderedDoc? = { host.screen()?.let { renderScreen(it) } }
+        val builder: suspend () -> RenderedDoc? = { host.screen()?.let { renderScreen(it) } }
         val renderedDoc = buildMutex.withLock { renderScreen(screen) }
-        show(slot = Slot.MAIN, renderedDoc = renderedDoc, rebuild = rebuild)
+        publishDocument(slot = Slot.MAIN, renderedDoc = renderedDoc, builder = builder)
     }
 
     /**
      * Publishes [renderedDoc] in [slot]. When the bytes match what is already showing, only changed
      * vars and pictures are sent.
      */
-    suspend fun show(
+    suspend fun publishDocument(
         slot: Slot,
         renderedDoc: RenderedDoc,
-        rebuild: suspend () -> RenderedDoc?,
+        builder: suspend () -> RenderedDoc?,
         timeoutSeconds: Int = 0,
         wakeOnShow: Boolean = host.currentAlert?.wake ?: true,
         force: Boolean = false,
@@ -81,7 +87,7 @@ internal class SessionDocument(
             reuseShownDocument(
                 shown = previous,
                 renderedDoc = renderedDoc,
-                rebuild = rebuild,
+                builder = builder,
                 states = states,
             )
 
@@ -91,7 +97,7 @@ internal class SessionDocument(
         val shown = installShownDocument(
             slot = slot,
             renderedDoc = renderedDoc,
-            rebuild = rebuild,
+            builder = builder,
             states = states,
         )
 
@@ -114,11 +120,11 @@ internal class SessionDocument(
     private suspend fun reuseShownDocument(
         shown: ShownDocument,
         renderedDoc: RenderedDoc,
-        rebuild: suspend () -> RenderedDoc?,
+        builder: suspend () -> RenderedDoc?,
         states: Map<String, EntityState>,
     ) {
         shown.renderedDoc = renderedDoc
-        shown.rebuild = rebuild
+        shown.builder = builder
         sendChangedVars(shown = shown, renderedDoc = renderedDoc, states = states)
         sendLiveAttachments(shown = shown, states = states, isForced = false)
     }
@@ -127,13 +133,13 @@ internal class SessionDocument(
     private fun installShownDocument(
         slot: Slot,
         renderedDoc: RenderedDoc,
-        rebuild: suspend () -> RenderedDoc?,
+        builder: suspend () -> RenderedDoc?,
         states: Map<String, EntityState>,
     ): ShownDocument {
         val shown = ShownDocument(
             slot = slot,
             renderedDoc = renderedDoc,
-            rebuild = rebuild,
+            builder = builder,
         ).also { document -> document.revision = ++host.lastRevision }
 
         shown.sentVars = renderedDoc.vars(states)
@@ -265,7 +271,7 @@ internal class SessionDocument(
      * Sends what changed in [states]. When [allowRebuild] is true, a document whose structure depends
      * on a changed entity is built again. Optimistic setpoint pushes pass false so they never flash.
      */
-    suspend fun refresh(states: Map<String, EntityState>, allowRebuild: Boolean = true) {
+    suspend fun applyStateChange(states: Map<String, EntityState>, allowRebuild: Boolean = true) {
         for (shown in shownDocuments.values.toList()) {
             if (allowRebuild && shown.renderedDoc.needsRebuild(states)) {
                 if (calendarStructureChanged(shown.renderedDoc, states)) {
@@ -289,7 +295,7 @@ internal class SessionDocument(
      * time since `media_position_updated_at` (RPI `NowPlayingTrackTime`). A var update,
      * not a rebuild — Home Assistant does not publish that attribute on a timer.
      */
-    suspend fun sendElapsedVars(states: Map<String, EntityState>) {
+    suspend fun sendTimeDrivenVars(states: Map<String, EntityState>) {
         for (shown in shownDocuments.values.toList()) {
             val vars = shown.renderedDoc.vars(states)
             val changed = vars.values.filter { shown.sentVars[it.name] != it }
@@ -310,7 +316,7 @@ internal class SessionDocument(
     /** Builds [shown] again and publishes it when that slot still holds the same document. */
     suspend fun rebuild(shown: ShownDocument) {
         val renderedDoc = buildMutex.withLock {
-            runCatching { shown.rebuild() }
+            runCatching { shown.builder() }
                 .onFailure { error ->
                     if (error is CancellationException) throw error
 
@@ -320,7 +326,7 @@ internal class SessionDocument(
         } ?: return
 
         if (shownDocuments[shown.slot] === shown) {
-            show(slot = shown.slot, renderedDoc = renderedDoc, rebuild = shown.rebuild)
+            publishDocument(slot = shown.slot, renderedDoc = renderedDoc, builder = shown.builder)
         }
     }
 
@@ -365,10 +371,10 @@ internal class SessionDocument(
 
         val renderedDoc = buildMutex.withLock { build() } ?: return
 
-        show(
+        publishDocument(
             slot = Slot.OVERLAY,
             renderedDoc = renderedDoc,
-            rebuild = build,
+            builder = build,
         )
     }
 
@@ -389,10 +395,10 @@ internal class SessionDocument(
 
         if (alert.wake) host.send(ServerMessage.Wake(true))
 
-        show(
+        publishDocument(
             slot = Slot.ALERT,
             renderedDoc = renderedDoc,
-            rebuild = build,
+            builder = build,
             timeoutSeconds = alert.timeout,
             wakeOnShow = alert.wake,
             force = true,

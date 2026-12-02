@@ -233,6 +233,10 @@ internal class SessionMedia(
         }
     }
 
+    /**
+     * Starts a camera's video again after the player reports it stopped, up to a few times. After that the camera
+     * card falls back to its still picture.
+     */
     fun restartVideo(message: PlayerMessage.VideoFailed) {
         val shown = shownDocuments[message.slot]?.takeIf { it.revision == message.rev } ?: return
         val video = shown.renderedDoc.docContext.videos.firstOrNull { it.componentId == message.componentId } ?: return
@@ -270,6 +274,10 @@ internal class SessionMedia(
         )
     }
 
+    /**
+     * Fetches and sends each picture of [shown] that is due: a new source, or a refresh interval that has elapsed.
+     * A bitmap the player already has is not sent again.
+     */
     fun sendPictures(
         shown: ShownDocument,
         states: Map<String, EntityState>,

@@ -237,7 +237,8 @@ private fun DocContext.vacuumDetail(
 
         Spacer(Modifier.height(doc.units.px(layout.dp(M.BATTERY_GAP_DP))))
 
-        // Present.view already formats vacuum as "state · battery%"; keep it on KEY_STATE for live pushes.
+        // EntityPresenter.entityView already formats vacuum as "state · battery%".
+        // Keep it on KEY_STATE for live pushes.
         doc.label(
             text = doc.text(Vars.entity(selected.entityId, Vars.KEY_STATE)),
             sp = layout.sp(M.DETAIL_STATUS_SP),

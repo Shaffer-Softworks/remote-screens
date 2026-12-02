@@ -16,6 +16,10 @@ internal class SessionDiagnostics(private val send: suspend (ServerMessage) -> U
     private data class Pending(val id: String, val reply: CompletableDeferred<CrashTestResult>)
     private val pending = AtomicReference<Pending?>()
 
+    /**
+     * Asks the player to send a Sentry test event and waits up to 15 seconds for its reply. Returns `busy` while
+     * another test is running and `timeout` when no reply comes.
+     */
     suspend fun test(): CrashTestResult {
         val request = Pending(UUID.randomUUID().toString(), CompletableDeferred())
 
@@ -32,12 +36,14 @@ internal class SessionDiagnostics(private val send: suspend (ServerMessage) -> U
         }
     }
 
+    /** Completes the waiting test with the player's reply. A reply to an older request is ignored. */
     fun receive(message: PlayerMessage.SentryTestResult) {
         pending.get()?.takeIf {
             it.id == message.requestId
         }?.reply?.complete(message.result)
     }
 
+    /** Ends a waiting test with `offline`, when the player disconnects. */
     fun stop() {
         pending.getAndSet(null)?.reply?.complete(CrashTestResult("offline"))
     }

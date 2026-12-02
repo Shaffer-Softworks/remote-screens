@@ -4,7 +4,7 @@ package tech.shaffersoftworks.remotescreens.server.render.freeform
 
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.ControlVerb
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
-import tech.shaffersoftworks.remotescreens.server.render.Present
+import tech.shaffersoftworks.remotescreens.server.render.EntityPresenter
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.bindEntity
 import tech.shaffersoftworks.remotescreens.server.render.panels.calendar.calendarEvent
@@ -170,6 +170,10 @@ internal fun blockNatural(node: Node): Dims? = when (node.type) {
     else -> null
 }
 
+/**
+ * Draws one of the larger blocks in [self] dp: `timerkeys`, `todolist`, `events`, `mediabar`, `forecast`,
+ * `presence`, `weather`, `nextevent`, `led` or `thermostat`. Any other `type` draws nothing.
+ */
 internal fun DocContext.blockNode(node: Node, self: Dims, axis: Axis, pages: Pages) {
     when (node.type) {
         "timerkeys" -> timerKeysNode(node = node, axis = axis, pages = pages)
@@ -538,7 +542,7 @@ private fun DocContext.bindMediaBar(node: Node, id: String) {
             VarValue.float(Vars.entity(id, "progress"), progress),
             VarValue.float(
                 Vars.entity(id, Vars.KEY_LEVEL),
-                Present.view(entityState, i18n).level ?: 0f,
+                EntityPresenter.entityView(entityState, i18n).level ?: 0f,
             ),
         )
     }
@@ -576,8 +580,8 @@ private fun DocContext.forecastNode(node: Node, self: Dims, axis: Axis, pages: P
         homeAssistantConfig.timeZone,
     ) }.getOrDefault(ZoneId.of("UTC"))
 
-    val dayInk = node.props["ink"]?.let { paint(it) } ?: role(Role.INK_SOFT)
-    val tempInk = node.props["color"]?.let { paint(it) } ?: role(Role.INK)
+    val dayInk = node.props["ink"]?.let { colorForKey(it) } ?: role(Role.INK_SOFT)
+    val tempInk = node.props["color"]?.let { colorForKey(it) } ?: role(Role.INK)
 
     rcScope.Row(
         modifier = styled(
@@ -631,9 +635,9 @@ private fun DocContext.forecastNode(node: Node, self: Dims, axis: Axis, pages: P
 private fun DocContext.presenceNode(node: Node, self: Dims, axis: Axis, pages: Pages) {
     val people = listedEntities(node = node, prop = "people", domain = Domain.PERSON)
     val photo = BlockMetrics.PRESENCE_PHOTO_DP
-    val ink = node.props["ink"]?.let { paint(it) } ?: role(Role.INK)
-    val where = node.props["color"]?.let { paint(it) } ?: role(Role.ACCENT_SOFT)
-    val empty = node.props["ink"]?.let { paint(it) } ?: role(Role.INK_DIM)
+    val ink = node.props["ink"]?.let { colorForKey(it) } ?: role(Role.INK)
+    val where = node.props["color"]?.let { colorForKey(it) } ?: role(Role.ACCENT_SOFT)
+    val empty = node.props["ink"]?.let { colorForKey(it) } ?: role(Role.INK_DIM)
 
     rcScope.Row(
         modifier = styled(
@@ -695,7 +699,7 @@ private fun DocContext.presenceNode(node: Node, self: Dims, axis: Axis, pages: P
 /** Current weather: left-stacked caption, then icon + large temp + tune (RPI home style). */
 private fun DocContext.weatherNowNode(node: Node, self: Dims, axis: Axis, pages: Pages) {
     val id = node.bind?.entityId
-    val ink = node.props["ink"]?.let { paint(it) } ?: role(Role.INK)
+    val ink = node.props["ink"]?.let { colorForKey(it) } ?: role(Role.INK)
 
     val caption = node.props["text"]?.takeIf { it.isNotBlank() }
         ?: i18n.t("ui.temperature_outside_now")
@@ -785,9 +789,9 @@ private fun DocContext.nextEventNode(node: Node, self: Dims, axis: Axis, pages: 
     ) }.getOrDefault(ZoneId.of("UTC"))
 
     // Day defaults to soft ink so it reads on teal fills; override with `color` for accent-on-page.
-    val dayColor = node.props["color"]?.let { paint(it) } ?: role(Role.INK_SOFT)
-    val ink = node.props["ink"]?.let { paint(it) } ?: role(Role.INK)
-    val metaInk = node.props["ink"]?.let { paint(it) } ?: role(Role.INK_SOFT)
+    val dayColor = node.props["color"]?.let { colorForKey(it) } ?: role(Role.INK_SOFT)
+    val ink = node.props["ink"]?.let { colorForKey(it) } ?: role(Role.INK)
+    val metaInk = node.props["ink"]?.let { colorForKey(it) } ?: role(Role.INK_SOFT)
     val calendarId = bindNextEventLeaf(node = node, calendars = calendars, zone = zone)
     val cardRef = calendarId?.let { ActionRef("e:$it", "card") }
 
@@ -937,7 +941,7 @@ private fun DocContext.ledNode(node: Node, axis: Axis, pages: Pages) {
         bindEntity(id)
 
         bindValues(id) { states ->
-            val on = Present.view(states[id], i18n).on
+            val on = EntityPresenter.entityView(states[id], i18n).on
 
             listOf(
                 VarValue.color(

@@ -12,7 +12,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 
-/** Welcome, theme, preview, and layout-change lifecycle for a [SessionHost]. */
+/**
+ * Welcome, theme, preview, and layout-change lifecycle for a [SessionHost].
+ *
+ * Neither the state-change nor the tap flow: this runs when a player connects or is paired, when its saved layout
+ * or theme changes, and for an editor preview. It hands the screen to [SessionDocument] to build and publish.
+ */
 internal class SessionLifecycle(
     private val host: SessionHost,
     private val documents: SessionDocument,
@@ -22,7 +27,7 @@ internal class SessionLifecycle(
     private val shownDocuments get() = host.shownDocuments
 
     /** Greets the player: with its screen when it is paired and its token matches, else with a pairing code. */
-    suspend fun welcome() {
+    suspend fun greetPlayer() {
         val record = layoutRepository.layout.value.players.firstOrNull { it.deviceId == host.hello.deviceId }
         val isTrusted = PlayerAuth.isTrusted(host.hello.token, record?.tokenHash)
 
@@ -83,7 +88,7 @@ internal class SessionLifecycle(
             ),
         )
 
-        presentScreen(screen)
+        showScreen(screen = screen, offerUpdate = true)
     }
 
     /**
@@ -97,7 +102,7 @@ internal class SessionLifecycle(
             it.deviceId == host.hello.deviceId
         }?.screenId
 
-        val screen = host.screen() ?: return welcome()
+        val screen = host.screen() ?: return greetPlayer()
 
         host.send(
             ServerMessage.Welcome(
@@ -110,7 +115,7 @@ internal class SessionLifecycle(
             ),
         )
 
-        presentScreen(screen)
+        showScreen(screen = screen, offerUpdate = true)
     }
 
     /** The clock zone sent in Welcome, so the tablet shows the add-on's local time. */
@@ -127,13 +132,15 @@ internal class SessionLifecycle(
     }
 
     /**
-     * Applies the theme, sends settings and intercom config, shows the main document, and offers an
-     * APK update when a newer one is stored.
+     * Applies [screen]'s theme, sends its settings and intercom config, and shows it as the main document.
+     * When [offerUpdate] is true, also offers an APK update if a newer one is stored.
      */
-    suspend fun presentScreen(screen: Screen) {
+    suspend fun showScreen(screen: Screen, offerUpdate: Boolean) {
         applyTheme(screen.settings)
-        sendChrome(screen)
+        sendScreenSettings(screen)
         documents.showMain(screen)
+
+        if (!offerUpdate) return
 
         context.playerApkRepository.current()
             ?.takeIf { it.versionCode > host.hello.appVersion }
@@ -167,14 +174,14 @@ internal class SessionLifecycle(
         if (host.screenId != null && screen == null) {
             closeAll()
 
-            return welcome()
+            return greetPlayer()
         }
 
         if (screen == null) return
 
         val main = shownDocuments[Slot.MAIN]
         applyTheme(screen.settings)
-        sendChrome(screen)
+        sendScreenSettings(screen)
 
         if (main != null) {
             documents.rebuild(main)
@@ -187,12 +194,12 @@ internal class SessionLifecycle(
     suspend fun showPreview(screen: Screen) {
         cancelPreview()
         host.previewScreen = screen
-        showWithSettings(screen)
+        showScreen(screen = screen, offerUpdate = false)
 
         host.previewJob = context.scope.launch {
             delay(PREVIEW_MS.milliseconds)
             host.previewScreen = null
-            host.screen()?.let { showWithSettings(it) }
+            host.screen()?.let { showScreen(screen = it, offerUpdate = false) }
         }.also { host.jobs += it }
     }
 
@@ -203,14 +210,7 @@ internal class SessionLifecycle(
         host.previewScreen = null
     }
 
-    /** Applies [screen]'s theme, sends its settings, and shows it as the main document. */
-    suspend fun showWithSettings(screen: Screen) {
-        applyTheme(screen.settings)
-        sendChrome(screen)
-        documents.showMain(screen)
-    }
-
-    private suspend fun sendChrome(screen: Screen) {
+    private suspend fun sendScreenSettings(screen: Screen) {
         host.send(ServerMessage.Settings(
             settings = screen.settings.forPlayer(),
             sentry = layoutRepository.layout.value.preferences.sentry,

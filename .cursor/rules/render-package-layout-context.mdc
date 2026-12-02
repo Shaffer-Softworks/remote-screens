@@ -10,7 +10,7 @@ alwaysApply: false
 
 | Package | Holds |
 |---|---|
-| `render` | Document session only: `ScreenRenderer`, `DocContext`, `Binding`, `Rc`, `Vars`, `Present`, `HaRenderFlags`, `Alerts`. Overlay types (`LiveVideo`, `LiveMap`, `LiveSearch`, `LiveEnergyDashboard`) live beside the feature that registers them and do not import `DocContext` |
+| `render` | Document session only: `ScreenRenderer`, `DocContext`, `Binding`, `Rc`, `Vars`, `EntityPresenter`, `HaRenderFlags`, `Alerts`. Overlay types (`LiveVideo`, `LiveMap`, `LiveSearch`, `LiveEnergyDashboard`) live beside the feature that registers them and do not import `DocContext` |
 | `render.theme` | `Color` (`Rpi`, `Light`, `Oled`, `Contrast`), `ThemeModel` (`Role`, `Pastel`, `Palette`, `Units`), `Themes` |
 | `render.widgets` | Shared building blocks: `Widgets` (`Type`, `Weight`, `label`, `key`, `icon`, `gap`, ...), `Controls`, `Icons`, `HaWeatherIcons`, `QrBitmaps`, `MarkdownLines` |
 | `render.panels.<feature>` | Full-page tiles (`alarm`, `blinds`, `calendar`, `cameras`, `energy`, `energydashboard`, `home`, `intercom`, `lights`, `music`, `security`, `thermostat`, `vacuum`, `weather`). Each keeps its `*Panel`, `*Bind`, `*Metrics` together. A card or diagram the page draws (`vacuumCard`, `energyFlow`) lives in that panel package |
@@ -24,7 +24,7 @@ Tests mirror the package: `CalendarPanelTest` is in `render.panels.calendar`, `T
 
 - Detekt `InvalidPackageDeclaration` is active: the folder and the `package` line must match.
 - `theme` imports nothing from the other subpackages; keep it that way. `widgets` never imports `panels`, `tiles` or `cards`.
-- Known cross-links, not layering: panels take `tiles.TileBox` (Home also uses `tiles.person.bindWhere` and `tiles.person.photo`, Weather uses `cards.CardChrome`), and `widgets` and `ThermostatDial` use `freeform.paint`.
+- Known cross-links, not layering: panels take `tiles.TileBox` (Home also uses `tiles.person.bindWhere` and `tiles.person.photo`, Weather uses `cards.CardChrome`), and `widgets` and `ThermostatDial` use `freeform.colorForKey`.
 - A new panel gets its own `panels/<feature>/` folder. A metrics object only one panel uses stays in that panel's folder.
 - A new entity card gets `cards/<type>/`, and its grid tile goes in that same package. A tile with no card gets `tiles/<type>/`. Do not add another multi-type card or tile file.
 - `ThemesTest` still rejects hex colours anywhere under `render/`; new fixed colours go in `theme/Color.kt`.

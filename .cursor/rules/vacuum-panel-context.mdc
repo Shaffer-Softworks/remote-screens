@@ -23,7 +23,7 @@ A full `vacuum` tile is an edge-to-edge page: every `vacuum.*` in a list on the 
 - A Rooms key sits beside Locate. Verbs `vacuum_rooms`, `vacuum_rooms_toggle`, `vacuum_rooms_dismiss`, `vacuum_rooms_clean` → `Rebuild`. State is `VacuumUiStore` under the page tile id, or `e:<entity>` from a card.
 - Counts use `VacuumRooms.selectedIds`, so a selected room the vacuum no longer has is not counted or sent.
 - The dialog draws over the whole screen (`vacuumDialogLayer`, like the lights dialog) or the whole card document. A card lives in `Slot.OVERLAY`; `PlayerSession.rebuildTappedOverlay` rebuilds the tapped overlay on `Rebuild`, since that outcome otherwise only rebuilds MAIN.
-- Name and status on the page are bound vars (`bindEntity`, `Vars.KEY_NAME` / `KEY_STATE`); `Present.view` already formats vacuum state as "Docked · 100%". Do not bake them as strings: they would not update on `state_changed`.
+- Name and status on the page are bound vars (`bindEntity`, `Vars.KEY_NAME` / `KEY_STATE`); `EntityPresenter.entityView` already formats vacuum state as "Docked · 100%". Do not bake them as strings: they would not update on `state_changed`.
 
 ## Home Assistant facts (checked Nov 16, 2026 on the live HA)
 

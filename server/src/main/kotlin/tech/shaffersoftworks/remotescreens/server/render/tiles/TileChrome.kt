@@ -5,12 +5,12 @@ package tech.shaffersoftworks.remotescreens.server.render.tiles
 import androidx.compose.remote.creation.dsl.RcColor
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.HaRenderFlags
-import tech.shaffersoftworks.remotescreens.server.render.Present
+import tech.shaffersoftworks.remotescreens.server.render.EntityPresenter
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
-import tech.shaffersoftworks.remotescreens.server.render.freeform.paint
+import tech.shaffersoftworks.remotescreens.server.render.freeform.colorForKey
 import tech.shaffersoftworks.remotescreens.server.render.widgets.toggleIcon
 import tech.shaffersoftworks.remotescreens.server.render.widgets.statusIcon
 import tech.shaffersoftworks.remotescreens.server.render.widgets.fittingLabel
@@ -153,7 +153,7 @@ internal object TileChrome {
 }
 
 /** The tile's own border colour, else the theme's card edge. */
-internal fun DocContext.edgeOf(tile: Tile) = tile.borderColor?.let { paint(
+internal fun DocContext.edgeOf(tile: Tile) = tile.borderColor?.let { colorForKey(
     it,
 ) } ?: role(Role.CARD_EDGE)
 
@@ -193,8 +193,11 @@ private fun DocContext.statusIconName(override: String?, entityState: EntityStat
     if (override != null) return override
 
     return if (entityState != null) {
-        rebuildWhenChanged(entityState.entityId) { state -> state?.let { Present.view(it, i18n).icon }.orEmpty() }
-        Present.view(entityState, i18n).icon
+        rebuildWhenChanged(entityState.entityId) { state ->
+            state?.let { EntityPresenter.entityView(it, i18n).icon }.orEmpty()
+        }
+
+        EntityPresenter.entityView(entityState, i18n).icon
     } else {
         spec?.icon
     }
@@ -231,8 +234,11 @@ internal fun DocContext.tileIcon(
             color = ink,
         ) -> Unit
         entityState != null -> {
-            rebuildWhenChanged(entityState.entityId) { s -> s?.let { Present.view(it, i18n).icon }.orEmpty() }
-            icon(name = Present.view(entityState, i18n).icon, sizeDp = sizeDp, color = ink)
+            rebuildWhenChanged(entityState.entityId) { state ->
+                state?.let { EntityPresenter.entityView(it, i18n).icon }.orEmpty()
+            }
+
+            icon(name = EntityPresenter.entityView(entityState, i18n).icon, sizeDp = sizeDp, color = ink)
         }
         else -> icon(name = spec?.icon, sizeDp = sizeDp, color = ink)
     }
@@ -261,7 +267,7 @@ private fun onOffGlyph(
 ): Triple<String, String, String?>? {
     if (entityId == null || entityState == null) return null
 
-    val icons = Present.onOffIcons(entityState)
+    val icons = EntityPresenter.onOffIcons(entityState)
     val off = icons?.second ?: spec?.takeIf { it.usesToggleIcon() }?.icon
     val on = icons?.first ?: spec?.iconOn
 
