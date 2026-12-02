@@ -38,13 +38,13 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistantConfig
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
-import tech.shaffersoftworks.remotescreens.server.render.widgets.at
+import tech.shaffersoftworks.remotescreens.server.render.widgets.placeAt
 import tech.shaffersoftworks.remotescreens.server.render.panels.lights.lightsDialogLayer
 import tech.shaffersoftworks.remotescreens.server.render.panels.vacuum.vacuumDialogLayer
 import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
 import tech.shaffersoftworks.remotescreens.server.render.widgets.key
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
-import tech.shaffersoftworks.remotescreens.server.render.widgets.tap
+import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.server.render.widgets.weatherStateIcon
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.AssistLayout
@@ -80,7 +80,7 @@ private const val BACK_KEY_BASE_DP = 34f
 private const val BACK_KEY_INSET_DP = 6f
 private const val MENU_KEY_GAP_DP = 8f
 
-/** The device a document is built for. */
+/** The screen a document is built for, in density-independent pixels, and its pixel density. */
 data class Device(val widthDp: Int, val heightDp: Int, val density: Float) {
     val widthPx: Int get() = (widthDp * density).toInt()
     val heightPx: Int get() = (heightDp * density).toInt()
@@ -96,9 +96,11 @@ class RenderedDoc(
     val builtAt: Long = System.currentTimeMillis(),
     val navigationDrawer: NavigationDrawer? = null,
 ) {
+    /** Every entity the document shows, as a live value or drawn into it. */
     val entities: Set<String> =
-        (docContext.bindings.mapNotNull { it.entityId } + docContext.structure.map { it.first }).toSet()
+        (docContext.bindings.mapNotNull { it.entityId } + docContext.drawnDependencies.map { it.first }).toSet()
 
+    /** The current value of every variable the document declares, computed from [states]. */
     fun vars(states: Map<String, EntityState>): Map<String, VarValue> {
         val out = LinkedHashMap<String, VarValue>()
 
@@ -141,19 +143,25 @@ class RenderedDoc(
     fun hasSameContent(other: RenderedDoc): Boolean =
         bytes.contentEquals(other.bytes) && navigationDrawer == other.navigationDrawer
 
-    /** Whether a structural entity changed, so the document must be built again. */
-    fun structureChanged(states: Map<String, EntityState>): Boolean =
-        docContext.structure.any { (id, what, was) -> what(states[id]) != was }
+    /**
+     * Whether something drawn into the bytes (an icon, a list of modes) changed, so the document must be built again.
+     */
+    fun drawnContentChanged(states: Map<String, EntityState>): Boolean =
+        docContext.drawnDependencies.any { (id, what, was) -> what(states[id]) != was }
 
-    /** Whether a timed refresh (forecast, to-do list, …) is due. */
+    /** Whether the interval asked for with [DocContext.rebuildEvery] has passed since [builtAt]. */
     fun isTimedRefreshDue(now: Long = System.currentTimeMillis()): Boolean =
         docContext.refreshSeconds > 0 && now - builtAt > docContext.refreshSeconds * MS_PER_SECOND
 
-    /** Whether something drawn into the document (not a variable) has changed, so it must be built again. */
-    fun stale(states: Map<String, EntityState>, now: Long = System.currentTimeMillis()): Boolean =
-        structureChanged(states) || isTimedRefreshDue(now)
+    /**
+     * Whether the document must be built again: drawn content changed ([drawnContentChanged]) or a timed rebuild
+     * is due ([isTimedRefreshDue]). Otherwise the session only sends changed variables.
+     */
+    fun needsRebuild(states: Map<String, EntityState>, now: Long = System.currentTimeMillis()): Boolean =
+        drawnContentChanged(states) || isTimedRefreshDue(now)
 }
 
+/** Everything a renderer reads besides the screen layout: states, language, theme and what the player supports. */
 class RenderInput(
     val states: Map<String, EntityState>,
     val i18n: I18n,
@@ -165,6 +173,7 @@ class RenderInput(
     val supportsAssist: Boolean = false,
     val intercom: IntercomView? = null,
 ) {
+    /** A fresh [DocContext] for one build pass on [device]. */
     fun context(device: Device) = DocContext(
         units = Units(device.density),
         palette = palette,
@@ -286,7 +295,7 @@ object ScreenRenderer {
         for (placement in placed.filter { it.tile.tileKind() == TileKind.LIGHTS && it.tile.edgeToEdge() }) {
             val box = tileBox(spec = spec, placement = placement, contentH = contentH)
 
-            at(0f, 0f) {
+            placeAt(0f, 0f) {
                 lightsDialogLayer(
                     tile = placement.tile,
                     box = box,
@@ -297,7 +306,7 @@ object ScreenRenderer {
         }
 
         for ((tile) in placed.filter { it.tile.tileKind() == TileKind.VACUUM && it.tile.edgeToEdge() }) {
-            at(0f, 0f) {
+            placeAt(0f, 0f) {
                 vacuumDialogLayer(tile = tile, screenW = spec.widthDp)
             }
         }
@@ -339,7 +348,7 @@ object ScreenRenderer {
 
     /** The message shown on a page with no tiles. */
     private fun DocContext.emptyPage(spec: GridSpec, contentH: Float) {
-        at(0f, spec.topBar) {
+        placeAt(0f, spec.topBar) {
             rcScope.Box(
                 modifier = Modifier.size(units.px(spec.widthDp), units.px(contentH)),
                 horizontal = RcHorizontalPositioning.Center,
@@ -369,7 +378,7 @@ object ScreenRenderer {
             val heightPx = units.px(contentH).toInt().coerceAtLeast(1)
             val slot = "bg.${page.id}"
 
-            picture(
+            requestPicture(
                 PictureSlot(
                     name = slot,
                     source = source,
@@ -576,7 +585,7 @@ object ScreenRenderer {
         val tint = role(Role.ACCENT_SOFT)
 
         rcScope.Box(
-            tap(
+            withTapAction(
                 modifier = Modifier.size(units.px(sizeDp), units.px(sizeDp)),
                 ref = ActionRef(tile = "_", verb = "assist"),
             ),
@@ -672,7 +681,7 @@ object ScreenRenderer {
         val lineColor = bar.line?.let { paint(it) } ?: role(Role.NAV_LINE)
         val background = bar.background?.let { paint(it) } ?: role(Role.NAV)
 
-        at(
+        placeAt(
             0f,
             spec.heightDp - spec.navBar,
         ) { rcScope.Column(Modifier.size(units.px(spec.widthDp), units.px(spec.navBar))) {
@@ -734,7 +743,7 @@ object ScreenRenderer {
         if (item.isCurrent) modifier = modifier.background(style.on)
 
         rcScope.Column(
-            modifier = tap(modifier, item.ref),
+            modifier = withTapAction(modifier, item.ref),
             horizontal = RcHorizontalPositioning.Center,
             vertical = RcColumnVerticalPositioning.Center,
         ) {
@@ -806,10 +815,10 @@ object ScreenRenderer {
         val tempEntity = screen.topBar.temperatureEntity
 
         if (tempEntity != null && states[tempEntity]?.domain == Domain.WEATHER) {
-            structural(tempEntity) { it?.state.orEmpty() }
+            rebuildWhenChanged(tempEntity) { it?.state.orEmpty() }
         }
 
-        bind(tempEntity) { states ->
+        bindValues(tempEntity) { states ->
             val entityState = tempEntity?.let { states[it] }
 
             val text = when {
@@ -826,10 +835,10 @@ object ScreenRenderer {
         }
 
         for (personId in states.keys.filter(Domain.PERSON::owns)) {
-            bind(personId) { emptyList() }
+            bindValues(personId) { emptyList() }
         }
 
-        bind(null) { states ->
+        bindValues(null) { states ->
             val home = states.values.count { it.domain == Domain.PERSON && it.presenceState == PresenceState.HOME }
             listOf(VarValue.string(Vars.PEOPLE, home.toString()))
         }

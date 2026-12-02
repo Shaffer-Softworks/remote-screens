@@ -65,7 +65,7 @@ internal fun DocContext.coverCard(entityId: String, entityState: EntityState?, w
     }
 
     if (entityState?.supports(HaRenderFlags.COVER_TILT_POSITION_FLAG) == true) {
-        bind(
+        bindValues(
             entityId,
         ) { s -> listOf(
             VarValue.float(

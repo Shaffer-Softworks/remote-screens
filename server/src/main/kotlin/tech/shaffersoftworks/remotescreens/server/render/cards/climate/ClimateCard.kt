@@ -92,7 +92,7 @@ internal fun DocContext.climateDualSetpoint(
     @Suppress("UNUSED_PARAMETER") entityState: EntityState?,
     step: Double,
 ) {
-    bind(entityId) { states ->
+    bindValues(entityId) { states ->
         val climate = states[entityId]?.climate
 
         listOf(
@@ -131,8 +131,8 @@ private fun DocContext.temperatureLabel(temperature: Double?): String =
     temperature?.let { i18n.number(it, if (it % 1.0 == 0.0) 0 else 1) + "°" } ?: "–"
 
 private fun DocContext.predictTemperature(entityId: String, field: String, step: Double) {
-    predict(entityAction(entityId = entityId, verb = field, arg = "+$step"), entityId)
-    predict(entityAction(entityId = entityId, verb = field, arg = "-$step"), entityId)
+    registerPrediction(entityAction(entityId = entityId, verb = field, arg = "+$step"), entityId)
+    registerPrediction(entityAction(entityId = entityId, verb = field, arg = "-$step"), entityId)
 }
 
 private fun DocContext.temperatureStepper(
@@ -178,7 +178,7 @@ private fun DocContext.stepKey(entityId: String, field: String, amount: String, 
 }
 
 private fun DocContext.rememberClimateStructure(entityId: String) {
-    structural(entityId) {
+    rebuildWhenChanged(entityId) {
         val climate = it?.climate
 
         val lists = listOf(climate?.hvacModes, climate?.presetModes, climate?.fanModes, climate?.swingModes)

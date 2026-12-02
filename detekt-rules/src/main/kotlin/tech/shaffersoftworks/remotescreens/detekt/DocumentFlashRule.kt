@@ -10,7 +10,7 @@ import org.jetbrains.kotlin.psi.KtNamedFunction
 
 /**
  * A live reading or an already-sent picture must not rebuild the screen.
- * `structural` rebuilds the one document that holds every page. Resending a picture the tablet
+ * `rebuildWhenChanged` rebuilds the one document that holds every page. Resending a picture the tablet
  * already has decodes it on the visible page. See session-document-rebuild-context.mdc.
  */
 class DocumentFlashRule(config: Config) : Rule(
@@ -22,7 +22,7 @@ class DocumentFlashRule(config: Config) : Rule(
     override fun visitCallExpression(expression: KtCallExpression) {
         super.visitCallExpression(expression)
 
-        if (expression.calleeExpression?.text != STRUCTURAL) return
+        if (expression.calleeExpression?.text != REBUILD_WHEN_CHANGED) return
 
         val body = expression.lambdaArguments.firstOrNull()?.getLambdaExpression()?.bodyExpression?.text ?: return
         val reading = LIVE_READINGS.firstOrNull { name -> isWholeWord(name, body) } ?: return
@@ -30,8 +30,8 @@ class DocumentFlashRule(config: Config) : Rule(
         report(
             Finding(
                 Entity.from(expression),
-                "$reading is a live reading. Send it with bind(), not structural(). " +
-                    "structural() rebuilds every page and flashes the screen.",
+                "$reading is a live reading. Send it with bindValues(), not rebuildWhenChanged(). " +
+                    "rebuildWhenChanged() rebuilds every page and flashes the screen.",
             ),
         )
     }
@@ -47,7 +47,7 @@ class DocumentFlashRule(config: Config) : Rule(
     }
 
     private companion object {
-        const val STRUCTURAL = "structural"
+        const val REBUILD_WHEN_CHANGED = "rebuildWhenChanged"
         const val FORCED = "isForced"
 
         val PICTURE_SENDS = setOf("beginPictureFetch", "sendPictures")

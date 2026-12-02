@@ -6,7 +6,7 @@ import tech.shaffersoftworks.remotescreens.server.data.music.MusicListRow
 import tech.shaffersoftworks.remotescreens.server.data.music.MusicUiState
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
-import tech.shaffersoftworks.remotescreens.server.render.fill
+import tech.shaffersoftworks.remotescreens.server.render.surfaceColor
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.tiles.TileBox
@@ -33,14 +33,14 @@ import androidx.compose.remote.creation.dsl.visibility
 import androidx.compose.remote.creation.dsl.width
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
-import tech.shaffersoftworks.remotescreens.server.render.widgets.at
+import tech.shaffersoftworks.remotescreens.server.render.widgets.placeAt
 import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
 import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
 import tech.shaffersoftworks.remotescreens.server.render.widgets.key
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
 import tech.shaffersoftworks.remotescreens.server.render.widgets.levelBar
 import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
-import tech.shaffersoftworks.remotescreens.server.render.widgets.tap
+import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Tile
 import kotlin.math.max
@@ -63,7 +63,7 @@ fun DocContext.musicPanel(tile: Tile, box: TileBox) {
 
     // Structure follows MusicUiStore / browse rows only. Do not key off media_title — that rebuilt the
     // whole page on every track metadata update and flickered the tablet on transport taps.
-    structural(entityId) {
+    rebuildWhenChanged(entityId) {
         listOf(
             ui.browseMediaType,
             ui.listenMode,
@@ -96,7 +96,7 @@ fun DocContext.musicPanel(tile: Tile, box: TileBox) {
         Modifier.size(units.px(box.w), units.px(panelH))
             .requiredHeightIn(max = units.px(panelH))
             .clip(RcShape.Rectangle)
-            .background(fill(Role.PAGE)),
+            .background(surfaceColor(Role.PAGE)),
     ) {
         this@musicPanel.musicPlaced(layout, frame)
     }
@@ -210,7 +210,7 @@ private fun DocContext.musicPlaced(layout: MusicPanelLayout, frame: MusicFrame) 
 
     // Now playing hugs its content so the space under the transport buttons is only the
     // card padding. Browse takes whatever height is left in the column.
-    at(frame.pad, frame.pad) {
+    placeAt(frame.pad, frame.pad) {
         doc.rcScope.Column(
             Modifier.size(doc.units.px(frame.colW), doc.units.px(frame.innerH))
                 .requiredHeightIn(max = doc.units.px(frame.innerH)),
@@ -221,7 +221,7 @@ private fun DocContext.musicPlaced(layout: MusicPanelLayout, frame: MusicFrame) 
         }
     }
 
-    at(frame.pad + frame.colW + frame.columnGap, frame.pad) {
+    placeAt(frame.pad + frame.colW + frame.columnGap, frame.pad) {
         doc.listenCard(
             layout,
             Modifier.size(doc.units.px(frame.colW), doc.units.px(frame.innerH))
@@ -231,7 +231,7 @@ private fun DocContext.musicPlaced(layout: MusicPanelLayout, frame: MusicFrame) 
 }
 
 private fun DocContext.nowPlayingCard(layout: MusicPanelLayout, modifier: Modifier) {
-    val cardBg = fixed(withAlpha(roleArgb(Role.CARD), MusicMetrics.NOW_PLAYING_FILL_ALPHA))
+    val cardBg = constantColor(withAlpha(roleArgb(Role.CARD), MusicMetrics.NOW_PLAYING_FILL_ALPHA))
 
     rcScope.Column(
         modifier
@@ -260,7 +260,7 @@ private fun DocContext.nowPlayingArt(tileId: String, entityId: String) {
     val art = MusicMetrics.ART_DP
     val px = units.px(art).toInt()
 
-    picture(
+    requestPicture(
         PictureSlot(
             name = "art.$entityId.$tileId",
             source = "attr:$entityId:entity_picture",
@@ -340,7 +340,7 @@ private fun DocContext.nowPlayingProgress(
             level = doc.float(Vars.entity(entityId, "progress")),
             widthDp = progressWidthDp,
             heightDp = MusicMetrics.PROGRESS_H_DP,
-            fill = doc.fill(Role.ACCENT),
+            fill = doc.surfaceColor(Role.ACCENT),
             track = doc.role(Role.TRACK),
             steps = MusicMetrics.PROGRESS_STEPS,
         ) { step ->
@@ -368,7 +368,7 @@ private fun DocContext.nowPlayingTransport(tileId: String, entityId: String) {
         doc.transportIcon(ref = ActionRef(tileId, "previous"), name = "skip-previous", hitDp = hit, iconDp = glyph)
 
         Box(
-            modifier = doc.tap(
+            modifier = doc.withTapAction(
                 Modifier.size(doc.units.px(hit), doc.units.px(hit)),
                 ActionRef(tileId, "play_pause"),
             ),
@@ -411,7 +411,7 @@ private fun DocContext.nowPlayingTransport(tileId: String, entityId: String) {
 
 private fun DocContext.transportIcon(ref: ActionRef, name: String, hitDp: Float, iconDp: Float) {
     rcScope.Box(
-        modifier = tap(Modifier.size(units.px(hitDp), units.px(hitDp)), ref),
+        modifier = withTapAction(Modifier.size(units.px(hitDp), units.px(hitDp)), ref),
         horizontal = RcHorizontalPositioning.Center,
         vertical = RcVerticalPositioning.Center,
     ) {
@@ -420,7 +420,7 @@ private fun DocContext.transportIcon(ref: ActionRef, name: String, hitDp: Float,
 }
 
 private fun DocContext.browseCard(layout: MusicPanelLayout, modifier: Modifier) {
-    val cardBg = fixed(withAlpha(roleArgb(Role.CARD), MusicMetrics.CARD_FILL_ALPHA))
+    val cardBg = constantColor(withAlpha(roleArgb(Role.CARD), MusicMetrics.CARD_FILL_ALPHA))
     val pad = units.px(MusicMetrics.CARD_PAD_DP)
 
     rcScope.Column(
@@ -491,7 +491,7 @@ private fun DocContext.browseList(layout: MusicPanelLayout) {
                 doc.spacer(MusicMetrics.CHIP_GAP_DP)
 
                 Box(
-                    doc.tap(Modifier.fillMaxWidth(), ActionRef(tileId, "load_more")),
+                    doc.withTapAction(Modifier.fillMaxWidth(), ActionRef(tileId, "load_more")),
                     vertical = RcVerticalPositioning.Center,
                 ) {
                     doc.label(text = "Load more", sp = Type.BODY, color = doc.role(Role.ACCENT))
@@ -502,7 +502,7 @@ private fun DocContext.browseList(layout: MusicPanelLayout) {
 }
 
 private fun DocContext.listenCard(layout: MusicPanelLayout, modifier: Modifier) {
-    val cardBg = fixed(withAlpha(roleArgb(Role.CARD), MusicMetrics.CARD_FILL_ALPHA))
+    val cardBg = constantColor(withAlpha(roleArgb(Role.CARD), MusicMetrics.CARD_FILL_ALPHA))
     val pad = units.px(MusicMetrics.CARD_PAD_DP)
 
     rcScope.Column(
@@ -653,7 +653,7 @@ private fun DocContext.musicRow(tileId: String, row: MusicListRow, showEnqueue: 
         MusicMetrics.ROW_OTHER_ALPHA
     }
 
-    val rowBg = fixed(withAlpha(roleArgb(Role.CARD), bgAlpha))
+    val rowBg = constantColor(withAlpha(roleArgb(Role.CARD), bgAlpha))
     val thumb = MusicMetrics.THUMB_DP
 
     rcScope.Row(
@@ -671,7 +671,10 @@ private fun DocContext.musicRow(tileId: String, row: MusicListRow, showEnqueue: 
         val doc = this@musicRow
 
         Row(
-            doc.tap(Modifier.horizontalWeight(1f), ActionRef(tile = tileId, verb = "play_uri", arg = row.uri)),
+            doc.withTapAction(
+                Modifier.horizontalWeight(1f),
+                ActionRef(tile = tileId, verb = "play_uri", arg = row.uri),
+            ),
             vertical = RcVerticalPositioning.Center,
         ) {
             doc.musicRowThumb(tileId = tileId, row = row, thumb = thumb)
@@ -702,7 +705,7 @@ private fun DocContext.musicRowThumb(tileId: String, row: MusicListRow, thumb: F
     val pictureName = "ma.$tileId.${row.uri.hashCode()}"
 
     if (!row.imagePathOrUrl.isNullOrBlank()) {
-        picture(
+        requestPicture(
             PictureSlot(
                 name = pictureName,
                 source = row.imagePathOrUrl,
@@ -722,7 +725,7 @@ private fun DocContext.musicRowThumb(tileId: String, row: MusicListRow, thumb: F
         rcScope.Box(
             modifier = Modifier.size(units.px(thumb), units.px(thumb))
                 .clip(rounded(MusicMetrics.THUMB_CORNER_DP))
-                .background(fill(Role.ACCENT_SOFT)),
+                .background(surfaceColor(Role.ACCENT_SOFT)),
             horizontal = RcHorizontalPositioning.Center,
             vertical = RcVerticalPositioning.Center,
         ) {

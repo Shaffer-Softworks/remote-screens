@@ -31,7 +31,7 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.key
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
 import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
 import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
-import tech.shaffersoftworks.remotescreens.server.render.widgets.tap
+import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Catalogue
 import tech.shaffersoftworks.remotescreens.shared.Tile
@@ -46,7 +46,7 @@ internal fun DocContext.mediaTile(tile: Tile, box: TileBox, entityState: EntityS
     val showsArtwork = box.w >= C.HEADER_TALL_MIN_DP && box.h >= C.TALL_HEIGHT_DP
     val showsTransport = box.w >= C.HEADER_TALL_MIN_DP || box.h >= C.TALL_HEIGHT_DP
     bindMediaTile(entityId)
-    predict(ActionRef(tile.id, "play_pause"), entityId)
+    registerPrediction(ActionRef(tile.id, "play_pause"), entityId)
 
     rcScope.Box(Modifier.fillMaxSize()) {
         val doc = this@mediaTile
@@ -73,7 +73,7 @@ internal fun DocContext.mediaTile(tile: Tile, box: TileBox, entityState: EntityS
 }
 
 private fun DocContext.bindMediaTile(entityId: String) {
-    bind(entityId) { states ->
+    bindValues(entityId) { states ->
         val current = states[entityId]
         val player = current?.mediaPlayer
         val artist = listOfNotNull(player?.mediaArtist, player?.mediaAlbumName).joinToString(" · ")
@@ -94,7 +94,7 @@ private fun DocContext.mediaArtwork(entityId: String, box: TileBox) {
     val widthPx = units.px(box.w).toInt()
     val heightPx = units.px(box.h).toInt()
 
-    picture(
+    requestPicture(
         PictureSlot(
             name = "art.$entityId",
             source = "attr:$entityId:entity_picture",
@@ -157,7 +157,7 @@ private fun DocContext.playPause(tile: Tile, entityId: String, ink: RcColor) {
     val size = units.px(C.WEATHER_ICON_TALL_DP)
 
     rcScope.Box(
-        modifier = tap(
+        modifier = withTapAction(
             Modifier.size(size, size).clip(rounded(C.WEATHER_ICON_TALL_DP / 2f)).background(ink),
             ActionRef(tile.id, "play_pause"),
         ),

@@ -55,6 +55,7 @@ class DocContext(
     /** The intercom page for this tablet. Null on a document that has no intercom tile. */
     val intercom: IntercomView? = null,
 ) {
+    /** The Remote Compose scope of the pass being written. Set by [build] before any renderer runs. */
     lateinit var rcScope: RcScope
 
     private val texts = HashMap<String, RcText>()
@@ -66,7 +67,9 @@ class DocContext(
     private val metas = HashMap<String, RcText>()
     private val literals = HashMap<String, RcText>()
 
+    /** How to compute each named variable from Home Assistant states. The session runs these to send live values. */
     val bindings = mutableListOf<Binding>()
+    /** Bitmaps the session fetches and sends after the document, one per named image. See [requestPicture]. */
     val pictures = mutableListOf<PictureSlot>()
     /** Cameras whose live video plays over one of the document's images, for players that can play it. */
     val videos = mutableListOf<LiveVideo>()
@@ -82,14 +85,14 @@ class DocContext(
     var renderingPage: Int = 0
 
     /**
-     * The tile colour being drawn, when the tile names one. [fill] uses it for the page and the accent marks.
+     * The tile colour being drawn, when the tile names one. [surfaceColor] uses it for the page and the accent marks.
      * Lettering stays on the theme. [withTileAccent] restores the previous value.
      */
     internal var tileAccentArgb: Int? = null
     /** Action metadata to the action and the entity it changes. */
     val predicted = LinkedHashMap<String, Pair<ActionRef, String>>()
     /** What of an entity is drawn into the document itself (an icon, a list of modes), and what it was. */
-    val structure = mutableListOf<Triple<String, (EntityState?) -> String, String>>()
+    val drawnDependencies = mutableListOf<Triple<String, (EntityState?) -> String, String>>()
     /** Rebuild after this many seconds (a forecast, a history graph), or 0 for never. */
     var refreshSeconds = 0
 
@@ -107,6 +110,7 @@ class DocContext(
             make()
         }
 
+    /** A named text variable, empty until the session sends its value. Declared once per name. */
     fun text(name: String): RcText =
         declare(
             cache = texts,
@@ -116,6 +120,7 @@ class DocContext(
             rcScope.remoteNamedText(Rc.USER + name, "")
         }
 
+    /** A named integer variable starting at [initial], such as a page index or a visibility flag. */
     fun int(name: String, initial: Int = 0): RcInteger =
         declare(
             cache = ints,
@@ -125,6 +130,7 @@ class DocContext(
             rcScope.remoteNamedInteger(Rc.USER + name, initial)
         }
 
+    /** A named float variable starting at [initial], such as a level from 0 to 1. */
     fun float(name: String, initial: Float = 0f): RcFloat =
         declare(
             cache = floats,
@@ -134,6 +140,7 @@ class DocContext(
             rcScope.remoteNamedFloat(Rc.USER + name, initial)
         }
 
+    /** A named colour variable starting at ARGB [initial], for colours that follow an entity's state. */
     fun color(name: String, initial: Int = 0): RcColor =
         declare(
             cache = colors,
@@ -144,26 +151,31 @@ class DocContext(
         }
 
     /** A fixed text for canvas text operations, which take a declared text rather than a string. */
-    fun literal(s: String): RcText = declare(
+    fun constantText(s: String): RcText = declare(
         cache = literals,
         key = s,
-        again = { literal(s) }
+        again = { constantText(s) }
     ) {
         rcScope.remoteText(s)
     }
 
-    fun fixed(argb: Int): RcColor =
+    /**
+     * A colour baked into the document. Use [role] or [pastel] for theme colours, so a theme change stays consistent.
+     */
+    fun constantColor(argb: Int): RcColor =
         declare(
             cache = colors,
             key = "#" + argb.toUInt().toString(HEX_RADIX),
-            again = { fixed(argb) },
+            again = { constantColor(argb) },
         ) {
             rcScope.remoteColor(argb)
         }
 
-    fun role(r: Role): RcColor = fixed(palette[r])
+    /** The theme colour for [r], baked into the document. */
+    fun role(r: Role): RcColor = constantColor(palette[r])
 
-    fun pastel(p: Pastel): RcColor = fixed(palette[p])
+    /** The theme's pastel [p], baked into the document. */
+    fun pastel(p: Pastel): RcColor = constantColor(palette[p])
 
     /** A role or pastel in the screen's theme, so live colours sent later match the document. */
     val Role.argb: Int get() = palette[this]
@@ -175,6 +187,10 @@ class DocContext(
     /** Whether the document has a named variable [name], so a value for it is worth sending. */
     fun declares(name: String): Boolean = name in texts || name in ints || name in floats || name in colors
 
+    /**
+     * A named bitmap of [width] by [height] pixels, blank until the session sends the picture registered with
+     * [requestPicture].
+     */
     fun image(
         name: String,
         width: Int,
@@ -226,27 +242,40 @@ class DocContext(
         }
     }
 
-    fun meta(ref: ActionRef): RcText {
+    /** The encoded tap action [ref], attached to a tappable area. The player sends it back when tapped. */
+    fun actionMetadata(ref: ActionRef): RcText {
         val encoded = ref.encode()
 
         return declare(
             cache = metas,
             key = encoded,
-            again = { meta(ref) }
+            again = { actionMetadata(ref) }
         ) {
             rcScope.remoteText(encoded)
         }
     }
 
-    fun bind(entityId: String?, compute: (Map<String, EntityState>) -> List<VarValue>) {
+    /**
+     * Registers how to compute variable values from Home Assistant states.
+     * [entityId] is the entity they follow, or null when they follow several. Values change without a rebuild.
+     */
+    fun bindValues(entityId: String?, compute: (Map<String, EntityState>) -> List<VarValue>) {
         bindings += Binding(entityId, compute)
     }
 
-    fun predict(ref: ActionRef, entityId: String) {
+    /**
+     * Marks [ref] as a tap whose result on [entityId] can be shown before Home Assistant answers.
+     * The session sends the predicted variable values with the document. See [RenderedDoc.predictions].
+     */
+    fun registerPrediction(ref: ActionRef, entityId: String) {
         predicted[ref.encode()] = ref to entityId
     }
 
-    fun picture(slot: PictureSlot) {
+    /**
+     * Asks the session to fetch and send the bitmap for [slot] after the document. A second request for the same name
+     * is ignored.
+     */
+    fun requestPicture(slot: PictureSlot) {
         if (pictures.none { it.name == slot.name }) pictures += slot
     }
 
@@ -265,15 +294,19 @@ class DocContext(
     }
 
     /** The document is built again when [what] of the entity changes, such as its icon or its list of modes. */
-    fun structural(entityId: String, what: (EntityState?) -> String) {
-        structure += Triple(
+    fun rebuildWhenChanged(entityId: String, what: (EntityState?) -> String) {
+        drawnDependencies += Triple(
             first = entityId,
             second = what,
             third = what(states[entityId])
         )
     }
 
-    fun refreshEvery(seconds: Int) {
+    /**
+     * Builds the whole document again every [seconds], for drawn content with no variables (a forecast list, a
+     * to-do list). The shortest interval asked for wins. Prefer variables: a rebuild can flash the screen.
+     */
+    fun rebuildEvery(seconds: Int) {
         refreshSeconds = if (refreshSeconds == 0) {
             seconds
         } else {
@@ -327,8 +360,8 @@ class DocContext(
 }
 
 /**
- * Draw [block] in [colorKey] when the tile names a colour. [fill] surfaces inside the block follow that colour.
- * Lettering stays on the theme.
+ * Draws [block] in [colorKey] when the tile names a colour. [surfaceColor] surfaces inside the block follow that
+ * colour. Lettering stays on the theme.
  */
 internal inline fun <T> DocContext.withTileAccent(colorKey: String?, fallback: Pastel, block: DocContext.() -> T): T {
     if (colorKey == null) return block()
@@ -344,8 +377,9 @@ internal inline fun <T> DocContext.withTileAccent(colorKey: String?, fallback: P
 }
 
 /** A surface. A colour chosen on the tile replaces the page and the accent marks. Lettering keeps [DocContext.role]. */
-internal fun DocContext.fill(r: Role): RcColor = fixed(surfaceArgb(r))
+internal fun DocContext.surfaceColor(r: Role): RcColor = constantColor(surfaceArgb(r))
 
+/** The ARGB [surfaceColor] uses for [r]: the tile's own colour, a darker or softer shade of it, or the theme's. */
 internal fun DocContext.surfaceArgb(r: Role): Int {
     val chosen = tileAccentArgb ?: return palette[r]
 

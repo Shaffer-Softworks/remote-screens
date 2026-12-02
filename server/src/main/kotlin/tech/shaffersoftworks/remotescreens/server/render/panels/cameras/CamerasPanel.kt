@@ -5,13 +5,13 @@ package tech.shaffersoftworks.remotescreens.server.render.panels.cameras
 import tech.shaffersoftworks.remotescreens.server.data.cameras.CamerasUiState
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
-import tech.shaffersoftworks.remotescreens.server.render.fill
+import tech.shaffersoftworks.remotescreens.server.render.surfaceColor
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.tiles.TileBox
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
 import tech.shaffersoftworks.remotescreens.server.render.widgets.spinner
-import tech.shaffersoftworks.remotescreens.server.render.widgets.tap
+import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Tile
 
@@ -60,7 +60,7 @@ fun DocContext.camerasPanel(tile: Tile, box: TileBox) {
     val selected = cameras.selectedCamera(ui.selectedCamera)
     val layout = CamerasLayout(scale = pageScale(box), pageW = box.w, pageH = box.h)
 
-    rcScope.Row(Modifier.fillMaxSize().background(fill(Role.PAGE))) {
+    rcScope.Row(Modifier.fillMaxSize().background(surfaceColor(Role.PAGE))) {
         val doc = this@camerasPanel
         doc.cameraList(tileId = tile.id, cameras = cameras, layout = layout)
         doc.selectedCameraPane(selected, layout)
@@ -73,7 +73,7 @@ private fun pageScale(box: TileBox): Float =
 /** The grey list: RPI's teal bar, "CAMERAS", and a row per camera. */
 private fun DocContext.cameraList(tileId: String, cameras: List<CameraEntry>, layout: CamerasLayout) {
     rcScope.Column(
-        Modifier.width(units.px(layout.listW)).fillMaxHeight().background(fill(Role.STRIP))
+        Modifier.width(units.px(layout.listW)).fillMaxHeight().background(surfaceColor(Role.STRIP))
             .padding(start = 0f, top = units.px(layout.dp(M.LIST_TOP_DP)), end = 0f, bottom = 0f),
     ) {
         val doc = this@cameraList
@@ -85,7 +85,7 @@ private fun DocContext.cameraList(tileId: String, cameras: List<CameraEntry>, la
                 Modifier.size(
                     doc.units.px(layout.dp(M.ACCENT_BAR_W_DP - M.ACCENT_BAR_START_DP)),
                     doc.units.px(layout.dp(M.ACCENT_BAR_H_DP)),
-                ).background(doc.fill(Role.ACCENT_DARK)),
+                ).background(doc.surfaceColor(Role.ACCENT_DARK)),
             )
         }
 
@@ -129,7 +129,7 @@ private fun DocContext.cameraRow(tileId: String, camera: CameraEntry, layout: Ca
     val imageW = units.px(layout.dp(M.ITEM_IMAGE_W_DP))
     val rowH = units.px(layout.dp(M.ITEM_H_DP))
 
-    picture(
+    requestPicture(
         PictureSlot(
             name = pictureName,
             source = "/api/camera_proxy/${camera.entityId}",
@@ -139,10 +139,10 @@ private fun DocContext.cameraRow(tileId: String, camera: CameraEntry, layout: Ca
         ),
     )
 
-    val barColor = fixed((M.ITEM_BAR_ALPHA shl ALPHA_SHIFT) or (palette[Role.ACCENT_DARK] and RGB_MASK))
+    val barColor = constantColor((M.ITEM_BAR_ALPHA shl ALPHA_SHIFT) or (palette[Role.ACCENT_DARK] and RGB_MASK))
 
     rcScope.Box(
-        modifier = tap(
+        modifier = withTapAction(
             Modifier.fillMaxWidth().height(rowH),
             ActionRef(tile = tileId, verb = "cameras_select", arg = camera.entityId),
         ),
@@ -217,7 +217,7 @@ private fun DocContext.liveVideoBox(entityId: String, layout: CamerasLayout) {
     val pictureW = units.px(layout.videoW).toInt().coerceAtLeast(1)
     val pictureH = units.px(layout.videoH).toInt().coerceAtLeast(1)
 
-    picture(
+    requestPicture(
         PictureSlot(
             name = pictureName,
             source = "/api/camera_proxy/$entityId",

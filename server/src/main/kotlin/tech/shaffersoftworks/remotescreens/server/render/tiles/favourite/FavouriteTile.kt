@@ -28,7 +28,7 @@ internal fun DocContext.favouriteTile(tile: Tile, box: TileBox, named: Boolean) 
         if (art != null && box.w >= C.SHORT_HEIGHT_DP) {
             val w = doc.units.px(box.w).toInt(); val h = doc.units.px(box.h).toInt()
 
-            doc.picture(
+            doc.requestPicture(
                 PictureSlot(
                     name = "fav.${tile.id}",
                     source = art,

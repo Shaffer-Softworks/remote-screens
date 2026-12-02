@@ -37,8 +37,8 @@ internal fun DocContext.humidifierCard(
     val max = entityState?.humidifier?.maxHumidity ?: DEFAULT_HUMIDITY_MAX
     val step = entityState?.humidifier?.humidityStep ?: DEFAULT_HUMIDITY_STEP
     bigToggle(entityId, entityState)
-    predict(entityAction(entityId = entityId, verb = "humidity", arg = "+$step"), entityId)
-    predict(entityAction(entityId = entityId, verb = "humidity", arg = "-$step"), entityId)
+    registerPrediction(entityAction(entityId = entityId, verb = "humidity", arg = "+$step"), entityId)
+    registerPrediction(entityAction(entityId = entityId, verb = "humidity", arg = "-$step"), entityId)
     section(i18n.t("ui.target_humidity"))
 
     rcScope.Row(Modifier.fillMaxWidth(), vertical = RcVerticalPositioning.Center) {
@@ -76,7 +76,7 @@ internal fun DocContext.humidifierCard(
     val modes = entityState?.humidifier?.availableModes.orEmpty()
 
     if (modes.isNotEmpty()) {
-        structural(entityId) { it?.humidifier?.availableModes?.joinToString().orEmpty() }
+        rebuildWhenChanged(entityId) { it?.humidifier?.availableModes?.joinToString().orEmpty() }
         section(i18n.t("ui.mode"))
 
         flowKeys(

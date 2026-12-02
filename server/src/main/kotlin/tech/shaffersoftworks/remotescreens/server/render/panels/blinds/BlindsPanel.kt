@@ -5,7 +5,7 @@ package tech.shaffersoftworks.remotescreens.server.render.panels.blinds
 import tech.shaffersoftworks.remotescreens.server.data.blinds.BlindsUiState
 import tech.shaffersoftworks.remotescreens.server.data.lights.LightsRoom
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
-import tech.shaffersoftworks.remotescreens.server.render.fill
+import tech.shaffersoftworks.remotescreens.server.render.surfaceColor
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.keptVerticalScroll
 import tech.shaffersoftworks.remotescreens.server.render.panels.lights.LightsLayout
@@ -15,7 +15,7 @@ import tech.shaffersoftworks.remotescreens.server.render.theme.Rpi
 import tech.shaffersoftworks.remotescreens.server.render.tiles.TileBox
 import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
-import tech.shaffersoftworks.remotescreens.server.render.widgets.tap
+import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Tile
 import tech.shaffersoftworks.remotescreens.shared.VarValue
@@ -54,7 +54,7 @@ fun DocContext.blindsPanel(tile: Tile, box: TileBox) {
     val room = rooms.firstOrNull { it.areaId == ui.selectedAreaId }
     val layout = LightsLayout(scale = pageScale(box), pageW = box.w, pageH = box.h)
 
-    rcScope.Row(Modifier.fillMaxSize().background(fill(Role.PAGE))) {
+    rcScope.Row(Modifier.fillMaxSize().background(surfaceColor(Role.PAGE))) {
         val doc = this@blindsPanel
         doc.roomsColumn(tileId = tile.id, rooms = rooms, selected = room, layout = layout)
         doc.devicesColumn(tileId = tile.id, room = room, layout = layout)
@@ -72,7 +72,7 @@ private fun DocContext.roomsColumn(
 ) {
     val headerH = layout.roomsHeaderHeight()
 
-    rcScope.Box(Modifier.width(units.px(layout.roomsW)).fillMaxHeight().background(fill(Role.STRIP))) {
+    rcScope.Box(Modifier.width(units.px(layout.roomsW)).fillMaxHeight().background(surfaceColor(Role.STRIP))) {
         val doc = this@roomsColumn
 
         if (rooms.isEmpty()) {
@@ -95,7 +95,7 @@ private fun DocContext.roomsColumn(
 
 private fun DocContext.roomsHeader(layout: LightsLayout, headerH: Float) {
     rcScope.Column(
-        Modifier.fillMaxWidth().height(units.px(headerH)).background(fill(Role.STRIP)),
+        Modifier.fillMaxWidth().height(units.px(headerH)).background(surfaceColor(Role.STRIP)),
     ) {
         val doc = this@roomsHeader
         Spacer(Modifier.height(doc.units.px(layout.dp(M.COLUMN_TOP_DP))))
@@ -107,7 +107,7 @@ private fun DocContext.roomsHeader(layout: LightsLayout, headerH: Float) {
                 Modifier.size(
                     doc.units.px(layout.dp(M.ACCENT_BAR_W_DP - M.ACCENT_BAR_START_DP)),
                     doc.units.px(layout.dp(M.ACCENT_BAR_H_DP)),
-                ).background(doc.fill(Role.ACCENT_DARK)),
+                ).background(doc.surfaceColor(Role.ACCENT_DARK)),
             )
         }
 
@@ -133,7 +133,7 @@ private fun DocContext.roomRow(tileId: String, room: LightsRoom, isSelected: Boo
     bindBlindsOpenCount(countVar, room)
 
     rcScope.Column(
-        tap(
+        withTapAction(
             Modifier.fillMaxWidth().height(units.px(layout.dp(M.ROOM_H_DP)))
                 .padding(
                     start = units.px(layout.dp(M.ROOM_PAD_START_DP)),
@@ -161,9 +161,9 @@ private fun DocContext.roomRow(tileId: String, room: LightsRoom, isSelected: Boo
 private fun DocContext.bindBlindsOpenCount(countVar: String, room: LightsRoom) {
     val coverIds = room.entityIds.filter(Domain.COVER::owns)
 
-    for (entityId in coverIds) bind(entityId) { emptyList() }
+    for (entityId in coverIds) bindValues(entityId) { emptyList() }
 
-    bind(null) { current ->
+    bindValues(null) { current ->
         val count = coverIds.count { current[it]?.coverState == CoverState.OPEN }
 
         val words = when (count) {
@@ -180,7 +180,7 @@ private fun DocContext.roomsSpinner(layout: LightsLayout) {
     val scrim = (M.SPINNER_SCRIM_ALPHA shl ALPHA_SHIFT) or (Rpi.Black and RGB_MASK)
 
     rcScope.Column(
-        modifier = Modifier.fillMaxWidth().fillMaxHeight().background(fixed(scrim)),
+        modifier = Modifier.fillMaxWidth().fillMaxHeight().background(constantColor(scrim)),
         horizontal = RcHorizontalPositioning.Center,
         vertical = RcColumnVerticalPositioning.Center,
     ) {
@@ -193,14 +193,14 @@ private fun DocContext.roomsSpinner(layout: LightsLayout) {
 
             paint {
                 clearShader()
-                color(doc.fixed(Rpi.LightsSpinnerTrack))
+                color(doc.constantColor(Rpi.LightsSpinnerTrack))
                 alpha(1f)
                 strokeWidth(stroke)
                 style(RcPaintStyle.Stroke)
             }
 
             drawCircle(centerX = sizePx / 2f, centerY = sizePx / 2f, radius = sizePx / 2f - inset)
-            paint { color(doc.fixed(Rpi.LightsSpinner)) }
+            paint { color(doc.constantColor(Rpi.LightsSpinner)) }
 
             drawArc(
                 left = inset,
@@ -244,7 +244,7 @@ private fun DocContext.devicesColumn(tileId: String, room: LightsRoom?, layout: 
                     Box(
                         Modifier.fillMaxWidth()
                             .height(doc.units.px(maxOf(layout.dp(M.DIVIDER_DP), M.DIVIDER_DP)))
-                            .background(doc.fill(Role.ACCENT_DARK)),
+                            .background(doc.surfaceColor(Role.ACCENT_DARK)),
                     )
                 }
             }
@@ -252,7 +252,7 @@ private fun DocContext.devicesColumn(tileId: String, room: LightsRoom?, layout: 
             Column(
                 Modifier.fillMaxWidth()
                     .height(doc.units.px(layout.devicesPlateHeight()))
-                    .background(doc.fill(Role.PAGE)),
+                    .background(doc.surfaceColor(Role.PAGE)),
             ) {
                 doc.label(
                     text = room.name,

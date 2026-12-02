@@ -42,7 +42,7 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.key
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
 import tech.shaffersoftworks.remotescreens.server.render.widgets.levelBar
 import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
-import tech.shaffersoftworks.remotescreens.server.render.widgets.tap
+import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.server.render.widgets.weatherStateIcon
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Node
@@ -237,8 +237,8 @@ private fun DocContext.todoListNode(node: Node, self: Dims, axis: Axis, pages: P
 
     if (id != null) {
         bindEntity(id)
-        structural(id) { data.todos[id].orEmpty().joinToString { item -> item.uid } }
-        refreshEvery(BlockMetrics.TODO_REFRESH_S)
+        rebuildWhenChanged(id) { data.todos[id].orEmpty().joinToString { item -> item.uid } }
+        rebuildEvery(BlockMetrics.TODO_REFRESH_S)
     }
 
     val items = id?.let { data.todos[it].orEmpty().take(max) }.orEmpty()
@@ -280,7 +280,7 @@ private fun DocContext.eventsNode(node: Node, self: Dims, axis: Axis, pages: Pag
     for (calendarId in calendars) {
         bindEntity(calendarId)
 
-        structural(calendarId) { s ->
+        rebuildWhenChanged(calendarId) { s ->
             listOf(s?.calendar?.message, s?.calendar?.startTime, s?.calendar?.allDay).joinToString("|")
         }
     }
@@ -316,7 +316,7 @@ private fun DocContext.eventsNode(node: Node, self: Dims, axis: Axis, pages: Pag
                     else -> doc.i18n.fullWeekday(event.start) + " · " + doc.i18n.time(event.start)
                 }
 
-                Column(doc.tap(Modifier.fillMaxWidth(), ActionRef("e:$calendarId", "card"))) {
+                Column(doc.withTapAction(Modifier.fillMaxWidth(), ActionRef("e:$calendarId", "card"))) {
                     doc.label(
                         text = event.title,
                         sp = Type.BODY,
@@ -361,12 +361,12 @@ private fun DocContext.mediaBarNode(node: Node, self: Dims, axis: Axis, pages: P
             val infoTap = if (openCard) ActionRef("e:$id", "card") else null
 
             Row(
-                doc.tap(Modifier.horizontalWeight(1f), infoTap),
+                doc.withTapAction(Modifier.horizontalWeight(1f), infoTap),
                 vertical = RcVerticalPositioning.Center,
             ) {
                 val px = doc.units.px(art).toInt()
 
-                doc.picture(
+                doc.requestPicture(
                     PictureSlot(
                         name = "art.$id.${node.id}",
                         source = "attr:$id:entity_picture",
@@ -412,7 +412,7 @@ private fun DocContext.mediaBarNode(node: Node, self: Dims, axis: Axis, pages: P
             )
 
             Box(
-                modifier = doc.tap(
+                modifier = doc.withTapAction(
                     Modifier.size(doc.units.px(key), doc.units.px(key))
                         .clip(doc.rounded(key / 2f)).background(doc.role(Role.KEY_ON)),
                     ActionRef(node.id, "play_pause"),
@@ -510,7 +510,7 @@ private fun DocContext.mediaBarNode(node: Node, self: Dims, axis: Axis, pages: P
 private fun DocContext.bindMediaBar(node: Node, id: String) {
     bindEntity(id)
 
-    bind(id) { states ->
+    bindValues(id) { states ->
         val entityState = states[id]
 
         val artist = listOfNotNull(
@@ -543,9 +543,9 @@ private fun DocContext.bindMediaBar(node: Node, id: String) {
         )
     }
 
-    predict(ActionRef(node.id, "play_pause"), id)
-    predict(ActionRef(node.id, ControlVerb.VOLUME), id)
-    predict(ActionRef(node.id, "seek"), id)
+    registerPrediction(ActionRef(node.id, "play_pause"), id)
+    registerPrediction(ActionRef(node.id, ControlVerb.VOLUME), id)
+    registerPrediction(ActionRef(node.id, "seek"), id)
     // Progress and metadata are variables from entity state; a timed full rebuild only flashed the home page.
 }
 
@@ -566,8 +566,8 @@ private fun DocContext.forecastNode(node: Node, self: Dims, axis: Axis, pages: P
 
     if (id != null) {
         bindEntity(id)
-        structural(id) { it?.state.orEmpty() }
-        refreshEvery(BlockMetrics.FORECAST_REFRESH_S)
+        rebuildWhenChanged(id) { it?.state.orEmpty() }
+        rebuildEvery(BlockMetrics.FORECAST_REFRESH_S)
     }
 
     val forecast = id?.let { data.forecasts[it].orEmpty().take(days) }.orEmpty()
@@ -655,7 +655,7 @@ private fun DocContext.presenceNode(node: Node, self: Dims, axis: Axis, pages: P
                 doc.bindWhere(Vars.tile(node.id, "where.$personId"), personId)
 
                 Row(
-                    doc.tap(
+                    doc.withTapAction(
                         Modifier.padding(doc.units.px(BlockMetrics.PRESENCE_PAD_DP)),
                         ActionRef("e:$personId", "card"),
                     ),
@@ -705,7 +705,7 @@ private fun DocContext.weatherNowNode(node: Node, self: Dims, axis: Axis, pages:
     val cardRef = id?.let { ActionRef("e:$it", "card") }
 
     rcScope.Column(
-        tap(
+        withTapAction(
             styled(node = node, axis = axis, pages = pages, base = measured(node = node, axis = axis, self = self))
                 .padding(units.px(BlockMetrics.WEATHER_PAD_DP)),
             cardRef,
@@ -760,9 +760,9 @@ private fun DocContext.bindWeatherNow(node: Node, id: String) {
     bindEntity(id)
 
     // The condition icon is drawn into the document. The temperature is a variable.
-    structural(id) { s -> s?.state.orEmpty() }
+    rebuildWhenChanged(id) { s -> s?.state.orEmpty() }
 
-    bind(id) { states ->
+    bindValues(id) { states ->
         val entityState = states[id]
         val temp = entityState?.weather?.temperature
         val unit = entityState?.weather?.temperatureUnit.orEmpty().replace("°", "")
@@ -792,7 +792,7 @@ private fun DocContext.nextEventNode(node: Node, self: Dims, axis: Axis, pages: 
     val cardRef = calendarId?.let { ActionRef("e:$it", "card") }
 
     rcScope.Column(
-        tap(
+        withTapAction(
             styled(node = node, axis = axis, pages = pages, base = measured(node = node, axis = axis, self = self))
                 .padding(units.px(BlockMetrics.NEXT_EVENT_PAD_DP)),
             cardRef,
@@ -841,7 +841,7 @@ private fun DocContext.bindNextEventLeaf(
     for (calendarId in calendars) {
         bindEntity(calendarId)
 
-        structural(calendarId) { s ->
+        rebuildWhenChanged(calendarId) { s ->
             listOf(s?.calendar?.message, s?.calendar?.startTime, s?.calendar?.allDay).joinToString("|")
         }
     }
@@ -853,7 +853,7 @@ private fun DocContext.bindNextEventLeaf(
             ?.let { it.start == event?.start && it.title == event.title } == true
     } ?: calendars.firstOrNull()
 
-    bind(calendarId) { statesMap ->
+    bindValues(calendarId) { statesMap ->
         val next = nextCalendarEvent(calendars = calendars, states = statesMap, zone = zone)
 
         val day = when {
@@ -936,7 +936,7 @@ private fun DocContext.ledNode(node: Node, axis: Axis, pages: Pages) {
     if (id != null) {
         bindEntity(id)
 
-        bind(id) { states ->
+        bindValues(id) { states ->
             val on = Present.view(states[id], i18n).on
 
             listOf(

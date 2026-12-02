@@ -32,13 +32,13 @@ internal fun DocContext.mapCard(entityId: String, width: Float, height: Float) {
     }
 
     for (personId in who) {
-        structural(personId) { state -> "${state?.common?.latitude},${state?.common?.longitude}" }
+        rebuildWhenChanged(personId) { state -> "${state?.common?.latitude},${state?.common?.longitude}" }
         val picturePath = states[personId]?.common?.entityPicture
 
         if (!picturePath.isNullOrBlank()) {
             val markerPx = units.px(MAP_MARKER_DP).toInt().coerceAtLeast(1)
 
-            picture(
+            requestPicture(
                 PictureSlot(
                     name = "${Vars.MAP_PIC_PREFIX}$personId",
                     source = "attr:$personId:entity_picture",
@@ -50,7 +50,7 @@ internal fun DocContext.mapCard(entityId: String, width: Float, height: Float) {
         }
     }
 
-    picture(
+    requestPicture(
         PictureSlot(
             name = "map.card",
             source = "map:${mapStyle()}:${who.joinToString(",")}",

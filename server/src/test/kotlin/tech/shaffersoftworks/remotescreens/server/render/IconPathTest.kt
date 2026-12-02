@@ -68,7 +68,7 @@ class IconPathTest {
                 )
             },
         ) { doc ->
-            doc.icon("home", ICON_SIZE_DP, doc.fixed(0xFFFFFFFF.toInt()))
+            doc.icon("home", ICON_SIZE_DP, doc.constantColor(0xFFFFFFFF.toInt()))
         }
 
         val document = CoreDocument()

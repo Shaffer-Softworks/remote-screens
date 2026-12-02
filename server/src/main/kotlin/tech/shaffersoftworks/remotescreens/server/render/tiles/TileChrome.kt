@@ -193,7 +193,7 @@ private fun DocContext.statusIconName(override: String?, entityState: EntityStat
     if (override != null) return override
 
     return if (entityState != null) {
-        structural(entityState.entityId) { state -> state?.let { Present.view(it, i18n).icon }.orEmpty() }
+        rebuildWhenChanged(entityState.entityId) { state -> state?.let { Present.view(it, i18n).icon }.orEmpty() }
         Present.view(entityState, i18n).icon
     } else {
         spec?.icon
@@ -231,7 +231,7 @@ internal fun DocContext.tileIcon(
             color = ink,
         ) -> Unit
         entityState != null -> {
-            structural(entityState.entityId) { s -> s?.let { Present.view(it, i18n).icon }.orEmpty() }
+            rebuildWhenChanged(entityState.entityId) { s -> s?.let { Present.view(it, i18n).icon }.orEmpty() }
             icon(name = Present.view(entityState, i18n).icon, sizeDp = sizeDp, color = ink)
         }
         else -> icon(name = spec?.icon, sizeDp = sizeDp, color = ink)

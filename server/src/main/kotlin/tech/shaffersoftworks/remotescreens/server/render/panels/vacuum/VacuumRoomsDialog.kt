@@ -15,7 +15,7 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
 import tech.shaffersoftworks.remotescreens.server.render.widgets.key
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
 import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
-import tech.shaffersoftworks.remotescreens.server.render.widgets.tap
+import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 
 import androidx.compose.remote.creation.dsl.Modifier
@@ -55,7 +55,7 @@ fun DocContext.vacuumRoomsDialog(
         D.HEADER_EXTRA_DP + listH + D.FOOTER_GAP_DP + D.KEY_H_DP + D.CAPTION_GAP_DP + D.CAPTION_SP
 
     rcScope.Box(
-        modifier = tap(Modifier.fillMaxSize().background(role(Role.SCRIM)), dismiss),
+        modifier = withTapAction(Modifier.fillMaxSize().background(role(Role.SCRIM)), dismiss),
         horizontal = RcHorizontalPositioning.Center,
         vertical = RcVerticalPositioning.Center,
     ) {
@@ -63,10 +63,10 @@ fun DocContext.vacuumRoomsDialog(
         val pad = doc.units.px(D.CARD_PAD_DP)
 
         Column(
-            doc.tap(
+            doc.withTapAction(
                 Modifier.size(doc.units.px(cardW), doc.units.px(cardH))
                     .clip(doc.rounded(D.CARD_CORNER_DP))
-                    .background(doc.fixed(Rpi.LightDetailCard)),
+                    .background(doc.constantColor(Rpi.LightDetailCard)),
                 ActionRef("_", "noop"),
             ).padding(pad),
         ) {
@@ -126,7 +126,7 @@ private fun DocContext.roomsDialogHeader(vacuumName: String, dismiss: ActionRef)
 
 private fun DocContext.roomRow(tileId: String, room: VacuumRoom, selected: Boolean) {
     rcScope.Row(
-        tap(
+        withTapAction(
             Modifier.fillMaxWidth().height(units.px(D.ROW_H_DP)),
             ActionRef(tile = tileId, verb = "vacuum_rooms_toggle", arg = room.id),
         ),

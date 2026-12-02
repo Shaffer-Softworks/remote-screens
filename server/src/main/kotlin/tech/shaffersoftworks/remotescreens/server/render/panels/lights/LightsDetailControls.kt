@@ -8,7 +8,7 @@ import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.theme.Rpi
 import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
 import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
-import tech.shaffersoftworks.remotescreens.server.render.widgets.tap
+import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.VarValue
 
@@ -44,7 +44,7 @@ internal fun detailFilledVar(tileId: String) = Vars.tile(tileId, KEY_DETAIL_FILL
 
 /** The dialog's brightness fill follows Home Assistant through variables; a tap needs no rebuild. */
 internal fun DocContext.bindDetailLevel(tileId: String, entityId: String) {
-    bind(entityId) { states ->
+    bindValues(entityId) { states ->
         val percent = states[entityId].brightnessPercent()
 
         listOf(
@@ -60,7 +60,7 @@ private fun DocContext.verticalTaps(widthPx: Float, heightPx: Float, refAt: (Int
         val doc = this@verticalTaps
 
         for (index in 0 until D.SLIDER_STEPS) {
-            Box(doc.tap(Modifier.fillMaxWidth().verticalWeight(1f), refAt(index)))
+            Box(doc.withTapAction(Modifier.fillMaxWidth().verticalWeight(1f), refAt(index)))
         }
     }
 }
@@ -76,7 +76,11 @@ internal fun DocContext.verticalBrightnessSlider(tileId: String, entityState: En
     val level = float(detailLevelVar(tileId)).smooth()
     val fill = liftedForTrack(entityState.selectedColor())
     val canSet = entityState.supportsBrightness()
-    val track = Modifier.size(w, h).clip(rounded(layout.dp(D.SLIDER_CORNER_DP))).background(fixed(Rpi.LightDetailTrack))
+
+    val track = Modifier
+        .size(w, h)
+        .clip(rounded(layout.dp(D.SLIDER_CORNER_DP)))
+        .background(constantColor(Rpi.LightDetailTrack))
 
     rcScope.Box(track) {
         val doc = this@verticalBrightnessSlider
@@ -86,13 +90,13 @@ internal fun DocContext.verticalBrightnessSlider(tileId: String, entityState: En
 
             paint {
                 clearShader()
-                color(doc.fixed(fill))
+                color(doc.constantColor(fill))
                 alpha(1f)
                 style(RcPaintStyle.Fill)
             }
 
             drawRect(left = 0f.rf, top = fillTop, right = w.rf, bottom = h.rf)
-            paint { color(doc.fixed(Rpi.White)) }
+            paint { color(doc.constantColor(Rpi.White)) }
             drawRect(left = 0f.rf, top = fillTop - line, right = w.rf, bottom = fillTop)
         }
 
@@ -148,7 +152,7 @@ internal fun DocContext.verticalTemperatureSlider(entityState: EntityState, layo
 
             paint {
                 clearShader()
-                color(doc.fixed(Rpi.White))
+                color(doc.constantColor(Rpi.White))
                 alpha(1f)
             }
 
@@ -194,7 +198,7 @@ internal fun DocContext.colorWheel(entityState: EntityState, layout: LightsLayou
                     doc.icon(
                         name = "eyedropper",
                         sizeDp = layout.dp(D.EYEDROPPER_ICON_DP),
-                        color = doc.fixed(Rpi.White)
+                        color = doc.constantColor(Rpi.White)
                     )
                 }
             }
@@ -271,7 +275,7 @@ private fun DocContext.wheelTaps(entityState: EntityState, w: Float, h: Float) {
                         null
                     }
 
-                    Box(doc.tap(Modifier.size(cellW, cellH), ref))
+                    Box(doc.withTapAction(Modifier.size(cellW, cellH), ref))
                 }
             }
         }

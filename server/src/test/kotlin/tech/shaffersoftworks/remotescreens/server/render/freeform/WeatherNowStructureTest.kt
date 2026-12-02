@@ -61,7 +61,7 @@ class WeatherNowStructureTest {
             )
         }
 
-        val entry = context.structure.single { it.first == WEATHER_ENTITY }
+        val entry = context.drawnDependencies.single { it.first == WEATHER_ENTITY }
 
         return Recorded(what = entry.second, was = entry.third)
     }

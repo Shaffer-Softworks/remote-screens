@@ -34,7 +34,7 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.key
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
 import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
 import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
-import tech.shaffersoftworks.remotescreens.server.render.widgets.tap
+import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 
 private const val VACUUM_ACTION_KEY_DP = 56f
@@ -86,7 +86,7 @@ internal fun DocContext.vacuumCard(
     val speeds = entityState?.vacuum?.fanSpeedList.orEmpty()
 
     if (speeds.isNotEmpty()) {
-        structural(entityId) { it?.vacuum?.fanSpeedList?.joinToString().orEmpty() }
+        rebuildWhenChanged(entityId) { it?.vacuum?.fanSpeedList?.joinToString().orEmpty() }
         section(i18n.t("ui.suction"))
 
         flowKeys(
@@ -103,7 +103,7 @@ internal fun DocContext.vacuumCard(
     val cleaningModes = cleaningMode?.input?.options.orEmpty()
 
     if (cleaningModes.isNotEmpty()) {
-        structural(cleaningModeId) { it?.input?.options?.joinToString().orEmpty() }
+        rebuildWhenChanged(cleaningModeId) { it?.input?.options?.joinToString().orEmpty() }
         section(i18n.t("ui.cleaning_mode"))
 
         flowKeys(
@@ -119,7 +119,7 @@ internal fun DocContext.vacuumCard(
 /** Locate, and beside it a Rooms key when the vacuum has rooms to choose from. */
 private fun DocContext.vacuumLocateRow(entityId: String, uiTileId: String, ui: VacuumUiState) {
     // Segment rooms come from attributes; a changed list must rebuild the key and the dialog.
-    structural(entityId) {
+    rebuildWhenChanged(entityId) {
         listOf(
             it?.vacuum?.roomList?.joinToString().orEmpty(),
             it?.vacuum?.roomIds?.joinToString().orEmpty(),
@@ -157,7 +157,7 @@ private fun DocContext.roomsKey(tileId: String, selectedCount: Int, modifier: Mo
     val soft = role(Role.INK_DIM)
     val pad = units.px(CardChrome.FLOW_PAD_DP)
 
-    val box = tap(
+    val box = withTapAction(
         modifier.height(units.px(CardChrome.FLOW_KEY_H_DP))
             .clip(rounded(CardChrome.FLOW_KEY_H_DP / KEY_CORNER_DIVISOR))
             .background(role(Role.KEY))

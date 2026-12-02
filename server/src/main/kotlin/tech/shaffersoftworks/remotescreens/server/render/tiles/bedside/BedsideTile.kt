@@ -26,7 +26,7 @@ import tech.shaffersoftworks.remotescreens.server.render.tiles.tileIcon
 import tech.shaffersoftworks.remotescreens.server.render.widgets.numericLabel
 import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
 import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
-import tech.shaffersoftworks.remotescreens.server.render.widgets.tap
+import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.shared.Catalogue
 import tech.shaffersoftworks.remotescreens.shared.TapAction
 import tech.shaffersoftworks.remotescreens.shared.Tile
@@ -95,11 +95,11 @@ private fun DocContext.bedsideKey(tile: Tile, entityId: String, index: Int) {
     )
 
     if (ref != null && spec?.predict?.containsKey(ref.verb) == true) {
-        predict(ref, entityId)
+        registerPrediction(ref, entityId)
     }
 
     rcScope.Box(
-        modifier = tap(
+        modifier = withTapAction(
             Modifier.size(units.px(C.BEDSIDE_KEY_DP), units.px(C.BEDSIDE_KEY_DP))
                 .clip(rounded(C.BEDSIDE_KEY_DP / 2f))
                 .background(color(Vars.tile(keyTile.id, Vars.KEY_BG))),

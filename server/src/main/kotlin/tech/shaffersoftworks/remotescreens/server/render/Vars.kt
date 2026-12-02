@@ -39,8 +39,14 @@ object Vars {
     /** Named bitmap for a map-marker photo: `map.pic.<entityId>`. */
     const val MAP_PIC_PREFIX = "map.pic."
 
+    /** The variable name for [key] of an entity, shared by every tile and card that shows it: `e.<entityId>.<key>`. */
     fun entity(entityId: String, key: String) = "e.$entityId.$key"
+    /** The variable name for [key] of one tile, such as its own colours: `t.<tileId>.<key>`. */
     fun tile(tileId: String, key: String) = "t.$tileId.$key"
+    /**
+     * The variable name for [key] of option [index] in a [group] of choices (modes, presets):
+     * `o.<scope>.<group>.<index>.<key>`.
+     */
     fun option(scope: String, group: String, index: Int, key: String) = "o.$scope.$group.$index.$key"
 
     const val PAGE = "page"
@@ -65,7 +71,7 @@ object Vars {
 fun DocContext.bindEntity(entityId: String, name: String? = null, icon: String? = null) {
     if (bindings.any { it.entityId == entityId && it.compute is EntityBinding }) return
 
-    bind(entityId, EntityBinding(entityId = entityId, docContext = this, name = name, icon = icon))
+    bindValues(entityId, EntityBinding(entityId = entityId, docContext = this, name = name, icon = icon))
 }
 
 private class EntityBinding(
@@ -115,7 +121,7 @@ fun DocContext.bindTileColors(
     alwaysOn: Boolean = false,
     explicitColor: Boolean = false,
 ) {
-    bind(entityId) { states ->
+    bindValues(entityId) { states ->
         val entityState = entityId?.let { states[it] }
         val view = Present.view(entityState, i18n)
         val on = alwaysOn || view.on
@@ -160,7 +166,7 @@ fun DocContext.bindChoices(
     choices: List<String>,
     chosen: (EntityState) -> String?,
 ) {
-    bind(entityId) { states ->
+    bindValues(entityId) { states ->
         val current = states[entityId]?.let(chosen)
 
         choices.flatMapIndexed { index, choice ->

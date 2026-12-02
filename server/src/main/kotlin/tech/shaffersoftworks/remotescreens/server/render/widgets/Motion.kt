@@ -31,7 +31,7 @@ fun DocContext.statusIcon(entityId: String, name: String?, sizeDp: Float, color:
     val moving = Vars.entity(entityId, "icon_moving")
     val resting = Vars.entity(entityId, "icon_resting")
 
-    bind(entityId) { states ->
+    bindValues(entityId) { states ->
         val entity = states[entityId]
 
         val active = when (domain) {

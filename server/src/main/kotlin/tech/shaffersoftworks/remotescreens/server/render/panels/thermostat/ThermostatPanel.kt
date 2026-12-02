@@ -3,7 +3,7 @@
 package tech.shaffersoftworks.remotescreens.server.render.panels.thermostat
 
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
-import tech.shaffersoftworks.remotescreens.server.render.fill
+import tech.shaffersoftworks.remotescreens.server.render.surfaceColor
 import tech.shaffersoftworks.remotescreens.server.render.surfaceArgb
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
@@ -30,7 +30,7 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
 import tech.shaffersoftworks.remotescreens.server.render.widgets.key
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
 import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
-import tech.shaffersoftworks.remotescreens.server.render.widgets.tap
+import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Tile
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HvacMode
@@ -88,7 +88,7 @@ fun DocContext.thermostatPanel(tile: Tile, box: TileBox) {
     val modes = haModes(entityState?.climate?.hvacModes.orEmpty())
     val fans = entityState?.climate?.fanModes.orEmpty()
 
-    structural(id) { s ->
+    rebuildWhenChanged(id) { s ->
         listOf(
             s?.state.orEmpty(),
             s?.climate?.hvacModes?.joinToString().orEmpty(),
@@ -100,21 +100,21 @@ fun DocContext.thermostatPanel(tile: Tile, box: TileBox) {
     }
 
     if (dual) {
-        predict(ActionRef(tile = tile.id, verb = "temperature_low", arg = "+$step"), id)
-        predict(ActionRef(tile = tile.id, verb = "temperature_low", arg = "-$step"), id)
-        predict(ActionRef(tile = tile.id, verb = "temperature_high", arg = "+$step"), id)
-        predict(ActionRef(tile = tile.id, verb = "temperature_high", arg = "-$step"), id)
+        registerPrediction(ActionRef(tile = tile.id, verb = "temperature_low", arg = "+$step"), id)
+        registerPrediction(ActionRef(tile = tile.id, verb = "temperature_low", arg = "-$step"), id)
+        registerPrediction(ActionRef(tile = tile.id, verb = "temperature_high", arg = "+$step"), id)
+        registerPrediction(ActionRef(tile = tile.id, verb = "temperature_high", arg = "-$step"), id)
     } else {
-        predict(ActionRef(tile = tile.id, verb = "temperature", arg = "+$step"), id)
-        predict(ActionRef(tile = tile.id, verb = "temperature", arg = "-$step"), id)
+        registerPrediction(ActionRef(tile = tile.id, verb = "temperature", arg = "+$step"), id)
+        registerPrediction(ActionRef(tile = tile.id, verb = "temperature", arg = "-$step"), id)
     }
 
-    for (mode in modes) predict(ActionRef(tile = tile.id, verb = "mode", arg = mode), id)
+    for (mode in modes) registerPrediction(ActionRef(tile = tile.id, verb = "mode", arg = mode), id)
 
-    for (mode in fans) predict(ActionRef(tile = tile.id, verb = "fan", arg = mode), id)
+    for (mode in fans) registerPrediction(ActionRef(tile = tile.id, verb = "fan", arg = mode), id)
 
     // Server resolves "next" from live/optimistic fan mode so the button need not rebuild.
-    if (fans.isNotEmpty()) predict(ActionRef(tile = tile.id, verb = "fan", arg = FAN_NEXT), id)
+    if (fans.isNotEmpty()) registerPrediction(ActionRef(tile = tile.id, verb = "fan", arg = FAN_NEXT), id)
 
     bindThermostat(tileId = tile.id, entityId = id, modes = modes, dual = dual)
 
@@ -123,7 +123,7 @@ fun DocContext.thermostatPanel(tile: Tile, box: TileBox) {
         box.h / ThermostatMetrics.BASE_H,
     ).coerceIn(ThermostatMetrics.LAYOUT_SCALE_MIN, ThermostatMetrics.LAYOUT_SCALE_MAX)
 
-    rcScope.Column(Modifier.fillMaxSize().background(fill(Role.PAGE))) {
+    rcScope.Column(Modifier.fillMaxSize().background(surfaceColor(Role.PAGE))) {
         val doc = this@thermostatPanel
         doc.thermostatHeader(layoutScale)
 
@@ -150,7 +150,7 @@ fun DocContext.thermostatPanel(tile: Tile, box: TileBox) {
 /** Teal bar + "ADJUST THE TEMPERATURE" (RPI has no fan row). */
 private fun DocContext.thermostatHeader(layoutScale: Float) {
     val ink = role(Role.INK)
-    val accent = fill(Role.ACCENT_DARK)
+    val accent = surfaceColor(Role.ACCENT_DARK)
     val pad = units.px(ThermostatMetrics.PANEL_PAD_DP * layoutScale)
     val top = units.px(ThermostatMetrics.TOP_PAD_DP * layoutScale)
 
@@ -307,7 +307,7 @@ private fun DocContext.thermostatModes(
     if (modes.isEmpty() && fans.isEmpty()) return
 
     val ink = role(Role.INK)
-    val accent = fill(Role.ACCENT_DARK)
+    val accent = surfaceColor(Role.ACCENT_DARK)
     val corner = ThermostatMetrics.MODE_CORNER_DP * layoutScale
     val border = ThermostatMetrics.MODE_BORDER_DP * layoutScale
     val segH = ThermostatMetrics.SEG_HEIGHT_DP * layoutScale
@@ -378,7 +378,7 @@ private fun DocContext.thermostatModes(
                             )
 
                             Row(
-                                modifier = doc.tap(
+                                modifier = doc.withTapAction(
                                     Modifier.size(
                                         doc.units.px(segW),
                                         doc.units.px(segH),
@@ -431,10 +431,10 @@ private fun DocContext.thermostatModes(
                         .padding(borderPx),
                 ) {
                     Row(
-                        doc.tap(
+                        doc.withTapAction(
                             Modifier.size(doc.units.px(fanInnerW), doc.units.px(segH))
                                 .clip(doc.rounded(innerCorner))
-                                .background(doc.fill(Role.PAGE))
+                                .background(doc.surfaceColor(Role.PAGE))
                                 .padding(start = fanPad, top = 0f, end = fanPad, bottom = 0f),
                             ActionRef(tile = tileId, verb = "fan", arg = FAN_NEXT),
                         ),

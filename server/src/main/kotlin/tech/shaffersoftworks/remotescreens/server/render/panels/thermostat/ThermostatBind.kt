@@ -17,7 +17,7 @@ internal fun DocContext.bindThermostat(tileId: String, entityId: String, modes: 
     val chipOff = surfaceArgb(Role.PAGE)
     val idleTint = surfaceArgb(Role.ACCENT_DARK)
 
-    bind(entityId) { states ->
+    bindValues(entityId) { states ->
         thermostatValues(
             tileId = tileId,
             modes = modes,

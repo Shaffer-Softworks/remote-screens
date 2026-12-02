@@ -333,7 +333,7 @@ class RenderTest : RenderFixture() {
             assertEquals(Vars.GONE.toString(), vars[alarmDotVar("alarm_control_panel.house", index)]?.value)
         }
 
-        assertTrue(doc.docContext.structure.any { it.first == "alarm_control_panel.house" })
+        assertTrue(doc.docContext.drawnDependencies.any { it.first == "alarm_control_panel.house" })
 
         val core = parse(doc.bytes)
 
@@ -569,7 +569,7 @@ class RenderTest : RenderFixture() {
         val cleaning = states + (robot.entityId to cleaningRobot)
 
         assertFalse(
-            doc.structureChanged(cleaning),
+            doc.drawnContentChanged(cleaning),
             "status and battery are bound vars, not structure",
         )
 
@@ -777,7 +777,7 @@ class RenderPanelsTest : RenderFixture() {
                 LightDetailMode.POWER -> Unit
             }
 
-            assertTrue(doc.docContext.structure.any { it.first == "light.living_room" })
+            assertTrue(doc.docContext.drawnDependencies.any { it.first == "light.living_room" })
             assertEveryValueIsDeclared(doc)
         }
     }
@@ -796,7 +796,7 @@ class RenderPanelsTest : RenderFixture() {
         assertContains(text, "a1|alarm_dismiss|")
         assertContains(text, "Pin Must Be 4 Digits")
         parse(doc.bytes)
-        assertTrue(doc.docContext.structure.any { it.first == "alarm_control_panel.garage" })
+        assertTrue(doc.docContext.drawnDependencies.any { it.first == "alarm_control_panel.garage" })
     }
 
     @Test
@@ -881,7 +881,7 @@ class RenderPanelsTest : RenderFixture() {
         assertEquals(Role.ACCENT_DARK.argb, vars["o.c1.seg.1.bg"]?.asColor(), "Heat is lit")
 
         assertTrue(
-            doc.structureChanged(states),
+            doc.drawnContentChanged(states),
             "switching Heat/Cool ↔ Heat must rebuild the dial and keys",
         )
     }
@@ -893,7 +893,7 @@ class RenderPanelsTest : RenderFixture() {
         val climate = states.getValue("climate.living_room")
 
         assertFalse(
-            doc.structureChanged(
+            doc.drawnContentChanged(
                 states + (
                     "climate.living_room" to climate.with(
                         attrs = mapOf(
@@ -908,7 +908,7 @@ class RenderPanelsTest : RenderFixture() {
         )
 
         assertFalse(
-            doc.structureChanged(
+            doc.drawnContentChanged(
                 states + (
                     "climate.living_room" to climate.with(
                         attrs = mapOf("fan_mode" to JsonPrimitive("on")),
@@ -919,7 +919,7 @@ class RenderPanelsTest : RenderFixture() {
         )
 
         assertTrue(
-            doc.structureChanged(states + ("climate.living_room" to climate.with("heat"))),
+            doc.drawnContentChanged(states + ("climate.living_room" to climate.with("heat"))),
             "HVAC mode still rebuilds dual vs single dial layout",
         )
     }
@@ -928,12 +928,12 @@ class RenderPanelsTest : RenderFixture() {
     fun aDocumentIsStaleOnlyWhenWhatIsDrawnChanges() {
         val doc = ScreenRenderer.render(DemoLayout.screen(), tablet, input())
         val states = ha.states.value
-        assertFalse(doc.stale(states))
-        assertFalse(doc.structureChanged(states))
+        assertFalse(doc.needsRebuild(states))
+        assertFalse(doc.drawnContentChanged(states))
         val lamp = states.getValue("light.table_lamp")
 
         assertFalse(
-            doc.stale(states + ("light.table_lamp" to lamp.with("on"))),
+            doc.needsRebuild(states + ("light.table_lamp" to lamp.with("on"))),
             "a state change is a value, not a rebuild",
         )
     }

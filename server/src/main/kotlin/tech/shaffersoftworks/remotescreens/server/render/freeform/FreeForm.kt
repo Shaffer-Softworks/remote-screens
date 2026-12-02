@@ -26,9 +26,9 @@ import tech.shaffersoftworks.remotescreens.server.render.theme.Pastel
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.theme.Themes
 import tech.shaffersoftworks.remotescreens.server.render.tiles.tapRef
-import tech.shaffersoftworks.remotescreens.server.render.widgets.at
+import tech.shaffersoftworks.remotescreens.server.render.widgets.placeAt
 import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
-import tech.shaffersoftworks.remotescreens.server.render.widgets.tap
+import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Catalogue
 import tech.shaffersoftworks.remotescreens.shared.Node
@@ -48,7 +48,7 @@ fun DocContext.freeForm(
 ) {
     val pages = Pages(pageIndex, pageTitle)
 
-    at(xDp, yDp) {
+    placeAt(xDp, yDp) {
         rcScope.Box(Modifier.size(units.px(wDp), units.px(hDp))) {
             this@freeForm.node(
                 node = root,
@@ -192,7 +192,7 @@ internal fun DocContext.styled(
     if (node.type !in OWN_TAPS) {
         val (onTap, onHold) = refs(node, pages)
 
-        modifier = tap(
+        modifier = withTapAction(
             modifier = modifier,
             ref = onTap,
             hold = onHold
@@ -247,7 +247,7 @@ internal fun DocContext.refs(node: Node, pages: Pages): Pair<ActionRef?, ActionR
 
     val id = tile.entityId
 
-    if (tap != null && id != null && spec?.predict?.containsKey(tap.verb) == true) predict(tap, id)
+    if (tap != null && id != null && spec?.predict?.containsKey(tap.verb) == true) registerPrediction(tap, id)
 
     return tap to hold
 }
@@ -256,7 +256,7 @@ internal fun DocContext.refs(node: Node, pages: Pages): Pair<ActionRef?, ActionR
 internal fun DocContext.paint(key: String): RcColor? =
     Pastel.of(
         key,
-    )?.let { pastel(it) } ?: Themes.parse(key)?.let { fixed(it) } ?: Role.of(key)?.let { role(it) }
+    )?.let { pastel(it) } ?: Themes.parse(key)?.let { constantColor(it) } ?: Role.of(key)?.let { role(it) }
 
 /** The ARGB a tile lights up in: its pastel key or own hex colour, else [fallback]. */
 internal fun DocContext.accent(key: String?, fallback: Pastel): Int =

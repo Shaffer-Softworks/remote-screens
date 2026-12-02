@@ -6,7 +6,7 @@ import tech.shaffersoftworks.remotescreens.server.data.alarm.AlarmNotice
 import tech.shaffersoftworks.remotescreens.server.data.alarm.AlarmUiState
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
-import tech.shaffersoftworks.remotescreens.server.render.fill
+import tech.shaffersoftworks.remotescreens.server.render.surfaceColor
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.theme.Rpi
@@ -36,7 +36,7 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
 import tech.shaffersoftworks.remotescreens.server.render.widgets.statusIcon
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
 import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
-import tech.shaffersoftworks.remotescreens.server.render.widgets.tap
+import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Tile
 import tech.shaffersoftworks.remotescreens.shared.VarValue
@@ -82,11 +82,14 @@ fun DocContext.alarmPanel(tile: Tile, box: TileBox) {
     val zones = tile.alarmZones()
     val zone = zones.selectedZone(ui.selectedZone) ?: return
 
-    structural(zone.entityId) { zoneState ->
+    rebuildWhenChanged(zone.entityId) { zoneState ->
         listOf(zoneState?.state.orEmpty(), zoneState?.alarm?.armModeText.orEmpty()).joinToString("|")
     }
 
-    bind(entityId) { (0 until ALARM_PIN_LENGTH).map { index -> VarValue.int(alarmDotVar(entityId, index), Vars.GONE) } }
+    bindValues(entityId) {
+        (0 until ALARM_PIN_LENGTH).map { index -> VarValue.int(alarmDotVar(entityId, index), Vars.GONE) }
+    }
+
     val scale = minOf(box.w / M.BASE_W, box.h / M.BASE_H).coerceIn(M.LAYOUT_SCALE_MIN, M.LAYOUT_SCALE_MAX)
     val panelsW = box.w - 2 * M.PAGE_PAD_H_DP * scale - M.PANEL_GAP_DP * scale
     val weights = M.ALARM_PANEL_WEIGHT + M.KEYPAD_PANEL_WEIGHT
@@ -98,7 +101,7 @@ fun DocContext.alarmPanel(tile: Tile, box: TileBox) {
         cardH = box.h - 2 * M.PAGE_PAD_V_DP * scale,
     )
 
-    rcScope.Box(Modifier.fillMaxSize().background(fill(Role.PAGE))) {
+    rcScope.Box(Modifier.fillMaxSize().background(surfaceColor(Role.PAGE))) {
         val doc = this@alarmPanel
         val padH = doc.units.px(layout.dp(M.PAGE_PAD_H_DP))
         val padV = doc.units.px(layout.dp(M.PAGE_PAD_V_DP))
@@ -173,7 +176,7 @@ private fun DocContext.alarmStatus(zoneState: EntityState?, layout: AlarmLayout)
             Modifier.size(
                 doc.units.px(layout.dp(M.ACCENT_BAR_W_DP)),
                 doc.units.px(layout.dp(M.ACCENT_BAR_H_DP)),
-            ).clip(doc.rounded(layout.dp(M.ACCENT_BAR_CORNER_DP))).background(doc.fill(Role.ACCENT)),
+            ).clip(doc.rounded(layout.dp(M.ACCENT_BAR_CORNER_DP))).background(doc.surfaceColor(Role.ACCENT)),
         )
     }
 }
@@ -187,7 +190,7 @@ private fun DocContext.statusCircle(entity: EntityState?, layout: AlarmLayout) {
     rcScope.Box(
         Modifier.size(units.px(sizeDp), units.px(sizeDp))
             .clip(rounded(sizeDp / 2f))
-            .background(fill(Role.ACCENT))
+            .background(surfaceColor(Role.ACCENT))
             .padding(units.px(ringDp)),
     ) {
         val doc = this@statusCircle
@@ -195,7 +198,7 @@ private fun DocContext.statusCircle(entity: EntityState?, layout: AlarmLayout) {
         Box(
             modifier = Modifier.fillMaxSize().clip(
                 doc.rounded(sizeDp / 2f - ringDp)
-            ).background(doc.fixed(Rpi.AlarmCircle)),
+            ).background(doc.constantColor(Rpi.AlarmCircle)),
             horizontal = RcHorizontalPositioning.Center,
             vertical = RcVerticalPositioning.Center,
         ) {
@@ -204,10 +207,10 @@ private fun DocContext.statusCircle(entity: EntityState?, layout: AlarmLayout) {
                     entityId = entity.entityId,
                     name = icon,
                     sizeDp = layout.dp(M.STATUS_ICON_DP),
-                    color = doc.fixed(Rpi.White)
+                    color = doc.constantColor(Rpi.White)
                 )
             } else {
-                doc.icon(name = icon, sizeDp = layout.dp(M.STATUS_ICON_DP), color = doc.fixed(Rpi.White))
+                doc.icon(name = icon, sizeDp = layout.dp(M.STATUS_ICON_DP), color = doc.constantColor(Rpi.White))
             }
         }
     }
@@ -248,7 +251,7 @@ private fun DocContext.armingLabel(word: String, sizeSp: Float) {
     label(
         text = word,
         sp = sizeSp,
-        color = fixed(orange),
+        color = constantColor(orange),
         modifier = Modifier.graphicsLayer { alpha = fade },
     )
 }
@@ -306,7 +309,7 @@ private fun DocContext.zoneChip(
     layout: AlarmLayout,
 ) {
     val ink = role(if (isSelected) Role.ACCENT else Role.INK)
-    val fill = if (isSelected) fixed(Rpi.AlarmChipOn) else role(Role.KEY)
+    val fill = if (isSelected) constantColor(Rpi.AlarmChipOn) else role(Role.KEY)
     val corner = layout.dp(M.CHIP_CORNER_DP)
     val border = if (isSelected) 0f else M.CHIP_BORDER_DP
 
@@ -329,7 +332,7 @@ private fun DocContext.zoneChip(
         val doc = this@zoneChip
 
         Row(
-            doc.tap(
+            doc.withTapAction(
                 Modifier.fillMaxSize()
                     .clip(doc.rounded(corner - border))
                     .background(fill)
@@ -362,10 +365,10 @@ private fun DocContext.alarmActions(tileId: String, rowW: Float, layout: AlarmLa
         ALARM_ACTIONS.forEachIndexed { index, action ->
             if (index > 0) Spacer(Modifier.width(doc.units.px(gap)))
 
-            val ink = if (action.isDanger) doc.fixed(Rpi.White) else doc.role(Role.INK)
+            val ink = if (action.isDanger) doc.constantColor(Rpi.White) else doc.role(Role.INK)
 
             Row(
-                modifier = doc.tap(
+                modifier = doc.withTapAction(
                     Modifier.size(doc.units.px(buttonW), doc.units.px(layout.dp(M.ACTION_H_DP)))
                         .clip(doc.rounded(layout.dp(M.ACTION_CORNER_DP)))
                         .background(doc.role(if (action.isDanger) Role.DANGER else Role.KEY))
@@ -467,7 +470,7 @@ private fun DocContext.keypadKey(tileId: String, key: String, keyW: Float, keyH:
     }
 
     rcScope.Box(
-        modifier = tap(
+        modifier = withTapAction(
             Modifier.size(units.px(keyW), units.px(keyH))
                 .clip(rounded(layout.dp(M.KEY_CORNER_DP)))
                 .background(role(Role.KEY)),
@@ -490,14 +493,14 @@ private fun DocContext.alarmDialog(tileId: String, notice: AlarmNotice, layout: 
     val dismiss = ActionRef(tileId, "alarm_dismiss")
 
     rcScope.Box(
-        modifier = tap(Modifier.fillMaxSize().background(role(Role.SCRIM)), dismiss),
+        modifier = withTapAction(Modifier.fillMaxSize().background(role(Role.SCRIM)), dismiss),
         horizontal = RcHorizontalPositioning.Center,
         vertical = RcVerticalPositioning.Center,
     ) {
         val doc = this@alarmDialog
 
         Column(
-            doc.tap(
+            doc.withTapAction(
                 Modifier.width(doc.units.px(layout.dp(M.DIALOG_W_DP)))
                     .clip(doc.rounded(layout.dp(M.DIALOG_CORNER_DP)))
                     .background(doc.role(Role.CARD)),
@@ -541,7 +544,7 @@ private fun DocContext.dialogButton(text: String, ref: ActionRef, layout: AlarmL
     val padH = units.px(layout.dp(M.DIALOG_GAP_DP))
 
     rcScope.Box(
-        tap(
+        withTapAction(
             Modifier.height(units.px(layout.dp(M.DIALOG_BUTTON_H_DP)))
                 .padding(start = padH, top = 0f, end = padH, bottom = 0f),
             ref,

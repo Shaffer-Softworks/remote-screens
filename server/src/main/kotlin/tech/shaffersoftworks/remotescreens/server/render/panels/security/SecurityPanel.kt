@@ -6,14 +6,14 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.data.security.SecuritySection
 import tech.shaffersoftworks.remotescreens.server.data.security.SecurityUiState
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
-import tech.shaffersoftworks.remotescreens.server.render.fill
+import tech.shaffersoftworks.remotescreens.server.render.surfaceColor
 import tech.shaffersoftworks.remotescreens.server.render.keptVerticalScroll
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.tiles.TileBox
 import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
 import tech.shaffersoftworks.remotescreens.server.render.widgets.key
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
-import tech.shaffersoftworks.remotescreens.server.render.widgets.tap
+import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Tile
 import androidx.compose.remote.creation.dsl.Modifier
@@ -97,7 +97,7 @@ fun DocContext.securityPanel(tile: Tile, box: TileBox) {
             .coerceIn(Metrics.LAYOUT_SCALE_MIN, Metrics.LAYOUT_SCALE_MAX),
     )
 
-    rcScope.Row(Modifier.fillMaxSize().background(fill(Role.PAGE))) {
+    rcScope.Row(Modifier.fillMaxSize().background(surfaceColor(Role.PAGE))) {
         val doc = this@securityPanel
 
         doc.sectionList(
@@ -125,7 +125,7 @@ private fun DocContext.sectionList(
     layout: Layout,
 ) {
     rcScope.Column(
-        Modifier.width(units.px(layout.listW)).fillMaxHeight().background(fill(Role.STRIP))
+        Modifier.width(units.px(layout.listW)).fillMaxHeight().background(surfaceColor(Role.STRIP))
             .padding(start = 0f, top = units.px(layout.dp(Metrics.LIST_TOP_DP)), end = 0f, bottom = 0f),
     ) {
         val doc = this@sectionList
@@ -137,7 +137,7 @@ private fun DocContext.sectionList(
                 Modifier.size(
                     doc.units.px(layout.dp(Metrics.ACCENT_BAR_W_DP - Metrics.ACCENT_BAR_START_DP)),
                     doc.units.px(layout.dp(Metrics.ACCENT_BAR_H_DP)),
-                ).background(doc.fill(Role.ACCENT_DARK)),
+                ).background(doc.surfaceColor(Role.ACCENT_DARK)),
             )
         }
 
@@ -202,7 +202,7 @@ private fun DocContext.sectionRow(
     layout: Layout,
 ) {
     rcScope.Row(
-        tap(
+        withTapAction(
             Modifier.fillMaxWidth().height(units.px(layout.dp(Metrics.SECTION_H_DP)))
                 .padding(
                     start = units.px(layout.dp(Metrics.SECTION_PAD_START_DP)),

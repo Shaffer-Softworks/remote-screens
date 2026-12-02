@@ -30,8 +30,8 @@ private const val WEATHER_ICON_ROW_DP = 28f
 private const val RANGE_FLOOR = 1.0
 
 internal fun DocContext.weatherCard(entityId: String, entityState: EntityState?, width: Float) {
-    structural(entityId) { it?.state.orEmpty() }
-    refreshEvery(WEATHER_REFRESH_S)
+    rebuildWhenChanged(entityId) { it?.state.orEmpty() }
+    rebuildEvery(WEATHER_REFRESH_S)
     currentWeather(entityId, entityState)
     spacer(CardChrome.CARD_GAP_DP)
     val days = data.forecasts[entityId].orEmpty()

@@ -11,7 +11,7 @@ import tech.shaffersoftworks.remotescreens.server.render.theme.Rpi
 import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
 import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
-import tech.shaffersoftworks.remotescreens.server.render.widgets.tap
+import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Catalogue
 import tech.shaffersoftworks.remotescreens.shared.VarValue
@@ -47,7 +47,7 @@ internal fun rowOffVar(entityId: String) = Vars.entity(entityId, KEY_ROW_OFF)
 
 /** A device's switch, slider and icon tint follow its state through variables, so taps need no rebuild. */
 private fun DocContext.bindRow(entityId: String) {
-    bind(entityId) { states ->
+    bindValues(entityId) { states ->
         val entityState = states[entityId]
         val isOn = entityState.isRowOn()
 
@@ -76,7 +76,7 @@ internal fun DocContext.deviceRow(tileId: String, entityId: String, layout: Ligh
     val entityState = states[entityId] ?: return
     val domain = entityState.domain
 
-    structural(entityId) { current ->
+    rebuildWhenChanged(entityId) { current ->
         listOf(
             current?.name,
             current?.rowIcon(),
@@ -110,7 +110,7 @@ internal fun DocContext.deviceRow(tileId: String, entityId: String, layout: Ligh
                 bottom = 0f,
             ),
         ) {
-            Row(doc.tap(Modifier, detailRef), vertical = RcVerticalPositioning.Center) {
+            Row(doc.withTapAction(Modifier, detailRef), vertical = RcVerticalPositioning.Center) {
                 doc.icon(
                     name = entityState.rowIcon(),
                     sizeDp = layout.dp(M.ROW_ICON_DP),
@@ -167,7 +167,7 @@ private fun DocContext.rowSlider(entityId: String, widthDp: Float, layout: Light
                 val value = step * M.PERCENT / steps
 
                 Box(
-                    doc.tap(
+                    doc.withTapAction(
                         Modifier.horizontalWeight(1f).fillMaxHeight(),
                         ActionRef(tile = "e:$entityId", verb = verb, arg = "$value")
                     )
@@ -201,7 +201,7 @@ private fun RcCanvasScope.paintRowSlider(
         bottom = bottom,
         startCorner = track / 2f,
         endCorner = inner,
-        fill = doc.fixed(Rpi.LightsOn),
+        fill = doc.constantColor(Rpi.LightsOn),
     )
 
     sliderSegment(
@@ -214,11 +214,11 @@ private fun RcCanvasScope.paintRowSlider(
         fill = doc.role(Role.TRACK),
     )
 
-    paint { color(doc.fixed(Rpi.LightsOn)) }
+    paint { color(doc.constantColor(Rpi.LightsOn)) }
     val stop = doc.units.px(layout.dp(M.SLIDER_STOP_DP))
 
     drawCircle(centerX = widthPx - track / 2f, centerY = heightPx / 2f, radius = stop / 2f)
-    paint { color(doc.fixed(Rpi.White)) }
+    paint { color(doc.constantColor(Rpi.White)) }
 
     drawRoundRect(
         left = thumbX - thumbW / 2f,
@@ -284,9 +284,9 @@ private fun DocContext.rowSwitch(entityState: EntityState, layout: LightsLayout)
     val offRef = ActionRef("e:$entityId", offVerb)
 
     Catalogue.of(entityState.domain.value)?.predict?.let { predictions ->
-        if (onVerb in predictions) predict(onRef, entityId)
+        if (onVerb in predictions) registerPrediction(onRef, entityId)
 
-        if (offVerb in predictions) predict(offRef, entityId)
+        if (offVerb in predictions) registerPrediction(offRef, entityId)
     }
 
     val w = units.px(layout.dp(M.SWITCH_W_DP))
@@ -313,7 +313,7 @@ private fun DocContext.switchTrack(
     val thumbPad = units.px((trackH - 2 * border - thumb) / 2f)
 
     rcScope.Box(
-        tap(
+        withTapAction(
             Modifier.visibility(visible).size(units.px(layout.dp(M.SWITCH_W_DP)), units.px(trackH))
                 .clip(rounded(trackH / 2f))
                 .background(role(Role.INK_DIM))
@@ -331,7 +331,7 @@ private fun DocContext.switchTrack(
         ) {
             Box(
                 Modifier.size(doc.units.px(thumb), doc.units.px(thumb)).clip(doc.rounded(thumb / 2f))
-                    .background(doc.fixed(if (isOn) Rpi.LightsOn else Rpi.White)),
+                    .background(doc.constantColor(if (isOn) Rpi.LightsOn else Rpi.White)),
             )
         }
     }

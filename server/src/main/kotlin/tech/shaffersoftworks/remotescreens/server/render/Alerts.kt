@@ -25,7 +25,7 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
 import tech.shaffersoftworks.remotescreens.server.render.widgets.key
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
 import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
-import tech.shaffersoftworks.remotescreens.server.render.widgets.tap
+import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
@@ -95,7 +95,7 @@ object AlertRenderer {
             description = alert.title,
             newContext = { input.context(device) },
         ) { docContext ->
-            val scrim = docContext.tap(
+            val scrim = docContext.withTapAction(
                 Modifier.fillMaxSize().background(docContext.role(Role.SCRIM)),
                 ActionRef("alert", "dismiss"),
             )
@@ -110,7 +110,7 @@ object AlertRenderer {
                     .background(docContext.role(Role.CARD))
 
                 Column(
-                    docContext.tap(
+                    docContext.withTapAction(
                         panel,
                         ActionRef("_", "noop"),
                     ).padding(docContext.units.px(PANEL_PADDING_DP)),
@@ -187,7 +187,7 @@ object AlertRenderer {
         val pw = units.px(widthDp).toInt()
         val ph = units.px(heightDp).toInt()
 
-        picture(
+        requestPicture(
             PictureSlot(
                 name = "alert.cam",
                 source = "/api/camera_proxy/$camera",

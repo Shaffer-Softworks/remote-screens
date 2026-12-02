@@ -4,7 +4,7 @@ package tech.shaffersoftworks.remotescreens.server.render.panels.home
 
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
-import tech.shaffersoftworks.remotescreens.server.render.fill
+import tech.shaffersoftworks.remotescreens.server.render.surfaceColor
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.bindEntity
 import tech.shaffersoftworks.remotescreens.server.render.panels.calendar.isToday
@@ -29,7 +29,7 @@ import androidx.compose.remote.creation.dsl.width
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
-import tech.shaffersoftworks.remotescreens.server.render.widgets.tap
+import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.server.render.widgets.weatherStateIcon
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Tile
@@ -94,7 +94,7 @@ fun DocContext.homeTile(tile: Tile, box: TileBox) {
     bindHomeWeather(tile.id, weather)
     bindNextEvent(tile.id, calendars)
 
-    rcScope.Column(Modifier.fillMaxSize().background(fill(Role.HOME))) {
+    rcScope.Column(Modifier.fillMaxSize().background(surfaceColor(Role.HOME))) {
         val doc = this@homeTile
 
         Row(Modifier.size(doc.units.px(box.w), doc.units.px(upperH))) {
@@ -116,12 +116,12 @@ fun DocContext.homeTile(tile: Tile, box: TileBox) {
 private fun DocContext.homeWeather(tileId: String, weather: String?, wDp: Float, layoutScale: Float) {
     val entityState = weather?.let { states[it] }
 
-    if (weather != null) structural(weather) { it?.state.orEmpty() }
+    if (weather != null) rebuildWhenChanged(weather) { it?.state.orEmpty() }
 
     val ref = weather?.let { ActionRef("e:$it", "card") }
 
     rcScope.Column(
-        tap(
+        withTapAction(
             Modifier.width(
                 units.px(wDp),
             ).fillMaxHeight().padding(
@@ -139,7 +139,7 @@ private fun DocContext.homeWeather(tileId: String, weather: String?, wDp: Float,
             Modifier.size(
                 doc.units.px(ACCENT_BAR_WIDTH_DP * layoutScale),
                 doc.units.px(ACCENT_BAR_HEIGHT_DP * layoutScale),
-            ).background(doc.fill(Role.ACCENT_DARK)),
+            ).background(doc.surfaceColor(Role.ACCENT_DARK)),
         )
 
         Spacer(Modifier.height(doc.units.px(SECTION_GAP_DP * layoutScale)))
@@ -185,7 +185,7 @@ private fun DocContext.homeEvent(tileId: String, wDp: Float, layoutScale: Float)
             Modifier.size(
                 doc.units.px(ACCENT_BAR_WIDTH_DP * layoutScale),
                 doc.units.px(STRIP_ACCENT_H_DP * layoutScale),
-            ).background(doc.fill(Role.ACCENT_DARK)),
+            ).background(doc.surfaceColor(Role.ACCENT_DARK)),
         )
 
         Spacer(Modifier.height(doc.units.px(EVENT_META_SP * layoutScale)))
@@ -247,7 +247,7 @@ private fun DocContext.homePeople(tileId: String, people: List<String>, wDp: Flo
             doc.bindWhere(Vars.tile(tileId, "where.$id"), id)
 
             Row(
-                doc.tap(
+                doc.withTapAction(
                     Modifier.padding(doc.units.px(STRIP_ACCENT_H_DP)),
                     ActionRef("e:$id", "card"),
                 ),
@@ -282,7 +282,7 @@ private fun DocContext.homePeople(tileId: String, people: List<String>, wDp: Flo
 
 /** The outdoor temperature in whole degrees, from a weather entity's attribute or a sensor's state. */
 private fun DocContext.bindHomeWeather(tileId: String, weather: String?) {
-    bind(weather) { states ->
+    bindValues(weather) { states ->
         val entityState = weather?.let { states[it] }
 
         val temperature = when {
@@ -305,13 +305,13 @@ private fun DocContext.bindHomeWeather(tileId: String, weather: String?) {
  * or else the next one), so it follows Home Assistant without a fetch.
  */
 private fun DocContext.bindNextEvent(tileId: String, calendars: List<String>) {
-    for (calendarId in calendars) bind(calendarId) { emptyList() }
+    for (calendarId in calendars) bindValues(calendarId) { emptyList() }
 
     val zone = runCatching { ZoneId.of(
         homeAssistantConfig.timeZone,
     ) }.getOrDefault(ZoneId.of("UTC"))
 
-    bind(null) { states ->
+    bindValues(null) { states ->
         val next = nextCalendarEvent(calendars = calendars, states = states, zone = zone)
 
         val day = when {

@@ -231,8 +231,8 @@ internal fun DocContext.stepperNode(node: Node, axis: Axis, pages: Pages) {
     val isPredictable = how != null && domain?.let { Catalogue.of(it.value) }?.predict?.containsKey(how.first) == true
 
     if (id != null && isPredictable) {
-        down?.let { predict(it, id) }
-        up?.let { predict(it, id) }
+        down?.let { registerPrediction(it, id) }
+        up?.let { registerPrediction(it, id) }
     }
 
     stepperRow(node = node, axis = axis, pages = pages, ink = ink, id = id, down = down, up = up)
@@ -373,7 +373,7 @@ internal fun DocContext.choicesNode(node: Node, self: Dims, axis: Axis, pages: P
         return
     }
 
-    structural(id) { it?.attributeList(set.attribute)?.joinToString().orEmpty() }
+    rebuildWhenChanged(id) { it?.attributeList(set.attribute)?.joinToString().orEmpty() }
 
     val shown = set.choices.take(
         node.props["max"]?.toIntOrNull()?.coerceIn(

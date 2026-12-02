@@ -267,7 +267,7 @@ internal class SessionDocument(
      */
     suspend fun refresh(states: Map<String, EntityState>, allowRebuild: Boolean = true) {
         for (shown in shownDocuments.values.toList()) {
-            if (allowRebuild && shown.renderedDoc.stale(states)) {
+            if (allowRebuild && shown.renderedDoc.needsRebuild(states)) {
                 if (calendarStructureChanged(shown.renderedDoc, states)) {
                     context.renderDataRepository.calendarAgenda.invalidate()
                 }
@@ -401,6 +401,6 @@ internal class SessionDocument(
 }
 
 private fun calendarStructureChanged(rendered: RenderedDoc, states: Map<String, EntityState>): Boolean =
-    rendered.docContext.structure.any { (entityId, what, was) ->
+    rendered.docContext.drawnDependencies.any { (entityId, what, was) ->
         Domain.CALENDAR.owns(entityId) && what(states[entityId]) != was
     }

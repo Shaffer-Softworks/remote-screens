@@ -335,7 +335,7 @@ internal fun DocContext.entityTileLevelBar(tile: Tile, entityId: String, entityS
             },
         )
 
-        predict(action, entityId)
+        registerPrediction(action, entityId)
         action
     }
 }

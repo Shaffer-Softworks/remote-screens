@@ -15,7 +15,7 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
 
 internal fun DocContext.selectCard(entityId: String, entityState: EntityState?) {
     val options = entityState?.input?.options.orEmpty()
-    structural(entityId) { it?.input?.options?.joinToString().orEmpty() }
+    rebuildWhenChanged(entityId) { it?.input?.options?.joinToString().orEmpty() }
     spacer(CardChrome.FLOW_PAD_DP)
     bindChoices(scopeId = entityId, group = "option", entityId = entityId, choices = options) { it.state }
 

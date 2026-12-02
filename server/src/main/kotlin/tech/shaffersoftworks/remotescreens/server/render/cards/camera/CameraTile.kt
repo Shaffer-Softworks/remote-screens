@@ -52,7 +52,7 @@ internal fun DocContext.cameraTile(
 
     val pictureName = "cam.$entityId.${tile.id}"
 
-    picture(
+    requestPicture(
         PictureSlot(
             name = pictureName,
             source = "/api/camera_proxy/$entityId",
