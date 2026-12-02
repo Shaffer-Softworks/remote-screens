@@ -14,7 +14,7 @@ class DocumentFlashRuleTest {
         val findings = rule.lint(
             """
             fun sample() {
-                structural(id) { s -> s?.weather?.temperature.toString() }
+                rebuildWhenChanged(id) { s -> s?.weather?.temperature.toString() }
             }
             """.trimIndent(),
         )
@@ -28,7 +28,7 @@ class DocumentFlashRuleTest {
         val findings = rule.lint(
             """
             fun sample() {
-                structural(id) { s -> s?.state.orEmpty() }
+                rebuildWhenChanged(id) { s -> s?.state.orEmpty() }
             }
             """.trimIndent(),
         )

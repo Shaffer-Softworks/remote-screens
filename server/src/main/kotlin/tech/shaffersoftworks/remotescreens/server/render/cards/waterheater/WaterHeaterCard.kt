@@ -29,8 +29,8 @@ internal fun DocContext.waterHeaterCard(entityId: String, entityState: EntitySta
     val min = entityState?.climate?.minTemp ?: DEFAULT_CLIMATE_LIKE_MIN
     val max = entityState?.climate?.maxTemp ?: DEFAULT_CLIMATE_LIKE_MAX
     val step = entityState?.climate?.targetTempStep ?: 1.0
-    predict(entityAction(entityId = entityId, verb = "temperature", arg = "+$step"), entityId)
-    predict(entityAction(entityId = entityId, verb = "temperature", arg = "-$step"), entityId)
+    registerPrediction(entityAction(entityId = entityId, verb = "temperature", arg = "+$step"), entityId)
+    registerPrediction(entityAction(entityId = entityId, verb = "temperature", arg = "-$step"), entityId)
     spacer(CardChrome.PANEL_CORNER_DP)
 
     rcScope.Row(Modifier.fillMaxWidth(), vertical = RcVerticalPositioning.Center) {
@@ -75,7 +75,7 @@ internal fun DocContext.waterHeaterCard(entityId: String, entityState: EntitySta
     val modes = entityState?.climate?.operationList.orEmpty()
 
     if (modes.isNotEmpty()) {
-        structural(entityId) { it?.climate?.operationList?.joinToString().orEmpty() }
+        rebuildWhenChanged(entityId) { it?.climate?.operationList?.joinToString().orEmpty() }
         section(i18n.t("ui.mode"))
 
         flowKeys(

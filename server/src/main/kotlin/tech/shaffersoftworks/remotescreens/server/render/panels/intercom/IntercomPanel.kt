@@ -24,13 +24,13 @@ import androidx.compose.remote.creation.dsl.verticalWeight
 import androidx.compose.remote.creation.dsl.width
 import androidx.compose.remote.creation.dsl.RcShape
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
-import tech.shaffersoftworks.remotescreens.server.render.fill
+import tech.shaffersoftworks.remotescreens.server.render.surfaceColor
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
 import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
-import tech.shaffersoftworks.remotescreens.server.render.widgets.tap
+import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.IntercomStation
 import tech.shaffersoftworks.remotescreens.server.render.tiles.TileBox
@@ -92,7 +92,7 @@ private fun DocContext.stackedHeader(tileId: String, view: IntercomView, layout:
         doc.label(
             text = doc.i18n.t("ui.intercom_title"),
             sp = layout.sp(M.TITLE_SP),
-            color = doc.fixed(IntercomPaint.INK),
+            color = doc.constantColor(IntercomPaint.INK),
             modifier = Modifier.padding(
                 start = doc.units.px(layout.dp(M.TITLE_START_DP)),
                 top = 0f,
@@ -119,7 +119,7 @@ private fun DocContext.sideColumn(tileId: String, view: IntercomView, layout: In
         doc.label(
             text = doc.i18n.t("ui.intercom_title"),
             sp = layout.sp(M.TITLE_SP),
-            color = doc.fixed(IntercomPaint.INK),
+            color = doc.constantColor(IntercomPaint.INK),
             modifier = Modifier.padding(
                 start = doc.units.px(layout.dp(M.TITLE_START_DP)),
                 top = 0f,
@@ -180,7 +180,7 @@ private fun DocContext.statusLine(view: IntercomView, layout: IntercomLayout) {
         label(
             text = text(IntercomVars.STATUS),
             sp = layout.sp(M.STATUS_SP),
-            color = fixed(IntercomPaint.INK),
+            color = constantColor(IntercomPaint.INK),
             align = RcTextAlign.Center,
             modifier = modifier,
         )
@@ -188,7 +188,7 @@ private fun DocContext.statusLine(view: IntercomView, layout: IntercomLayout) {
         label(
             text = view.status,
             sp = layout.sp(M.STATUS_SP),
-            color = fixed(IntercomPaint.INK),
+            color = constantColor(IntercomPaint.INK),
             lines = 3,
             align = RcTextAlign.Center,
             modifier = modifier,
@@ -243,10 +243,10 @@ private fun DocContext.stationCard(
         val doc = this@stationCard
 
         Column(
-            Modifier.fillMaxSize().clip(doc.rounded(corner)).background(doc.fixed(IntercomPaint.CARD)).border(
+            Modifier.fillMaxSize().clip(doc.rounded(corner)).background(doc.constantColor(IntercomPaint.CARD)).border(
                 width = doc.units.px(layout.dp(M.ROW_BORDER_DP)),
                 roundedCorner = doc.units.px(corner),
-                color = doc.fixed(IntercomPaint.BLACK),
+                color = doc.constantColor(IntercomPaint.BLACK),
                 shape = RcBorderShape.RoundedRectangle,
             ),
         ) {
@@ -279,18 +279,22 @@ private fun DocContext.stationBody(
         doc.icon(
             name = "account-tie-voice-outline",
             sizeDp = layout.dp(M.ROW_ICON_DP),
-            color = doc.fixed(IntercomPaint.INK)
+            color = doc.constantColor(IntercomPaint.INK)
         )
 
         Spacer(Modifier.width(doc.units.px(layout.dp(M.ROW_INSET_DP))))
 
         Column(Modifier.horizontalWeight(1f)) {
-            doc.label(text = station.displayName, sp = layout.sp(M.NAME_SP), color = doc.fixed(IntercomPaint.INK))
+            doc.label(
+                text = station.displayName,
+                sp = layout.sp(M.NAME_SP),
+                color = doc.constantColor(IntercomPaint.INK),
+            )
 
             doc.label(
                 text = doc.text(IntercomVars.rowStatus(index)),
                 sp = layout.sp(M.ROW_STATUS_SP),
-                color = doc.fixed(IntercomPaint.INK),
+                color = doc.constantColor(IntercomPaint.INK),
             )
         }
 
@@ -300,7 +304,11 @@ private fun DocContext.stationBody(
             heightDp = M.CALL_H_DP,
             action = if (canCall) ActionRef(tile = tileId, verb = "intercom_call", arg = station.clientId) else null,
         ) {
-            doc.icon(name = "phone-outline", sizeDp = layout.dp(M.BUTTON_ICON_DP), color = doc.fixed(IntercomPaint.INK))
+            doc.icon(
+                name = "phone-outline",
+                sizeDp = layout.dp(M.BUTTON_ICON_DP),
+                color = doc.constantColor(IntercomPaint.INK),
+            )
         }
     }
 }
@@ -329,7 +337,7 @@ private fun DocContext.muteGlyph(view: IntercomView, layout: IntercomLayout) {
     val size = layout.dp(M.BUTTON_ICON_DP)
 
     if (!view.supportsCalls) {
-        icon(name = "microphone-outline", sizeDp = size, color = fixed(IntercomPaint.MIC_LIVE))
+        icon(name = "microphone-outline", sizeDp = size, color = constantColor(IntercomPaint.MIC_LIVE))
 
         return
     }
@@ -340,14 +348,14 @@ private fun DocContext.muteGlyph(view: IntercomView, layout: IntercomLayout) {
         icon(
             name = "microphone-outline",
             sizeDp = size,
-            color = fixed(IntercomPaint.MIC_LIVE),
+            color = constantColor(IntercomPaint.MIC_LIVE),
             visible = int(IntercomVars.MIC_ON, if (view.isMuted) Vars.GONE else Vars.VISIBLE),
         )
 
         icon(
             name = "microphone-off",
             sizeDp = size,
-            color = fixed(IntercomPaint.MIC_MUTED),
+            color = constantColor(IntercomPaint.MIC_MUTED),
             visible = int(IntercomVars.MIC_OFF, if (view.isMuted) Vars.VISIBLE else Vars.GONE),
         )
     }
@@ -357,7 +365,7 @@ private fun DocContext.hangupGlyph(view: IntercomView, layout: IntercomLayout) {
     val size = layout.dp(M.BUTTON_ICON_DP)
 
     if (!view.supportsCalls) {
-        icon(name = "phone-outline", sizeDp = size, color = fixed(IntercomPaint.INK))
+        icon(name = "phone-outline", sizeDp = size, color = constantColor(IntercomPaint.INK))
 
         return
     }
@@ -369,14 +377,14 @@ private fun DocContext.hangupGlyph(view: IntercomView, layout: IntercomLayout) {
         icon(
             name = "phone-hangup",
             sizeDp = size,
-            color = fixed(IntercomPaint.INK),
+            color = constantColor(IntercomPaint.INK),
             visible = int(IntercomVars.HANGUP_LIVE, if (live) Vars.VISIBLE else Vars.GONE),
         )
 
         icon(
             name = "phone-outline",
             sizeDp = size,
-            color = fixed(IntercomPaint.INK),
+            color = constantColor(IntercomPaint.INK),
             visible = int(IntercomVars.HANGUP_IDLE, if (live) Vars.GONE else Vars.VISIBLE),
         )
     }
@@ -391,14 +399,14 @@ private fun DocContext.controlKey(
 ) {
     val corner = layout.dp(M.BUTTON_CORNER_DP)
 
-    val box = tap(
+    val box = withTapAction(
         Modifier.width(units.px(layout.keyW)).height(units.px(layout.dp(heightDp)))
             .clip(rounded(corner))
-            .background(fixed(IntercomPaint.BUTTON))
+            .background(constantColor(IntercomPaint.BUTTON))
             .border(
                 width = units.px(layout.dp(M.BUTTON_BORDER_DP)),
                 roundedCorner = units.px(corner),
-                color = fixed(IntercomPaint.BLACK),
+                color = constantColor(IntercomPaint.BLACK),
                 shape = RcBorderShape.RoundedRectangle,
             ),
         action,
@@ -411,9 +419,9 @@ private fun DocContext.controlKey(
     ) {
         glyph()
         Spacer(Modifier.width(units.px(layout.dp(M.ICON_TEXT_GAP_DP))))
-        label(text = caption, sp = layout.sp(M.BUTTON_SP), color = fixed(IntercomPaint.INK))
+        label(text = caption, sp = layout.sp(M.BUTTON_SP), color = constantColor(IntercomPaint.INK))
     }
 }
 
 private fun DocContext.intercomSurface(paint: Int, role: Role): RcColor =
-    if (tileAccentArgb == null) fixed(paint) else fill(role)
+    if (tileAccentArgb == null) constantColor(paint) else surfaceColor(role)

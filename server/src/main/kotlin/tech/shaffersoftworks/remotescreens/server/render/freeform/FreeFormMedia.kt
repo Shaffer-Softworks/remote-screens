@@ -20,7 +20,7 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
 import tech.shaffersoftworks.remotescreens.server.render.widgets.key
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
 import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
-import tech.shaffersoftworks.remotescreens.server.render.widgets.tap
+import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.server.render.widgets.toggleIcon
 
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
@@ -150,7 +150,7 @@ private fun RcCanvasScope.analogNumbers(face: AnalogFace) {
         val angle = hour * 2 * PI / Metrics.ANALOG_HOUR_MARKS
 
         drawTextAnchored(
-            text = doc.literal(hour.toString()),
+            text = doc.constantText(hour.toString()),
             x = mid + (sin(angle) * mid * Metrics.ANALOG_NUMBER_RADIUS).toFloat(),
             y = mid - (cos(angle) * mid * Metrics.ANALOG_NUMBER_RADIUS).toFloat(),
             panX = 0f,
@@ -230,7 +230,7 @@ internal fun DocContext.gaugeNode(node: Node, axis: Axis, pages: Pages) {
 
     val fill = node.props["color"]?.let { paint(
         it,
-    ) } ?: fixed(Pastel.forDomain(id?.let { EntityId(it).domain.value }).argb)
+    ) } ?: constantColor(Pastel.forDomain(id?.let { EntityId(it).domain.value }).argb)
 
     val track = role(Role.TRACK)
 
@@ -246,7 +246,7 @@ internal fun DocContext.gaugeNode(node: Node, axis: Axis, pages: Pages) {
                 Vars.entity(entityId, Vars.KEY_NAME),
             ) }
         } else {
-            literal(it)
+            constantText(it)
         }
     }
 
@@ -480,7 +480,7 @@ internal fun DocContext.keysNode(node: Node, axis: Axis, pages: Pages) {
 
                 val ref = ActionRef(node.id, verb)
 
-                if (spec?.predict?.containsKey(verb) == true) doc.predict(ref, id)
+                if (spec?.predict?.containsKey(verb) == true) doc.registerPrediction(ref, id)
 
                 doc.key(
                     ref = ref,
@@ -538,13 +538,13 @@ internal fun DocContext.swatchesNode(node: Node, axis: Axis, pages: Pages) {
             if (i > 0 && !stretch) Spacer(Modifier.width(doc.units.px(Metrics.SWATCH_GAP_DP)))
 
             Box(
-                doc.tap(
+                doc.withTapAction(
                     Modifier.size(
                         doc.units.px(sizeDp),
                         doc.units.px(sizeDp),
                     ).clip(
                         doc.rounded(sizeDp / 2f),
-                    ).background(doc.fixed(argb or Metrics.OPAQUE_ARGB)),
+                    ).background(doc.constantColor(argb or Metrics.OPAQUE_ARGB)),
                     if (node.bind != null) ref else null,
                 ),
             )
@@ -564,7 +564,7 @@ internal fun DocContext.keypadNode(node: Node, axis: Axis, pages: Pages) {
     val keyW = sizeDp * Metrics.KEYPAD_KEY_WIDTH_RATIO
     val codeVar = Vars.tile("e:${id ?: node.id}", "code")
 
-    if (id != null) bind(id) { listOf(VarValue.string(codeVar, "")) }
+    if (id != null) bindValues(id) { listOf(VarValue.string(codeVar, "")) }
 
     rcScope.Column(styled(node = node, axis = axis, pages = pages), horizontal = RcHorizontalPositioning.Center) {
         val doc = this@keypadNode
@@ -633,7 +633,7 @@ internal fun DocContext.dialNode(node: Node, axis: Axis, pages: Pages) {
     val px = units.px(sizeDp)
     val stroke = px * Metrics.DIAL_STROKE_RATIO
     val inset = stroke / 2f
-    val fill = node.props["color"]?.let { paint(it) } ?: fixed(Pastel.forDomain(domain?.value).argb)
+    val fill = node.props["color"]?.let { paint(it) } ?: constantColor(Pastel.forDomain(domain?.value).argb)
     val how = id?.let { stepOf(node = node, entityState = states[it], domain = domain) }
 
     if (id != null) {
@@ -655,8 +655,8 @@ internal fun DocContext.dialNode(node: Node, axis: Axis, pages: Pages) {
     val isPredictable = how != null && domain?.let { Catalogue.of(it.value) }?.predict?.containsKey(how.first) == true
 
     if (id != null && isPredictable) {
-        down?.let { predict(it, id) }
-        up?.let { predict(it, id) }
+        down?.let { registerPrediction(it, id) }
+        up?.let { registerPrediction(it, id) }
     }
 
     rcScope.Column(styled(node = node, axis = axis, pages = pages), horizontal = RcHorizontalPositioning.Center) {
@@ -790,7 +790,7 @@ internal fun DocContext.qrNode(node: Node, axis: Axis, pages: Pages) {
 
     val text = when {
         id != null -> {
-            structural(id) { it?.state.orEmpty() }
+            rebuildWhenChanged(id) { it?.state.orEmpty() }
             "@$id"
         }
         else -> node.props["text"].orEmpty()
@@ -798,7 +798,7 @@ internal fun DocContext.qrNode(node: Node, axis: Axis, pages: Pages) {
 
     val slot = "qr.${node.id}"
 
-    picture(
+    requestPicture(
         PictureSlot(
             name = slot,
             source = "qr:$text",
@@ -919,7 +919,7 @@ internal fun DocContext.tabStrip(
 internal fun DocContext.tabLabel(label: String, active: Boolean, ref: ActionRef) {
     val underlineW = maxOf(label.length * Metrics.TABS_CHAR_W_DP, Metrics.TABS_UNDERLINE_MIN_W)
 
-    rcScope.Column(tap(Modifier, ref), horizontal = RcHorizontalPositioning.Center) {
+    rcScope.Column(withTapAction(Modifier, ref), horizontal = RcHorizontalPositioning.Center) {
         val doc = this@tabLabel
 
         doc.label(

@@ -9,7 +9,7 @@ import tech.shaffersoftworks.remotescreens.server.render.theme.Pastel
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.theme.Themes
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Icons
-import tech.shaffersoftworks.remotescreens.server.render.widgets.at
+import tech.shaffersoftworks.remotescreens.server.render.widgets.placeAt
 import tech.shaffersoftworks.remotescreens.server.render.widgets.key
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Drawer
@@ -42,7 +42,7 @@ internal fun DocContext.menuKey(drawer: Drawer, end: Boolean, sizeDp: Float, gap
 internal fun DocContext.floatingMenuKey(drawer: Drawer, spec: GridSpec) {
     val x = if (drawer.end) spec.widthDp - spec.padding - FLOATING_MENU_KEY_DP else spec.padding
 
-    at(x, spec.padding) {
+    placeAt(x, spec.padding) {
         key(
             ref = OPEN_DRAWER,
             icon = "menu",

@@ -38,6 +38,7 @@ object Rc {
         RemoteComposeWriter(info, null, p, callback)
     }
 
+    /** Writes one Remote Compose document of [widthPx] by [heightPx] pixels and returns its bytes. */
     fun document(widthPx: Int, heightPx: Int, description: String, content: RcScope.() -> Unit): ByteArray =
         createRcBuffer(
             profile = RcProfile(profile),

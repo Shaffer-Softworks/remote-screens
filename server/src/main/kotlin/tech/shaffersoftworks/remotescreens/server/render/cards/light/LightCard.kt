@@ -53,7 +53,7 @@ internal fun DocContext.lightCard(
     val effects = entityState?.light?.effectList.orEmpty()
 
     if (effects.isNotEmpty()) {
-        structural(entityId) { it?.light?.effectList?.joinToString().orEmpty() }
+        rebuildWhenChanged(entityId) { it?.light?.effectList?.joinToString().orEmpty() }
         section(i18n.t("ui.effects"))
 
         flowKeys(

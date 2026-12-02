@@ -47,7 +47,7 @@ class HeaderConditionIconTest {
         )
 
         val sunny = ha.states.value.getValue("weather.home").copy(state = "sunny")
-        assertTrue(weatherDoc.structureChanged(ha.states.value + ("weather.home" to sunny)))
+        assertTrue(weatherDoc.drawnContentChanged(ha.states.value + ("weather.home" to sunny)))
 
         val sensorDoc = ScreenRenderer.render(
             screen.copy(
@@ -62,7 +62,7 @@ class HeaderConditionIconTest {
             "a temperature sensor keeps the thermometer",
         )
 
-        assertFalse(sensorDoc.docContext.structure.any { it.first == "sensor.outdoor_temperature" })
+        assertFalse(sensorDoc.docContext.drawnDependencies.any { it.first == "sensor.outdoor_temperature" })
     }
 
     private fun contains(bytes: ByteArray, needle: List<Byte>): Boolean =

@@ -43,7 +43,7 @@ style:
 ```kotlin
 // Do — wrapped call (RPI)
 Box(
-    docContext.tap(
+    docContext.withTapAction(
         Modifier.fillMaxSize().background(docContext.role(Role.SCRIM)),
         ActionRef("_", "close"),
     ),

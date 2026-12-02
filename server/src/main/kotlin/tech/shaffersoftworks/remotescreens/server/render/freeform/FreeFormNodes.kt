@@ -108,7 +108,7 @@ internal fun DocContext.textNode(node: Node, axis: Axis, pages: Pages) {
         return
     }
 
-    bind(binding.entityId) { states ->
+    bindValues(binding.entityId) { states ->
         listOf(VarValue.string(nodeVar(node.id), boundCopy(binding, states[binding.entityId])))
     }
 
@@ -171,7 +171,7 @@ private fun DocContext.iconInk(node: Node, entityId: String?, domain: Domain?): 
         val offColor = inkArgb(node.props["colorOff"], Role.INK_DIM.argb)
         val onColor = inkArgb(node.props["colorOn"], Pastel.forDomain(domain?.value).argb)
 
-        bind(entityId) { states ->
+        bindValues(entityId) { states ->
             val view = Present.view(states[entityId], i18n)
             val entityRgb = if (node.props["colorOn"] == null) states[entityId]?.readRgb() else null
 
@@ -269,7 +269,7 @@ internal fun DocContext.imageNode(node: Node, self: Dims, axis: Axis, pages: Pag
     val canStream = camera && node.props[Tile.OPTION_STREAM] == Tile.OPTION_TRUE && !hasLiveVideoOnCurrentPage()
     val slot = "img.${node.id}"
 
-    picture(
+    requestPicture(
         PictureSlot(
             name = slot,
             source = if (camera) "/api/camera_proxy/$id" else "attr:$id:entity_picture",
@@ -526,7 +526,7 @@ fun nodeLevel(nodeId: String) = "n.$nodeId.level"
 
 /** Sends [nodeLevel] of [node]: the entity's own level, or its number between `min` and `max`. */
 internal fun DocContext.bindLevel(node: Node, id: String) {
-    bind(id) { states ->
+    bindValues(id) { states ->
         val entityState = states[id]
 
         val level = Present.view(
@@ -554,7 +554,7 @@ internal fun DocContext.progressNode(node: Node, self: Dims, axis: Axis, pages: 
 
     val fill = node.props["color"]?.let { paint(
         it,
-    ) } ?: fixed(Pastel.forDomain(id?.let { EntityId(it).domain.value }).argb)
+    ) } ?: constantColor(Pastel.forDomain(id?.let { EntityId(it).domain.value }).argb)
 
     if (id != null) bindLevel(node, id)
 
@@ -598,8 +598,8 @@ internal fun DocContext.graphNode(node: Node, self: Dims, axis: Axis, pages: Pag
         return
     }
 
-    refreshEvery(Metrics.GRAPH_REFRESH_SEC)
-    val line = node.props["color"]?.let { paint(it) } ?: fixed(Pastel.BLUE.argb)
+    rebuildEvery(Metrics.GRAPH_REFRESH_SEC)
+    val line = node.props["color"]?.let { paint(it) } ?: constantColor(Pastel.BLUE.argb)
     val w = (self.w - node.style.padX).coerceAtLeast(1f)
     val h = (self.h - node.style.padY).coerceAtLeast(1f)
 

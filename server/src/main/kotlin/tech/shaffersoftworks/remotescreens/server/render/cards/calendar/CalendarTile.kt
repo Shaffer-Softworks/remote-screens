@@ -35,7 +35,7 @@ internal fun DocContext.calendarTile(
         homeAssistantConfig.timeZone,
     ) }.getOrDefault(ZoneId.of("UTC"))
 
-    bind(entityId) { states ->
+    bindValues(entityId) { states ->
         val event = states[entityId]?.let { calendarEvent(it, zone) }
 
         val day = when {

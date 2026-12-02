@@ -31,7 +31,7 @@ internal fun DocContext.cameraCard(
     val pw = units.px(width).toInt()
     val ph = units.px(height).toInt()
 
-    picture(
+    requestPicture(
         PictureSlot(
             name = "cam.card.$entityId",
             source = "/api/camera_proxy/$entityId",

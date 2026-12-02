@@ -7,7 +7,7 @@ import tech.shaffersoftworks.remotescreens.server.data.renderdata.AgendaCopy
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.AgendaEvent
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.AgendaSnapshot
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
-import tech.shaffersoftworks.remotescreens.server.render.fill
+import tech.shaffersoftworks.remotescreens.server.render.surfaceColor
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.tiles.TileBox
 import androidx.compose.remote.creation.dsl.Modifier
@@ -31,7 +31,7 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
 import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
 import tech.shaffersoftworks.remotescreens.server.render.widgets.spinner
-import tech.shaffersoftworks.remotescreens.server.render.widgets.tap
+import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Tile
 import java.time.ZoneId
@@ -89,7 +89,7 @@ fun DocContext.calendarPanel(tile: Tile, box: TileBox) {
     val calendarIds = (snapshot.calendars.map { it.entityId } + snapshot.events.map { it.entityId }).distinct()
 
     for (entityId in calendarIds) {
-        structural(entityId) { entity ->
+        rebuildWhenChanged(entityId) { entity ->
             listOf(
                 entity?.calendar?.message,
                 entity?.calendar?.startTime,
@@ -98,8 +98,8 @@ fun DocContext.calendarPanel(tile: Tile, box: TileBox) {
         }
     }
 
-    refreshEvery(AGENDA_REFRESH_SECONDS)
-    val background = if (tileAccentArgb == null) fixed(AgendaColor.BACKGROUND) else fill(Role.PAGE)
+    rebuildEvery(AGENDA_REFRESH_SECONDS)
+    val background = if (tileAccentArgb == null) constantColor(AgendaColor.BACKGROUND) else surfaceColor(Role.PAGE)
     val showAdd = supportsCalendarDialogs && snapshot.calendars.any { it.canCreate }
 
     rcScope.Box(Modifier.size(units.px(box.w), units.px(box.h)).background(background)) {
@@ -110,9 +110,9 @@ fun DocContext.calendarPanel(tile: Tile, box: TileBox) {
 }
 
 private fun DocContext.agendaColumn(tileId: String, snapshot: AgendaSnapshot, zone: ZoneId) {
-    val teal = fixed(AgendaColor.TEAL)
+    val teal = constantColor(AgendaColor.TEAL)
     val mark = agendaMark()
-    val white = fixed(AgendaColor.WHITE)
+    val white = constantColor(AgendaColor.WHITE)
 
     rcScope.Column(
         Modifier.fillMaxSize().padding(
@@ -153,7 +153,7 @@ private fun DocContext.agendaBody(tileId: String, snapshot: AgendaSnapshot, zone
 }
 
 private fun DocContext.agendaStatus(message: String, showSpinner: Boolean) {
-    val color = fixed(if (showSpinner) AgendaColor.SECONDARY else AgendaColor.WHITE)
+    val color = constantColor(if (showSpinner) AgendaColor.SECONDARY else AgendaColor.WHITE)
 
     rcScope.Box(
         modifier = Modifier.fillMaxWidth().verticalWeight(1f),
@@ -205,7 +205,7 @@ private fun DocContext.agendaDayHeader(label: String) {
     label(
         text = label,
         sp = AgendaLayout.SECTION_SP,
-        color = fixed(AgendaColor.SECTION),
+        color = constantColor(AgendaColor.SECTION),
         weight = Weight.SEMI_BOLD,
         modifier = Modifier.padding(
             start = 0f,
@@ -227,7 +227,7 @@ private fun DocContext.agendaRow(tileId: String, event: AgendaEvent, zone: ZoneI
 
     val row = Modifier.fillMaxWidth()
         .height(units.px(AgendaLayout.ROW_H))
-        .background(fixed(AgendaColor.ROW))
+        .background(constantColor(AgendaColor.ROW))
         .padding(
             start = units.px(AgendaLayout.ROW_PAD_H),
             top = units.px(AgendaLayout.ROW_PAD_V),
@@ -235,27 +235,40 @@ private fun DocContext.agendaRow(tileId: String, event: AgendaEvent, zone: ZoneI
             bottom = units.px(AgendaLayout.ROW_PAD_V),
         )
 
-    rcScope.Row(tap(modifier = row, ref = null, hold = hold), vertical = RcVerticalPositioning.Center) {
+    rcScope.Row(withTapAction(modifier = row, ref = null, hold = hold), vertical = RcVerticalPositioning.Center) {
         val doc = this@agendaRow
 
         doc.label(
             text = agendaTime(event, zone),
             sp = AgendaLayout.TIME_SP,
-            color = doc.fixed(AgendaColor.WHITE),
+            color = doc.constantColor(AgendaColor.WHITE),
             weight = Weight.LIGHT,
             modifier = Modifier.width(doc.units.px(AgendaLayout.TIME_W)),
         )
 
         Box(
-            Modifier.fillMaxHeight().width(doc.units.px(AgendaLayout.RULE)).background(doc.fixed(AgendaColor.DIVIDER)),
+            Modifier
+                .fillMaxHeight()
+                .width(doc.units.px(AgendaLayout.RULE))
+                .background(doc.constantColor(AgendaColor.DIVIDER)),
         )
 
         Spacer(Modifier.width(doc.units.px(AgendaLayout.ROW_PAD_H)))
 
         Column(Modifier.horizontalWeight(1f)) {
-            doc.label(text = event.summary, sp = AgendaLayout.ROW_TITLE_SP, color = doc.fixed(AgendaColor.WHITE))
+            doc.label(
+                text = event.summary,
+                sp = AgendaLayout.ROW_TITLE_SP,
+                color = doc.constantColor(AgendaColor.WHITE),
+            )
+
             Spacer(Modifier.height(doc.units.px(AgendaLayout.META_GAP)))
-            doc.label(text = agendaMeta(event), sp = AgendaLayout.META_SP, color = doc.fixed(AgendaColor.SECONDARY))
+
+            doc.label(
+                text = agendaMeta(event),
+                sp = AgendaLayout.META_SP,
+                color = doc.constantColor(AgendaColor.SECONDARY),
+            )
         }
     }
 }
@@ -271,7 +284,7 @@ private fun DocContext.agendaAddButton(tileId: String) {
         val doc = this@agendaAddButton
 
         Box(
-            modifier = doc.tap(
+            modifier = doc.withTapAction(
                 Modifier.size(doc.units.px(AgendaLayout.FAB))
                     .clip(doc.rounded(AgendaLayout.FAB_RADIUS))
                     .background(agendaMark()),
@@ -280,13 +293,13 @@ private fun DocContext.agendaAddButton(tileId: String) {
             horizontal = RcHorizontalPositioning.Center,
             vertical = RcVerticalPositioning.Center,
         ) {
-            doc.icon(name = "plus", sizeDp = AgendaLayout.FAB_ICON, color = doc.fixed(AgendaColor.BACKGROUND))
+            doc.icon(name = "plus", sizeDp = AgendaLayout.FAB_ICON, color = doc.constantColor(AgendaColor.BACKGROUND))
         }
     }
 }
 
 private fun DocContext.agendaMark(): RcColor =
-    if (tileAccentArgb == null) fixed(AgendaColor.TEAL) else fill(Role.ACCENT)
+    if (tileAccentArgb == null) constantColor(AgendaColor.TEAL) else surfaceColor(Role.ACCENT)
 
 private fun DocContext.agendaZone(): ZoneId =
     runCatching { ZoneId.of(homeAssistantConfig.timeZone) }.getOrDefault(ZoneId.of("UTC"))

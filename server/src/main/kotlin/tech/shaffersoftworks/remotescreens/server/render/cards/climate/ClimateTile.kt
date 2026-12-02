@@ -41,9 +41,9 @@ internal fun DocContext.climateTile(tile: Tile, box: TileBox, entityState: Entit
     val step = climateStep(entityState)
     val showsStepper = box.w >= C.HEADER_TALL_MIN_DP || box.h >= C.TALL_HEIGHT_DP
     val modes = entityState?.climate?.hvacModes.orEmpty()
-    structural(entityId) { it?.climate?.hvacModes?.joinToString().orEmpty() }
-    predict(ActionRef(tile = tile.id, verb = "temperature", arg = "+$step"), entityId)
-    predict(ActionRef(tile = tile.id, verb = "temperature", arg = "-$step"), entityId)
+    rebuildWhenChanged(entityId) { it?.climate?.hvacModes?.joinToString().orEmpty() }
+    registerPrediction(ActionRef(tile = tile.id, verb = "temperature", arg = "+$step"), entityId)
+    registerPrediction(ActionRef(tile = tile.id, verb = "temperature", arg = "-$step"), entityId)
 
     rcScope.Column(Modifier.fillMaxSize().padding(units.px(C.PAD_LG_DP))) {
         climateHeading(

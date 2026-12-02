@@ -30,7 +30,7 @@ fun DocContext.historyTile(tile: Tile, box: TileBox, named: Boolean = true) {
     val entityId = tile.entityId ?: return
     val ink = color(Vars.tile(tile.id, Vars.KEY_INK))
     val ink2 = color(Vars.tile(tile.id, Vars.KEY_INK2))
-    refreshEvery(HISTORY_REFRESH_S)
+    rebuildEvery(HISTORY_REFRESH_S)
     val points = data.history[entityId].orEmpty()
 
     rcScope.Column(Modifier.fillMaxSize().padding(units.px(C.PAD_LG_DP))) {

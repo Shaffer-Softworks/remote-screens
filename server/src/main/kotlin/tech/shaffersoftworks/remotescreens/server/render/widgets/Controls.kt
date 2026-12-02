@@ -115,7 +115,7 @@ fun DocContext.levelBar(
 
         Row(Modifier.size(widthPx, heightPx)) {
             for (i in 1..steps) Box(
-                this@levelBar.tap(Modifier.horizontalWeight(1f).fillMaxHeight(), refAt(i)),
+                this@levelBar.withTapAction(Modifier.horizontalWeight(1f).fillMaxHeight(), refAt(i)),
             )
         }
     }
@@ -142,7 +142,7 @@ fun DocContext.segmentedLevelBar(
         color(Vars.option(scope = entityId, group = group, index = index, key = Vars.KEY_BG), trackRole.argb)
     }
 
-    bind(entityId) { states ->
+    bindValues(entityId) { states ->
         val lit = (levelOf(states).coerceIn(0f, 1f) * steps).roundToInt().coerceIn(0, steps)
 
         (0 until steps).map { index ->
@@ -164,7 +164,7 @@ fun DocContext.segmentedLevelBar(
             if (index > 0) Spacer(Modifier.width(gapPx))
 
             Box(
-                doc.tap(
+                doc.withTapAction(
                     Modifier.size(doc.units.px(segW), heightPx)
                         .clip(doc.rounded(SEG_LEVEL_CORNER_DP))
                         .background(
@@ -207,7 +207,7 @@ fun DocContext.choiceRow(
                 .background(doc.color(Vars.option(scope = scopeId, group = group, index = index, key = Vars.KEY_BG)))
 
             Row(
-                modifier = doc.tap(cell, refFor(value)),
+                modifier = doc.withTapAction(cell, refFor(value)),
                 horizontal = RcRowHorizontalPositioning.Center,
                 vertical = RcVerticalPositioning.Center,
             ) {

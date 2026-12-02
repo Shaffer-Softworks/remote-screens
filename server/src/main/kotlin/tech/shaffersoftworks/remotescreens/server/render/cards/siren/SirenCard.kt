@@ -14,7 +14,7 @@ internal fun DocContext.sirenCard(entityId: String, entityState: EntityState?) {
     val tones = entityState?.siren?.availableTones.orEmpty()
 
     if (tones.isNotEmpty()) {
-        structural(entityId) { it?.siren?.availableTones?.joinToString().orEmpty() }
+        rebuildWhenChanged(entityId) { it?.siren?.availableTones?.joinToString().orEmpty() }
         section(i18n.t("ui.tone"))
 
         flowKeys(

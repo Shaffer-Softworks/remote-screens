@@ -44,7 +44,7 @@ internal fun DocContext.alarmCard(entityId: String, entityState: EntityState?, w
         AlarmVerb.ARM_VACATION.takeIf { features and ALARM_FEAT_ARM_VACATION != 0 },
     )
 
-    bind(entityId) {
+    bindValues(entityId) {
         listOf(
             VarValue.string(
                 name = Vars.tile("e:$entityId", "code"),

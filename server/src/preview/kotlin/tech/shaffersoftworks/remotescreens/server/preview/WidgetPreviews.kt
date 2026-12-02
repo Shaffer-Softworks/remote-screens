@@ -71,7 +71,7 @@ private fun DocContext.typographySamples() {
     }
 
     spacer(TYPE_GAP)
-    numericLabel(text = literal("11:08 PM"), sp = Type.HEADLINE, color = role(Role.INK), glyphs = CLOCK_GLYPHS)
+    numericLabel(text = constantText("11:08 PM"), sp = Type.HEADLINE, color = role(Role.INK), glyphs = CLOCK_GLYPHS)
 }
 
 private fun DocContext.controlSamples() {

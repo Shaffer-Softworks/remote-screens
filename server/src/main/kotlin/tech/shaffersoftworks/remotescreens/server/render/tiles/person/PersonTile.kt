@@ -122,7 +122,9 @@ fun DocContext.photo(
     val px = units.px(sizeDp).toInt()
 
     if (pic != null) {
-        picture(PictureSlot(name = slot, source = pic, widthPx = px, heightPx = px, refreshSeconds = 0, round = true))
+        requestPicture(
+            PictureSlot(name = slot, source = pic, widthPx = px, heightPx = px, refreshSeconds = 0, round = true),
+        )
 
         rcScope.Box(
             Modifier
@@ -131,7 +133,7 @@ fun DocContext.photo(
                     units.px(sizeDp),
                 )
                 .clip(rounded(sizeDp / 2f))
-                .background(fixed(0xFF000000.toInt()))
+                .background(constantColor(0xFF000000.toInt()))
                 .padding(1f),
         ) {
             Image(
@@ -147,7 +149,7 @@ fun DocContext.photo(
 
 /** HOME, or AWAY (or the zone's name), in capitals as the RPI panel writes it. */
 fun DocContext.bindWhere(varName: String, personId: String) {
-    bind(personId) { states ->
+    bindValues(personId) { states ->
         val place = states[personId]?.state ?: Availability.UNKNOWN.wire
 
         val word = if (PresenceState.of(place) != PresenceState.ZONE) {

@@ -13,7 +13,7 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
 import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
 import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
-import tech.shaffersoftworks.remotescreens.server.render.widgets.tap
+import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.VarValue
 
@@ -58,7 +58,7 @@ internal fun DocContext.lightDetailDialog(
     val cardH = layout.pageH - 2 * layout.dp(D.DIALOG_PAD_V_DP)
 
     rcScope.Box(
-        modifier = tap(Modifier.fillMaxSize().background(role(Role.SCRIM)), dismiss),
+        modifier = withTapAction(Modifier.fillMaxSize().background(role(Role.SCRIM)), dismiss),
         horizontal = RcHorizontalPositioning.Center,
         vertical = RcVerticalPositioning.Center,
     ) {
@@ -67,10 +67,10 @@ internal fun DocContext.lightDetailDialog(
         val padV = doc.units.px(layout.dp(D.CARD_PAD_V_DP))
 
         Column(
-            doc.tap(
+            doc.withTapAction(
                 Modifier.size(doc.units.px(cardW), doc.units.px(cardH))
                     .clip(doc.rounded(layout.dp(D.CARD_CORNER_DP)))
-                    .background(doc.fixed(Rpi.LightDetailCard)),
+                    .background(doc.constantColor(Rpi.LightDetailCard)),
                 ActionRef("_", "noop"),
             ).padding(start = padH, top = padV, end = padH, bottom = padV),
         ) {
@@ -121,7 +121,7 @@ internal fun DocContext.lightDetailDialog(
  * What changes the dialog's look rebuilds it; brightness only moves the fill and the headline through variables.
  */
 private fun DocContext.bindDetail(tileId: String, entityId: String) {
-    structural(entityId) { current ->
+    rebuildWhenChanged(entityId) { current ->
         listOf(
             current?.state,
             current?.light?.colorMode,
@@ -135,7 +135,7 @@ private fun DocContext.bindDetail(tileId: String, entityId: String) {
 
     bindDetailLevel(tileId, entityId)
 
-    bind(entityId) { current ->
+    bindValues(entityId) { current ->
         listOf(VarValue.string(Vars.tile(tileId, KEY_HEADLINE), "${current[entityId].brightnessPercent()}%"))
     }
 }
@@ -147,22 +147,22 @@ private fun DocContext.detailHeader(roomName: String, deviceName: String, dismis
         val closePx = doc.units.px(layout.dp(D.CLOSE_DP))
 
         Box(
-            modifier = doc.tap(Modifier.size(closePx, closePx), dismiss),
+            modifier = doc.withTapAction(Modifier.size(closePx, closePx), dismiss),
             horizontal = RcHorizontalPositioning.Center,
             vertical = RcVerticalPositioning.Center,
         ) {
-            doc.icon(name = "close", sizeDp = layout.dp(D.CLOSE_ICON_DP), color = doc.fixed(Rpi.White))
+            doc.icon(name = "close", sizeDp = layout.dp(D.CLOSE_ICON_DP), color = doc.constantColor(Rpi.White))
         }
 
         val textPad = doc.units.px(layout.dp(D.HEADER_TEXT_PAD_DP))
 
         Column(Modifier.horizontalWeight(1f).padding(start = textPad, top = 0f, end = textPad, bottom = 0f)) {
-            doc.label(text = roomName, sp = layout.sp(D.ROOM_SP), color = doc.fixed(Rpi.LightDetailSecondary))
+            doc.label(text = roomName, sp = layout.sp(D.ROOM_SP), color = doc.constantColor(Rpi.LightDetailSecondary))
 
             doc.label(
                 text = deviceName,
                 sp = layout.sp(D.DEVICE_SP),
-                color = doc.fixed(Rpi.White),
+                color = doc.constantColor(Rpi.White),
                 weight = Weight.SEMI_BOLD,
             )
         }
@@ -172,7 +172,7 @@ private fun DocContext.detailHeader(roomName: String, deviceName: String, dismis
 /** "NN%" while on, "Off" while off, and how long ago the light changed. */
 private fun DocContext.detailHeadline(tileId: String, entityState: EntityState, layout: LightsLayout) {
     rcScope.Spacer(Modifier.height(units.px(layout.dp(D.HEADLINE_GAP_DP))))
-    val ink = fixed(Rpi.White)
+    val ink = constantColor(Rpi.White)
 
     if (entityState.isOn) {
         label(
@@ -193,7 +193,7 @@ private fun DocContext.detailHeadline(tileId: String, entityState: EntityState, 
     label(
         text = entityState.updatedLabel(i18n),
         sp = layout.sp(D.UPDATED_SP),
-        color = fixed(Rpi.LightDetailSecondary),
+        color = constantColor(Rpi.LightDetailSecondary),
         modifier = Modifier.padding(
             start = 0f,
             top = units.px(layout.dp(D.UPDATED_TOP_DP)),
@@ -209,7 +209,7 @@ private fun DocContext.modeBar(tileId: String, entityId: String, mode: LightDeta
 
     rcScope.Row(
         modifier = Modifier.fillMaxWidth().clip(rounded(layout.dp(D.MODE_BAR_CORNER_DP)))
-            .background(fixed(Rpi.LightDetailModeBar)).padding(start = pad, top = pad, end = pad, bottom = pad),
+            .background(constantColor(Rpi.LightDetailModeBar)).padding(start = pad, top = pad, end = pad, bottom = pad),
         horizontal = RcRowHorizontalPositioning.SpaceEvenly,
         vertical = RcVerticalPositioning.Center,
     ) {
@@ -220,7 +220,7 @@ private fun DocContext.modeBar(tileId: String, entityId: String, mode: LightDeta
             isSelected = mode == LightDetailMode.POWER,
             layout = layout
         ) {
-            doc.icon(name = "power", sizeDp = layout.dp(D.MODE_ICON_DP), color = doc.fixed(Rpi.White))
+            doc.icon(name = "power", sizeDp = layout.dp(D.MODE_ICON_DP), color = doc.constantColor(Rpi.White))
         }
 
         doc.modeButton(
@@ -232,11 +232,15 @@ private fun DocContext.modeBar(tileId: String, entityId: String, mode: LightDeta
 
             Box(
                 modifier = Modifier.size(platePx, platePx).clip(doc.rounded(layout.dp(D.MODE_SUN_PLATE_DP) / 2f))
-                    .background(doc.fixed(Rpi.White)),
+                    .background(doc.constantColor(Rpi.White)),
                 horizontal = RcHorizontalPositioning.Center,
                 vertical = RcVerticalPositioning.Center,
             ) {
-                doc.icon(name = "white-balance-sunny", sizeDp = layout.dp(D.MODE_SUN_DP), color = doc.fixed(Rpi.Black))
+                doc.icon(
+                    name = "white-balance-sunny",
+                    sizeDp = layout.dp(D.MODE_SUN_DP),
+                    color = doc.constantColor(Rpi.Black),
+                )
             }
         }
 
@@ -270,9 +274,9 @@ private fun DocContext.modeButton(ref: ActionRef, isSelected: Boolean, layout: L
     val border = if (isSelected) layout.dp(D.MODE_BORDER_DP) else 0f
 
     rcScope.Box(
-        tap(
+        withTapAction(
             Modifier.size(units.px(sizeDp), units.px(sizeDp)).clip(rounded(sizeDp / 2f))
-                .background(fixed(if (isSelected) Rpi.White else Rpi.LightDetailModeBar))
+                .background(constantColor(if (isSelected) Rpi.White else Rpi.LightDetailModeBar))
                 .padding(units.px(border)),
             ref,
         ),
@@ -281,7 +285,7 @@ private fun DocContext.modeButton(ref: ActionRef, isSelected: Boolean, layout: L
 
         Box(
             modifier = Modifier.fillMaxSize().clip(doc.rounded(sizeDp / 2f - border))
-                .background(doc.fixed(Rpi.LightDetailModeBar)),
+                .background(doc.constantColor(Rpi.LightDetailModeBar)),
             horizontal = RcHorizontalPositioning.Center,
             vertical = RcVerticalPositioning.Center,
         ) {
@@ -342,14 +346,19 @@ private fun DocContext.palette(tileId: String, selectedIndex: Int?, layout: Ligh
                     val border = if (index == selectedIndex) doc.units.px(layout.dp(D.SWATCH_BORDER_DP)) else 0f
 
                     Box(
-                        doc.tap(
+                        doc.withTapAction(
                             Modifier.size(swatchPx, swatchPx).clip(doc.rounded(swatchDp / 2f))
-                                .background(doc.fixed(if (border > 0f) Rpi.LightDetailAccent else colour))
+                                .background(doc.constantColor(if (border > 0f) Rpi.LightDetailAccent else colour))
                                 .padding(border),
                             ActionRef(tile = tileId, verb = "lights_palette", arg = "$index"),
                         ),
                     ) {
-                        Box(Modifier.fillMaxSize().clip(doc.rounded(swatchDp / 2f)).background(doc.fixed(colour)))
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .clip(doc.rounded(swatchDp / 2f))
+                                .background(doc.constantColor(colour)),
+                        )
                     }
                 }
             }
@@ -379,18 +388,23 @@ private fun DocContext.effectSection(
 /** The grey "Effect" button with RPI's sparkles; it opens the list of the light's effects. */
 private fun DocContext.effectButton(tileId: String, layout: LightsLayout) {
     rcScope.Row(
-        modifier = tap(
+        modifier = withTapAction(
             Modifier.fillMaxWidth().height(units.px(layout.dp(D.EFFECT_H_DP)))
-                .clip(rounded(layout.dp(D.EFFECT_CORNER_DP))).background(fixed(Rpi.LightDetailEffect)),
+                .clip(rounded(layout.dp(D.EFFECT_CORNER_DP))).background(constantColor(Rpi.LightDetailEffect)),
             ActionRef(tileId, "lights_effects"),
         ),
         horizontal = RcRowHorizontalPositioning.Center,
         vertical = RcVerticalPositioning.Center,
     ) {
         val doc = this@effectButton
-        doc.icon(name = "creation", sizeDp = layout.dp(D.EFFECT_ICON_DP), color = doc.fixed(Rpi.White))
+        doc.icon(name = "creation", sizeDp = layout.dp(D.EFFECT_ICON_DP), color = doc.constantColor(Rpi.White))
         Spacer(Modifier.width(doc.units.px(layout.dp(D.EFFECT_ICON_GAP_DP))))
-        doc.label(text = doc.i18n.t("ui.lights_effect"), sp = layout.sp(D.EFFECT_SP), color = doc.fixed(Rpi.White))
+
+        doc.label(
+            text = doc.i18n.t("ui.lights_effect"),
+            sp = layout.sp(D.EFFECT_SP),
+            color = doc.constantColor(Rpi.White),
+        )
     }
 }
 
@@ -403,7 +417,7 @@ private fun DocContext.effectMenu(tileId: String, effects: List<String>, current
     rcScope.Column(
         Modifier.fillMaxWidth().height(units.px(menuH)).requiredHeightIn(max = units.px(menuH))
             .clip(rounded(layout.dp(D.MENU_CORNER_DP)))
-            .background(fixed(Rpi.LightDetailModeBar))
+            .background(constantColor(Rpi.LightDetailModeBar))
             .keptVerticalScroll("lights.$tileId.effects"),
     ) {
         val doc = this@effectMenu
@@ -412,7 +426,7 @@ private fun DocContext.effectMenu(tileId: String, effects: List<String>, current
             val isCurrent = current != null && effect.equals(current, ignoreCase = true)
 
             Row(
-                doc.tap(
+                doc.withTapAction(
                     Modifier.fillMaxWidth().height(doc.units.px(itemH))
                         .padding(start = padH, top = 0f, end = padH, bottom = 0f),
                     ActionRef(tile = tileId, verb = "lights_effect", arg = effect),
@@ -423,11 +437,11 @@ private fun DocContext.effectMenu(tileId: String, effects: List<String>, current
 
                 Box(
                     Modifier.size(doc.units.px(dotDp), doc.units.px(dotDp)).clip(doc.rounded(dotDp / 2f))
-                        .background(doc.fixed(if (isCurrent) Rpi.White else Rpi.LightDetailSecondary)),
+                        .background(doc.constantColor(if (isCurrent) Rpi.White else Rpi.LightDetailSecondary)),
                 )
 
                 Spacer(Modifier.width(doc.units.px(layout.dp(D.MENU_DOT_GAP_DP))))
-                doc.label(text = effect, sp = layout.sp(D.MENU_SP), color = doc.fixed(Rpi.White))
+                doc.label(text = effect, sp = layout.sp(D.MENU_SP), color = doc.constantColor(Rpi.White))
             }
         }
     }

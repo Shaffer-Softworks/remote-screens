@@ -130,7 +130,7 @@ class TileIconMotionTest {
             )
         }
 
-        return BuiltIcon(bytes = bytes, structure = context.structure)
+        return BuiltIcon(bytes = bytes, structure = context.drawnDependencies)
     }
 
     private class BuiltIcon(

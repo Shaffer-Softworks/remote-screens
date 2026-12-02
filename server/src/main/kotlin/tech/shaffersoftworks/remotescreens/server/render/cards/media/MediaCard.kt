@@ -32,7 +32,7 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.key
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
 import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
 import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
-import tech.shaffersoftworks.remotescreens.server.render.widgets.tap
+import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.shared.VarValue
 
 private const val MEDIA_ART_MAX_DP = 280f
@@ -44,7 +44,7 @@ internal fun DocContext.mediaCard(entityId: String, entityState: EntityState?, w
     val art = minOf(width, MEDIA_ART_MAX_DP)
     mediaArtwork(entityId, art)
     bindNowPlaying(entityId)
-    predict(entityAction(entityId, "play_pause"), entityId)
+    registerPrediction(entityAction(entityId, "play_pause"), entityId)
     nowPlaying(entityId, art)
     section(i18n.t("ui.volume"))
     bar(entityId = entityId, verb = ControlVerb.VOLUME, width = width)
@@ -55,7 +55,7 @@ internal fun DocContext.mediaCard(entityId: String, entityState: EntityState?, w
 private fun DocContext.mediaArtwork(entityId: String, artDp: Float) {
     val px = units.px(artDp).toInt()
 
-    picture(
+    requestPicture(
         PictureSlot(
             name = "art.card.$entityId",
             source = "attr:$entityId:entity_picture",
@@ -67,7 +67,7 @@ private fun DocContext.mediaArtwork(entityId: String, artDp: Float) {
 }
 
 private fun DocContext.bindNowPlaying(entityId: String) {
-    bind(entityId) { states ->
+    bindValues(entityId) { states ->
         val current = states[entityId]
         val player = current?.mediaPlayer
 
@@ -153,7 +153,7 @@ private fun DocContext.mediaKey(entityId: String, verb: String, icon: String) {
 
 private fun DocContext.playPauseKey(entityId: String) {
     rcScope.Box(
-        modifier = tap(
+        modifier = withTapAction(
             Modifier.size(units.px(PLAY_KEY_DP), units.px(PLAY_KEY_DP))
                 .clip(rounded(PLAY_KEY_DP / 2f))
                 .background(role(Role.KEY_ON)),
@@ -185,7 +185,7 @@ private fun DocContext.mediaSources(entityId: String, entityState: EntityState?)
 
     if (sources.isEmpty()) return
 
-    structural(entityId) { it?.mediaPlayer?.sourceList?.joinToString().orEmpty() }
+    rebuildWhenChanged(entityId) { it?.mediaPlayer?.sourceList?.joinToString().orEmpty() }
     section(i18n.t("ui.sources"))
 
     flowKeys(

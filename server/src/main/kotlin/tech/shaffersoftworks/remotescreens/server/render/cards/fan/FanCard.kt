@@ -27,7 +27,7 @@ internal fun DocContext.fanCard(
         bar(entityId = entityId, verb = ControlVerb.PERCENTAGE, width = width)
     }
 
-    structural(entityId) {
+    rebuildWhenChanged(entityId) {
         listOf(
             it?.fan?.oscillating?.toString(),
             it?.fan?.direction,

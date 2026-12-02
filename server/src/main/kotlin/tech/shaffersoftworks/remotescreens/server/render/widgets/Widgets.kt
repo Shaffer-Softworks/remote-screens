@@ -74,22 +74,26 @@ fun DocContext.rounded(dp: Float): RcShape = RcShape.roundedCorner(units.px(dp))
  * Places [content] at ([xDp], [yDp]) of the parent. `Modifier.offset` only moves the drawing; the player finds what
  * was tapped from the layout, so a placed tap target must be moved by padding instead.
  */
-fun DocContext.at(xDp: Float, yDp: Float, content: () -> Unit) {
+fun DocContext.placeAt(xDp: Float, yDp: Float, content: () -> Unit) {
     rcScope.Box(
         Modifier.fillMaxSize().padding(start = units.px(xDp), top = units.px(yDp), end = 0f, bottom = 0f),
     ) { content() }
 }
 
-fun DocContext.tap(modifier: Modifier, ref: ActionRef?, hold: ActionRef? = null): Modifier {
+/**
+ * Returns [modifier] that sends [ref] to the add-on on a tap and [hold] on a long press. A null action adds
+ * nothing. The add-on turns the action into a Home Assistant call in `ActionRouter`.
+ */
+fun DocContext.withTapAction(modifier: Modifier, ref: ActionRef?, hold: ActionRef? = null): Modifier {
     var out = modifier
 
     if (ref != null) {
-        val meta = meta(ref)
+        val meta = actionMetadata(ref)
         out = out.onClick { hostAction(TAP, meta) }
     }
 
     if (hold != null) {
-        val meta = meta(hold)
+        val meta = actionMetadata(hold)
         out = out.onLongClick { hostAction(TAP, meta) }
     }
 
@@ -151,7 +155,7 @@ fun DocContext.weatherStateIcon(
     val pathScale = px / HaWeatherIcons.VIEWPORT
 
     val layers = pieces.map { piece ->
-        path(rawSvg = piece.path, scale = pathScale) to fixed(HaWeatherIcons.color(piece.layer))
+        path(rawSvg = piece.path, scale = pathScale) to constantColor(HaWeatherIcons.color(piece.layer))
     }
 
     rcScope.Canvas(Modifier.size(px, px)) {
@@ -293,7 +297,7 @@ fun DocContext.key(
         rounded(if (round) heightDp / 2f else heightDp / KEY_CORNER_DIVISOR),
     ).background(bg)
 
-    box = tap(box, ref)
+    box = withTapAction(box, ref)
     // Fixed padding can leave less room than the icon in small, square keys.
     val horizontalPadding = if (text == null) 0f else units.px(KEY_PADDING_DP)
     val padded = box.padding(start = horizontalPadding, top = 0f, end = horizontalPadding, bottom = 0f)
@@ -326,7 +330,7 @@ fun DocContext.initials(name: String, sizeDp: Float, bg: RcColor, ink: RcColor) 
     val circle = Modifier.size(
         units.px(sizeDp),
         units.px(sizeDp),
-    ).clip(rounded(sizeDp / 2f)).background(fixed(0xFF000000.toInt())).padding(1f)
+    ).clip(rounded(sizeDp / 2f)).background(constantColor(0xFF000000.toInt())).padding(1f)
 
     rcScope.Box(circle) {
         Box(

@@ -24,11 +24,11 @@ import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.tiles.TileChrome as C
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
-import tech.shaffersoftworks.remotescreens.server.render.widgets.at
+import tech.shaffersoftworks.remotescreens.server.render.widgets.placeAt
 import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
 import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
-import tech.shaffersoftworks.remotescreens.server.render.widgets.tap
+import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 
 /**
@@ -126,7 +126,7 @@ private fun DocContext.energyNode(
     val (x, y) = spot
     val diameter = 2 * radius
 
-    at(x - radius, y - radius) {
+    placeAt(x - radius, y - radius) {
         rcScope.Column(
             Modifier.size(units.px(diameter), units.px(diameter + C.ENERGY_LABEL_EXTRA_DP)),
             horizontal = RcHorizontalPositioning.Center,
@@ -140,10 +140,10 @@ private fun DocContext.energyNode(
             }
 
             Box(
-                modifier = doc.tap(
+                modifier = doc.withTapAction(
                     Modifier.size(doc.units.px(diameter), doc.units.px(diameter))
                         .clip(doc.rounded(diameter / 2f))
-                        .background(doc.fixed(doc.energyTint(source.key))),
+                        .background(doc.constantColor(doc.energyTint(source.key))),
                     hold,
                 ),
                 horizontal = RcHorizontalPositioning.Center,
@@ -181,7 +181,7 @@ private fun DocContext.energyNode(
 private fun DocContext.energyDevices(prefs: EnergyPrefs, hDp: Float, ink: RcColor, ink2: RcColor) {
     val shown = prefs.devices.take(C.ENERGY_DEVICE_MAX)
 
-    at(C.PAD_MD_DP, hDp - C.SPACE_20_DP - C.ENERGY_LABEL_EXTRA_DP * shown.size) {
+    placeAt(C.PAD_MD_DP, hDp - C.SPACE_20_DP - C.ENERGY_LABEL_EXTRA_DP * shown.size) {
         rcScope.Column {
             val doc = this@energyDevices
 

@@ -35,8 +35,8 @@ internal fun DocContext.weatherTile(tile: Tile, box: TileBox, entityState: Entit
     val entityId = tile.entityId ?: return
     val ink = color(Vars.tile(tile.id, Vars.KEY_INK))
     val ink2 = color(Vars.tile(tile.id, Vars.KEY_INK2))
-    structural(entityId) { it?.state.orEmpty() }
-    refreshEvery(WEATHER_REFRESH_S)
+    rebuildWhenChanged(entityId) { it?.state.orEmpty() }
+    rebuildEvery(WEATHER_REFRESH_S)
     val days = data.forecasts[entityId].orEmpty()
     val zone = homeZone()
 

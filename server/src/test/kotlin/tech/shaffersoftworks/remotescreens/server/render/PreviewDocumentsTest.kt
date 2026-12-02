@@ -53,7 +53,7 @@ class PreviewDocumentsTest {
             doc.color("test.color")
             doc.int("test.int")
             doc.float("test.float")
-            doc.bind(null) { values }
+            doc.bindValues(null) { values }
             Box(Modifier.fillMaxSize())
         }
 

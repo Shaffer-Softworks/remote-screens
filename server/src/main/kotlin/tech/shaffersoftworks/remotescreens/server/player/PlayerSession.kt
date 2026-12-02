@@ -269,7 +269,7 @@ class PlayerSession(
         for (shown in shownDocuments.values.toList()) {
             val docContext = shown.renderedDoc.docContext
 
-            if (docContext.refreshSeconds > 0 && shown.renderedDoc.stale(states)) {
+            if (docContext.refreshSeconds > 0 && shown.renderedDoc.needsRebuild(states)) {
                 documents.rebuild(shown)
             } else if (docContext.pictures.any { it.refreshSeconds > 0 }) {
                 media.sendPictures(shown = shown, states = states)

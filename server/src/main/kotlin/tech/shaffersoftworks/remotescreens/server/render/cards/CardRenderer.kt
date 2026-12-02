@@ -16,7 +16,7 @@ import tech.shaffersoftworks.remotescreens.server.render.bindEntity
 import tech.shaffersoftworks.remotescreens.server.render.bindTileColors
 import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
 import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
-import tech.shaffersoftworks.remotescreens.server.render.widgets.tap
+import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.server.render.cards.alarm.alarmCard
 import tech.shaffersoftworks.remotescreens.server.render.cards.calendar.calendarCard
 import tech.shaffersoftworks.remotescreens.server.render.cards.camera.cameraCard
@@ -110,7 +110,7 @@ object CardRenderer {
 
                 Box(Modifier.fillMaxSize()) {
                     Column(
-                        docContext.tap(
+                        docContext.withTapAction(
                             Modifier.fillMaxSize().background(docContext.role(Role.SCRIM)),
                             ActionRef("_", "close"),
                         ),
@@ -157,7 +157,7 @@ object CardRenderer {
         panelH: Float,
     ) {
         rcScope.Column(
-            tap(
+            withTapAction(
                 Modifier.size(units.px(panelW), units.px(panelH))
                     .clip(rounded(CardChrome.PANEL_CORNER_DP))
                     .background(role(Role.CARD)),

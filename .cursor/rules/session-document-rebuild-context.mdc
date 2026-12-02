@@ -19,9 +19,9 @@ One Remote Compose document holds every page. Live values are USER vars (no redr
 - `RemoteDocumentStack` calls `hideReplacedMainPlayer()` from a **SideEffect** after composition records the new zIndex, before the frame draws — not “after placement.”
 - `showSlots` / a later `render` must not `GONE` `mainInactive` while `pendingMainSwap` or `replacedMainPlayer` is set.
 - `ScreenRenderer.render(..., initialPage = …)` — bake the tablet’s current page into `Vars.PAGE` so a rebuild does not open on home before the player restores page.
-- Prefer vars for live values. Timed `refreshEvery` on media (etc.) caused home flashes — only use when the document tree itself must change (forecast lists, to-do rows). Calendar agenda still uses `refreshEvery(60)` + store TTL; a real content change still replaces the document.
-- A two-state icon (binary sensor, cover, person) is `toggleIcon` on `USER` on/off. Do not `structural` that glyph: motion, a door, or someone arriving used to rebuild the one document and force-send every picture.
-- A sensor reading, an `update` entity, and the weather temperature are variables. Only a baked drawing (the weather condition icon, a forecast list, a history line, the calendar agenda) is `structural` or `refreshEvery`.
+- Prefer vars for live values. Timed `rebuildEvery` on media (etc.) caused home flashes — only use when the document tree itself must change (forecast lists, to-do rows). Calendar agenda still uses `rebuildEvery(60)` + store TTL; a real content change still replaces the document.
+- A two-state icon (binary sensor, cover, person) is `toggleIcon` on `USER` on/off. Do not `rebuildWhenChanged` that glyph: motion, a door, or someone arriving used to rebuild the one document and force-send every picture.
+- A sensor reading, an `update` entity, and the weather temperature are variables. Only a baked drawing (the weather condition icon, a forecast list, a history line, the calendar agenda) is `rebuildWhenChanged` or `rebuildEvery`.
 - `beginPictureFetch` does not fetch a source key the player already has. A replaced document copies those bitmaps onto the hidden buffer. Camera stills still update when `refreshSeconds` elapses or the source key changes. Video and search stay on the forced (new document) path.
 - Music playhead: HA `media_position` is a snapshot plus `media_position_updated_at`. RPI's `NowPlayingTrackTime` adds elapsed time while playing. `mediaPosition()` does that math; `sendElapsedVars` sends only the changed `pos` / `progress` vars — no rebuild. `PlayerHub` applies each debounced snapshot (`conflate` + `collect`, so a slow refresh is not cancelled).
 
@@ -45,8 +45,8 @@ A MAIN rebuild used to clear `energyDashboards`, so the native charts vanished u
 
 ## Helpers
 
-- `RenderedDoc.structureChanged` / `isTimedRefreshDue` — split from `stale` for clearer session host logic.
-- Thermostat: mode in `structural` when layout depends on `usesDualSetpoint()` so Heat ↔ Heat/Cool rebuilds the dial keys.
+- `RenderedDoc.drawnContentChanged` / `isTimedRefreshDue` — split from `needsRebuild` for clearer session host logic.
+- Thermostat: mode in `rebuildWhenChanged` when layout depends on `usesDualSetpoint()` so Heat ↔ Heat/Cool rebuilds the dial keys.
 - `SessionDocument.show` skips send when `RenderedDoc.hasSameContent` (bytes + navigationDrawer).
 
 ## Scroll survives a rebuild
@@ -71,16 +71,16 @@ What it was not:
 
 What caused the bursts on the night of Nov 23–24 (tablet `10.11.0.87`, device `b66d30bc-7d2d-4ef8-b720-0f4609f4ba26`, America/New_York):
 
-- Home Assistant HTTP 502 from 23:47:26–23:48:57 and 23:52:53–23:54:23. Reconnect ("Connected to Home Assistant 2026.11.2") at 23:49:27 and 23:54:53. The next state emit rebuilt the document. Image bursts at 23:49:28, then about every 60 seconds through 23:55:35 (`refreshEvery` is 60 while a calendar or to-do is on any page). Disconnect does not clear `_states`.
-- `binary_sensor.front_door_camera_motion` on at 00:09:04. The icon was `structural`, so the document bytes changed and `sendPictures(isForced = true)` ran. HWUI burst 00:09:19–00:09:20, about 15 seconds later, which is the snapshot fetch. A front-door camera HLS 404 at 23:52 only flipped `cam_waiting` / `cam_still` and did not rebuild the document.
+- Home Assistant HTTP 502 from 23:47:26–23:48:57 and 23:52:53–23:54:23. Reconnect ("Connected to Home Assistant 2026.11.2") at 23:49:27 and 23:54:53. The next state emit rebuilt the document. Image bursts at 23:49:28, then about every 60 seconds through 23:55:35 (`rebuildEvery` is 60 while a calendar or to-do is on any page). Disconnect does not clear `_states`.
+- `binary_sensor.front_door_camera_motion` on at 00:09:04. The icon was `rebuildWhenChanged`, so the document bytes changed and `sendPictures(isForced = true)` ran. HWUI burst 00:09:19–00:09:20, about 15 seconds later, which is the snapshot fetch. A front-door camera HLS 404 at 23:52 only flipped `cam_waiting` / `cam_still` and did not rebuild the document.
 
 Fix on the branch: two-state icons (binary sensor, cover, person) use `toggleIcon`. Weather temperature is a variable; only the condition icon stays structural. `beginPictureFetch` skips a source key already sent. Camera stills still refresh when `refreshSeconds` elapses (default 60). A rebuild can still happen for a forecast, a history line, the calendar agenda, the to-do list, an alarm arm change, or a map when someone moves, and those must not resend pictures the tablet already has.
 
-`DocumentFlash` fails `:server:detekt` if a `structural` lambda reads a live value or if picture send takes `isForced`.
+`DocumentFlash` fails `:server:detekt` if a `rebuildWhenChanged` lambda reads a live value or if picture send takes `isForced`.
 
 ## Check
 
-`DocumentFlash` (detekt, `detekt-rules`) fails the build when a `structural` lambda reads a live value (`temperature`, `humidity`, `numericState`, `updatedLabel`, `lastChanged`, …) or when `beginPictureFetch` / `sendPictures` take `isForced` and would resend a bitmap the player already has. It runs with `:server:detekt` on every change.
+`DocumentFlash` (detekt, `detekt-rules`) fails the build when a `rebuildWhenChanged` lambda reads a live value (`temperature`, `humidity`, `numericState`, `updatedLabel`, `lastChanged`, …) or when `beginPictureFetch` / `sendPictures` take `isForced` and would resend a bitmap the player already has. It runs with `:server:detekt` on every change.
 
 Render tests lock the cases detekt cannot see: a motion icon and a sensor or switch reading (`TileIconMotionTest`), a weather temperature (`WeatherNowStructureTest`), and an unchanged picture (`ShownDocumentPictureTest`).
 

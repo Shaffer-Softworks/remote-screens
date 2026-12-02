@@ -33,12 +33,12 @@ internal fun DocContext.mapTile(tile: Tile, box: TileBox, named: Boolean) {
     val who = mapPeople(tile)
 
     for (personId in who) {
-        structural(personId) { person ->
+        rebuildWhenChanged(personId) { person ->
             "${person?.common?.latitude},${person?.common?.longitude}"
         }
     }
 
-    picture(
+    requestPicture(
         PictureSlot(
             name = "map.${tile.id}",
             source = "map:${mapStyle()}:${who.joinToString(",")}",

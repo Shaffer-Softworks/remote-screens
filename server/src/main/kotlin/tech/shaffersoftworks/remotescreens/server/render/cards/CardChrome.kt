@@ -3,7 +3,7 @@
 package tech.shaffersoftworks.remotescreens.server.render.cards
 
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
-import tech.shaffersoftworks.remotescreens.server.render.fill
+import tech.shaffersoftworks.remotescreens.server.render.surfaceColor
 import tech.shaffersoftworks.remotescreens.server.render.HaRenderFlags
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
@@ -16,7 +16,7 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.key
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
 import tech.shaffersoftworks.remotescreens.server.render.widgets.levelBar
 import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
-import tech.shaffersoftworks.remotescreens.server.render.widgets.tap
+import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.server.render.widgets.toggleIcon
 
 import androidx.compose.remote.creation.dsl.Modifier
@@ -136,7 +136,7 @@ internal fun DocContext.bigToggle(
 ) {
     val spec = Catalogue.of(entityState?.domain?.value.orEmpty())
     val action = entityAction(entityId, verb)
-    predict(action, entityId)
+    registerPrediction(action, entityId)
 
     rcScope.Box(
         Modifier.fillMaxWidth(),
@@ -145,7 +145,7 @@ internal fun DocContext.bigToggle(
         val doc = this@bigToggle
 
         Box(
-            modifier = doc.tap(
+            modifier = doc.withTapAction(
                 Modifier.size(
                     width = doc.units.px(CardChrome.TOGGLE_DP),
                     height = doc.units.px(CardChrome.TOGGLE_DP),
@@ -205,7 +205,7 @@ internal fun DocContext.bar(
         level = float(Vars.entity(entityId, level)),
         widthDp = width,
         heightDp = CardChrome.LEVEL_BAR_H_DP,
-        fill = fill(Role.ACCENT),
+        fill = surfaceColor(Role.ACCENT),
         track = role(Role.TRACK),
         steps = CardChrome.LEVEL_STEPS,
     ) { step ->
@@ -224,7 +224,7 @@ internal fun DocContext.bar(
             },
         )
 
-        predict(action, entityId)
+        registerPrediction(action, entityId)
         action
     }
 }
@@ -238,13 +238,13 @@ internal fun DocContext.swatches(colors: List<Pair<Int, ActionRef>>) {
 
         for ((argb, r) in colors) {
             Box(
-                doc.tap(
+                doc.withTapAction(
                     Modifier.size(
                         doc.units.px(CardChrome.SWATCH_DP),
                         doc.units.px(CardChrome.SWATCH_DP),
                     ).clip(
                         doc.rounded((CardChrome.SWATCH_DP) / 2f),
-                    ).background(doc.fixed(argb or CardChrome.OPAQUE_ARGB)),
+                    ).background(doc.constantColor(argb or CardChrome.OPAQUE_ARGB)),
                     r,
                 ),
             )

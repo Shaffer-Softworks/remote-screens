@@ -12,7 +12,7 @@ alwaysApply: false
 - Layout: teal bar + "ADJUST THE TEMPERATURE"; CURRENT TEMP / humidity flanking the dial; HA-style mode bar (Heat/Cool · Heat · Cool · Off) + Fan mode cycle button.
 - Remote Compose cannot drag knobs → +/− keys. Single setpoint: − left, + right. Dual (Heat/Cool range): stacked +/− left for `temperature_low`, right for `temperature_high`.
 - Dual dial: orange heat arc (bottom → low), white gap (`DUAL_ARC_GAP_DEG`), blue cool arc → high; knobs at both ends; center shows action + orange `low` / blue `high` labels.
-- Dual detection (`EntityState?.usesDualSetpoint()`): **only** while state is `heat_cool` (or `auto` with both range targets). Leftover `target_temp_*` must **not** keep dual UI in Heat/Cool/Off. Include `state` in `structural {…}` so mode changes rebuild the document.
+- Dual detection (`EntityState?.usesDualSetpoint()`): **only** while state is `heat_cool` (or `auto` with both range targets). Leftover `target_temp_*` must **not** keep dual UI in Heat/Cool/Off. Include `state` in `rebuildWhenChanged {…}` so mode changes rebuild the document.
 - Mode bar: per-segment **background** is a named colour (`seg.*.bg`); icon/label use fixed `role(Role.INK)`.
 - Demo: `climate.living_room` is `heat_cool` with low/high, humidity, fan modes. Editor mockups in `NodeView` / `GridMockup` (`.th-modes` / `.th-fan`: `border-radius: 10px`, `overflow: hidden`).
 

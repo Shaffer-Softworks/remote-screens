@@ -11,7 +11,7 @@ import tech.shaffersoftworks.remotescreens.server.render.freeform.accent
 import tech.shaffersoftworks.remotescreens.server.render.withTileAccent
 import tech.shaffersoftworks.remotescreens.server.render.panels.alarm.alarmPanel
 import tech.shaffersoftworks.remotescreens.server.render.panels.assist.assistPanel
-import tech.shaffersoftworks.remotescreens.server.render.widgets.at
+import tech.shaffersoftworks.remotescreens.server.render.widgets.placeAt
 import tech.shaffersoftworks.remotescreens.server.render.bindEntity
 import tech.shaffersoftworks.remotescreens.server.render.bindTileColors
 import tech.shaffersoftworks.remotescreens.server.render.panels.calendar.calendarPanel
@@ -38,7 +38,7 @@ import tech.shaffersoftworks.remotescreens.server.render.tiles.favourite.favouri
 import tech.shaffersoftworks.remotescreens.server.render.tiles.nav.navTile
 import tech.shaffersoftworks.remotescreens.server.render.tiles.person.personTile
 import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
-import tech.shaffersoftworks.remotescreens.server.render.widgets.tap
+import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.server.render.panels.music.musicPanel
 import tech.shaffersoftworks.remotescreens.server.render.panels.thermostat.thermostatPanel
 import tech.shaffersoftworks.remotescreens.server.render.panels.weather.weatherPanel
@@ -87,7 +87,7 @@ fun DocContext.tile(tile: Tile, box: TileBox, pageIndex: (String) -> Int?) {
     if (tapRef != null && entityId != null && spec?.predict?.containsKey(
             tapRef.verb,
         ) == true) {
-        predict(tapRef, entityId)
+        registerPrediction(tapRef, entityId)
     }
 
     if (kind == TileKind.HOME || box.edge) {
@@ -108,11 +108,11 @@ fun DocContext.tile(tile: Tile, box: TileBox, pageIndex: (String) -> Int?) {
         val pageTap = if (hasOwnTaps) null else tapRef
         val pageHold = if (hasOwnTaps) null else holdRef
 
-        withTileAccent(colorKey = tile.color, fallback = Pastel.forDomain(tile.domain ?: kindWire)) { at(
+        withTileAccent(colorKey = tile.color, fallback = Pastel.forDomain(tile.domain ?: kindWire)) { placeAt(
             box.x,
             box.y,
         ) { rcScope.Box(
-            tap(modifier = Modifier.size(units.px(box.w), units.px(box.h)), ref = pageTap, hold = pageHold)
+            withTapAction(modifier = Modifier.size(units.px(box.w), units.px(box.h)), ref = pageTap, hold = pageHold)
         ) {
             when (kind) {
                 TileKind.HOME -> this@tile.homeTile(tile, box)
@@ -162,10 +162,10 @@ fun DocContext.tile(tile: Tile, box: TileBox, pageIndex: (String) -> Int?) {
         units.px(box.h),
     ).clip(rounded(C.CARD_CORNER_DP)).background(edgeOf(tile)).padding(units.px(C.CARD_EDGE))
 
-    withTileAccent(colorKey = tile.color, fallback = Pastel.forDomain(tile.domain ?: kindWire)) { at(
+    withTileAccent(colorKey = tile.color, fallback = Pastel.forDomain(tile.domain ?: kindWire)) { placeAt(
         box.x,
         box.y,
-    ) { rcScope.Box(tap(modifier = modifier, ref = tapRef, hold = holdRef)) {
+    ) { rcScope.Box(withTapAction(modifier = modifier, ref = tapRef, hold = holdRef)) {
         val docContext = this@tile
 
         Column(

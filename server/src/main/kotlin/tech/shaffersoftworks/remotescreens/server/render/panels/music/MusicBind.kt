@@ -17,7 +17,7 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
 internal fun DocContext.bindMusicNowPlaying(tileId: String, entityId: String) {
     bindEntity(entityId)
 
-    bind(entityId) { states ->
+    bindValues(entityId) { states ->
         val entityState = states[entityId]
         val artist = entityState?.mediaPlayer?.mediaArtist.orEmpty()
         val album = entityState?.mediaPlayer?.mediaAlbumName.orEmpty()
@@ -63,9 +63,9 @@ internal fun DocContext.bindMusicNowPlaying(tileId: String, entityId: String) {
         )
     }
 
-    predict(ActionRef(tileId, "play_pause"), entityId)
-    predict(ActionRef(tileId, ControlVerb.VOLUME), entityId)
-    predict(ActionRef(tileId, "seek"), entityId)
+    registerPrediction(ActionRef(tileId, "play_pause"), entityId)
+    registerPrediction(ActionRef(tileId, ControlVerb.VOLUME), entityId)
+    registerPrediction(ActionRef(tileId, "seek"), entityId)
 }
 
 /**
