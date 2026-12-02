@@ -14,6 +14,10 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
 import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
 
+/**
+ * Calendar card: the next event from the entity's state and attributes (`message`, `start_time`, `all_day`,
+ * `location`), with today or the weekday, in Home Assistant's time zone. No taps.
+ */
 internal fun DocContext.calendarCard(
     @Suppress("UNUSED_PARAMETER") entityId: String,
     entityState: EntityState?,

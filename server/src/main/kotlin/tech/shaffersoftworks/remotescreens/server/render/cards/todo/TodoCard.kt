@@ -16,6 +16,7 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
 
 private const val TODO_CARD_TAKE = 12
 
+/** To-do card: up to 12 open items from render data, each tapping `complete` with its uid. No attributes read. */
 internal fun DocContext.todoCard(entityId: String) {
     val items = data.todos[entityId].orEmpty()
     spacer(CardChrome.FLOW_PAD_DP)

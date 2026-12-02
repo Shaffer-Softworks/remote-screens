@@ -13,6 +13,7 @@ import tech.shaffersoftworks.remotescreens.server.render.cards.entityAction
 import tech.shaffersoftworks.remotescreens.server.render.widgets.key
 import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
 
+/** Select card: one key per `options` entry, tapping `option` with it; the current state is lit. */
 internal fun DocContext.selectCard(entityId: String, entityState: EntityState?) {
     val options = entityState?.input?.options.orEmpty()
     rebuildWhenChanged(entityId) { it?.input?.options?.joinToString().orEmpty() }

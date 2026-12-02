@@ -15,6 +15,10 @@ private const val HEX_RADIX = 16
 /**
  * The built-in themes and the custom ones laid over them.
  * Hex colour values live in Color.kt (see [ThemesTest]).
+ *
+ * A custom theme starts from a built-in base and replaces only the roles and pastels it sets. Each screen names a day
+ * theme and a dark one: it wears the dark one in dark mode, or at night when its night window is set to go dark
+ * (`ScreenSettings.isDarkAt`). The session checks every minute and rebuilds every document when that changes.
  */
 object Themes {
     const val DEFAULT = "rpi"
@@ -185,6 +189,7 @@ object Themes {
         "contrast" to ("High contrast" to CONTRAST),
     )
 
+    /** Whether [id] is one of the built-in themes, which cannot be edited or deleted. */
     fun isBuiltin(id: String): Boolean = id in BUILTIN
 
     /** The palette of theme [id], a custom one laid over its base; the default for an id nobody knows. */
@@ -261,6 +266,7 @@ object Themes {
         return (if (hex.length == HEX_RGB_LENGTH) value or OPAQUE_ARGB_PREFIX else value).toInt()
     }
 
+    /** [argb] as `#RRGGBB` when opaque, else `#AARRGGBB`. */
     fun hex(argb: Int): String {
         val alpha = (argb ushr ALPHA_SHIFT) and OPAQUE_ALPHA
 
@@ -286,6 +292,7 @@ object Themes {
         with(roles, pastels)
 }
 
+/** A theme as the editor shows it: every role and pastel as hex, whether it is dark, and what it overrides. */
 @Serializable
 data class ResolvedTheme(
     val id: String,
@@ -298,5 +305,6 @@ data class ResolvedTheme(
     val overrides: Overrides,
 )
 
+/** The roles and pastels a custom theme sets itself, by key; empty for a built-in. */
 @Serializable
 data class Overrides(val roles: Map<String, String>, val pastels: Map<String, String>)

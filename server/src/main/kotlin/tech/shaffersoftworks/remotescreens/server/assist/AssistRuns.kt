@@ -6,10 +6,14 @@ import tech.shaffersoftworks.remotescreens.shared.AssistPhases
 
 /** Lists pipelines and runs one conversation. Demo never opens a Home Assistant socket. */
 interface AssistRuns {
+    /** The pipelines the editor offers; empty when Home Assistant cannot list them. */
     suspend fun listPipelines(): AssistPipelineCatalog
+
+    /** One conversation over [link], from the command to `Ended`. */
     suspend fun converse(pipelineId: String?, wakeWordId: String, link: AssistPlayerLink)
 }
 
+/** Real runs: each conversation gets a fresh pipeline session, and the spoken reply is fetched from Home Assistant. */
 class HomeAssistRuns(
     private val homeAssistant: HomeAssistant,
     private val sockets: KtorAssistSockets,

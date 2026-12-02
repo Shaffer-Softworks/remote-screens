@@ -70,6 +70,10 @@ fun DocContext.historyTile(tile: Tile, box: TileBox, named: Boolean = true) {
     }
 }
 
+/**
+ * A line through [points] (time in ms, value), scaled to fill [wDp] × [hDp]; a flat series gets a range of 1. Fewer
+ * than two points show "No history" instead.
+ */
 fun DocContext.graph(
     points: List<Pair<Long, Double>>,
     wDp: Float,

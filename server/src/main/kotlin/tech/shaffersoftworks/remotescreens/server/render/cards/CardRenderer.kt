@@ -68,6 +68,12 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityId
  */
 @Suppress("LongMethod")
 object CardRenderer {
+    /**
+     * The card document for [entityId]. [kind] picks the card (`history` and `energy` by name, otherwise the
+     * catalogue card of the kind or the entity's domain). The panel sits between [topInsetDp] and [bottomInsetDp]
+     * over a scrim; tapping the scrim taps `_`/`close`, the panel itself `_`/`noop`. [colorKey] is the tile's chosen
+     * accent; without it the domain's pastel is used.
+     */
     fun render(
         entityId: String,
         kind: String?,

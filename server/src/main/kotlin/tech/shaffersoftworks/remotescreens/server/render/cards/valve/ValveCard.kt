@@ -16,6 +16,7 @@ import tech.shaffersoftworks.remotescreens.server.render.cards.section
 import tech.shaffersoftworks.remotescreens.server.render.widgets.key
 import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
 
+/** Valve card. Taps `open`, `stop` and `close`, and `position` on a bar when it reports `current_position`. */
 internal fun DocContext.valveCard(entityId: String, entityState: EntityState?, width: Float) {
     spacer(CardChrome.FLOW_PAD_DP)
 

@@ -40,6 +40,11 @@ internal const val PLAY_KEY_DP = 80f
 private const val LIBRARY_TAKE = 20
 private const val ART_REFRESH_S = 0
 
+/**
+ * Media player card. Reads `entity_picture`, `media_title`, `media_artist`, `media_album_name`, the play state,
+ * `source_list` and `source`, and the player's library from render data. Taps `previous`, `play_pause` (predicted),
+ * `next`, `volume` on a bar, `source` with a source, and `play_media` with `content_type|content_id`.
+ */
 internal fun DocContext.mediaCard(entityId: String, entityState: EntityState?, width: Float) {
     val art = minOf(width, MEDIA_ART_MAX_DP)
     mediaArtwork(entityId, art)
@@ -83,6 +88,7 @@ private fun DocContext.bindNowPlaying(entityId: String) {
     }
 }
 
+/** [Vars.VISIBLE] for the pause icon while playing ([isPlaying] true) or the play icon otherwise, else gone. */
 internal fun playbackVisibility(current: EntityState?, isPlaying: Boolean): Int {
     val playing = current?.mediaPlayerState == MediaPlayerState.PLAYING
     val shown = if (isPlaying) playing else !playing

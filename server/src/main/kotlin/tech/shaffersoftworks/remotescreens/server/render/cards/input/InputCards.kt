@@ -17,6 +17,7 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.key
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
 import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
 
+/** Input text card: the current text, and a key that taps `clear`. */
 internal fun DocContext.inputTextCard(entityId: String, entityState: EntityState?) {
     spacer(CardChrome.PANEL_CORNER_DP)
 
@@ -38,6 +39,7 @@ internal fun DocContext.inputTextCard(entityId: String, entityState: EntityState
     )
 }
 
+/** Input datetime card: the state as text with a hint; it cannot be changed from the tablet. No taps. */
 internal fun DocContext.inputDatetimeCard(
     @Suppress("UNUSED_PARAMETER") entityId: String,
     entityState: EntityState?,
