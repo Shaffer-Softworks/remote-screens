@@ -35,6 +35,7 @@ import tech.shaffersoftworks.remotescreens.server.render.keptVerticalScroll
 import androidx.compose.remote.creation.dsl.width
 import androidx.compose.remote.creation.dsl.RcShape
 import tech.shaffersoftworks.remotescreens.server.render.panels.lights.LightsDialogMetrics as D
+import tech.shaffersoftworks.remotescreens.shared.Verb
 
 private const val KEY_HEADLINE = "lightsHeadline"
 
@@ -53,7 +54,7 @@ internal fun DocContext.lightDetailDialog(
     val entityState = states[entityId] ?: return
     val mode = ui.detailMode ?: entityState.startMode()
     bindDetail(tileId, entityId)
-    val dismiss = ActionRef(tileId, "lights_dismiss")
+    val dismiss = ActionRef(tileId, Verb.LIGHTS_DISMISS)
     val cardW = minOf(layout.dp(D.CARD_W_DP), layout.pageW - 2 * layout.dp(D.DIALOG_PAD_H_DP))
     val cardH = layout.pageH - 2 * layout.dp(D.DIALOG_PAD_V_DP)
 
@@ -264,7 +265,7 @@ private fun DocContext.modeBar(tileId: String, entityId: String, mode: LightDeta
 
 private fun modeRef(tileId: String, mode: LightDetailMode) = ActionRef(
     tile = tileId,
-    verb = "lights_mode",
+    verb = Verb.LIGHTS_MODE,
     arg = mode.key
 )
 
@@ -350,7 +351,7 @@ private fun DocContext.palette(tileId: String, selectedIndex: Int?, layout: Ligh
                             Modifier.size(swatchPx, swatchPx).clip(doc.rounded(swatchDp / 2f))
                                 .background(doc.constantColor(if (border > 0f) Rpi.LightDetailAccent else colour))
                                 .padding(border),
-                            ActionRef(tile = tileId, verb = "lights_palette", arg = "$index"),
+                            ActionRef(tile = tileId, verb = Verb.LIGHTS_PALETTE, arg = "$index"),
                         ),
                     ) {
                         Box(
@@ -391,7 +392,7 @@ private fun DocContext.effectButton(tileId: String, layout: LightsLayout) {
         modifier = withTapAction(
             Modifier.fillMaxWidth().height(units.px(layout.dp(D.EFFECT_H_DP)))
                 .clip(rounded(layout.dp(D.EFFECT_CORNER_DP))).background(constantColor(Rpi.LightDetailEffect)),
-            ActionRef(tileId, "lights_effects"),
+            ActionRef(tileId, Verb.LIGHTS_EFFECTS),
         ),
         horizontal = RcRowHorizontalPositioning.Center,
         vertical = RcVerticalPositioning.Center,
@@ -429,7 +430,7 @@ private fun DocContext.effectMenu(tileId: String, effects: List<String>, current
                 doc.withTapAction(
                     Modifier.fillMaxWidth().height(doc.units.px(itemH))
                         .padding(start = padH, top = 0f, end = padH, bottom = 0f),
-                    ActionRef(tile = tileId, verb = "lights_effect", arg = effect),
+                    ActionRef(tile = tileId, verb = Verb.LIGHTS_EFFECT, arg = effect),
                 ),
                 vertical = RcVerticalPositioning.Center,
             ) {

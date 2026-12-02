@@ -69,10 +69,12 @@ stills that are due, and sends time-driven vars such as the music playhead.
    (`tile|verb|arg`).
 2. `PlayerHub.serve` passes it to `PlayerSession.handlePlayerMessage`, then `handleAction`. A tap on an old revision is
    ignored. A local verb (`page`, `next`, `close`, ...) is handled by the tablet itself.
-3. `ActionRouter.dispatch` finds the tile or entity (`resolveTapTarget`), works out the verb, and calls `dispatchTap`.
-4. `dispatchTap` either calls the catalogue service through Home Assistant, records a prediction in `TapMemory`, or
-   hands the verb to a page's `*Actions` class. It returns a `TapOutcome`. A failure becomes `TapOutcome.Failed`, not a
-   dropped session.
+3. `ActionRouter.dispatch` finds the tile or entity (`resolveTapTarget`), works out the verb, and decodes it once with
+   `Verb.fromWire`.
+4. A `Verb` goes to `dispatchTap`, an exhaustive `when` that runs it or hands it to a page's `*Actions` class. Any
+   other string is a catalogue action name (`toggle`, `brightness`, ...): `callService` calls that entity's service
+   and records a prediction in `TapMemory`. A string that is neither is logged and ignored. The result is a
+   `TapOutcome`; a failure becomes `TapOutcome.Failed`, not a dropped session.
 5. `PlayerSession.applyTapOutcome` applies it: feedback on the key (`Confirm`, `Code`, `Failed`), a document change
    (`Card` opens the overlay, `Rebuild`, `Done`), or a feature of its own (calendar, alarm notice, intercom).
 6. Home Assistant's answer then arrives through the state-change flow.
@@ -108,7 +110,7 @@ stills that are due, and sends time-driven vars such as the music playhead.
 | slot | Where a document is shown on the tablet: `MAIN`, `OVERLAY` or `ALERT` (`Slot` in `Protocol.kt`) |
 | shown document | `ShownDocument`: a document in a slot, its revision, its builder, and the vars last sent for it |
 | overlay | The `OVERLAY` slot (a card over the page), or a native view the player draws over a box in the document (`Live*`) |
-| verb | The middle part of an `ActionRef` (`tile|verb|arg`): what a tap does, such as `toggle`, `card` or `alarm_arm` |
+| verb | The middle part of an `ActionRef` (`tile|verb|arg`): what a tap does. One of the add-on's own (`Verb`, such as `card` or `alarm_arm`), a catalogue action (`toggle`, `brightness`), or a local verb the tablet handles (`page`, `close`) |
 | role | A colour by purpose (`Role.PAGE`, `Role.CARD`, ...). The screen's theme gives each role its value |
 | pastel | The accent a tile lights up in when it is on (`Pastel`). Stored in layouts by key |
 | prediction | The vars a tap is expected to lead to, shown before Home Assistant confirms |
@@ -135,12 +137,11 @@ More checks are in [TESTING.md](TESTING.md).
 
 ## Cleanup still to come
 
-The server cleanup runs in phases. Phase 0 added this page, and Phase 1 renamed the session and render functions. Still
-to come:
+The server cleanup runs in phases. Phase 0 added this page, Phase 1 renamed the session and render functions, and
+Phase 2 typed the tap verbs (`Verb`), notification presentation and `DeliveryStatus`. Still to come:
 
-- **Phase 2, typed verbs and wire values.** A `Verb` enum beside `ActionRef`, so `ActionRouter.dispatchTap` is an
-  exhaustive `when` and an unknown verb is logged and ignored. Also a sealed `PictureSource`, and typed notification
-  presentation and `DeliveryStatus`.
+- **Phase 2 follow-up.** A sealed `PictureSource` with parse and key, in place of the prefix strings in
+  `PictureRepository` and `BackgroundStore`.
 - **Phase 3, one capabilities object.** `PlayerCapabilities`, built once from `hello.capabilities`, replaces the
   `supportsX` copies in the session helpers, `RenderInput` and `DocContext`.
 - **Phase 4, split `PlayerHub`.** `PlayerRegistry` (writes to `layout.players`), `NotificationService` (routing,

@@ -73,7 +73,7 @@ class NotificationQueue {
     }
 
     fun ttlMs(request: NotificationRequest): Long {
-        if (request.presentation == "alert" && request.duration == 0) return UNTIL_ACK_TTL_MS
+        if (request.isAlert && request.duration == 0) return UNTIL_ACK_TTL_MS
 
         return request.duration * MS_PER_SECOND
     }

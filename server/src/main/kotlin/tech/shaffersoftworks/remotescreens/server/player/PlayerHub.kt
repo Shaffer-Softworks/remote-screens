@@ -4,6 +4,7 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssista
 import tech.shaffersoftworks.remotescreens.server.data.layout.LayoutRepository
 import tech.shaffersoftworks.remotescreens.server.render.Alert
 import tech.shaffersoftworks.remotescreens.shared.NotificationRequest
+import tech.shaffersoftworks.remotescreens.shared.DeliveryStatus
 import tech.shaffersoftworks.remotescreens.shared.NotificationResult
 import tech.shaffersoftworks.remotescreens.shared.NotificationDelivery
 import kotlinx.coroutines.CancellationException
@@ -133,7 +134,7 @@ class PlayerHub(
                 for (item in notificationQueue.drain(session.hello.deviceId)) {
                     val request = notificationQueue.deliveryRequest(item)
 
-                    runCatching { session.notify(request) }.onFailure { exception ->
+                    runCatching { session.deliverNotification(request) }.onFailure { exception ->
                         if (exception is CancellationException) throw exception
 
                         logger.warn(
@@ -302,13 +303,13 @@ class PlayerHub(
 
             val status = if (session == null) {
                 notificationQueue.enqueue(player.deviceId, request)
-                "queued"
+                DeliveryStatus.QUEUED
             } else {
-                runCatching { session.notify(request) }.getOrElse { exception ->
+                runCatching { session.deliverNotification(request) }.getOrElse { exception ->
                     if (exception is CancellationException) throw exception
 
                     logger.warn("Notification to {} failed: {}", player.deviceId, exception.message)
-                    "failed"
+                    DeliveryStatus.FAILED
                 }
             }
 

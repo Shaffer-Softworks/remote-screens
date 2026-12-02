@@ -30,6 +30,7 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.label
 import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
 import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
+import tech.shaffersoftworks.remotescreens.shared.Verb
 
 /**
  * Solar, the grid and the battery around the house, with the power of each, as Home Assistant's energy
@@ -134,7 +135,7 @@ private fun DocContext.energyNode(
             val doc = this@energyNode
 
             val hold = if (source.entityId.isNotEmpty()) {
-                ActionRef(tile = "e:${source.entityId}", verb = "card", arg = CardType.HISTORY.wire)
+                ActionRef(tile = "e:${source.entityId}", verb = Verb.CARD, arg = CardType.HISTORY.wire)
             } else {
                 null
             }

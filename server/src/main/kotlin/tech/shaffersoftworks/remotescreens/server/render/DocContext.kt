@@ -251,6 +251,9 @@ class DocContext(
         }
     }
 
+    /** Every tap this document can send, as encoded [ActionRef]s. */
+    val tapActions: Set<String> get() = metas.keys
+
     /** The encoded tap action [ref], attached to a tappable area. The player sends it back when tapped. */
     fun actionMetadata(ref: ActionRef): RcText {
         val encoded = ref.encode()

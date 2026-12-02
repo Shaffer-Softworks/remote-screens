@@ -7,6 +7,7 @@ import tech.shaffersoftworks.remotescreens.shared.TapAction
 import tech.shaffersoftworks.remotescreens.shared.TapType
 import tech.shaffersoftworks.remotescreens.shared.Tile
 import tech.shaffersoftworks.remotescreens.shared.TypeSpec
+import tech.shaffersoftworks.remotescreens.shared.Verb
 
 /** Where a tile sits, in dp. An [edge] tile fills the page from edge to edge, without the grid's margins. */
 data class TileBox(
@@ -46,12 +47,12 @@ private fun openCard(tile: Tile, spec: TypeSpec?): ActionRef? {
 
     if (spec == null || CardType.fromWire(spec.card) == CardType.NONE || !hasEntity) return null
 
-    return ActionRef(tile.id, "card")
+    return ActionRef(tile.id, Verb.CARD)
 }
 
 private fun runAction(tile: Tile, hold: Boolean): ActionRef = ActionRef(
     tile = tile.id,
-    verb = ActionRef.VERB_RUN,
+    verb = Verb.RUN,
     arg = if (hold) ActionRef.ARG_HOLD else ActionRef.ARG_TAP,
 )
 
@@ -62,7 +63,7 @@ private fun urlAction(action: TapAction): ActionRef? =
     action.url?.takeIf { it.isNotBlank() }?.let { ActionRef(tile = "_", verb = "url", arg = it) }
 
 private fun eventAction(tile: Tile, action: TapAction): ActionRef? =
-    action.event?.takeIf { it.isNotBlank() }?.let { ActionRef(tile = tile.id, verb = "event", arg = it) }
+    action.event?.takeIf { it.isNotBlank() }?.let { ActionRef(tile = tile.id, verb = Verb.EVENT, arg = it) }
 
 private fun defaultTap(
     tile: Tile,
@@ -75,7 +76,7 @@ private fun defaultTap(
     tile.tileKind() == TileKind.NAV -> tile.options[Tile.OPTION_PAGE]?.let(
         pageIndex,
     )?.let { ActionRef(tile = "_", verb = "page", arg = it.toString()) }
-    tile.tileKind() == TileKind.FAVOURITE -> ActionRef(tile.id, TileKind.FAVOURITE.wire)
+    tile.tileKind() == TileKind.FAVOURITE -> ActionRef(tile.id, Verb.FAVOURITE)
     spec == null -> null
     spec.tap == "toggle" -> ActionRef(tile.id, "toggle")
     spec.tap == "action" -> spec.defaultVerb?.let { ActionRef(tile.id, it) }

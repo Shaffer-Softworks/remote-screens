@@ -52,6 +52,7 @@ import java.time.ZoneId
 import kotlin.math.roundToInt
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.MediaPlayerState
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
+import tech.shaffersoftworks.remotescreens.shared.Verb
 
 private object BlockMetrics {
     const val TIMER_KEY_H_DP = 52f
@@ -320,7 +321,7 @@ private fun DocContext.eventsNode(node: Node, self: Dims, axis: Axis, pages: Pag
                     else -> doc.i18n.fullWeekday(event.start) + " · " + doc.i18n.time(event.start)
                 }
 
-                Column(doc.withTapAction(Modifier.fillMaxWidth(), ActionRef("e:$calendarId", "card"))) {
+                Column(doc.withTapAction(Modifier.fillMaxWidth(), ActionRef("e:$calendarId", Verb.CARD))) {
                     doc.label(
                         text = event.title,
                         sp = Type.BODY,
@@ -362,7 +363,7 @@ private fun DocContext.mediaBarNode(node: Node, self: Dims, axis: Axis, pages: P
         }
 
         Row(Modifier.fillMaxWidth(), vertical = RcVerticalPositioning.Center) {
-            val infoTap = if (openCard) ActionRef("e:$id", "card") else null
+            val infoTap = if (openCard) ActionRef("e:$id", Verb.CARD) else null
 
             Row(
                 doc.withTapAction(Modifier.horizontalWeight(1f), infoTap),
@@ -661,7 +662,7 @@ private fun DocContext.presenceNode(node: Node, self: Dims, axis: Axis, pages: P
                 Row(
                     doc.withTapAction(
                         Modifier.padding(doc.units.px(BlockMetrics.PRESENCE_PAD_DP)),
-                        ActionRef("e:$personId", "card"),
+                        ActionRef("e:$personId", Verb.CARD),
                     ),
                     vertical = RcVerticalPositioning.Center,
                 ) {
@@ -706,7 +707,7 @@ private fun DocContext.weatherNowNode(node: Node, self: Dims, axis: Axis, pages:
 
     if (id != null) bindWeatherNow(node, id)
 
-    val cardRef = id?.let { ActionRef("e:$it", "card") }
+    val cardRef = id?.let { ActionRef("e:$it", Verb.CARD) }
 
     rcScope.Column(
         withTapAction(
@@ -793,7 +794,7 @@ private fun DocContext.nextEventNode(node: Node, self: Dims, axis: Axis, pages: 
     val ink = node.props["ink"]?.let { colorForKey(it) } ?: role(Role.INK)
     val metaInk = node.props["ink"]?.let { colorForKey(it) } ?: role(Role.INK_SOFT)
     val calendarId = bindNextEventLeaf(node = node, calendars = calendars, zone = zone)
-    val cardRef = calendarId?.let { ActionRef("e:$it", "card") }
+    val cardRef = calendarId?.let { ActionRef("e:$it", Verb.CARD) }
 
     rcScope.Column(
         withTapAction(

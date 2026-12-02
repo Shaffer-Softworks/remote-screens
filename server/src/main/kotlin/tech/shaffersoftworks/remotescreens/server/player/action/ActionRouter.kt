@@ -14,6 +14,7 @@ import tech.shaffersoftworks.remotescreens.server.data.renderdata.AgendaCopy
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.AgendaSnapshot
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderDataRepository
 import tech.shaffersoftworks.remotescreens.server.i18n.I18n
+import tech.shaffersoftworks.remotescreens.server.render.cards.CardRenderer
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardType
 import tech.shaffersoftworks.remotescreens.shared.TileKind
 import tech.shaffersoftworks.remotescreens.server.render.panels.alarm.ALARM_PIN_LENGTH
@@ -25,6 +26,7 @@ import tech.shaffersoftworks.remotescreens.server.render.panels.thermostat.FAN_N
 import tech.shaffersoftworks.remotescreens.server.render.panels.thermostat.nextFanMode
 import tech.shaffersoftworks.remotescreens.shared.VarValue
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
+import tech.shaffersoftworks.remotescreens.shared.Verb
 import tech.shaffersoftworks.remotescreens.shared.CalendarDialogMode
 import tech.shaffersoftworks.remotescreens.shared.ActionSpec
 import tech.shaffersoftworks.remotescreens.shared.Catalogue
@@ -56,7 +58,8 @@ private const val ENTITY_TILE_PREFIX = "e:"
  * 2. [dispatch] resolves the target: `e:<entity_id>` for a card, else a tile on the screen. `card` chrome taps and
  *    unknown tiles are ignored. A plain `toggle` becomes `lock`/`unlock` on a lock, or `open_tilt`/`close_tilt` on a
  *    tilt-only blind.
- * 3. `dispatchTap` routes the verb, as plain strings for now:
+ * 3. The verb is decoded once with [Verb.fromWire]. `dispatchTap` routes a [Verb] with a `when` that lists every
+ *    entry:
  *    - `card` opens the entity's card; `run` runs the tile's own action; `favourite` and `event`
  *    - `code_digit`, `code_back`, `code_clear` edit the typed alarm code
  *    - `alarm_*`, `lights_*`, `blinds_room`, `cameras_select`, `security_section`, `vacuum_*` and `energy_dash_*`
@@ -64,10 +67,11 @@ private const val ENTITY_TILE_PREFIX = "e:"
  *    - `intercom_call`, `intercom_hangup`, `intercom_mute`
  *    - the music verbs `browse_type`, `listen_mode`, `primary_tab`, `load_more`, `clear_queue`, `play_uri`,
  *      `enqueue_uri`, `volume_up`, `volume_down`
- *    - `calendar_create` and `calendar_delete` (handled before the rest)
- *    - any other verb is looked up in the domain's catalogue actions (`toggle`, `brightness`, `position`, `preset`,
- *      ...). It calls that service, asking for a second tap first when the action wants confirming, and sends a
- *      typed code with it.
+ *    - `calendar_create` and `calendar_delete`
+ *    - `dismiss` and `button` on the alert, which `PlayerSession` answers first, are ignored here
+ *    A string that is not a [Verb] is looked up in the domain's catalogue actions (`toggle`, `brightness`,
+ *    `position`, `preset`, ...). It calls that service, asking for a second tap first when the action wants
+ *    confirming, and sends a typed code with it. A string that is neither is logged and ignored, with no call.
  * 4. The result is a [TapOutcome]. `PlayerSession.applyTapOutcome` shows feedback (confirm prompt, code, failure
  *    toast), changes documents (open a card, rebuild), or hands it to a feature (calendar, alarm, intercom).
  *
@@ -101,7 +105,7 @@ class ActionRouter(
                 tile = null,
             )
         }
-        ref.tile == "card" -> null
+        ref.tile == CardRenderer.TILE -> null
         else -> screen?.pages
             ?.flatMap { it.allTiles() }
             ?.firstOrNull { it.id == ref.tile }
@@ -132,20 +136,20 @@ class ActionRouter(
         val entity = live?.let(memory::apply)
         val verb = resolveVerb(verb = ref.verb, target = target, entity = entity)
 
+        val tap = TapDispatch(
+            verb = verb,
+            ref = ref,
+            target = target,
+            entity = entity,
+            memory = memory,
+            nowMs = nowMs,
+        )
+
         return try {
-            if (verb == "calendar_create" || verb == "calendar_delete") {
-                handleCalendar(verb = verb, ref = ref, target = target)
-            } else {
-                dispatchTap(
-                    TapDispatch(
-                        verb = verb,
-                        ref = ref,
-                        target = target,
-                        entity = entity,
-                        memory = memory,
-                        nowMs = nowMs,
-                    ),
-                )
+            when (val routed = Verb.fromWire(verb)) {
+                // Not one of the add-on's own verbs: a catalogue action name, called as that entity's service.
+                null -> callService(tap)
+                else -> dispatchTap(verb = routed, tap = tap)
             }
         } catch (cancellation: CancellationException) {
             throw cancellation
@@ -165,7 +169,7 @@ class ActionRouter(
     )
 
     private data class MusicVerb(
-        val verb: String,
+        val verb: Verb,
         val ref: ActionRef,
         val target: TapTarget,
         val tileId: String,
@@ -173,59 +177,66 @@ class ActionRouter(
         val repo: RenderDataRepository,
     )
 
-    private suspend fun dispatchTap(tap: TapDispatch): TapOutcome {
-        val verb = tap.verb
+    /** Routes one of the add-on's own verbs. Every [Verb] is listed, so a new one cannot be left out. */
+    private suspend fun dispatchTap(verb: Verb, tap: TapDispatch): TapOutcome {
         val ref = tap.ref
         val target = tap.target
-        val entity = tap.entity
         val memory = tap.memory
-        val nowMs = tap.nowMs
 
         return when (verb) {
-            "card" -> TapOutcome.Card(
+            Verb.CARD -> TapOutcome.Card(
                 entityId = target.entityId,
                 kind = if (ref.arg == CardType.HISTORY.wire) CardType.HISTORY.wire else target.kind,
                 accent = target.tile?.color,
             )
-            ActionRef.VERB_RUN -> runTileAction(ref, target)
-            "favourite" -> playFavourite(target)
-            "event" -> fireEvent(ref.arg, target)
-            "code_digit", "code_back", "code_clear" -> typeCode(
+            Verb.RUN -> runTileAction(ref, target)
+            Verb.FAVOURITE -> playFavourite(target)
+            Verb.EVENT -> fireEvent(ref.arg, target)
+            Verb.CODE_DIGIT, Verb.CODE_BACK, Verb.CODE_CLEAR -> typeCode(
                 verb = verb,
                 arg = ref.arg,
                 target = target,
                 memory = memory,
             )
-            "alarm_arm", "alarm_zone", "alarm_dismiss" -> alarmActions.dispatch(
-                verb = verb,
-                arg = ref.arg,
-                target = target,
-                memory = memory,
-            )
-            "lights_room", "lights_detail", "lights_dismiss", "lights_mode", "lights_palette",
-            "lights_effects", "lights_effect",
-            -> lightsActions.dispatch(verb = verb, arg = ref.arg, target = target)
-            "blinds_room", "cameras_select", "security_section",
-            "vacuum_select", "vacuum_rooms", "vacuum_rooms_dismiss", "vacuum_rooms_toggle", "vacuum_rooms_clean",
-            -> panelUiActions.dispatch(verb = verb, arg = ref.arg, target = target)
-            "energy_dash_prev", "energy_dash_next", "energy_dash_now", "energy_dash_period" ->
-                energyDashboardActions.dispatch(verb, target)
-            "intercom_call", "intercom_hangup", "intercom_mute" -> IntercomActions.dispatch(verb, ref.arg)
-            "browse_type", "listen_mode", "primary_tab", "load_more",
-            "clear_queue", "play_uri", "enqueue_uri",
-            "volume_up", "volume_down",
+            Verb.ALARM_ARM, Verb.ALARM_ZONE, Verb.ALARM_DISMISS,
+            Verb.LIGHTS_ROOM, Verb.LIGHTS_DETAIL, Verb.LIGHTS_DISMISS, Verb.LIGHTS_MODE, Verb.LIGHTS_PALETTE,
+            Verb.LIGHTS_EFFECTS, Verb.LIGHTS_EFFECT,
+            Verb.BLINDS_ROOM, Verb.CAMERAS_SELECT, Verb.SECURITY_SECTION,
+            Verb.VACUUM_SELECT, Verb.VACUUM_ROOMS, Verb.VACUUM_ROOMS_DISMISS, Verb.VACUUM_ROOMS_TOGGLE,
+            Verb.VACUUM_ROOMS_CLEAN,
+            Verb.ENERGY_DASH_PREV, Verb.ENERGY_DASH_NEXT, Verb.ENERGY_DASH_NOW, Verb.ENERGY_DASH_PERIOD,
+            Verb.INTERCOM_CALL, Verb.INTERCOM_HANGUP, Verb.INTERCOM_MUTE,
+            -> dispatchPageVerb(verb = verb, ref = ref, target = target, memory = memory)
+            Verb.BROWSE_TYPE, Verb.LISTEN_MODE, Verb.PRIMARY_TAB, Verb.LOAD_MORE,
+            Verb.CLEAR_QUEUE, Verb.PLAY_URI, Verb.ENQUEUE_URI,
+            Verb.VOLUME_UP, Verb.VOLUME_DOWN,
             -> handleMusic(verb = verb, ref = ref, target = target)
-            else -> callService(
-                TapDispatch(
-                    verb = verb,
-                    ref = ref,
-                    target = target,
-                    entity = entity,
-                    memory = memory,
-                    nowMs = nowMs,
-                ),
-            )
+            Verb.CALENDAR_CREATE, Verb.CALENDAR_DELETE -> handleCalendar(verb = verb, ref = ref, target = target)
+            // PlayerSession answers taps on the alert before they reach the router.
+            Verb.ALERT_DISMISS, Verb.ALERT_BUTTON -> TapOutcome.Ignored
         }
+    }
+
+    /** A verb of a full page: alarm, lights, blinds, cameras, security, vacuum, energy dashboard or intercom. */
+    private suspend fun dispatchPageVerb(
+        verb: Verb,
+        ref: ActionRef,
+        target: TapTarget,
+        memory: TapMemory,
+    ): TapOutcome = when (verb) {
+        Verb.ALARM_ARM, Verb.ALARM_ZONE, Verb.ALARM_DISMISS -> alarmActions.dispatch(
+            verb = verb,
+            arg = ref.arg,
+            target = target,
+            memory = memory,
+        )
+        Verb.LIGHTS_ROOM, Verb.LIGHTS_DETAIL, Verb.LIGHTS_DISMISS, Verb.LIGHTS_MODE, Verb.LIGHTS_PALETTE,
+        Verb.LIGHTS_EFFECTS, Verb.LIGHTS_EFFECT,
+        -> lightsActions.dispatch(verb = verb, arg = ref.arg, target = target)
+        Verb.ENERGY_DASH_PREV, Verb.ENERGY_DASH_NEXT, Verb.ENERGY_DASH_NOW, Verb.ENERGY_DASH_PERIOD ->
+            energyDashboardActions.dispatch(verb, target)
+        Verb.INTERCOM_CALL, Verb.INTERCOM_HANGUP, Verb.INTERCOM_MUTE -> IntercomActions.dispatch(verb, ref.arg)
+        else -> panelUiActions.dispatch(verb = verb, arg = ref.arg, target = target)
     }
 
     /** See [ServiceDataBuilder.resolveArg]. */
@@ -342,7 +353,11 @@ class ActionRouter(
         val action = spec?.actions?.get(verb)
         val entityId = target.entityId
 
-        if (action == null || entityId == null) return TapOutcome.Ignored
+        if (action == null || entityId == null) {
+            if (action == null) logger.warn("Unknown verb {} on {} ({}), ignored", verb, target.tileId, target.kind)
+
+            return TapOutcome.Ignored
+        }
 
         return confirmationNeeded(
             action = action,
@@ -388,7 +403,7 @@ class ActionRouter(
     }
 
     private fun handleCalendar(
-        verb: String,
+        verb: Verb,
         ref: ActionRef,
         target: TapTarget,
     ): TapOutcome {
@@ -396,12 +411,12 @@ class ActionRouter(
         val snapshot = agendas.latest
 
         return when (verb) {
-            "calendar_create" -> TapOutcome.OpenCalendar(
+            Verb.CALENDAR_CREATE -> TapOutcome.OpenCalendar(
                 tileId = target.tileId,
                 mode = CalendarDialogMode.CREATE,
                 calendars = snapshot.calendars.filter { it.canCreate },
             )
-            "calendar_delete" -> deleteDialog(arg = ref.arg, tileId = target.tileId, snapshot = snapshot)
+            Verb.CALENDAR_DELETE -> deleteDialog(arg = ref.arg, tileId = target.tileId, snapshot = snapshot)
             else -> TapOutcome.Ignored
         }
     }
@@ -432,7 +447,7 @@ class ActionRouter(
     }
 
     private suspend fun handleMusic(
-        verb: String,
+        verb: Verb,
         ref: ActionRef,
         target: TapTarget,
     ): TapOutcome {
@@ -465,28 +480,28 @@ class ActionRouter(
         val repo = verbCall.repo
 
         return when (verb) {
-            "browse_type" -> {
+            Verb.BROWSE_TYPE -> {
                 repo.musicUi.setBrowseType(tileId, ref.arg)
                 TapOutcome.Rebuild
             }
-            "listen_mode" -> {
+            Verb.LISTEN_MODE -> {
                 repo.musicUi.setListenMode(tileId, ref.arg)
                 TapOutcome.Rebuild
             }
-            "primary_tab" -> {
+            Verb.PRIMARY_TAB -> {
                 repo.musicUi.setPrimarySection(tileId, ref.arg)
                 TapOutcome.Rebuild
             }
-            "load_more" -> musicLoadMore(repo = repo, target = target, tileId = tileId, entityId = entityId)
-            "clear_queue" -> {
+            Verb.LOAD_MORE -> musicLoadMore(repo = repo, target = target, tileId = tileId, entityId = entityId)
+            Verb.CLEAR_QUEUE -> {
                 repo.music.clearPlaylist(entityId)
                 repo.invalidateMusic(playerEntityId = entityId)
                 TapOutcome.Rebuild
             }
-            "play_uri" -> musicPlayUri(repo = repo, entityId = entityId, uri = ref.arg, enqueue = "play")
-            "enqueue_uri" -> musicPlayUri(repo = repo, entityId = entityId, uri = ref.arg, enqueue = "add")
-            "volume_up" -> musicVolume(entityId, isUp = true)
-            "volume_down" -> musicVolume(entityId, isUp = false)
+            Verb.PLAY_URI -> musicPlayUri(repo = repo, entityId = entityId, uri = ref.arg, enqueue = "play")
+            Verb.ENQUEUE_URI -> musicPlayUri(repo = repo, entityId = entityId, uri = ref.arg, enqueue = "add")
+            Verb.VOLUME_UP -> musicVolume(entityId, isUp = true)
+            Verb.VOLUME_DOWN -> musicVolume(entityId, isUp = false)
             else -> TapOutcome.Ignored
         }
     }
@@ -609,37 +624,38 @@ class ActionRouter(
         return TapOutcome.Done
     }
 
-    private fun typeCode(
-        verb: String,
-        arg: String,
-        target: TapTarget,
-        memory: TapMemory,
-    ): TapOutcome {
-        val entityId = target.entityId ?: return TapOutcome.Ignored
-        val typed = memory.codes[entityId].orEmpty()
-
-        val next = when (verb) {
-            "code_digit" -> (typed + arg.filter(Char::isDigit)).take(MAX_CODE_LENGTH)
-            "code_back" -> typed.dropLast(1)
-            else -> ""
-        }
-
-        memory.codes[entityId] = next
-
-        val dots = if (target.tile?.isAlarmPage() == true) {
-            (0 until ALARM_PIN_LENGTH).map { index ->
-                VarValue.int(alarmDotVar(entityId, index), if (index < next.length) Vars.VISIBLE else Vars.GONE)
-            }
-        } else {
-            emptyList()
-        }
-
-        return TapOutcome.Code(varName = "t.e:$entityId.code", shown = "•".repeat(next.length), extra = dots)
-    }
-
     companion object {
         const val CONFIRM_MS = 4000L
     }
+}
+
+/** Types a digit, deletes one, or clears the alarm code typed on [target], and shows it as dots. */
+private fun typeCode(
+    verb: Verb,
+    arg: String,
+    target: TapTarget,
+    memory: TapMemory,
+): TapOutcome {
+    val entityId = target.entityId ?: return TapOutcome.Ignored
+    val typed = memory.codes[entityId].orEmpty()
+
+    val next = when (verb) {
+        Verb.CODE_DIGIT -> (typed + arg.filter(Char::isDigit)).take(MAX_CODE_LENGTH)
+        Verb.CODE_BACK -> typed.dropLast(1)
+        else -> ""
+    }
+
+    memory.codes[entityId] = next
+
+    val dots = if (target.tile?.isAlarmPage() == true) {
+        (0 until ALARM_PIN_LENGTH).map { index ->
+            VarValue.int(alarmDotVar(entityId, index), if (index < next.length) Vars.VISIBLE else Vars.GONE)
+        }
+    } else {
+        emptyList()
+    }
+
+    return TapOutcome.Code(varName = "t.e:$entityId.code", shown = "•".repeat(next.length), extra = dots)
 }
 
 /** `fan|next` becomes the next mode from the entity's current fan list. */

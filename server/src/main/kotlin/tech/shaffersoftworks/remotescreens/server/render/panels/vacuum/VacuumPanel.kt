@@ -34,6 +34,7 @@ import androidx.compose.remote.creation.dsl.verticalWeight
 import androidx.compose.remote.creation.dsl.width
 import tech.shaffersoftworks.remotescreens.server.render.panels.vacuum.VacuumMetrics as M
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
+import tech.shaffersoftworks.remotescreens.shared.Verb
 
 /** The page's scale and the width of its vacuum list, in dp. */
 private class VacuumLayout(val scale: Float, val pageW: Float, val pageH: Float) {
@@ -170,7 +171,7 @@ private fun DocContext.vacuumRow(
     rcScope.Row(
         withTapAction(
             Modifier.fillMaxWidth().height(units.px(layout.dp(M.ITEM_H_DP))),
-            ActionRef(tile = tileId, verb = "vacuum_select", arg = entityId),
+            ActionRef(tile = tileId, verb = Verb.VACUUM_SELECT, arg = entityId),
         ),
         vertical = RcVerticalPositioning.Center,
     ) {

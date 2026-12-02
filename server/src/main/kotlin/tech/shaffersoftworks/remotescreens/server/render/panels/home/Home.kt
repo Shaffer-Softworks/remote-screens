@@ -35,6 +35,7 @@ import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Tile
 import tech.shaffersoftworks.remotescreens.shared.VarValue
 import java.time.ZoneId
+import tech.shaffersoftworks.remotescreens.shared.Verb
 
 private const val WEATHER_EVENT_GAP_SHARE = 0.08f
 private const val EVENT_WIDTH_SHARE = 0.42f
@@ -118,7 +119,7 @@ private fun DocContext.homeWeather(tileId: String, weather: String?, wDp: Float,
 
     if (weather != null) rebuildWhenChanged(weather) { it?.state.orEmpty() }
 
-    val ref = weather?.let { ActionRef("e:$it", "card") }
+    val ref = weather?.let { ActionRef("e:$it", Verb.CARD) }
 
     rcScope.Column(
         withTapAction(
@@ -249,7 +250,7 @@ private fun DocContext.homePeople(tileId: String, people: List<String>, wDp: Flo
             Row(
                 doc.withTapAction(
                     Modifier.padding(doc.units.px(STRIP_ACCENT_H_DP)),
-                    ActionRef("e:$id", "card"),
+                    ActionRef("e:$id", Verb.CARD),
                 ),
                 vertical = RcVerticalPositioning.Center,
             ) {

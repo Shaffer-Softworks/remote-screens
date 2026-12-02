@@ -25,6 +25,7 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.key
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
 import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
 import tech.shaffersoftworks.remotescreens.shared.VarValue
+import tech.shaffersoftworks.remotescreens.shared.Verb
 
 private const val ALARM_FEAT_ARM_HOME = 1
 private const val ALARM_FEAT_ARM_AWAY = 2
@@ -137,19 +138,19 @@ internal fun DocContext.keypad(entityId: String, w: Float) {
 
                 when (digit) {
                     "clear" -> doc.key(
-                        ref = entityAction(entityId, "code_clear"),
+                        ref = entityAction(entityId, Verb.CODE_CLEAR.wire),
                         icon = "close",
                         heightDp = CardChrome.MEDIA_CTRL_DP,
                         widthDp = keyW,
                     )
                     "back" -> doc.key(
-                        ref = entityAction(entityId, "code_back"),
+                        ref = entityAction(entityId, Verb.CODE_BACK.wire),
                         icon = "backspace-outline",
                         heightDp = CardChrome.MEDIA_CTRL_DP,
                         widthDp = keyW,
                     )
                     else -> doc.key(
-                        ref = entityAction(entityId = entityId, verb = "code_digit", arg = digit),
+                        ref = entityAction(entityId = entityId, verb = Verb.CODE_DIGIT.wire, arg = digit),
                         text = digit,
                         heightDp = CardChrome.MEDIA_CTRL_DP,
                         widthDp = keyW,

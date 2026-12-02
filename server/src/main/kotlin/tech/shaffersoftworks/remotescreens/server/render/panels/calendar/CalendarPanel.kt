@@ -37,6 +37,7 @@ import tech.shaffersoftworks.remotescreens.shared.Tile
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import tech.shaffersoftworks.remotescreens.shared.Verb
 
 private const val AGENDA_REFRESH_SECONDS = 60
 
@@ -220,7 +221,7 @@ private fun DocContext.agendaRow(tileId: String, event: AgendaEvent, zone: ZoneI
     val hold = event.uid?.takeIf { supportsCalendarDialogs && event.canDelete }?.let { uid ->
         ActionRef(
             tile = tileId,
-            verb = "calendar_delete",
+            verb = Verb.CALENDAR_DELETE,
             arg = listOf(event.entityId, uid, event.recurrenceId.orEmpty()).joinToString(AGENDA_FIELD_SEPARATOR),
         )
     }
@@ -288,7 +289,7 @@ private fun DocContext.agendaAddButton(tileId: String) {
                 Modifier.size(doc.units.px(AgendaLayout.FAB))
                     .clip(doc.rounded(AgendaLayout.FAB_RADIUS))
                     .background(agendaMark()),
-                ActionRef(tileId, "calendar_create"),
+                ActionRef(tileId, Verb.CALENDAR_CREATE),
             ),
             horizontal = RcHorizontalPositioning.Center,
             vertical = RcVerticalPositioning.Center,

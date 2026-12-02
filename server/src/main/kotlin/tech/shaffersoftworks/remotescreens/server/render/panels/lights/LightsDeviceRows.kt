@@ -35,6 +35,7 @@ import androidx.compose.remote.creation.dsl.visibility
 import androidx.compose.remote.creation.dsl.width
 import tech.shaffersoftworks.remotescreens.server.render.panels.lights.LightsMetrics as M
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
+import tech.shaffersoftworks.remotescreens.shared.Verb
 
 private const val KEY_ROW_ON = "lightsOn"
 private const val KEY_ROW_OFF = "lightsOff"
@@ -89,7 +90,7 @@ internal fun DocContext.deviceRow(tileId: String, entityId: String, layout: Ligh
     val hasSlider = domain == Domain.COVER || (domain == Domain.LIGHT && entityState.hasLightSlider())
 
     val detailRef = if (domain == Domain.LIGHT && entityState.supportsLightDetail()) {
-        ActionRef(tile = tileId, verb = "lights_detail", arg = entityId)
+        ActionRef(tile = tileId, verb = Verb.LIGHTS_DETAIL, arg = entityId)
     } else {
         null
     }

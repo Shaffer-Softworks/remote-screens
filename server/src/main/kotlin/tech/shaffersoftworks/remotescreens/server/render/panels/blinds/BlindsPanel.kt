@@ -39,6 +39,7 @@ import androidx.compose.remote.creation.dsl.RcShape
 import tech.shaffersoftworks.remotescreens.server.render.panels.lights.LightsMetrics as M
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.CoverState
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
+import tech.shaffersoftworks.remotescreens.shared.Verb
 
 private const val KEY_BLINDS_OPEN_PREFIX = "blindsOpen."
 private const val ALPHA_SHIFT = 24
@@ -141,7 +142,7 @@ private fun DocContext.roomRow(tileId: String, room: LightsRoom, isSelected: Boo
                     end = units.px(layout.dp(M.ROOM_PAD_END_DP)),
                     bottom = 0f,
                 ),
-            ActionRef(tile = tileId, verb = "blinds_room", arg = room.areaId),
+            ActionRef(tile = tileId, verb = Verb.BLINDS_ROOM, arg = room.areaId),
         ),
         vertical = RcColumnVerticalPositioning.Center,
     ) {

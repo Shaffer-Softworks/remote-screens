@@ -32,6 +32,7 @@ import androidx.compose.remote.creation.dsl.size
 import androidx.compose.remote.creation.dsl.width
 import tech.shaffersoftworks.remotescreens.server.render.keptVerticalScroll
 import tech.shaffersoftworks.remotescreens.server.render.panels.vacuum.VacuumDialogMetrics as D
+import tech.shaffersoftworks.remotescreens.shared.Verb
 
 /**
  * Select-rooms dialog over a scrim: checklist of [vacuumRooms], Cancel, and Clean N rooms.
@@ -44,7 +45,7 @@ fun DocContext.vacuumRoomsDialog(
     ui: VacuumUiState,
     screenW: Float,
 ) {
-    val dismiss = ActionRef(tileId, "vacuum_rooms_dismiss")
+    val dismiss = ActionRef(tileId, Verb.VACUUM_ROOMS_DISMISS)
     val rooms = vacuumRooms.rooms
     val selected = ui.selectedRooms
     val selectedCount = vacuumRooms.selectedIds(selected).size
@@ -128,7 +129,7 @@ private fun DocContext.roomRow(tileId: String, room: VacuumRoom, selected: Boole
     rcScope.Row(
         withTapAction(
             Modifier.fillMaxWidth().height(units.px(D.ROW_H_DP)),
-            ActionRef(tile = tileId, verb = "vacuum_rooms_toggle", arg = room.id),
+            ActionRef(tile = tileId, verb = Verb.VACUUM_ROOMS_TOGGLE, arg = room.id),
         ),
         vertical = RcVerticalPositioning.Center,
     ) {
@@ -158,7 +159,7 @@ private fun DocContext.roomsDialogFooter(tileId: String, selectedCount: Int) {
         val doc = this@roomsDialogFooter
 
         doc.key(
-            ref = ActionRef(tileId, "vacuum_rooms_dismiss"),
+            ref = ActionRef(tileId, Verb.VACUUM_ROOMS_DISMISS),
             text = doc.i18n.t("ui.cancel"),
             heightDp = D.KEY_H_DP,
             modifier = Modifier.horizontalWeight(1f),
@@ -167,7 +168,7 @@ private fun DocContext.roomsDialogFooter(tileId: String, selectedCount: Int) {
         Spacer(Modifier.width(doc.units.px(D.KEY_GAP_DP)))
 
         doc.key(
-            ref = ActionRef(tileId, "vacuum_rooms_clean"),
+            ref = ActionRef(tileId, Verb.VACUUM_ROOMS_CLEAN),
             text = if (selectedCount == 1) {
                 doc.i18n.t("ui.rooms_clean_one")
             } else {

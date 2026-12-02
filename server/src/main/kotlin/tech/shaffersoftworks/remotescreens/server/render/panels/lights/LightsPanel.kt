@@ -37,6 +37,7 @@ import tech.shaffersoftworks.remotescreens.server.render.keptVerticalScroll
 import androidx.compose.remote.creation.dsl.width
 import tech.shaffersoftworks.remotescreens.server.render.panels.lights.LightsMetrics as M
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
+import tech.shaffersoftworks.remotescreens.shared.Verb
 
 private const val KEY_LIGHTS_ON_PREFIX = "lightsOn."
 private const val ALPHA_SHIFT = 24
@@ -233,7 +234,7 @@ private fun DocContext.roomRow(tileId: String, room: LightsRoom, isSelected: Boo
                     end = units.px(layout.dp(M.ROOM_PAD_END_DP)),
                     bottom = 0f,
                 ),
-            ActionRef(tile = tileId, verb = "lights_room", arg = room.areaId),
+            ActionRef(tile = tileId, verb = Verb.LIGHTS_ROOM, arg = room.areaId),
         ),
         vertical = RcColumnVerticalPositioning.Center,
     ) {

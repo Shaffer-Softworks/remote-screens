@@ -36,6 +36,7 @@ import tech.shaffersoftworks.remotescreens.shared.IntercomStation
 import tech.shaffersoftworks.remotescreens.server.render.tiles.TileBox
 import tech.shaffersoftworks.remotescreens.shared.Tile
 import tech.shaffersoftworks.remotescreens.server.render.panels.intercom.IntercomMetrics as M
+import tech.shaffersoftworks.remotescreens.shared.Verb
 
 /**
  * RPI's `IntercomScreen`: a left column with the status and the Mute / Hang Up keys, and one card per station.
@@ -302,7 +303,7 @@ private fun DocContext.stationBody(
             caption = doc.i18n.t("ui.intercom_call"),
             layout = layout,
             heightDp = M.CALL_H_DP,
-            action = if (canCall) ActionRef(tile = tileId, verb = "intercom_call", arg = station.clientId) else null,
+            action = if (canCall) ActionRef(tile = tileId, verb = Verb.INTERCOM_CALL, arg = station.clientId) else null,
         ) {
             doc.icon(
                 name = "phone-outline",
@@ -314,7 +315,7 @@ private fun DocContext.stationBody(
 }
 
 private fun DocContext.muteKey(tileId: String, view: IntercomView, layout: IntercomLayout) {
-    val action = if (view.supportsCalls) ActionRef(tileId, "intercom_mute") else null
+    val action = if (view.supportsCalls) ActionRef(tileId, Verb.INTERCOM_MUTE) else null
 
     controlKey(caption = i18n.t("ui.intercom_mute"), layout = layout, heightDp = M.BUTTON_H_DP, action = action) {
         muteGlyph(view, layout)
@@ -326,7 +327,7 @@ private fun DocContext.muteKey(tileId: String, view: IntercomView, layout: Inter
  * once the tablet is busy never reaches it. The player ignores Hang Up when there is no peer.
  */
 private fun DocContext.hangupKey(tileId: String, view: IntercomView, layout: IntercomLayout) {
-    val action = if (view.supportsCalls) ActionRef(tileId, "intercom_hangup") else null
+    val action = if (view.supportsCalls) ActionRef(tileId, Verb.INTERCOM_HANGUP) else null
 
     controlKey(caption = i18n.t("ui.intercom_hangup"), layout = layout, heightDp = M.BUTTON_H_DP, action = action) {
         hangupGlyph(view, layout)

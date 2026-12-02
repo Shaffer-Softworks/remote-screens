@@ -33,6 +33,7 @@ import androidx.compose.remote.creation.dsl.verticalWeight
 import androidx.compose.remote.creation.dsl.visibility
 import androidx.compose.remote.creation.dsl.width
 import tech.shaffersoftworks.remotescreens.server.render.panels.cameras.CamerasMetrics as M
+import tech.shaffersoftworks.remotescreens.shared.Verb
 
 private const val ALPHA_SHIFT = 24
 private const val RGB_MASK = 0xFFFFFF
@@ -144,7 +145,7 @@ private fun DocContext.cameraRow(tileId: String, camera: CameraEntry, layout: Ca
     rcScope.Box(
         modifier = withTapAction(
             Modifier.fillMaxWidth().height(rowH),
-            ActionRef(tile = tileId, verb = "cameras_select", arg = camera.entityId),
+            ActionRef(tile = tileId, verb = Verb.CAMERAS_SELECT, arg = camera.entityId),
         ),
         horizontal = RcHorizontalPositioning.Center,
         vertical = RcVerticalPositioning.Bottom,

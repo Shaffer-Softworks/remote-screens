@@ -10,6 +10,7 @@ import tech.shaffersoftworks.remotescreens.server.data.vacuum.VacuumCleanMethod
 import tech.shaffersoftworks.remotescreens.server.data.vacuum.VacuumUiStore
 import tech.shaffersoftworks.remotescreens.server.data.vacuum.selectedVacuumId
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
+import tech.shaffersoftworks.remotescreens.shared.Verb
 
 /**
  * Verbs of a full vacuum page / vacuum card: choosing a vacuum, opening the rooms dialog, toggling rooms, and
@@ -23,32 +24,32 @@ class VacuumActions(
      * Applies a vacuum-page [verb]. A room clean calls Home Assistant.
      * Returns [TapOutcome.Ignored] when it does not apply.
      */
-    suspend fun dispatch(verb: String, arg: String, target: TapTarget): TapOutcome {
+    suspend fun dispatch(verb: Verb, arg: String, target: TapTarget): TapOutcome {
         val repository = renderData ?: return TapOutcome.Ignored
         val store = repository.vacuumUi
         val tileId = target.tileId
 
         val isHandled = when (verb) {
-            "vacuum_select" -> {
+            Verb.VACUUM_SELECT -> {
                 val isVacuum = Domain.VACUUM.owns(arg)
 
                 if (isVacuum) store.selectVacuum(tileId, arg)
 
                 isVacuum
             }
-            "vacuum_rooms" -> openRooms(repository = repository, target = target)
-            "vacuum_rooms_dismiss" -> {
+            Verb.VACUUM_ROOMS -> openRooms(repository = repository, target = target)
+            Verb.VACUUM_ROOMS_DISMISS -> {
                 store.dismissRooms(tileId)
                 true
             }
-            "vacuum_rooms_toggle" -> {
+            Verb.VACUUM_ROOMS_TOGGLE -> {
                 val isRoom = arg.isNotBlank()
 
                 if (isRoom) store.toggleRoom(tileId, arg)
 
                 isRoom
             }
-            "vacuum_rooms_clean" -> cleanRooms(repository = repository, target = target)
+            Verb.VACUUM_ROOMS_CLEAN -> cleanRooms(repository = repository, target = target)
             else -> false
         }
 
