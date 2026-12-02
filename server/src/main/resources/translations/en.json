@@ -198,5 +198,12 @@
   "ui.intercom_connecting": "Connecting…",
   "ui.intercom_online": "Online",
   "ui.intercom_in_call": "In Call",
-  "ui.intercom_connected": "Connected"
+  "ui.intercom_connected": "Connected",
+  "ui.shell_rooms": "Rooms",
+  "ui.shell_climate": "Climate",
+  "ui.shell_power": "Power",
+  "ui.shell_lighting": "Lighting",
+  "ui.shell_security": "Security",
+  "ui.shell_vacuum": "Vacuum",
+  "ui.shell_now": "Now"
 }

@@ -103,9 +103,10 @@ class RenderDataRepository(
         val graphedEntities = tiles.filter(::isGraphed).mapNotNull { it.entityId }.distinct()
         val mediaPlayers = tiles.filter { it.tileKind() == TileKind.MEDIA_PLAYER }.mapNotNull { it.entityId }.distinct()
         val musicTiles = tiles.filter { it.tileKind() == TileKind.MUSIC }
-        val needsAgenda = tiles.any { it.full && it.tileKind() == TileKind.CALENDAR }
+        val designedHome = screen.shell == Screen.DASHBOARD || screen.shell == Screen.BOARD
+        val needsAgenda = tiles.any { it.full && it.tileKind() == TileKind.CALENDAR } || designedHome
         val needsEnergy = tiles.any { it.tileKind() == TileKind.ENERGY }
-        val needsLights = tiles.any { it.tileKind() == TileKind.LIGHTS }
+        val needsLights = tiles.any { it.tileKind() == TileKind.LIGHTS } || screen.shell == Screen.DASHBOARD
         val energyDashboardTiles = tiles.filter { it.tileKind() == TileKind.ENERGY_DASHBOARD }
         val needsBlinds = tiles.any { it.tileKind() == TileKind.BLINDS }
 

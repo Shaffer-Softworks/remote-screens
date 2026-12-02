@@ -3,6 +3,7 @@
 package tech.shaffersoftworks.remotescreens.server.render
 
 import tech.shaffersoftworks.remotescreens.server.render.freeform.freeForm
+import tech.shaffersoftworks.remotescreens.server.render.shell.drawShell
 import tech.shaffersoftworks.remotescreens.server.render.freeform.paint
 import tech.shaffersoftworks.remotescreens.server.render.theme.Palette
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
@@ -240,7 +241,11 @@ object ScreenRenderer {
             pageIds = pages.map { it.id },
             homePage = home,
             swipePages = visible,
-            navigationDrawer = docContext.navigationDrawer(screen = screen, pages = pages, home = home),
+            navigationDrawer = if (screen.shell == Screen.PAGES) {
+                docContext.navigationDrawer(screen = screen, pages = pages, home = home)
+            } else {
+                null
+            },
         )
     }
 
@@ -255,6 +260,20 @@ object ScreenRenderer {
         showBar: Boolean,
     ) {
         renderingPage = index
+
+        if (screen.shell != Screen.PAGES) {
+            drawShell(
+                screen = screen,
+                page = page,
+                index = index,
+                spec = spec,
+                pageIndex = pageIndex,
+                visible = visible,
+                home = home,
+            )
+
+            return
+        }
 
         if (showBar) topBar(screen = screen, page = page, spec = spec, back = page.hidden, home = home)
 
@@ -308,20 +327,21 @@ object ScreenRenderer {
     }
 
     /** The grid's tiles, or the empty page's message; what was placed, for the layers drawn over the bars. */
-    private fun DocContext.gridTiles(
+    internal fun DocContext.gridTiles(
         screen: Screen,
         page: Page,
         spec: GridSpec,
         pageIndex: (String) -> Int?,
         contentH: Float,
+        originX: Float = 0f,
     ): List<Reflow.Placed> {
         val placed = Reflow.place(page.tiles.filter { tileUsable(it) }, screen.grid)
 
-        if (placed.isEmpty()) emptyPage(spec, contentH)
+        if (placed.isEmpty()) emptyPage(spec = spec, contentH = contentH, originX = originX)
 
         for (placement in placed) {
             val tile = placement.tile
-            val box = tileBox(spec = spec, placement = placement, contentH = contentH)
+            val box = tileBox(spec = spec, placement = placement, contentH = contentH, originX = originX)
 
             val named = if (tile.tileKind() == TileKind.NAV && tile.name == null) {
                 tile.copy(
@@ -338,8 +358,8 @@ object ScreenRenderer {
     }
 
     /** The message shown on a page with no tiles. */
-    private fun DocContext.emptyPage(spec: GridSpec, contentH: Float) {
-        at(0f, spec.topBar) {
+    internal fun DocContext.emptyPage(spec: GridSpec, contentH: Float, originX: Float = 0f) {
+        at(originX, spec.topBar) {
             rcScope.Box(
                 modifier = Modifier.size(units.px(spec.widthDp), units.px(contentH)),
                 horizontal = RcHorizontalPositioning.Center,
@@ -360,7 +380,13 @@ object ScreenRenderer {
     }
 
     /** The page's photo, cropped to the area between the bars. Cards and full-page panels paint over it. */
-    private fun DocContext.pageBackground(screen: Screen, page: Page, spec: GridSpec, contentH: Float) {
+    internal fun DocContext.pageBackground(
+        screen: Screen,
+        page: Page,
+        spec: GridSpec,
+        contentH: Float,
+        originX: Float = 0f,
+    ) {
         val token = page.backgroundImage
         val source = token?.let { BackgroundStore.pictureSource(screenId = screen.id, pageId = page.id, token = it) }
 
@@ -382,7 +408,7 @@ object ScreenRenderer {
 
             rcScope.Box(
                 Modifier.fillMaxSize().padding(
-                    start = units.px(0f),
+                    start = units.px(originX),
                     top = units.px(spec.topBar),
                     end = 0f,
                     bottom = 0f,
@@ -400,13 +426,18 @@ object ScreenRenderer {
         }
     }
 
-    private fun tileBox(spec: GridSpec, placement: Reflow.Placed, contentH: Float): TileBox {
+    internal fun tileBox(
+        spec: GridSpec,
+        placement: Reflow.Placed,
+        contentH: Float,
+        originX: Float = 0f,
+    ): TileBox {
         val tile = placement.tile
         val full = tile.full || (placement.w == spec.cols && placement.h == spec.rows)
 
         return if (tile.edgeToEdge()) {
             TileBox(
-                x = 0f,
+                x = originX,
                 y = spec.topBar,
                 w = spec.widthDp,
                 h = contentH,
@@ -417,7 +448,7 @@ object ScreenRenderer {
             )
         } else {
             TileBox(
-                x = spec.x(placement.col),
+                x = originX + spec.x(placement.col),
                 y = spec.y(placement.row),
                 w = spec.w(placement.w),
                 h = spec.h(placement.h),

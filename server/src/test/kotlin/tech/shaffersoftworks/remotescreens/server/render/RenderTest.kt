@@ -13,6 +13,7 @@ import tech.shaffersoftworks.remotescreens.server.data.alarm.AlarmUiState
 import tech.shaffersoftworks.remotescreens.server.data.blinds.BlindsUiState
 import tech.shaffersoftworks.remotescreens.server.data.cameras.CamerasUiState
 import tech.shaffersoftworks.remotescreens.server.data.lights.LightDetailMode
+import tech.shaffersoftworks.remotescreens.server.data.lights.LightsRoom
 import tech.shaffersoftworks.remotescreens.server.data.lights.LightsUiState
 import tech.shaffersoftworks.remotescreens.server.data.security.SecuritySection
 import tech.shaffersoftworks.remotescreens.server.data.security.SecurityUiState
@@ -51,6 +52,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 open class RenderFixture {
@@ -1215,6 +1217,39 @@ class RenderPanelsTest : RenderFixture() {
         assertTrue(picture.crop)
         val plain = ScreenRenderer.render(Screen("s", "Wall"), tablet, input())
         assertTrue(plain.docContext.pictures.none { it.name.startsWith("bg.") })
+    }
+
+    @Test
+    fun aHomeBoardReplacesThePageChrome() {
+        val screen = DemoLayout.screen().copy(shell = Screen.BOARD)
+        val doc = ScreenRenderer.render(screen, tablet, input())
+        val text = String(doc.bytes, Charsets.ISO_8859_1)
+
+        assertContains(text, "Climate")
+        assertContains(text, "Power")
+        assertContains(text, "Living room tablet")
+        assertNull(doc.navigationDrawer)
+    }
+
+    @Test
+    fun aDashboardListsTheRoomsBesideTheHero() {
+        val screen = Screen(
+            id = "s",
+            name = "Wall",
+            shell = Screen.DASHBOARD,
+            pages = listOf(Page(id = "home", title = "Home")),
+        )
+
+        val data = RenderData(
+            lightsRooms = listOf(
+                LightsRoom(areaId = "kitchen", name = "Kitchen", entityIds = emptyList()),
+            ),
+        )
+
+        val text = String(ScreenRenderer.render(screen, tablet, input(data)).bytes, Charsets.ISO_8859_1)
+
+        assertContains(text, "Kitchen")
+        assertContains(text, "Rooms")
     }
 
     /** The player finds the target by its id once it has read the document, as it must to lay the video over it. */

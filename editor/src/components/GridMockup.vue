@@ -25,6 +25,7 @@ import { domainOf, kindOf } from '../model/types'
 import { entityById, state } from '../store'
 import HaWeatherIcon from './HaWeatherIcon.vue'
 import MdiIcon from './MdiIcon.vue'
+import ShellMockup from './ShellMockup.vue'
 
 const props = defineProps<{
   screen: Screen
@@ -61,15 +62,35 @@ onMounted(() => {
 })
 onBeforeUnmount(() => observer?.disconnect())
 
-const gridLayout = computed(() =>
-  spec(
+const SHELL_RAIL_DP = 72
+const SHELL_HEADER_DP = 56
+const shellKind = computed((): 'pages' | 'dashboard' | 'board' => {
+  const shell = props.screen.shell
+  if (shell === 'dashboard' || shell === 'board') return shell
+  return 'pages'
+})
+const shellHome = computed(
+  () => shellKind.value !== 'pages' && props.page.id === props.screen.homePage,
+)
+const shellOriginX = computed(() =>
+  shellKind.value === 'dashboard' && !shellHome.value ? SHELL_RAIL_DP : 0,
+)
+
+const gridLayout = computed(() => {
+  if (shellKind.value === 'dashboard' && !shellHome.value) {
+    return spec(props.screen.grid, props.device.w - SHELL_RAIL_DP, props.device.h, 0, 0)
+  }
+  if (shellKind.value === 'board' && !shellHome.value) {
+    return spec(props.screen.grid, props.device.w, props.device.h, SHELL_HEADER_DP, 0)
+  }
+  return spec(
     props.screen.grid,
     props.device.w,
     props.device.h,
     topBarHeight(props.screen.topBar),
     navBarHeight(props.screen.navBar, props.device.w),
-  ),
-)
+  )
+})
 // Dashboard thumbnails use the whole available area; the designer keeps its device frame.
 const scale = computed(() => {
   const inset = props.thumbnail ? 0 : 24
@@ -89,7 +110,7 @@ const cells = computed(() => {
 
 function rect(col: number, row: number, w: number, h: number) {
   return {
-    left: `${gridLayout.value.x(col)}px`,
+    left: `${shellOriginX.value + gridLayout.value.x(col)}px`,
     top: `${gridLayout.value.y(row)}px`,
     width: `${gridLayout.value.w(w)}px`,
     height: `${gridLayout.value.h(h)}px`,
@@ -281,10 +302,14 @@ function place(placement: { tile: Tile; col: number; row: number; w: number; h: 
     isAssistPanel(placement.tile) ||
     isCalendarPanel(placement)
   ) {
+    const contentWidth =
+      shellKind.value === 'dashboard' && !shellHome.value
+        ? props.device.w - SHELL_RAIL_DP
+        : props.device.w
     return {
-      left: '0px',
+      left: `${shellOriginX.value}px`,
       top: `${gridLayout.value.topBar}px`,
-      width: `${props.device.w}px`,
+      width: `${contentWidth}px`,
       height: `${props.device.h - gridLayout.value.topBar - gridLayout.value.navBar}px`,
       ...accentStyleOf(placement.tile.color, domainOf(placement.tile) ?? kindOf(placement.tile)),
     }
@@ -505,7 +530,7 @@ const highlight = computed(() => {
       @dragleave.self="hover = null"
     >
       <div
-        v-if="screen.topBar.show"
+        v-if="screen.topBar.show && shellKind === 'pages'"
         class="topbar"
         :style="{
           height: `${gridLayout.topBar}px`,
@@ -576,12 +601,12 @@ const highlight = computed(() => {
       </div>
 
       <div
-        v-if="free"
+        v-if="free && !shellHome"
         class="free"
         :style="{
-          left: '0px',
+          left: `${shellOriginX}px`,
           top: `${gridLayout.topBar}px`,
-          width: `${device.w}px`,
+          width: `${shellKind === 'dashboard' ? device.w - SHELL_RAIL_DP : device.w}px`,
           height: `${device.h - gridLayout.topBar - gridLayout.navBar}px`,
         }"
       >
@@ -589,7 +614,7 @@ const highlight = computed(() => {
       </div>
 
       <div
-        v-for="cell in free ? [] : cells"
+        v-for="cell in free || shellHome ? [] : cells"
         :key="`${cell.col}:${cell.row}`"
         class="cell"
         :style="rect(cell.col, cell.row, 1, 1)"
@@ -601,7 +626,7 @@ const highlight = computed(() => {
       <div v-if="highlight" class="landing" :class="{ bad: !highlight.ok }" :style="highlight" />
 
       <div
-        v-for="placement in free ? [] : placed"
+        v-for="placement in free || shellHome ? [] : placed"
         :key="placement.tile.id"
         class="tile"
         :class="{
@@ -1141,12 +1166,12 @@ const highlight = computed(() => {
         /></span>
       </div>
 
-      <p v-if="!free && page.tiles.length === 0" class="empty">
+      <p v-if="!free && !shellHome && page.tiles.length === 0" class="empty">
         Drag entities here, or click one in the list.
       </p>
 
       <div
-        v-if="navShown"
+        v-if="navShown && shellKind === 'pages'"
         class="nav"
         :class="`labels-${nav.labels}`"
         :style="{
@@ -1176,7 +1201,7 @@ const highlight = computed(() => {
       </div>
 
       <span
-        v-if="modal && !screen.topBar.show"
+        v-if="modal && !screen.topBar.show && shellKind === 'pages'"
         class="back menu-key floating"
         title="Open the navigation drawer"
         :style="{
@@ -1187,7 +1212,11 @@ const highlight = computed(() => {
         ><MdiIcon name="menu" :size="24"
       /></span>
 
-      <div v-if="modal && drawerOpen" class="scrim" @click.stop="drawerOpen = false">
+      <div
+        v-if="modal && drawerOpen && shellKind === 'pages'"
+        class="scrim"
+        @click.stop="drawerOpen = false"
+      >
         <div
           class="drawer"
           :class="{ end: drawerPanel.end }"
@@ -1210,6 +1239,14 @@ const highlight = computed(() => {
           >
         </div>
       </div>
+
+      <ShellMockup
+        v-if="shellKind !== 'pages'"
+        :screen="screen"
+        :page="page"
+        :device="device"
+        :home="shellHome"
+      />
     </div>
   </div>
 </template>

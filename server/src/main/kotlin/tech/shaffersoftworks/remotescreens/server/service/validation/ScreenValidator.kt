@@ -51,6 +51,7 @@ object ScreenValidator {
             // Without a drawer the bottom bar is the only way to the other pages and Settings.
             navBar = if (drawer.style == "off") navBar.copy(show = true) else navBar,
             drawer = drawer,
+            shell = screen.shell.takeIf { it in Screen.SHELLS } ?: Screen.PAGES,
             designSize = screen.designSize?.let(::coerceDesignSize),
             pages = pages.map { page -> clampPage(page = page, cols = grid.cols, rows = grid.rows) },
         )

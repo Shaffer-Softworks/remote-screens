@@ -151,5 +151,12 @@
   "ui.security_openings": "Drzwi i okna",
   "ui.security_openings_sub": "Otwarte: {count}",
   "ui.security_open": "Otwarte",
-  "ui.security_closed": "Zamknięte"
+  "ui.security_closed": "Zamknięte",
+  "ui.shell_rooms": "Pokoje",
+  "ui.shell_climate": "Klimat",
+  "ui.shell_power": "Moc",
+  "ui.shell_lighting": "Oświetlenie",
+  "ui.shell_security": "Ochrona",
+  "ui.shell_vacuum": "Odkurzacz",
+  "ui.shell_now": "Teraz"
 }

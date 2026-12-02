@@ -286,6 +286,11 @@ export interface Screen {
   navBar?: NavBar
   /** Absent in screens saved before the drawer; the editor fills it in when it opens one. */
   drawer?: Drawer
+  /**
+   * Frame around the pages. Absent is the top bar, the pages, and the bottom nav.
+   * Dashboard and Home board replace that frame. Other pages open in the main area.
+   */
+  shell?: 'pages' | 'dashboard' | 'board'
   /** The size the editor draws the screen at until a tablet shows it. */
   designSize?: DeviceSize
 }

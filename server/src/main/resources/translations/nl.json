@@ -151,5 +151,12 @@
   "ui.security_openings": "Deuren & ramen",
   "ui.security_openings_sub": "{count} open",
   "ui.security_open": "Open",
-  "ui.security_closed": "Dicht"
+  "ui.security_closed": "Dicht",
+  "ui.shell_rooms": "Kamers",
+  "ui.shell_climate": "Klimaat",
+  "ui.shell_power": "Vermogen",
+  "ui.shell_lighting": "Verlichting",
+  "ui.shell_security": "Beveiliging",
+  "ui.shell_vacuum": "Stofzuiger",
+  "ui.shell_now": "Nu"
 }
