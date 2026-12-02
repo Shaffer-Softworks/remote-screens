@@ -133,10 +133,34 @@ function pin(e: Event): string | null {
   const value = (e.target as HTMLInputElement).value.trim()
   return /^\d{4,8}$/.test(value) ? value : null
 }
+
+const usesPages = computed(() => !props.screen.shell || props.screen.shell === 'pages')
+
+function setShell(event: Event): void {
+  const value = (event.target as HTMLSelectElement).value
+  if (value === 'dashboard' || value === 'board') props.screen.shell = value
+  else delete props.screen.shell
+}
 </script>
 
 <template>
   <div class="panel">
+    <h3>Layout</h3>
+    <label class="field">
+      Frame
+      <select :value="screen.shell ?? 'pages'" @change="setShell">
+        <option value="pages">Pages</option>
+        <option value="dashboard">Dashboard</option>
+        <option value="board">Home board</option>
+      </select>
+    </label>
+    <p v-if="!usesPages" class="note muted">
+      The home page is this frame, so tiles placed on it stay hidden. Alarm, Music, and the other
+      pages open in the main area and keep this frame. The top bar, bottom bar, and drawer belong
+      to the Pages frame.
+    </p>
+
+    <template v-if="usesPages">
     <h3>Top bar</h3>
     <label class="check"
       ><input v-model="screen.topBar.show" type="checkbox" /> Show the top bar</label
@@ -332,6 +356,7 @@ function pin(e: Event): string | null {
           clear-title="The theme's"
         />
       </div>
+    </template>
     </template>
 
     <h3>Display</h3>

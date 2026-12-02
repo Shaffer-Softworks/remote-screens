@@ -44,6 +44,12 @@ object Vars {
     fun option(scope: String, group: String, index: Int, key: String) = "o.$scope.$group.$index.$key"
 
     const val PAGE = "page"
+    /** Which room the dashboard is showing. The player sets it; the document holds every room. */
+    const val SHELL_ROOM = "shell.room"
+    const val SHELL_PEOPLE = "shell.people"
+    const val SHELL_CLIMATE = "shell.climate"
+    const val SHELL_POWER = "shell.power"
+    const val SHELL_EVENT = "shell.event"
     /** 1 while the modal navigation drawer is open. The player sets it, and clears it when the page changes. */
     const val DRAWER = "drawer"
     const val TIME = "sys.time"

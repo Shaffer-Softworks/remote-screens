@@ -121,4 +121,13 @@ class ScreenValidatorTest {
         val data = json.decodeFromString(LayoutData.serializer(), payload)
         assertNull(data.screens.single().designSize)
     }
+
+    @Test
+    fun anUnknownShellBecomesThePagesFrame() {
+        val unknown = ScreenValidator.validate(Screen(id = "s", name = "Wall", shell = "glance"))
+        val dashboard = ScreenValidator.validate(Screen(id = "s", name = "Wall", shell = Screen.DASHBOARD))
+
+        assertEquals(Screen.PAGES, unknown.shell)
+        assertEquals(Screen.DASHBOARD, dashboard.shell)
+    }
 }

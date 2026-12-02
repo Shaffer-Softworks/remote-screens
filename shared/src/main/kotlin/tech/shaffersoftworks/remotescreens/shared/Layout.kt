@@ -72,9 +72,21 @@ data class Screen(
     val topBar: TopBar = TopBar(),
     val navBar: NavBar = NavBar(),
     val drawer: Drawer = Drawer(),
+    /**
+     * How the tablet is framed. [PAGES] is the top bar, the pages and the bottom nav.
+     * [DASHBOARD] and [BOARD] replace that frame; other pages open in the main area.
+     */
+    val shell: String = PAGES,
     /** The size the editor draws the screen at until a tablet shows it; a tablet renders at its own size. */
     val designSize: DeviceSize? = null,
-)
+) {
+    companion object {
+        const val PAGES = "pages"
+        const val DASHBOARD = "dashboard"
+        const val BOARD = "board"
+        val SHELLS = setOf(PAGES, DASHBOARD, BOARD)
+    }
+}
 
 @Serializable
 data class GridSize(val cols: Int, val rows: Int) {
