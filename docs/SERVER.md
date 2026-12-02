@@ -34,7 +34,7 @@ Under `server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/`:
 | `data.homeassistant` | The Home Assistant WebSocket client, entity states and requests; `demo` is the made-up home |
 | `data.*` | Stores and repositories per feature (`layout`, `renderdata`, `energy`, `music`, `lights`, ...) |
 | `player` | `PlayerHub` (who is connected, and fanning calls out to them) and `PlayerSession` (one tablet). `PlayerRegistry` is the only writer of the saved players (`layout.players`), `NotificationService` routes notifications and queues them for tablets that are away, `ScreenTicker` runs the minute clock, the night theme and the one-second tick. Also pairing, tokens, status |
-| `player.session` | The parts of one session: `SessionDocument`, `SessionMedia`, `SessionLifecycle`, `SessionBanner` (how one tablet shows a notification), and the owners of its state: `SlotDocuments` (the document in each slot, the revision, the build lock), `SessionScreen` (paired or pairing, preview, theme) and `AlertState` (the open alert and the banner). `ShownDocument` is one slot's document |
+| `player.session` | The parts of one session: `SessionDocument`, `SessionMedia`, `SessionLifecycle`, `SessionBanner` (how one tablet shows a notification), and the owners of its state: `SlotDocuments` (the document in each slot, the revision, the build lock), `SessionScreen` (paired or pairing, preview, theme) and `AlertState` (the open alert and the banner). `ShownDocument` is one slot's document. Each helper takes only what it uses: `TabletLink` (the tablet's hello, size, capabilities and send), `LiveValues` (what a document is painted with) and a bundle of shared services (`DocumentServices`, `MediaServices`, `LifecycleServices`) |
 | `player.action` | `ActionRouter` and one `*Actions` class per page that has its own taps; `TapOutcome` |
 | `render` | `ScreenRenderer`, `DocContext`, `Binding`, `Vars`: building one document |
 | `render.panels`, `render.cards`, `render.tiles`, `render.freeform`, `render.widgets`, `render.theme` | What gets drawn. See `render-package-layout-context.mdc` |
@@ -109,7 +109,8 @@ Once a second `ScreenTicker` calls `PlayerSession.advanceTimedContent`, which al
 | binding | A `Binding`: how to compute some vars from Home Assistant states, and which entity they follow |
 | slot | Where a document is shown on the tablet: `MAIN`, `OVERLAY` or `ALERT` (`Slot` in `Protocol.kt`) |
 | shown document | `ShownDocument`: a document in a slot, its revision, its builder, and the vars last sent for it. `SlotDocuments` holds one per slot |
-| session host | `SessionHost`: what the session helpers read from their `PlayerSession`. It holds no state; the state is owned by `SlotDocuments`, `SessionScreen` and `AlertState`. It goes once each helper takes narrow constructor arguments |
+| tablet link | `TabletLink`: one tablet as the session helpers see it, its hello, size and capabilities, and the way to send it a message. It holds no state that changes |
+| live values | `LiveValues`: what a document is painted with, read from the session when it is built or its vars are sent: the states with pending taps, predictions, the connection and battery vars, the intercom view and the page |
 | overlay | The `OVERLAY` slot (a card over the page), or a native view the player draws over a box in the document (`Live*`) |
 | verb | The middle part of an `ActionRef` (`tile|verb|arg`): what a tap does. One of the add-on's own (`Verb`, such as `card` or `alarm_arm`), a catalogue action (`toggle`, `brightness`), or a local verb the tablet handles (`page`, `close`) |
 | capabilities | What a tablet's app can do, from the strings in its hello. `PlayerCapabilities` reads them once per session; the session helpers, `RenderInput` and `DocContext` all use that one object. A missing capability hides its feature or shows an update prompt. The other direction is `Welcome.features`, which switches on telemetry and the app log |
@@ -139,16 +140,15 @@ More checks are in [TESTING.md](TESTING.md).
 
 ## Cleanup still to come
 
-The server cleanup runs in phases. Phase 0 added this page, Phase 1 renamed the session and render functions, and
-Phase 2 typed the tap verbs (`Verb`), notification presentation and `DeliveryStatus`, Phase 3 put the player's
-capabilities in one `PlayerCapabilities`, and Phase 4 split `PlayerRegistry`, `NotificationService` and `ScreenTicker`
-out of `PlayerHub`. Still to come:
+The server cleanup runs in phases. Phase 0 added this page and Phase 1 renamed the session and render functions.
+Phase 2 typed the tap verbs (`Verb`), notification presentation and `DeliveryStatus`. Phase 3 put the player's
+capabilities in one `PlayerCapabilities`. Phase 4 split `PlayerRegistry`, `NotificationService` and `ScreenTicker` out
+of `PlayerHub`. Phase 5 gave session state its owners (`SlotDocuments`, `SessionScreen`, `AlertState`) and gave each
+session helper narrow constructor arguments, so `SessionHost` is gone. `PlayerSessionContext` stays as what `PlayerHub`
+hands each `PlayerSession`, which splits it into the helpers' service bundles. Still to come:
 
 - **Phase 2 follow-up.** A sealed `PictureSource` with parse and key, in place of the prefix strings in
   `PictureRepository` and `BackgroundStore`.
-- **Phase 5, rest.** Phase 5 gave session state its owners (`SlotDocuments`, `SessionScreen`, `AlertState`) and
-  added a session test harness (`SessionHarness`, a fake socket). Still to do: each helper takes narrow constructor
-  arguments instead of `SessionHost` and `PlayerSessionContext`, then `SessionHost` is deleted.
 - **Phase 6, slim `DocContext`.** One `overlays: List<LiveOverlay>` replaces the five overlay lists. `DocOutputs` and
   `DocInputs` group the outputs and inputs. The top and nav bars move to `render/chrome/`, and dialog layers sit
   behind one hook. A golden-bytes render test comes first.

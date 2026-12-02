@@ -45,7 +45,7 @@ A MAIN rebuild used to clear `energyDashboards`, so the native charts vanished u
 
 ## Helpers
 
-- `RenderedDoc.drawnContentChanged` / `isTimedRefreshDue` — split from `needsRebuild` for clearer session host logic.
+- `RenderedDoc.drawnContentChanged` / `isTimedRefreshDue` — split from `needsRebuild` for clearer session logic.
 - Thermostat: mode in `rebuildWhenChanged` when layout depends on `usesDualSetpoint()` so Heat ↔ Heat/Cool rebuilds the dial keys.
 - `SessionDocument.publishDocument` skips send when `RenderedDoc.hasSameContent` (bytes + navigationDrawer).
 

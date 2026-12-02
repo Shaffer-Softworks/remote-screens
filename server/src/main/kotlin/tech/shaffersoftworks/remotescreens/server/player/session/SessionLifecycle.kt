@@ -1,6 +1,7 @@
 package tech.shaffersoftworks.remotescreens.server.player.session
 
 import tech.shaffersoftworks.remotescreens.server.render.panels.intercom.intercomPageIndexes
+import tech.shaffersoftworks.remotescreens.shared.Protocol
 import tech.shaffersoftworks.remotescreens.shared.Screen
 import tech.shaffersoftworks.remotescreens.shared.ScreenSettings
 import tech.shaffersoftworks.remotescreens.shared.ServerMessage
@@ -10,19 +11,20 @@ import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * Welcome, theme, preview, and layout-change lifecycle for a [SessionHost].
+ * Welcome, theme, preview, and layout-change lifecycle for one tablet.
  *
  * Neither the state-change nor the tap flow: this runs when a player connects or is paired, when its saved layout
  * or theme changes, and for an editor preview. It hands the screen to [SessionDocument] to build and publish.
  */
 internal class SessionLifecycle(
-    private val host: SessionHost,
+    private val link: TabletLink,
     private val screenState: SessionScreen,
+    private val slots: SlotDocuments,
+    private val alerts: AlertState,
     private val documents: SessionDocument,
+    private val services: LifecycleServices,
 ) {
-    private val context get() = host.context
-    private val layoutRepository get() = context.layoutRepository
-    private val slots get() = host.slots
+    private val layoutRepository get() = services.layoutRepository
 
     /**
      * Greets the player: with its screen when it is paired and its token matches, else with a pairing code. Going
@@ -30,22 +32,21 @@ internal class SessionLifecycle(
      */
     suspend fun greetPlayer() {
         // A token that does not match leaves the stored screen and token alone; the hub refuses this Hello.
-        val record = context.playerRegistry.recordHello(host.hello) ?: return
+        val record = services.playerRegistry.recordHello(link.hello) ?: return
         val screens = layoutRepository.layout.value.screens
         val screen = record.screenId?.let { screenId -> screens.firstOrNull { it.id == screenId } }
 
         if (screen == null) {
             cancelPreview()
             closeAll()
-            val code = screenState.pairingCode ?: host.newPairingCode()
-            screenState.showPairingCode(code)
+            val code = screenState.showPairingCode()
             slots.clear()
 
-            host.send(
+            link.send(
                 ServerMessage.Welcome(
                     pairingCode = code,
-                    serverVersion = context.serverVersion,
-                    features = host.features,
+                    serverVersion = services.serverVersion,
+                    features = FEATURES,
                     timeZone = timeZoneId(),
                 ),
             )
@@ -55,12 +56,12 @@ internal class SessionLifecycle(
 
         screenState.pair(screen.id)
 
-        host.send(
+        link.send(
             ServerMessage.Welcome(
                 screenId = screen.id,
                 screenName = screen.name,
-                serverVersion = context.serverVersion,
-                features = host.features,
+                serverVersion = services.serverVersion,
+                features = FEATURES,
                 timeZone = timeZoneId(),
             ),
         )
@@ -73,17 +74,17 @@ internal class SessionLifecycle(
      * was issued. Returns to pairing when that screen is gone.
      */
     suspend fun completePairing(token: String?) {
-        screenState.pair(context.playerRegistry.player(host.hello.deviceId)?.screenId)
+        screenState.pair(services.playerRegistry.player(link.hello.deviceId)?.screenId)
 
         val screen = screenState.screen() ?: return greetPlayer()
 
-        host.send(
+        link.send(
             ServerMessage.Welcome(
                 screenId = screen.id,
                 screenName = screen.name,
                 token = token,
-                serverVersion = context.serverVersion,
-                features = host.features,
+                serverVersion = services.serverVersion,
+                features = FEATURES,
                 timeZone = timeZoneId(),
             ),
         )
@@ -92,10 +93,10 @@ internal class SessionLifecycle(
     }
 
     /** The clock zone sent in Welcome, so the tablet shows the add-on's local time. */
-    fun timeZoneId(): String = context.screenClock.zone().id
+    fun timeZoneId(): String = services.screenClock.zone().id
 
     /** Picks the screen's theme for now, day or dark; true when it is another than before. */
-    fun applyTheme(settings: ScreenSettings): Boolean = screenState.wearTheme(context.screenClock.themeIdFor(settings))
+    fun applyTheme(settings: ScreenSettings): Boolean = screenState.wearTheme(services.screenClock.themeIdFor(settings))
 
     /**
      * Applies [screen]'s theme, sends its settings and intercom config, and shows it as the main document.
@@ -108,9 +109,9 @@ internal class SessionLifecycle(
 
         if (!offerUpdate) return
 
-        context.playerApkRepository.current()
-            ?.takeIf { it.versionCode > host.hello.appVersion }
-            ?.let { apk -> host.send(
+        services.playerApkRepository.current()
+            ?.takeIf { it.versionCode > link.hello.appVersion }
+            ?.let { apk -> link.send(
                 ServerMessage.UpdateAvailable(
                     versionCode = apk.versionCode,
                     versionName = apk.versionName,
@@ -165,7 +166,7 @@ internal class SessionLifecycle(
         screenState.startPreview(screen)
         showScreen(screen = screen, offerUpdate = false)
 
-        val timer = context.scope.launch {
+        val timer = services.scope.launch {
             delay(PREVIEW_MS.milliseconds)
             screenState.endPreview()
             screenState.screen()?.let { showScreen(screen = it, offerUpdate = false) }
@@ -178,16 +179,16 @@ internal class SessionLifecycle(
     fun cancelPreview() = screenState.cancelPreview()
 
     private suspend fun sendScreenSettings(screen: Screen) {
-        host.send(ServerMessage.Settings(
+        link.send(ServerMessage.Settings(
             settings = screen.settings.forPlayer(),
             sentry = layoutRepository.layout.value.preferences.sentry,
         ))
 
-        host.send(intercomConfig(screen))
+        link.send(intercomConfig(screen))
     }
 
     private fun intercomConfig(screen: Screen): ServerMessage.IntercomConfig {
-        val name = context.playerRegistry.player(host.hello.deviceId)
+        val name = services.playerRegistry.player(link.hello.deviceId)
             ?.name
             ?.takeIf { it.isNotBlank() }
             ?: NOT_SET
@@ -195,7 +196,7 @@ internal class SessionLifecycle(
         val pageIndexes = screen.intercomPageIndexes()
 
         return ServerMessage.IntercomConfig(
-            enabled = host.capabilities.intercom && pageIndexes.isNotEmpty(),
+            enabled = link.capabilities.intercom && pageIndexes.isNotEmpty(),
             displayName = name,
             pageIndexes = pageIndexes,
         )
@@ -205,14 +206,33 @@ internal class SessionLifecycle(
     suspend fun closeAll() {
         for (slot in listOf(Slot.OVERLAY, Slot.ALERT)) {
             if (slots.remove(slot) != null) {
-                host.send(ServerMessage.Close(slot))
+                link.send(ServerMessage.Close(slot))
             }
         }
 
-        host.alerts.closeAlert()
+        alerts.closeAlert()
     }
 
     companion object {
+        /** What the add-on offers, sent in every Welcome. What the tablet can do is [TabletLink.capabilities]. */
+        val FEATURES = listOf(
+            "predictions",
+            "bitmaps",
+            "alerts",
+            "cards",
+            "settings",
+            Protocol.CAPABILITY_VIDEO,
+            Protocol.CAPABILITY_MAP,
+            Protocol.CAPABILITY_MUSIC_SEARCH,
+            Protocol.CAPABILITY_CALENDAR_DIALOGS,
+            Protocol.CAPABILITY_ENERGY_DASHBOARD,
+            Protocol.CAPABILITY_ASSIST,
+            Protocol.CAPABILITY_TELEMETRY,
+            Protocol.CAPABILITY_APP_LOG,
+            Protocol.CAPABILITY_INTERCOM,
+            Protocol.CAPABILITY_NOTIFICATIONS,
+            Protocol.CAPABILITY_SCREENSAVER,
+        )
         const val PREVIEW_MS = 5 * 60_000L
         const val NOT_SET = "Not Set"
     }

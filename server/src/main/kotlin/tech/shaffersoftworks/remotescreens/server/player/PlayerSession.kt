@@ -8,16 +8,19 @@ import tech.shaffersoftworks.remotescreens.server.player.action.CalendarMutation
 import tech.shaffersoftworks.remotescreens.server.player.action.TapMemory
 import tech.shaffersoftworks.remotescreens.server.player.action.TapOutcome
 import tech.shaffersoftworks.remotescreens.server.player.session.AlertState
+import tech.shaffersoftworks.remotescreens.server.player.session.DocumentServices
+import tech.shaffersoftworks.remotescreens.server.player.session.LifecycleServices
+import tech.shaffersoftworks.remotescreens.server.player.session.LiveValues
+import tech.shaffersoftworks.remotescreens.server.player.session.MediaServices
 import tech.shaffersoftworks.remotescreens.server.player.session.SessionBanner
 import tech.shaffersoftworks.remotescreens.server.player.session.SessionDocument
-import tech.shaffersoftworks.remotescreens.server.player.session.SessionHost
 import tech.shaffersoftworks.remotescreens.server.player.session.SessionLifecycle
 import tech.shaffersoftworks.remotescreens.server.player.session.SessionMedia
 import tech.shaffersoftworks.remotescreens.server.player.session.SessionScreen
 import tech.shaffersoftworks.remotescreens.server.player.session.SlotDocuments
+import tech.shaffersoftworks.remotescreens.server.player.session.TabletLink
 import tech.shaffersoftworks.remotescreens.server.render.Alert
 import tech.shaffersoftworks.remotescreens.server.render.AlertButton
-import tech.shaffersoftworks.remotescreens.server.render.Device
 import tech.shaffersoftworks.remotescreens.server.render.panels.intercom.IntercomVars
 import tech.shaffersoftworks.remotescreens.server.render.panels.intercom.IntercomView
 import tech.shaffersoftworks.remotescreens.server.render.Vars
@@ -72,7 +75,7 @@ class PlayerSession(
     val hello: PlayerMessage.Hello,
     private val context: PlayerSessionContext,
     /** A pairing code no other connected player shows. */
-    private val newPairingCode: () -> String,
+    newPairingCode: () -> String,
     /** Awake, page, kiosk or charging changed. Battery and Wi-Fi level do not count. */
     private val onStatusChanged: () -> Unit = {},
 ) : NotificationTarget, TickedScreen {
@@ -80,7 +83,6 @@ class PlayerSession(
     private val homeAssistant = context.homeAssistant
     private val layoutRepository = context.layoutRepository
     private val sendMutex = Mutex()
-    private val device = Device(widthDp = hello.widthDp, heightDp = hello.heightDp, density = hello.density)
     /** What this tablet's app can do, read once from [hello]. */
     val capabilities = PlayerCapabilities.from(hello.capabilities)
     override val deviceId: String get() = hello.deviceId
@@ -116,17 +118,46 @@ class PlayerSession(
 
 
     private val slots = SlotDocuments()
-    private val screenState = SessionScreen { layoutRepository.layout.value }
+    private val screenState = SessionScreen(layout = { layoutRepository.layout.value }, newPairingCode = newPairingCode)
     private val alerts = AlertState()
     private val jobs = mutableListOf<Job>()
     private val sendFailures = AtomicLong()
 
-    private val host = Host()
-    private val media = SessionMedia(host)
-    private val documents = SessionDocument(host = host, slots = slots, alerts = alerts, media = media)
-    private val lifecycle = SessionLifecycle(host = host, screenState = screenState, documents = documents)
+    private val link = TabletLink(hello = hello, capabilities = capabilities, sender = ::send)
+    private val values = LiveValues(
+        states = { statesWithOptimistic() },
+        predict = ::predictState,
+        connection = ::connectionVar,
+        deviceStatus = ::deviceStatusVars,
+        intercom = ::intercomView,
+        currentPage = { page },
+    )
+    private val media = SessionMedia(
+        link = link,
+        slots = slots,
+        shownScreen = screenState,
+        services = MediaServices.from(context),
+    )
+    private val documents = SessionDocument(
+        link = link,
+        values = values,
+        shownScreen = screenState,
+        slots = slots,
+        alerts = alerts,
+        media = media,
+        services = DocumentServices.from(context),
+    )
+    private val lifecycle = SessionLifecycle(
+        link = link,
+        screenState = screenState,
+        slots = slots,
+        alerts = alerts,
+        documents = documents,
+        services = LifecycleServices.from(context),
+    )
     private val banner = SessionBanner(
-        host = host,
+        link = link,
+        shownScreen = screenState,
         alerts = alerts,
         showAlert = documents::showAlert,
         pressAlertButton = ::pressAlertButton,
@@ -668,48 +699,7 @@ class PlayerSession(
     /** Clears the banner and closes the overlay and alert slots. */
     suspend fun closeOverlaysAndBanner() = banner.clear { lifecycle.closeAll() }
 
-    /** Bridges private session state to collaborators without exposing [SessionHost] on the public type. */
-    private inner class Host : SessionHost {
-        override val context get() = this@PlayerSession.context
-        override val hello get() = this@PlayerSession.hello
-        override val device get() = this@PlayerSession.device
-        override val capabilities get() = this@PlayerSession.capabilities
-        override val intercomView get() = this@PlayerSession.intercomView()
-        override val slots get() = this@PlayerSession.slots
-        override val newPairingCode get() = this@PlayerSession.newPairingCode
-        override val features get() = FEATURES
-
-        override val screenState get() = this@PlayerSession.screenState
-        override val alerts get() = this@PlayerSession.alerts
-        override val page get() = this@PlayerSession.page
-
-        override suspend fun send(message: ServerMessage) = this@PlayerSession.send(message)
-        override fun connectionVar(): VarValue = this@PlayerSession.connectionVar()
-        override fun deviceStatusVars(): List<VarValue> = this@PlayerSession.deviceStatusVars()
-        override fun predictState(ref: ActionRef, entity: EntityState): EntityState? =
-            this@PlayerSession.predictState(ref, entity)
-        override fun displayStates(): Map<String, EntityState> = this@PlayerSession.statesWithOptimistic()
-    }
-
     companion object {
-        val FEATURES = listOf(
-            "predictions",
-            "bitmaps",
-            "alerts",
-            "cards",
-            "settings",
-            Protocol.CAPABILITY_VIDEO,
-            Protocol.CAPABILITY_MAP,
-            Protocol.CAPABILITY_MUSIC_SEARCH,
-            Protocol.CAPABILITY_CALENDAR_DIALOGS,
-            Protocol.CAPABILITY_ENERGY_DASHBOARD,
-            Protocol.CAPABILITY_ASSIST,
-            Protocol.CAPABILITY_TELEMETRY,
-            Protocol.CAPABILITY_APP_LOG,
-            Protocol.CAPABILITY_INTERCOM,
-            Protocol.CAPABILITY_NOTIFICATIONS,
-            Protocol.CAPABILITY_SCREENSAVER,
-        )
         const val RESYNC_MS = 3000L
         /** Past the player's sticky stale-guard so a failed-tap resync is not ignored forever. */
         const val FAIL_RESYNC_MS = 2_000L

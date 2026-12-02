@@ -22,7 +22,7 @@ import java.util.Base64
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
 
 /**
- * Builds and publishes documents for each [Slot] on a [SessionHost].
+ * Builds and publishes documents for each [Slot] on one tablet.
  *
  * The end of both flows. A state change reaches [applyStateChange], which sends the vars that changed or rebuilds a
  * document whose drawing depends on a changed entity. A tap's outcome reaches [openCard], [rebuild] or
@@ -31,38 +31,39 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
  * See docs/SERVER.md for both flows and the document model.
  */
 internal class SessionDocument(
-    private val host: SessionHost,
+    private val link: TabletLink,
+    private val values: LiveValues,
+    private val shownScreen: ShownScreen,
     private val slots: SlotDocuments,
     private val alerts: AlertState,
     private val media: SessionMedia,
+    private val services: DocumentServices,
 ) {
     private val logger = LoggerFactory.getLogger(SessionDocument::class.java)
-    private val context get() = host.context
-    private val homeAssistant get() = context.homeAssistant
 
     /** States, language, theme, and capabilities used to build a document for this tablet. */
     fun renderInput(renderData: RenderData) = RenderInput(
-        states = host.displayStates(),
-        i18n = context.languageRepository.current(),
-        homeAssistantConfig = homeAssistant.config.value,
+        states = values.displayStates(),
+        i18n = services.languageRepository.current(),
+        homeAssistantConfig = services.homeAssistant.config.value,
         data = renderData,
-        palette = host.screenState.palette,
-        capabilities = host.capabilities,
-        intercom = host.intercomView,
+        palette = shownScreen.palette,
+        capabilities = link.capabilities,
+        intercom = values.intercomView,
     )
 
     /** Builds the main document for [screen], opening on the page the tablet last reported. */
     suspend fun renderScreen(screen: Screen): RenderedDoc =
         ScreenRenderer.render(
             screen = screen,
-            device = host.device,
-            input = renderInput(context.renderDataRepository.loadForScreen(screen)),
-            initialPage = host.page,
+            device = link.device,
+            input = renderInput(services.renderDataRepository.loadForScreen(screen)),
+            initialPage = values.page,
         )
 
     /** Builds [screen] and publishes it in the main slot. */
     suspend fun showMain(screen: Screen) {
-        val builder: suspend () -> RenderedDoc? = { host.screenState.screen()?.let { renderScreen(it) } }
+        val builder: suspend () -> RenderedDoc? = { shownScreen.screen()?.let { renderScreen(it) } }
         val renderedDoc = slots.build { renderScreen(screen) }
         publishDocument(slot = Slot.MAIN, renderedDoc = renderedDoc, builder = builder)
     }
@@ -80,7 +81,7 @@ internal class SessionDocument(
         wakeOnShow: Boolean = slot != Slot.ALERT || alerts.alert?.wake != false,
         force: Boolean = false,
     ) {
-        val states = host.displayStates()
+        val states = values.displayStates()
         val previous = slots[slot]
 
         if (!force && previous != null && previous.renderedDoc.hasSameContent(renderedDoc)) {
@@ -151,19 +152,19 @@ internal class SessionDocument(
     ) {
         val renderedDoc = shown.renderedDoc
 
-        val bytes = if (host.capabilities.deflate) {
+        val bytes = if (link.capabilities.deflate) {
             Rc.compress(renderedDoc.bytes)
         } else {
             renderedDoc.bytes
         }
 
-        host.send(
+        link.send(
             ServerMessage.Document(
                 slot = shown.slot,
                 rev = shown.revision,
                 data = Base64.getEncoder().encodeToString(bytes),
                 vars = documentVars(slot = shown.slot, renderedDoc = renderedDoc, states = states),
-                predictions = renderedDoc.predictions(states, host::predictState),
+                predictions = renderedDoc.predictions(states, values::predictState),
                 homePage = renderedDoc.homePage,
                 pageCount = renderedDoc.pageIds.size.coerceAtLeast(1),
                 swipePages = renderedDoc.swipePages,
@@ -190,16 +191,16 @@ internal class SessionDocument(
         renderedDoc: RenderedDoc,
         states: Map<String, EntityState>,
     ): List<VarValue> {
-        val intercomVars = if (slot == Slot.MAIN && host.screenState.screen()?.hasIntercomTile() == true) {
-            IntercomVars.values(host.intercomView, context.languageRepository.current())
+        val intercomVars = if (slot == Slot.MAIN && shownScreen.screen()?.hasIntercomTile() == true) {
+            IntercomVars.values(values.intercomView, services.languageRepository.current())
         } else {
             emptyList()
         }
 
         return renderedDoc.vars(states).values +
-            context.screenClock.clockVars() +
-            host.connectionVar() +
-            host.deviceStatusVars() +
+            services.screenClock.clockVars() +
+            values.connectionVar() +
+            values.deviceStatusVars() +
             intercomVars
     }
 
@@ -213,10 +214,10 @@ internal class SessionDocument(
         shown.sentVars = vars
 
         if (changed.isNotEmpty()) {
-            host.send(
+            link.send(
                 ServerMessage.Vars(
                     changed,
-                    renderedDoc.predictions(states, host::predictState),
+                    renderedDoc.predictions(states, values::predictState),
                 ),
             )
         }
@@ -269,7 +270,7 @@ internal class SessionDocument(
         for (shown in slots.all()) {
             if (allowRebuild && shown.renderedDoc.needsRebuild(states)) {
                 if (calendarStructureChanged(shown.renderedDoc, states)) {
-                    context.renderDataRepository.calendarAgenda.invalidate()
+                    services.renderDataRepository.calendarAgenda.invalidate()
                 }
 
                 rebuild(shown)
@@ -298,10 +299,10 @@ internal class SessionDocument(
 
             shown.sentVars = vars
 
-            host.send(
+            link.send(
                 ServerMessage.Vars(
                     changed,
-                    shown.renderedDoc.predictions(states, host::predictState),
+                    shown.renderedDoc.predictions(states, values::predictState),
                 ),
             )
         }
@@ -328,15 +329,15 @@ internal class SessionDocument(
      * Sends every value again: after a tap whose prediction Home Assistant did not confirm.
      * The default keeps pending setpoint and fan overlays so a lagging snapshot cannot snap the dial back.
      */
-    suspend fun resendAllVars(states: Map<String, EntityState> = host.displayStates()) {
+    suspend fun resendAllVars(states: Map<String, EntityState> = values.displayStates()) {
         for (shown in slots.all()) {
             val vars = shown.renderedDoc.vars(states)
             shown.sentVars = vars
 
-            host.send(
+            link.send(
                 ServerMessage.Vars(
                     vars.values.toList(),
-                    shown.renderedDoc.predictions(states, host::predictState),
+                    shown.renderedDoc.predictions(states, values::predictState),
                 ),
             )
         }
@@ -348,17 +349,17 @@ internal class SessionDocument(
         media.warmCameraStream(entityId = entityId, kind = kind)
 
         val build: suspend () -> RenderedDoc? = {
-            val renderData = context.renderDataRepository.loadForCard(entityId, kind)
-            val screen = host.screenState.screen()
+            val renderData = services.renderDataRepository.loadForCard(entityId, kind)
+            val screen = shownScreen.screen()
 
             // The page area: the card sits between the bars like the page's own dialogs do.
             CardRenderer.render(
                 entityId = entityId ?: "card.$kind",
                 kind = kind,
-                device = host.device,
+                device = link.device,
                 input = renderInput(renderData),
                 topInsetDp = screen?.let { Grid.topBarHeight(it.topBar) } ?: 0f,
-                bottomInsetDp = screen?.let { Grid.navBarHeight(it.navBar, host.device.widthDp.toFloat()) } ?: 0f,
+                bottomInsetDp = screen?.let { Grid.navBarHeight(it.navBar, link.device.widthDp.toFloat()) } ?: 0f,
                 colorKey = accent,
             )
         }
@@ -380,14 +381,14 @@ internal class SessionDocument(
         val build: suspend () -> RenderedDoc? = {
             alerts.alert?.let { AlertRenderer.render(
                 alert = it,
-                device = host.device,
+                device = link.device,
                 input = renderInput(RenderData()),
             ) }
         }
 
         val renderedDoc = slots.build { build() } ?: return
 
-        if (alert.wake) host.send(ServerMessage.Wake(true))
+        if (alert.wake) link.send(ServerMessage.Wake(true))
 
         publishDocument(
             slot = Slot.ALERT,
