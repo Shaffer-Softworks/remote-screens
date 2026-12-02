@@ -38,6 +38,13 @@ private const val HEX_RADIX = 16
  * Everything a renderer needs while it writes one document, and what it leaves behind: the named variables it
  * declared, how to compute their values from Home Assistant's states, the pictures to send, and the actions whose
  * effect can be shown before Home Assistant answers. Every renderer extends it, so its functions stay on one class.
+ *
+ * A document is built in two passes ([build]), each with a fresh context. The player loses a variable, colour, path
+ * or text that is declared inside a layout component, so the first pass only runs the renderer to record every
+ * declaration it makes. The second pass replays those declarations at the top of the document, then runs the
+ * renderer again; its declarations now hit the cache and return the same ids. Only the second context is kept, with
+ * its bindings, pictures and predictions. A renderer must therefore draw the same thing both times: anything it
+ * declares depends only on its inputs.
  */
 class DocContext(
     val units: Units,

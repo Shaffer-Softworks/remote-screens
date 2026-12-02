@@ -21,12 +21,17 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
 import tech.shaffersoftworks.remotescreens.shared.Tile
 
+/** The tile's entity plus the comma-separated `people` option, or every person when both are empty. */
 internal fun DocContext.mapPeople(tile: Tile): List<String> =
     (listOfNotNull(
         tile.entityId,
     ) + tile.options["people"].orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() })
         .ifEmpty { states.keys.filter(Domain.PERSON::owns) }
 
+/**
+ * Map grid tile: the map picture of [mapPeople], with the tile's name or how many are home underneath when [named].
+ * Rebuilds when a latitude or longitude changes. No taps of its own.
+ */
 internal fun DocContext.mapTile(tile: Tile, box: TileBox, named: Boolean) {
     val w = units.px(box.w).toInt()
     val h = units.px(box.h).toInt()

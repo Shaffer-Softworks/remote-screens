@@ -34,6 +34,11 @@ import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Catalogue
 import tech.shaffersoftworks.remotescreens.shared.Tile
 
+/**
+ * Climate grid tile: icon, name and state, then the temperature. A wide or tall tile gets − and + keys that tap
+ * `temperature` with `+step`/`-step` (predicted) on the tile id; a wide one also gets `mode` keys from `hvac_modes`.
+ * The step is `target_temp_step`, else the thermostat default for the home's unit.
+ */
 internal fun DocContext.climateTile(tile: Tile, box: TileBox, entityState: EntityState?, named: Boolean) {
     val entityId = tile.entityId ?: return
     val ink = color(Vars.tile(tile.id, Vars.KEY_INK))

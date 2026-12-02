@@ -5,6 +5,14 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
 /**
  * The colours of the screens, by what they are for. Code asks for a role, never for a hex value; the values come from
  * the screen's theme (see [Themes]); hex colours live in Color.kt ([ThemesTest]).
+ *
+ * How the colours combine on a tile:
+ * - Roles paint the theme: page, cards, ink, keys, status colours. Lettering always uses the role.
+ * - A tile's accent is a [Pastel] (its own, or [Pastel.forDomain]), or a `#hex` the tile names. It lights the icon,
+ *   the header line and the badge while the entity is on; off, the icon is [INK_DIM] and the line [ACCENT_SOFT].
+ * - When the tile names a colour, its surfaces follow it too (`DocContext.withTileAccent`): [PAGE], [HOME] and
+ *   [ACCENT] become that colour, [STRIP] and [ACCENT_DARK] a darker shade ([darkenAccent]), and [ACCENT_SOFT] and
+ *   the off header line a lighter one ([softenAccent]).
  */
 enum class Role {
     PAGE,
@@ -45,6 +53,7 @@ enum class Role {
     val key: String get() = name.lowercase()
 
     companion object {
+        /** The role named [key], in any case; null for an unknown name. */
         fun of(key: String?): Role? = entries.firstOrNull { it.name.equals(key, ignoreCase = true) }
     }
 }
@@ -63,6 +72,7 @@ enum class Pastel(val key: String) {
     ;
 
     companion object {
+        /** The pastel stored as [key]; null for an unknown key, which callers treat as a `#hex` or a fallback. */
         fun of(key: String?): Pastel? = entries.firstOrNull { it.key == key }
 
         /** The colour a domain wears when the tile names none, as Home Assistant's own state colours lean. */
@@ -86,12 +96,15 @@ class Palette(private val roles: IntArray, private val pastels: IntArray) {
         require(roles.size == Role.entries.size && pastels.size == Pastel.entries.size)
     }
 
+    /** The role's ARGB. */
     operator fun get(r: Role): Int = roles[r.ordinal]
+    /** The pastel's ARGB. */
     operator fun get(p: Pastel): Int = pastels[p.ordinal]
 
     /** Whether the page is dark, so pictures such as the map pick a matching style. */
     val dark: Boolean get() = luminance(get(Role.PAGE)) < 0.5f
 
+    /** This palette with the given roles and pastels replaced; the rest stay. */
     fun with(roles: Map<Role, Int>, pastels: Map<Pastel, Int>): Palette = Palette(
         IntArray(this.roles.size) { i -> roles[Role.entries[i]] ?: this.roles[i] },
         IntArray(this.pastels.size) { i -> pastels[Pastel.entries[i]] ?: this.pastels[i] },
@@ -119,7 +132,12 @@ class Palette(private val roles: IntArray, private val pastels: IntArray) {
 
 /** dp to the pixels of one device. Documents are built for the device that shows them. */
 class Units(val density: Float) {
+    /** [dp] in this device's pixels. */
     fun px(dp: Float): Float = dp * density
+
+    /** [dp] in this device's pixels. */
     fun px(dp: Int): Float = dp * density
+
+    /** Text size [sp] in pixels; scaled by density alone, so the tablet's font scale does not apply. */
     fun sp(sp: Float): Float = sp * density
 }

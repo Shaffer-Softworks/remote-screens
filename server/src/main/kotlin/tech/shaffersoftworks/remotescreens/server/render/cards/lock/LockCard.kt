@@ -21,6 +21,10 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.key
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
 import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
 
+/**
+ * Lock card: the big toggle (`toggle`) with the confirm prompt the session shows under it, and an `open` key when
+ * `supported_features` has the open bit.
+ */
 internal fun DocContext.lockCard(entityId: String, entityState: EntityState?) {
     spacer(CardChrome.CARD_GAP_DP)
     bigToggle(entityId, entityState)
@@ -36,7 +40,7 @@ internal fun DocContext.lockCard(entityId: String, entityState: EntityState?) {
         )
     }
 
-    if (entityState?.supports(HaRenderFlags.FAN_PERCENTAGE_FLAG) == true) {
+    if (entityState?.supports(HaRenderFlags.LOCK_OPEN_FLAG) == true) {
         spacer(CardChrome.HEADER_GAP_DP)
 
         key(

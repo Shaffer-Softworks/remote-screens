@@ -202,10 +202,10 @@ private const val COLOR_ALPHA_SHIFT = 24
 private const val COLOR_RED_SHIFT = 16
 private const val COLOR_GREEN_SHIFT = 8
 
-/** The theme's accent-dark, as the same hue pulled toward black. */
+/** The same hue 28% of the way to black: [Role.STRIP] and [Role.ACCENT_DARK] under a tile's own colour. */
 internal fun darkenAccent(argb: Int): Int = mixChannel(argb = argb, toward = 0, amount = 1f - ACCENT_DARK_KEEP)
 
-/** The theme's accent-soft, as the same hue pulled toward white. */
+/** The same hue 35% of the way to white: [Role.ACCENT_SOFT] and an off tile's header line under its own colour. */
 internal fun softenAccent(argb: Int): Int = mixChannel(
     argb = argb,
     toward = COLOR_CHANNEL_MAX,

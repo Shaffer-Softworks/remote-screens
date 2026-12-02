@@ -30,6 +30,12 @@ internal const val DEFAULT_CLIMATE_LIKE_MAX = 60.0
 private const val TEMP_STEP_F = 1.0
 private const val TEMP_STEP_C = 0.5
 
+/**
+ * Climate card. Reads `target_temp_step` (else 1° in °F homes, 0.5° in °C), the HVAC mode and the temperature range
+ * for dual setpoints, and `hvac_modes`, `preset_modes`, `fan_modes`, `swing_modes`. Taps `temperature` (or
+ * `temperature_low` and `temperature_high`) with `+step`/`-step` as predictions, and `mode`, `preset`, `fan` and
+ * `swing` with the chosen value. A new mode list or setpoint style rebuilds the card; a setpoint change does not.
+ */
 internal fun DocContext.climateCard(entityId: String, entityState: EntityState?) {
     val step = temperatureStep(entityState)
     spacer(CardChrome.PANEL_CORNER_DP)
@@ -87,6 +93,10 @@ internal fun DocContext.climateCard(entityId: String, entityState: EntityState?)
     )
 }
 
+/**
+ * The low and high setpoint steppers, for `heat_cool` (or `auto` with a range). Binds `temp_low` and `temp_high` from
+ * `target_temp_low` and `target_temp_high` and taps `temperature_low`/`temperature_high` with `+step`/`-step`.
+ */
 internal fun DocContext.climateDualSetpoint(
     entityId: String,
     @Suppress("UNUSED_PARAMETER") entityState: EntityState?,

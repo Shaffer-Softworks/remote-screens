@@ -28,6 +28,10 @@ private const val DEFAULT_HUMIDITY_MIN = 0.0
 private const val DEFAULT_HUMIDITY_MAX = 100.0
 private const val DEFAULT_HUMIDITY_STEP = 5.0
 
+/**
+ * Humidifier card. Reads `min_humidity`, `max_humidity`, the step (5 when missing), `available_modes` and `mode`.
+ * Taps `toggle`, `humidity` with `+step`/`-step` (predicted) or a bar value, and `mode` with a mode.
+ */
 internal fun DocContext.humidifierCard(
     entityId: String,
     entityState: EntityState?,

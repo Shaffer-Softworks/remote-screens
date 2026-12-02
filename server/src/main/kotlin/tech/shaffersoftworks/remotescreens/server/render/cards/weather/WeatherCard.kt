@@ -29,6 +29,11 @@ private const val FORECAST_DAYS = 7
 private const val WEATHER_ICON_ROW_DP = 28f
 private const val RANGE_FLOOR = 1.0
 
+/**
+ * Weather card: the condition, temperature, `humidity` and `wind_speed` (in `wind_speed_unit`), then up to 7
+ * forecast days with rain chance and a low-to-high bar on a shared scale. Rebuilds on a new condition and every 30
+ * minutes. No taps.
+ */
 internal fun DocContext.weatherCard(entityId: String, entityState: EntityState?, width: Float) {
     rebuildWhenChanged(entityId) { it?.state.orEmpty() }
     rebuildEvery(WEATHER_REFRESH_S)
@@ -46,6 +51,7 @@ internal fun DocContext.weatherCard(entityId: String, entityState: EntityState?,
     }
 }
 
+/** Home Assistant's time zone, or UTC when it is unknown or invalid. */
 internal fun DocContext.homeZone(): ZoneId =
     runCatching { ZoneId.of(homeAssistantConfig.timeZone) }.getOrDefault(ZoneId.of("UTC"))
 

@@ -21,6 +21,11 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
 
 private const val MAP_MARKER_DP = 48f
 
+/**
+ * Map card: a person or device tracker alone, otherwise every person. Draws the map picture, with each one's
+ * `entity_picture` as its marker, under an interactive map slot. Rebuilds when a latitude or longitude changes. No
+ * taps.
+ */
 internal fun DocContext.mapCard(entityId: String, width: Float, height: Float) {
     val pw = units.px(width).toInt()
     val ph = units.px(height).toInt()

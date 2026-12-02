@@ -25,6 +25,10 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.key
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
 import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
 
+/**
+ * Water heater card. Reads `min_temp`, `max_temp` (40 to 60 when missing), `target_temp_step` and
+ * `operation_list`. Taps `temperature` with `+step`/`-step` (predicted) or a bar value, and `operation` with a mode.
+ */
 internal fun DocContext.waterHeaterCard(entityId: String, entityState: EntityState?, width: Float) {
     val min = entityState?.climate?.minTemp ?: DEFAULT_CLIMATE_LIKE_MIN
     val max = entityState?.climate?.maxTemp ?: DEFAULT_CLIMATE_LIKE_MAX

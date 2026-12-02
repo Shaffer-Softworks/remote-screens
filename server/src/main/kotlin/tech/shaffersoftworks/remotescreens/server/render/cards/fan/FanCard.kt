@@ -15,6 +15,11 @@ private const val FAN_PERCENTAGE_FLAG = HaRenderFlags.FAN_PERCENTAGE_FLAG
 private const val FAN_OSCILLATE_FLAG = 2
 private const val FAN_DIRECTION_FLAG = 4
 
+/**
+ * Fan card. Reads `supported_features`, `oscillating`, `direction`, `preset_modes` and `preset_mode`. Taps `toggle`,
+ * `percentage` on a bar when speed is supported, `oscillate` with `true`/`false`, `direction` with
+ * `forward`/`reverse`, and `preset` with a preset mode.
+ */
 internal fun DocContext.fanCard(
     entityId: String,
     entityState: EntityState?,

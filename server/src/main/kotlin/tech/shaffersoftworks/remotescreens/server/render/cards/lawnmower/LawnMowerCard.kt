@@ -13,6 +13,7 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
 import tech.shaffersoftworks.remotescreens.server.render.widgets.key
 import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
 
+/** Lawn mower card: keys that tap `start`, `pause` and `dock`. No attributes read. */
 internal fun DocContext.lawnMowerCard(entityId: String) {
     spacer(CardChrome.FLOW_PAD_DP)
 

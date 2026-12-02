@@ -30,6 +30,11 @@ import tech.shaffersoftworks.remotescreens.shared.Tile.Companion.OPTION_STREAM
 import tech.shaffersoftworks.remotescreens.shared.Tile.Companion.OPTION_TRUE
 import tech.shaffersoftworks.remotescreens.shared.Tile.Companion.OPTION_WHOLE
 
+/**
+ * Camera grid tile. With the `stream` option it plays live video, unless this page already has one stream;
+ * otherwise it shows the proxy picture refreshed every `live` seconds, clamped to 5–30 (30 when unset). The `fit`
+ * option `whole` fits the picture instead of cropping, and `name` `false` hides the caption. No taps of its own.
+ */
 internal fun DocContext.cameraTile(
     tile: Tile,
     box: TileBox,

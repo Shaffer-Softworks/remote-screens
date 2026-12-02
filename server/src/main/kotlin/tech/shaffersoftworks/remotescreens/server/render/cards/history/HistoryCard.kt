@@ -15,6 +15,10 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
 import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
 
+/**
+ * History card: the entity's recorder history as a line, with its highest and lowest value in
+ * `unit_of_measurement`. Rebuilt every 5 minutes for fresh points. No taps.
+ */
 internal fun DocContext.historyCard(entityId: String, width: Float, height: Float) {
     rebuildEvery(HISTORY_REFRESH_S)
     val points = data.history[entityId].orEmpty()
