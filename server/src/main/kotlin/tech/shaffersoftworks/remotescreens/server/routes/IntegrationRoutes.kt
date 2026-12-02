@@ -20,7 +20,7 @@ fun Route.integrationRoutes(screenService: ScreenService, playerHub: PlayerHub) 
     notificationRoutes(playerHub)
 
     get("/screens") {
-        val players = playerHub.status()
+        val players = playerHub.playerStatuses()
 
         val screens = screenService.screens().map { screen ->
             IntegrationScreenResponse(
@@ -36,7 +36,7 @@ fun Route.integrationRoutes(screenService: ScreenService, playerHub: PlayerHub) 
     }
 
     get("/players") {
-        call.respond(playerHub.status())
+        call.respond(playerHub.playerStatuses())
     }
 
     post("/screens/{id}/settings") {

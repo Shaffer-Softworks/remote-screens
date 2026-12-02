@@ -8,7 +8,8 @@ import tech.shaffersoftworks.remotescreens.shared.VarValue
 internal class ShownDocument(
     val slot: Slot,
     var renderedDoc: RenderedDoc,
-    var rebuild: suspend () -> RenderedDoc?,
+    /** Builds this slot's document again from current data, or null when it can no longer be built. */
+    var builder: suspend () -> RenderedDoc?,
 ) {
     var revision = 0
     var sentVars: Map<String, VarValue> = emptyMap()

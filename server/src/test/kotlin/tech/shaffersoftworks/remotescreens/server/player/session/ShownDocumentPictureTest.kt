@@ -28,7 +28,7 @@ class ShownDocumentPictureTest {
         return ShownDocument(
             slot = Slot.MAIN,
             renderedDoc = RenderedDoc(ByteArray(0), docContext),
-            rebuild = { null },
+            builder = { null },
         )
     }
 

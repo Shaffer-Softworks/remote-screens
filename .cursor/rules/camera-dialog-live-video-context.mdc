@@ -17,11 +17,11 @@ alwaysApply: false
 
 ```
 tap card → openCard → warmCameraStream + CardRenderer
-  → show OVERLAY → sendPictures + sendVideo
+  → publishDocument OVERLAY → sendPictures + sendVideo
   → CameraStreamService HLS → ServerMessage.Video
   → LiveVideoView over componentId bounds
 
-cameras_select → warmCameraStream → rebuild MAIN → show → warm + sendVideo
+cameras_select → warmCameraStream → rebuild MAIN → publishDocument → warm + sendVideo
 grid/free-form stream → liveVideo + spinner (if page has no video yet)
 ```
 

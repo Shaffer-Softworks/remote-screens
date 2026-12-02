@@ -209,7 +209,7 @@ private fun Route.themeRoutes(themeService: ThemeService) {
 }
 
 private fun Route.playerManagementRoutes(playerHub: PlayerHub, playerApkRepository: PlayerApkRepository) {
-    get("/players") { call.respond(playerHub.status()) }
+    get("/players") { call.respond(playerHub.playerStatuses()) }
 
     get("/player.apk") {
         val apk = playerApkRepository.current()
@@ -220,7 +220,7 @@ private fun Route.playerManagementRoutes(playerHub: PlayerHub, playerApkReposito
     post("/pair") {
         val request = call.receive<AdoptPlayerRequest>()
         val code = request.code ?: throw BadRequestException("No code")
-        val isAdopted = playerHub.adopt(codeOrDeviceId = code, screenId = request.screenId, name = request.name)
+        val isAdopted = playerHub.assignScreen(codeOrDeviceId = code, screenId = request.screenId, name = request.name)
         call.respond(if (isAdopted) HttpStatusCode.NoContent else HttpStatusCode.NotFound)
     }
 
@@ -228,7 +228,7 @@ private fun Route.playerManagementRoutes(playerHub: PlayerHub, playerApkReposito
         post("/adopt") {
             val request = call.receive<AdoptPlayerRequest>()
 
-            val isAdopted = playerHub.adopt(
+            val isAdopted = playerHub.assignScreen(
                 codeOrDeviceId = call.parameters.getOrFail("id"),
                 screenId = request.screenId,
                 name = request.name,
@@ -244,7 +244,7 @@ private fun Route.playerManagementRoutes(playerHub: PlayerHub, playerApkReposito
         }
 
         delete {
-            playerHub.forget(call.parameters.getOrFail("id"))
+            playerHub.removePlayer(call.parameters.getOrFail("id"))
             call.respond(HttpStatusCode.NoContent)
         }
 

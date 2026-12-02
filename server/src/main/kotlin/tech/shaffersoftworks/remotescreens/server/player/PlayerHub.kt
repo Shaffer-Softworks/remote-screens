@@ -40,6 +40,9 @@ private const val IDENTIFY_SECONDS = 5
  * Every connected player, and what each shows: the pages of its screen in the main slot, a card in the overlay
  * slot, an alert above both. Documents are built once and then kept up to date by sending only the values that
  * changed; a document is built again when something drawn into it changes.
+ *
+ * The start of the state-change flow: [start] debounces Home Assistant states and hands them to each
+ * [PlayerSession]. It also starts the tap flow, by passing each player's messages to its session in [serve].
  */
 class PlayerHub(
     private val sessionContext: PlayerSessionContext,
@@ -54,6 +57,10 @@ class PlayerHub(
     private val notificationQueue = NotificationQueue()
     private val playersChanged = PlayersChangedEvent(homeAssistant, scope)
 
+    /**
+     * Starts the hub's loops: Home Assistant states, layout changes and the connection indicator go to every
+     * session, plus the clock, the once-a-second tick, and followed Home Assistant events.
+     */
     @OptIn(FlowPreview::class)
     fun start() {
         playersChanged.start()
@@ -64,7 +71,7 @@ class PlayerHub(
                 .conflate()
                 .collect { states ->
                     for (session in sessions.values) {
-                        session.refresh(states)
+                        session.applyStateChange(states)
                     }
                 }
         }
@@ -118,7 +125,7 @@ class PlayerHub(
         logger.info("Player {} ({}) connected from {}", hello.deviceName, hello.deviceId, remoteAddress)
 
         try {
-            session.welcome()
+            session.greetPlayer()
 
             if (session.screenId != null) {
                 for (item in notificationQueue.drain(session.hello.deviceId)) {
@@ -139,7 +146,7 @@ class PlayerHub(
             for (frame in socket.incoming) {
                 (frame as? Frame.Text)?.let { Protocol.decodePlayer(
                     it.readText(),
-                ) }?.let { session.receive(it) }
+                ) }?.let { session.handlePlayerMessage(it) }
             }
         } finally {
             sessions.remove(hello.deviceId, session)
@@ -162,7 +169,8 @@ class PlayerHub(
         }
     }
 
-    fun status(): List<PlayerStatus> = layoutRepository.layout.value.players.map { record ->
+    /** Every saved player, online or not, with what its session last reported when it is connected. */
+    fun playerStatuses(): List<PlayerStatus> = layoutRepository.layout.value.players.map { record ->
         val session = sessions[record.deviceId]
 
         PlayerStatus(
@@ -187,7 +195,7 @@ class PlayerHub(
     }
 
     /** Gives the player with [codeOrDeviceId] (its pairing code, or its device id) the screen [screenId]. */
-    suspend fun adopt(
+    suspend fun assignScreen(
         codeOrDeviceId: String,
         screenId: String,
         name: String? = null,
@@ -224,15 +232,17 @@ class PlayerHub(
         return true
     }
 
-    suspend fun forget(deviceId: String) {
+    /** Removes the saved player [deviceId]. A connected player is greeted again and shows a pairing code. */
+    suspend fun removePlayer(deviceId: String) {
         layoutRepository.update { layout ->
             layout.copy(players = layout.players.filterNot { it.deviceId == deviceId })
         }
 
-        sessions[deviceId]?.welcome()
+        sessions[deviceId]?.greetPlayer()
         playersChanged.notifyChanged()
     }
 
+    /** Renames the saved player [deviceId] to [name]. */
     fun rename(deviceId: String, name: String) {
         layoutRepository.update { layout ->
             layout.copy(
@@ -249,6 +259,7 @@ class PlayerHub(
         playersChanged.notifyChanged()
     }
 
+    /** Asks player [deviceId] to send a Sentry test event: `offline` or `unsupported` when it cannot. */
     suspend fun testSentry(deviceId: String): CrashTestResult {
         val session = sessions[deviceId]?.takeIf { it.screenId != null }
             ?: return CrashTestResult("offline")
@@ -260,6 +271,7 @@ class PlayerHub(
         }
     }
 
+    /** Asks player [deviceId] to identify itself on screen for a few seconds. */
     suspend fun identify(deviceId: String) {
         sessions[deviceId]?.send(ServerMessage.Identify(IDENTIFY_SECONDS))
     }
@@ -304,27 +316,31 @@ class PlayerHub(
         return NotificationResult(deliveries)
     }
 
+    /** Shows [alert] on every adopted player it targets. */
     suspend fun showAlert(alert: Alert) {
         for (session in sessionsFor(alert.targets)) {
             session.showAlert(alert)
         }
     }
 
+    /** Opens [page] (an id, a title, or a 1-based number) on the adopted players in [targets]. */
     suspend fun openPage(targets: List<String>, page: String) {
         for (session in sessionsFor(targets)) {
             session.openPage(page)
         }
     }
 
+    /** Wakes, or with [isAwake] false sends to standby, the adopted players in [targets]. */
     suspend fun wake(targets: List<String>, isAwake: Boolean = true) {
         for (session in sessionsFor(targets)) {
             session.send(ServerMessage.Wake(isAwake))
         }
     }
 
+    /** Closes the card, the alert and the banner on the adopted players in [targets]. */
     suspend fun closeOverlays(targets: List<String>) {
         for (session in sessionsFor(targets)) {
-            session.closeAll()
+            session.closeOverlaysAndBanner()
         }
     }
 

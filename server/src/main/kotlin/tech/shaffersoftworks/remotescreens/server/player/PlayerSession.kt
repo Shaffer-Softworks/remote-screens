@@ -61,6 +61,10 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.FireEvent
 /**
  * One connected player: the documents it shows in each [Slot], kept up to date by sending only the values that
  * changed, and its taps turned into actions.
+ *
+ * Part of both flows. A state change arrives from [PlayerHub] through [applyStateChange] and goes on to
+ * [SessionDocument]. A tap arrives as a [PlayerMessage] through [handlePlayerMessage], is routed to an action,
+ * and its [TapOutcome] is applied by [applyTapOutcome].
  */
 @Suppress("TooManyFunctions")
 class PlayerSession(
@@ -182,7 +186,7 @@ class PlayerSession(
     }
 
     /** Greets the tablet: its screen when the stored token matches, otherwise a pairing code. */
-    suspend fun welcome() = lifecycle.welcome()
+    suspend fun greetPlayer() = lifecycle.greetPlayer()
 
     /**
      * Sends a Welcome for the screen just assigned to this tablet, including [token] when a new one
@@ -228,9 +232,9 @@ class PlayerSession(
     }
 
     /** Sends what changed in [states]; a document whose structure depends on a changed entity is built again. */
-    suspend fun refresh(states: Map<String, EntityState>) {
+    suspend fun applyStateChange(states: Map<String, EntityState>) {
         tapMemory.clearCaughtUp(states)
-        documents.refresh(statesWithOptimistic(states))
+        documents.applyStateChange(statesWithOptimistic(states))
     }
 
     /** Sends [vars] when this tablet has a screen. An empty list is skipped. */
@@ -277,7 +281,7 @@ class PlayerSession(
         }
 
         // Vars must see the overlay — raw Home Assistant would snap the dial back while still catching up.
-        documents.sendElapsedVars(statesWithOptimistic(states))
+        documents.sendTimeDrivenVars(statesWithOptimistic(states))
     }
 
     /** Rebuilds every document when night switches the screen to or from its dark theme. */
@@ -290,7 +294,7 @@ class PlayerSession(
     suspend fun showPreview(screen: Screen) = lifecycle.showPreview(screen)
 
     /** Exhaustive protocol dispatch, split so each branch stays under the complexity budget. */
-    suspend fun receive(message: PlayerMessage) {
+    suspend fun handlePlayerMessage(message: PlayerMessage) {
         when (message) {
             is PlayerMessage.Hello -> Unit
             is PlayerMessage.AppLog,
@@ -407,7 +411,7 @@ class PlayerSession(
                     media.warmCameraStream(entityId = ref.arg)
                 }
 
-                handleOutcome(outcome)
+                applyTapOutcome(outcome)
                 rebuildTappedOverlay(outcome = outcome, slot = message.slot)
             }
         }
@@ -420,28 +424,33 @@ class PlayerSession(
         }
     }
 
-    private suspend fun handleOutcome(outcome: TapOutcome) {
+    /** Applies what a tap led to: feedback on the tapped key, a document change, or a feature of its own. */
+    private suspend fun applyTapOutcome(outcome: TapOutcome) {
         when (outcome) {
             TapOutcome.Ignored -> Unit
             is TapOutcome.Confirm,
             is TapOutcome.Code,
             is TapOutcome.Failed,
-            -> handleFeedback(outcome)
+            -> showTapFeedback(outcome)
             is TapOutcome.Card,
             TapOutcome.Done,
             TapOutcome.Rebuild,
-            -> handleDocumentOutcome(outcome)
+            -> applyDocumentOutcome(outcome)
             is TapOutcome.OpenCalendar,
             is TapOutcome.AgendaNotice,
             is TapOutcome.AlarmNotice,
             is TapOutcome.Intercom,
-            -> handleFeatureOutcome(outcome)
+            -> applyFeatureOutcome(outcome)
         }
 
         jobs.removeAll { !it.isActive }
     }
 
-    private suspend fun handleFeedback(outcome: TapOutcome) {
+    /**
+     * Shows a tap's feedback: a confirmation that clears itself, the code typed so far, or a failure toast
+     * followed by a resend of every var so the pre-tap value comes back.
+     */
+    private suspend fun showTapFeedback(outcome: TapOutcome) {
         when (outcome) {
             is TapOutcome.Confirm -> {
                 send(ServerMessage.Vars(listOf(VarValue.string(outcome.varName, outcome.text))))
@@ -469,7 +478,8 @@ class PlayerSession(
         }
     }
 
-    private suspend fun handleDocumentOutcome(outcome: TapOutcome) {
+    /** Opens a card, resends vars after a finished action, or rebuilds the main document. */
+    private suspend fun applyDocumentOutcome(outcome: TapOutcome) {
         when (outcome) {
             is TapOutcome.Card -> documents.openCard(
                 entityId = outcome.entityId,
@@ -479,7 +489,7 @@ class PlayerSession(
             TapOutcome.Done -> {
                 // Vars only — never rebuild here (session-document-rebuild / DocumentFlash).
                 if (tapMemory.hasOptimistic) {
-                    documents.refresh(states = statesWithOptimistic(), allowRebuild = false)
+                    documents.applyStateChange(states = statesWithOptimistic(), allowRebuild = false)
                 }
 
                 jobs += context.scope.launch {
@@ -493,7 +503,8 @@ class PlayerSession(
         }
     }
 
-    private suspend fun handleFeatureOutcome(outcome: TapOutcome) {
+    /** Opens a calendar dialog, shows an agenda or alarm notice, or passes an intercom command to the player. */
+    private suspend fun applyFeatureOutcome(outcome: TapOutcome) {
         when (outcome) {
             is TapOutcome.OpenCalendar -> send(calendarDialog(outcome))
             is TapOutcome.AgendaNotice -> publishAgendaNotice(outcome.tileId, outcome.message)
@@ -759,7 +770,7 @@ class PlayerSession(
     }
 
     /** Clears the banner and closes the overlay and alert slots. */
-    suspend fun closeAll() {
+    suspend fun closeOverlaysAndBanner() {
         notificationMutex.lock()
 
         try {
