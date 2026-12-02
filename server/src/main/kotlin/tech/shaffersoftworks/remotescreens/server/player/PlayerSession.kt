@@ -7,19 +7,19 @@ import tech.shaffersoftworks.remotescreens.server.player.action.AgendaMutation
 import tech.shaffersoftworks.remotescreens.server.player.action.CalendarMutations
 import tech.shaffersoftworks.remotescreens.server.player.action.TapMemory
 import tech.shaffersoftworks.remotescreens.server.player.action.TapOutcome
+import tech.shaffersoftworks.remotescreens.server.player.session.AlertState
 import tech.shaffersoftworks.remotescreens.server.player.session.SessionBanner
 import tech.shaffersoftworks.remotescreens.server.player.session.SessionDocument
 import tech.shaffersoftworks.remotescreens.server.player.session.SessionHost
 import tech.shaffersoftworks.remotescreens.server.player.session.SessionLifecycle
 import tech.shaffersoftworks.remotescreens.server.player.session.SessionMedia
-import tech.shaffersoftworks.remotescreens.server.player.session.ShownDocument
+import tech.shaffersoftworks.remotescreens.server.player.session.SessionScreen
+import tech.shaffersoftworks.remotescreens.server.player.session.SlotDocuments
 import tech.shaffersoftworks.remotescreens.server.render.Alert
 import tech.shaffersoftworks.remotescreens.server.render.AlertButton
 import tech.shaffersoftworks.remotescreens.server.render.Device
 import tech.shaffersoftworks.remotescreens.server.render.panels.intercom.IntercomVars
 import tech.shaffersoftworks.remotescreens.server.render.panels.intercom.IntercomView
-import tech.shaffersoftworks.remotescreens.server.render.theme.Palette
-import tech.shaffersoftworks.remotescreens.server.render.theme.Themes
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.PlayerCapabilities
@@ -49,7 +49,6 @@ import kotlinx.serialization.json.put
 import org.slf4j.LoggerFactory
 import tech.shaffersoftworks.remotescreens.server.player.session.ScreensaverFeed
 import tech.shaffersoftworks.remotescreens.server.player.session.SessionDiagnostics
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.milliseconds
@@ -81,17 +80,17 @@ class PlayerSession(
     private val homeAssistant = context.homeAssistant
     private val layoutRepository = context.layoutRepository
     private val sendMutex = Mutex()
-    private val buildMutex = Mutex()
     private val device = Device(widthDp = hello.widthDp, heightDp = hello.heightDp, density = hello.density)
     /** What this tablet's app can do, read once from [hello]. */
     val capabilities = PlayerCapabilities.from(hello.capabilities)
     override val deviceId: String get() = hello.deviceId
     private val tapMemory = TapMemory()
 
-    var pairingCode: String? = null
-        private set
-    override var screenId: String? = null
-        private set
+    /** The pairing code this tablet shows, or null once it is paired. */
+    val pairingCode: String? get() = screenState.pairingCode
+
+    /** The screen this tablet is paired with, or null while it shows a pairing code. */
+    override val screenId: String? get() = screenState.screenId
     var isAwake = true
         private set
     var page = 0
@@ -115,23 +114,20 @@ class PlayerSession(
     var intercomReport: PlayerMessage.IntercomReport? = null
         private set
 
-    private var themeId = Themes.DEFAULT
-    private var palette: Palette = Themes.RPI
-    private var previewScreen: Screen? = null
-    private var previewJob: Job? = null
 
-    private val shownDocuments = ConcurrentHashMap<Slot, ShownDocument>()
-    private var lastRevision = 0
+    private val slots = SlotDocuments()
+    private val screenState = SessionScreen { layoutRepository.layout.value }
+    private val alerts = AlertState()
     private val jobs = mutableListOf<Job>()
-    private var currentAlert: Alert? = null
     private val sendFailures = AtomicLong()
 
     private val host = Host()
     private val media = SessionMedia(host)
-    private val documents = SessionDocument(host, media)
-    private val lifecycle = SessionLifecycle(host, documents)
+    private val documents = SessionDocument(host = host, slots = slots, alerts = alerts, media = media)
+    private val lifecycle = SessionLifecycle(host = host, screenState = screenState, documents = documents)
     private val banner = SessionBanner(
         host = host,
+        alerts = alerts,
         showAlert = documents::showAlert,
         pressAlertButton = ::pressAlertButton,
         sendFailures = sendFailures::get,
@@ -155,8 +151,7 @@ class PlayerSession(
     /** Asks the tablet to send a test event to Sentry. */
     suspend fun testSentry() = diagnostics.test()
 
-    private fun screen(): Screen? =
-        previewScreen ?: layoutRepository.layout.value.screens.firstOrNull { it.id == screenId }
+    private fun screen(): Screen? = screenState.screen()
 
     /** Writes one protocol message to this tablet. A closed socket is counted and swallowed. */
     suspend fun send(message: ServerMessage) {
@@ -178,9 +173,10 @@ class PlayerSession(
         runCatching { socket.close() }
     }
 
-    /** Cancels session jobs, including the screensaver feed and diagnostics. */
+    /** Cancels session jobs, including the screensaver feed, diagnostics and an editor preview's timer. */
     fun stop() {
         diagnostics.stop()
+        screenState.cancelPreview()
         jobs.forEach { it.cancel() }
     }
 
@@ -247,7 +243,7 @@ class PlayerSession(
     private suspend fun applyIntercom(report: PlayerMessage.IntercomReport) {
         val previousIds = intercomReport?.stations?.map { it.clientId }
         intercomReport = report
-        val main = shownDocuments[Slot.MAIN] ?: return
+        val main = slots[Slot.MAIN] ?: return
 
         if (previousIds != report.stations.map { it.clientId }) {
             documents.rebuild(main)
@@ -269,7 +265,7 @@ class PlayerSession(
         // Drop expired optimistic setpoints even when Home Assistant stays quiet.
         tapMemory.clearCaughtUp(states)
 
-        for (shown in shownDocuments.values.toList()) {
+        for (shown in slots.all()) {
             val docContext = shown.renderedDoc.docContext
 
             if (docContext.refreshSeconds > 0 && shown.renderedDoc.needsRebuild(states)) {
@@ -384,7 +380,7 @@ class PlayerSession(
 
     private suspend fun handleAction(message: PlayerMessage.Action) {
         val ref = ActionRef.decode(message.metadata) ?: return
-        val shown = shownDocuments[message.slot]
+        val shown = slots[message.slot]
 
         if (shown == null || shown.revision != message.rev) {
             logger.debug("Tap on an old document ({} rev {}), ignored", message.slot, message.rev)
@@ -398,9 +394,9 @@ class PlayerSession(
         when {
             ref.tile == "alert" -> handleAlertAction(ref)
             ref.local -> if (ref.verb == "close" && message.slot != Slot.MAIN) {
-                shownDocuments.remove(message.slot)
+                slots.remove(message.slot)
 
-                if (message.slot == Slot.ALERT) currentAlert = null
+                if (message.slot == Slot.ALERT) alerts.closeAlert()
             }
             else -> {
                 val outcome = context.actionRouter.dispatch(ref = ref, screen = screen(), memory = tapMemory)
@@ -419,7 +415,7 @@ class PlayerSession(
     /** A card's own state (vacuum rooms dialog) lives in the overlay, which a MAIN rebuild leaves alone. */
     private suspend fun rebuildTappedOverlay(outcome: TapOutcome, slot: Slot) {
         if (outcome == TapOutcome.Rebuild && slot != Slot.MAIN) {
-            shownDocuments[slot]?.let { documents.rebuild(it) }
+            slots[slot]?.let { documents.rebuild(it) }
         }
     }
 
@@ -497,7 +493,7 @@ class PlayerSession(
                     documents.resendAllVars(states = statesWithOptimistic())
                 }
             }
-            TapOutcome.Rebuild -> shownDocuments[Slot.MAIN]?.let { documents.rebuild(it) }
+            TapOutcome.Rebuild -> slots[Slot.MAIN]?.let { documents.rebuild(it) }
             else -> error("Unexpected document outcome: ${outcome::class.simpleName}")
         }
     }
@@ -513,7 +509,7 @@ class PlayerSession(
                     AlarmNotice(outcome.title, outcome.message),
                 )
 
-                shownDocuments[Slot.MAIN]?.let { documents.rebuild(it) }
+                slots[Slot.MAIN]?.let { documents.rebuild(it) }
             }
             is TapOutcome.Intercom -> if (capabilities.intercom) {
                 send(ServerMessage.IntercomCommand(outcome.verb, outcome.clientId))
@@ -598,7 +594,7 @@ class PlayerSession(
     private suspend fun publishAgendaNotice(tileId: String, message: String) {
         val agendas = context.renderDataRepository.calendarAgenda
         agendas.setNotice(tileId, message)
-        val main = shownDocuments[Slot.MAIN]
+        val main = slots[Slot.MAIN]
 
         if (main != null) documents.rebuild(main)
 
@@ -607,7 +603,7 @@ class PlayerSession(
 
             if (agendas.notice(tileId) == message) {
                 agendas.setNotice(tileId, null)
-                val shown = shownDocuments[Slot.MAIN]
+                val shown = slots[Slot.MAIN]
 
                 if (shown != null) documents.rebuild(shown)
             }
@@ -618,9 +614,8 @@ class PlayerSession(
 
     /** Closes the alert; for one of its buttons, also calls the button's service and tells Home Assistant. */
     private suspend fun handleAlertAction(ref: ActionRef) {
-        val alert = currentAlert ?: return
-        currentAlert = null
-        shownDocuments.remove(Slot.ALERT)
+        val alert = alerts.closeAlert() ?: return
+        slots.remove(Slot.ALERT)
         send(ServerMessage.Close(Slot.ALERT))
 
         if (ref.routedVerb == Verb.ALERT_BUTTON) {
@@ -680,39 +675,14 @@ class PlayerSession(
         override val device get() = this@PlayerSession.device
         override val capabilities get() = this@PlayerSession.capabilities
         override val intercomView get() = this@PlayerSession.intercomView()
-        override val buildMutex get() = this@PlayerSession.buildMutex
-        override val shownDocuments get() = this@PlayerSession.shownDocuments
-        override val jobs get() = this@PlayerSession.jobs
+        override val slots get() = this@PlayerSession.slots
         override val newPairingCode get() = this@PlayerSession.newPairingCode
         override val features get() = FEATURES
 
-        override var lastRevision
-            get() = this@PlayerSession.lastRevision
-            set(value) { this@PlayerSession.lastRevision = value }
-        override var themeId
-            get() = this@PlayerSession.themeId
-            set(value) { this@PlayerSession.themeId = value }
-        override var palette
-            get() = this@PlayerSession.palette
-            set(value) { this@PlayerSession.palette = value }
-        override var pairingCode
-            get() = this@PlayerSession.pairingCode
-            set(value) { this@PlayerSession.pairingCode = value }
-        override var screenId
-            get() = this@PlayerSession.screenId
-            set(value) { this@PlayerSession.screenId = value }
-        override var previewScreen
-            get() = this@PlayerSession.previewScreen
-            set(value) { this@PlayerSession.previewScreen = value }
-        override var previewJob
-            get() = this@PlayerSession.previewJob
-            set(value) { this@PlayerSession.previewJob = value }
-        override var currentAlert
-            get() = this@PlayerSession.currentAlert
-            set(value) { this@PlayerSession.currentAlert = value }
+        override val screenState get() = this@PlayerSession.screenState
+        override val alerts get() = this@PlayerSession.alerts
         override val page get() = this@PlayerSession.page
 
-        override fun screen(): Screen? = this@PlayerSession.screen()
         override suspend fun send(message: ServerMessage) = this@PlayerSession.send(message)
         override fun connectionVar(): VarValue = this@PlayerSession.connectionVar()
         override fun deviceStatusVars(): List<VarValue> = this@PlayerSession.deviceStatusVars()

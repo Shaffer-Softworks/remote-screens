@@ -2,28 +2,22 @@ package tech.shaffersoftworks.remotescreens.server.player.session
 
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.player.PlayerSessionContext
-import tech.shaffersoftworks.remotescreens.server.render.Alert
 import tech.shaffersoftworks.remotescreens.server.render.Device
 import tech.shaffersoftworks.remotescreens.server.render.panels.intercom.IntercomView
-import tech.shaffersoftworks.remotescreens.server.render.theme.Palette
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.PlayerMessage
-import tech.shaffersoftworks.remotescreens.shared.Screen
 import tech.shaffersoftworks.remotescreens.shared.ServerMessage
-import tech.shaffersoftworks.remotescreens.shared.Slot
 import tech.shaffersoftworks.remotescreens.shared.VarValue
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.sync.Mutex
-import java.util.concurrent.ConcurrentHashMap
 import tech.shaffersoftworks.remotescreens.shared.PlayerCapabilities
 
 /**
- * Shared mutable state and hooks that [SessionDocument], [SessionMedia], and [SessionLifecycle] use.
- * Implemented by [tech.shaffersoftworks.remotescreens.server.player.PlayerSession].
+ * What [SessionDocument], [SessionMedia], [SessionLifecycle] and [SessionBanner] read from their
+ * [tech.shaffersoftworks.remotescreens.server.player.PlayerSession]: the tablet, its socket, its live values, and the
+ * objects that own its state ([SlotDocuments], [ShownScreen], [AlertState]).
  *
- * The bridge between the public [tech.shaffersoftworks.remotescreens.server.player.PlayerSession] and the helpers
- * it was split into: they read and change the session's state through this interface, so that state stays private
- * on the public type. It is a stopgap and will be removed in Phase 5.
+ * It holds no state of its own and nothing on it can be set: each piece of session state has one owner, and only
+ * that owner's functions change it. Still to come: narrow constructor arguments for each helper, then this goes.
+ * See docs/SERVER.md.
  */
 internal interface SessionHost {
     val context: PlayerSessionContext
@@ -31,25 +25,15 @@ internal interface SessionHost {
     val device: Device
     val capabilities: PlayerCapabilities
     val intercomView: IntercomView
-    val buildMutex: Mutex
-    val shownDocuments: ConcurrentHashMap<Slot, ShownDocument>
-    val jobs: MutableList<Job>
+    val slots: SlotDocuments
     val newPairingCode: () -> String
     val features: List<String>
 
-    var lastRevision: Int
-    var themeId: String
-    var palette: Palette
-    var pairingCode: String?
-    var screenId: String?
-    var previewScreen: Screen?
-    var previewJob: Job?
-    var currentAlert: Alert?
+    /** Paired or pairing, preview and theme; [SessionLifecycle] changes it. */
+    val screenState: ShownScreen
+    val alerts: AlertState
     /** The page the tablet last reported, baked into rebuilt main documents so they do not flash home. */
     val page: Int
-
-    /** The screen this tablet is showing, including an editor preview when one is active. */
-    fun screen(): Screen?
 
     /** Writes one protocol message to the tablet. A closed socket is counted and swallowed. */
     suspend fun send(message: ServerMessage)
