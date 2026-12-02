@@ -45,6 +45,7 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Availability
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.AlarmState
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.AlarmVerb
+import tech.shaffersoftworks.remotescreens.shared.Verb
 
 /** An arm or disarm button under the zones: the catalogue verb it sends, its word, and its icon. */
 private data class AlarmAction(val verb: String, val labelKey: String, val icon: String, val isDanger: Boolean = false)
@@ -342,7 +343,7 @@ private fun DocContext.zoneChip(
                         end = doc.units.px(layout.dp(M.CHIP_PAD_END_DP)),
                         bottom = 0f,
                     ),
-                ActionRef(tile = tileId, verb = "alarm_zone", arg = zone.entityId),
+                ActionRef(tile = tileId, verb = Verb.ALARM_ZONE, arg = zone.entityId),
             ),
             vertical = RcVerticalPositioning.Center,
         ) {
@@ -373,7 +374,7 @@ private fun DocContext.alarmActions(tileId: String, rowW: Float, layout: AlarmLa
                         .clip(doc.rounded(layout.dp(M.ACTION_CORNER_DP)))
                         .background(doc.role(if (action.isDanger) Role.DANGER else Role.KEY))
                         .padding(start = padH, top = 0f, end = padH, bottom = 0f),
-                    ActionRef(tile = tileId, verb = "alarm_arm", arg = action.verb),
+                    ActionRef(tile = tileId, verb = Verb.ALARM_ARM, arg = action.verb),
                 ),
                 horizontal = RcRowHorizontalPositioning.Center,
                 vertical = RcVerticalPositioning.Center,
@@ -464,9 +465,9 @@ private fun DocContext.pinDots(entityId: String, layout: AlarmLayout) {
 
 private fun DocContext.keypadKey(tileId: String, key: String, keyW: Float, keyH: Float, layout: AlarmLayout) {
     val (ref, text) = when (key) {
-        KEY_CLEAR -> ActionRef(tileId, "code_clear") to i18n.t("ui.clear")
-        KEY_BACK -> ActionRef(tileId, "code_back") to BACKSPACE_GLYPH
-        else -> ActionRef(tile = tileId, verb = "code_digit", arg = key) to key
+        KEY_CLEAR -> ActionRef(tileId, Verb.CODE_CLEAR) to i18n.t("ui.clear")
+        KEY_BACK -> ActionRef(tileId, Verb.CODE_BACK) to BACKSPACE_GLYPH
+        else -> ActionRef(tile = tileId, verb = Verb.CODE_DIGIT, arg = key) to key
     }
 
     rcScope.Box(
@@ -490,7 +491,7 @@ private fun DocContext.keypadKey(tileId: String, key: String, keyW: Float, keyH:
 
 /** RPI's Material 3 `AlertDialog`: icon, title, text, and Dismiss / Confirm, which both close it. */
 private fun DocContext.alarmDialog(tileId: String, notice: AlarmNotice, layout: AlarmLayout) {
-    val dismiss = ActionRef(tileId, "alarm_dismiss")
+    val dismiss = ActionRef(tileId, Verb.ALARM_DISMISS)
 
     rcScope.Box(
         modifier = withTapAction(Modifier.fillMaxSize().background(role(Role.SCRIM)), dismiss),

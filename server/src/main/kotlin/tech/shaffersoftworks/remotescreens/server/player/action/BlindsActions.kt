@@ -2,6 +2,7 @@ package tech.shaffersoftworks.remotescreens.server.player.action
 
 import tech.shaffersoftworks.remotescreens.server.data.blinds.BlindsUiStore
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderDataRepository
+import tech.shaffersoftworks.remotescreens.shared.Verb
 
 /** The verbs of a full blinds page: the chosen room. Cover changes go through the catalogue. */
 class BlindsActions(
@@ -9,7 +10,7 @@ class BlindsActions(
 ) {
     /** Selects the blinds room named by [arg]. Returns [TapOutcome.Ignored] when the tile is missing. */
     fun dispatch(
-        verb: String,
+        verb: Verb,
         arg: String,
         target: TapTarget,
     ): TapOutcome {
@@ -33,10 +34,10 @@ class BlindsActions(
     private fun changePage(
         store: BlindsUiStore,
         tileId: String,
-        verb: String,
+        verb: Verb,
         arg: String,
     ): Boolean = when (verb) {
-        "blinds_room" -> {
+        Verb.BLINDS_ROOM -> {
             store.selectRoom(tileId, arg)
             true
         }

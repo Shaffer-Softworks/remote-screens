@@ -4,6 +4,7 @@ import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.TapAction
 import tech.shaffersoftworks.remotescreens.shared.TapType
 import tech.shaffersoftworks.remotescreens.shared.Tile
+import tech.shaffersoftworks.remotescreens.shared.Verb
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -18,12 +19,12 @@ class TileBoxTest {
         )
 
         assertEquals(
-            ActionRef("t", ActionRef.VERB_RUN, ActionRef.ARG_TAP),
+            ActionRef("t", Verb.RUN, ActionRef.ARG_TAP),
             tapRef(tile, tile.tap, spec = null, pageIndex = { null }, hold = false),
         )
 
         assertEquals(
-            ActionRef("t", ActionRef.VERB_RUN, ActionRef.ARG_HOLD),
+            ActionRef("t", Verb.RUN, ActionRef.ARG_HOLD),
             tapRef(tile, tile.hold, spec = null, pageIndex = { null }, hold = true),
         )
     }

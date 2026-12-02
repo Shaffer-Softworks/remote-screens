@@ -27,6 +27,7 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.label
 import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
 import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
+import tech.shaffersoftworks.remotescreens.shared.Verb
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 
@@ -97,7 +98,7 @@ object AlertRenderer {
         ) { docContext ->
             val scrim = docContext.withTapAction(
                 Modifier.fillMaxSize().background(docContext.role(Role.SCRIM)),
-                ActionRef("alert", "dismiss"),
+                ActionRef("alert", Verb.ALERT_DISMISS),
             )
 
             Box(
@@ -220,7 +221,7 @@ object AlertRenderer {
                 val isPrimary = i == 0
 
                 docContext.key(
-                    ref = ActionRef(tile = "alert", verb = "button", arg = i.toString()),
+                    ref = ActionRef(tile = "alert", verb = Verb.ALERT_BUTTON, arg = i.toString()),
                     text = b.title,
                     heightDp = BUTTON_HEIGHT_DP,
                     modifier = Modifier.horizontalWeight(1f),
@@ -238,7 +239,7 @@ object AlertRenderer {
             if (buttons.isNotEmpty()) Spacer(Modifier.width(docContext.units.px(BUTTON_SPACING_DP)))
 
             docContext.key(
-                ref = ActionRef("alert", "dismiss"),
+                ref = ActionRef("alert", Verb.ALERT_DISMISS),
                 text = docContext.i18n.t("ui.close"),
                 heightDp = BUTTON_HEIGHT_DP,
                 modifier = Modifier.horizontalWeight(1f),

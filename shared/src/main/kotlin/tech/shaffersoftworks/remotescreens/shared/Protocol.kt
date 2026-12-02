@@ -140,6 +140,12 @@ data class VarValue(val name: String, val type: VarType, val value: String) {
  * Tile `_` is the page itself: `_|page|2`, `_|back|`, `_|close|`, `_|settings|`.
  */
 data class ActionRef(val tile: String, val verb: String, val arg: String = "") {
+    /** A tap the add-on routes itself. The wire string is [Verb.wire], so the encoded ref is unchanged. */
+    constructor(tile: String, verb: Verb, arg: String = "") : this(tile = tile, verb = verb.wire, arg = arg)
+
+    /** The add-on verb this ref names, or null for a catalogue action (`toggle`, `brightness`, ...) or a local verb. */
+    val routedVerb: Verb? get() = Verb.fromWire(verb)
+
     fun encode(): String = "$tile|$verb|$arg"
 
     /** Handled on the player without asking the add-on. */
@@ -158,7 +164,6 @@ data class ActionRef(val tile: String, val verb: String, val arg: String = "") {
             "url",
             "assist",
         )
-        const val VERB_RUN = "run"
         const val ARG_TAP = "tap"
         const val ARG_HOLD = "hold"
 
@@ -168,6 +173,77 @@ data class ActionRef(val tile: String, val verb: String, val arg: String = "") {
 
             return if (isValid) ActionRef(tile = parts[0], verb = parts[1], arg = parts.getOrElse(2) { "" }) else null
         }
+    }
+}
+
+/**
+ * A tap verb the add-on handles with code of its own, by its wire string in [ActionRef]. Two other kinds of verb are
+ * not here: a catalogue action name (`toggle`, `brightness`, `preset`, ...), which the add-on looks up in the entity's
+ * catalogue and calls as a service, and a local verb ([ActionRef.LOCAL_VERBS]), which the player handles itself.
+ * Wire strings are stored in documents a tablet already has: never change one.
+ */
+enum class Verb(val wire: String) {
+    /** Opens the entity's card; arg `history` opens its history card. */
+    CARD("card"),
+
+    /** Runs the tile's own tap or hold action ([ActionRef.ARG_TAP] / [ActionRef.ARG_HOLD]). */
+    RUN("run"),
+    FAVOURITE("favourite"),
+
+    /** Fires the Home Assistant event named in arg. */
+    EVENT("event"),
+    CODE_DIGIT("code_digit"),
+    CODE_BACK("code_back"),
+    CODE_CLEAR("code_clear"),
+    ALARM_ARM("alarm_arm"),
+    ALARM_ZONE("alarm_zone"),
+    ALARM_DISMISS("alarm_dismiss"),
+    LIGHTS_ROOM("lights_room"),
+    LIGHTS_DETAIL("lights_detail"),
+    LIGHTS_DISMISS("lights_dismiss"),
+    LIGHTS_MODE("lights_mode"),
+    LIGHTS_PALETTE("lights_palette"),
+    LIGHTS_EFFECTS("lights_effects"),
+    LIGHTS_EFFECT("lights_effect"),
+    BLINDS_ROOM("blinds_room"),
+    CAMERAS_SELECT("cameras_select"),
+    SECURITY_SECTION("security_section"),
+    VACUUM_SELECT("vacuum_select"),
+    VACUUM_ROOMS("vacuum_rooms"),
+    VACUUM_ROOMS_DISMISS("vacuum_rooms_dismiss"),
+    VACUUM_ROOMS_TOGGLE("vacuum_rooms_toggle"),
+    VACUUM_ROOMS_CLEAN("vacuum_rooms_clean"),
+    ENERGY_DASH_PREV("energy_dash_prev"),
+    ENERGY_DASH_NEXT("energy_dash_next"),
+    ENERGY_DASH_NOW("energy_dash_now"),
+    ENERGY_DASH_PERIOD("energy_dash_period"),
+    INTERCOM_CALL("intercom_call"),
+    INTERCOM_HANGUP("intercom_hangup"),
+    INTERCOM_MUTE("intercom_mute"),
+    BROWSE_TYPE("browse_type"),
+    LISTEN_MODE("listen_mode"),
+    PRIMARY_TAB("primary_tab"),
+    LOAD_MORE("load_more"),
+    CLEAR_QUEUE("clear_queue"),
+    PLAY_URI("play_uri"),
+    ENQUEUE_URI("enqueue_uri"),
+    VOLUME_UP("volume_up"),
+    VOLUME_DOWN("volume_down"),
+    CALENDAR_CREATE("calendar_create"),
+    CALENDAR_DELETE("calendar_delete"),
+
+    /** On tile `alert`: closes the alert. The session handles it before the action router. */
+    ALERT_DISMISS("dismiss"),
+
+    /** On tile `alert`: the alert's button at index arg. The session handles it before the action router. */
+    ALERT_BUTTON("button"),
+    ;
+
+    companion object {
+        private val byWire = entries.associateBy { it.wire }
+
+        /** The verb whose wire string is [wire], or null for a catalogue action, a local verb, or anything else. */
+        fun fromWire(wire: String?): Verb? = byWire[wire]
     }
 }
 

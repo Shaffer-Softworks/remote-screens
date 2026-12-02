@@ -59,6 +59,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityId
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
+import tech.shaffersoftworks.remotescreens.shared.Verb
 
 private data class GaugePaint(
     val track: RcColor,
@@ -598,9 +599,9 @@ internal fun DocContext.keypadNode(node: Node, axis: Axis, pages: Pages) {
                     if (i > 0) Spacer(Modifier.width(doc.units.px(Metrics.KEYPAD_KEY_GAP_DP)))
 
                     val ref = when (digit) {
-                        "clear" -> ActionRef(node.id, "code_clear")
-                        "back" -> ActionRef(node.id, "code_back")
-                        else -> ActionRef(tile = node.id, verb = "code_digit", arg = digit)
+                        "clear" -> ActionRef(node.id, Verb.CODE_CLEAR)
+                        "back" -> ActionRef(node.id, Verb.CODE_BACK)
+                        else -> ActionRef(tile = node.id, verb = Verb.CODE_DIGIT, arg = digit)
                     }
 
                     val icon = when (digit) { "clear" -> "close"; "back" -> "backspace-outline"; else -> null }

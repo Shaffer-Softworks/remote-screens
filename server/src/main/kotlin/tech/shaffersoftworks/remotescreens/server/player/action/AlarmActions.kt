@@ -12,6 +12,7 @@ import tech.shaffersoftworks.remotescreens.server.render.panels.alarm.hasOpenSen
 import tech.shaffersoftworks.remotescreens.server.render.panels.alarm.selectedZone
 import tech.shaffersoftworks.remotescreens.shared.Catalogue
 import tech.shaffersoftworks.remotescreens.shared.Tile
+import tech.shaffersoftworks.remotescreens.shared.Verb
 
 /** The verbs of a full alarm page, as RPI's `AlarmViewModel` handles them. */
 class AlarmActions(
@@ -24,7 +25,7 @@ class AlarmActions(
      * Returns [TapOutcome.Ignored] when the tile is missing.
      */
     suspend fun dispatch(
-        verb: String,
+        verb: Verb,
         arg: String,
         target: TapTarget,
         memory: TapMemory,
@@ -36,8 +37,8 @@ class AlarmActions(
             TapOutcome.Ignored
         } else {
             when (verb) {
-                "alarm_zone" -> selectZone(tile = tile, entityId = entityId, zoneEntityId = arg, memory = memory)
-                "alarm_dismiss" -> {
+                Verb.ALARM_ZONE -> selectZone(tile = tile, entityId = entityId, zoneEntityId = arg, memory = memory)
+                Verb.ALARM_DISMISS -> {
                     renderData.alarmUi.dismissNotice(tile.id)
                     TapOutcome.Rebuild
                 }

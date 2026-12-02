@@ -45,6 +45,7 @@ import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Tile
 import kotlin.math.max
 import kotlin.math.roundToInt
+import tech.shaffersoftworks.remotescreens.shared.Verb
 
 /**
  * Wide Music Assistant page: now playing over Browse on the left, Search / Queue on the right.
@@ -394,14 +395,14 @@ private fun DocContext.nowPlayingTransport(tileId: String, entityId: String) {
         Spacer(Modifier.width(doc.units.px(MusicMetrics.TIME_GAP_DP)))
 
         doc.transportIcon(
-            ref = ActionRef(tileId, "volume_down"),
+            ref = ActionRef(tileId, Verb.VOLUME_DOWN),
             name = "volume-minus",
             hitDp = hit,
             iconDp = glyph,
         )
 
         doc.transportIcon(
-            ref = ActionRef(tileId, "volume_up"),
+            ref = ActionRef(tileId, Verb.VOLUME_UP),
             name = "volume-plus",
             hitDp = hit,
             iconDp = glyph,
@@ -444,7 +445,7 @@ private fun DocContext.browseCard(layout: MusicPanelLayout, modifier: Modifier) 
                 val selected = ui.browseMediaType == type
 
                 doc.key(
-                    ref = ActionRef(tile = tileId, verb = "browse_type", arg = type),
+                    ref = ActionRef(tile = tileId, verb = Verb.BROWSE_TYPE, arg = type),
                     text = type.replaceFirstChar { it.uppercase() },
                     bg = if (selected) doc.role(Role.KEY_ON) else doc.role(Role.KEY),
                     ink = if (selected) doc.role(Role.KEY_ON_INK) else doc.role(Role.INK),
@@ -491,7 +492,7 @@ private fun DocContext.browseList(layout: MusicPanelLayout) {
                 doc.spacer(MusicMetrics.CHIP_GAP_DP)
 
                 Box(
-                    doc.withTapAction(Modifier.fillMaxWidth(), ActionRef(tileId, "load_more")),
+                    doc.withTapAction(Modifier.fillMaxWidth(), ActionRef(tileId, Verb.LOAD_MORE)),
                     vertical = RcVerticalPositioning.Center,
                 ) {
                     doc.label(text = "Load more", sp = Type.BODY, color = doc.role(Role.ACCENT))
@@ -546,7 +547,7 @@ private fun DocContext.listenModeStrip(tileId: String, ui: MusicUiState) {
             val selected = ui.listenMode == mode
 
             doc.key(
-                ref = ActionRef(tile = tileId, verb = "listen_mode", arg = mode),
+                ref = ActionRef(tile = tileId, verb = Verb.LISTEN_MODE, arg = mode),
                 text = label,
                 icon = if (selected) "check" else null,
                 bg = if (selected) doc.role(Role.KEY_ON) else doc.role(Role.KEY),
@@ -602,7 +603,7 @@ private fun DocContext.queueSection(
 
         Row(Modifier.fillMaxWidth(), horizontal = RcRowHorizontalPositioning.End) {
             doc.key(
-                ref = ActionRef(tileId, "clear_queue"),
+                ref = ActionRef(tileId, Verb.CLEAR_QUEUE),
                 text = "Clear",
                 heightDp = MusicMetrics.CHIP_H_DP,
             )
@@ -673,7 +674,7 @@ private fun DocContext.musicRow(tileId: String, row: MusicListRow, showEnqueue: 
         Row(
             doc.withTapAction(
                 Modifier.horizontalWeight(1f),
-                ActionRef(tile = tileId, verb = "play_uri", arg = row.uri),
+                ActionRef(tile = tileId, verb = Verb.PLAY_URI, arg = row.uri),
             ),
             vertical = RcVerticalPositioning.Center,
         ) {
@@ -691,7 +692,7 @@ private fun DocContext.musicRow(tileId: String, row: MusicListRow, showEnqueue: 
 
         if (showEnqueue) {
             doc.transportIcon(
-                ref = ActionRef(tile = tileId, verb = "enqueue_uri", arg = row.uri),
+                ref = ActionRef(tile = tileId, verb = Verb.ENQUEUE_URI, arg = row.uri),
                 name = "dots-vertical",
                 hitDp = MusicMetrics.TRANSPORT_DP,
                 iconDp = MusicMetrics.TRANSPORT_ICON_DP,

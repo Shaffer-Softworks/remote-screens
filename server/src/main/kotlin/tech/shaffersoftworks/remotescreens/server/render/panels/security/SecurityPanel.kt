@@ -32,6 +32,7 @@ import androidx.compose.remote.creation.dsl.width
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityId
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.LockState
+import tech.shaffersoftworks.remotescreens.shared.Verb
 
 private object Metrics {
     const val BASE_W = 1280f
@@ -210,7 +211,7 @@ private fun DocContext.sectionRow(
                     end = units.px(layout.dp(Metrics.SECTION_PAD_START_DP)),
                     bottom = 0f,
                 ),
-            ActionRef(tile = tileId, verb = "security_section", arg = section.key),
+            ActionRef(tile = tileId, verb = Verb.SECURITY_SECTION, arg = section.key),
         ),
         vertical = RcVerticalPositioning.Center,
     ) {

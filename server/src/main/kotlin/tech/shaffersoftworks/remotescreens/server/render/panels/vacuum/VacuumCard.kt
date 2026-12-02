@@ -36,6 +36,7 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
 import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
 import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
+import tech.shaffersoftworks.remotescreens.shared.Verb
 
 private const val VACUUM_ACTION_KEY_DP = 56f
 
@@ -162,7 +163,7 @@ private fun DocContext.roomsKey(tileId: String, selectedCount: Int, modifier: Mo
             .clip(rounded(CardChrome.FLOW_KEY_H_DP / KEY_CORNER_DIVISOR))
             .background(role(Role.KEY))
             .padding(start = pad, top = 0f, end = pad, bottom = 0f),
-        ActionRef(tileId, "vacuum_rooms"),
+        ActionRef(tileId, Verb.VACUUM_ROOMS),
     )
 
     rcScope.Row(

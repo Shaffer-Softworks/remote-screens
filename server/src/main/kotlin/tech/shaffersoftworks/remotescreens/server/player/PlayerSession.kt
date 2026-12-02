@@ -22,6 +22,7 @@ import tech.shaffersoftworks.remotescreens.server.render.Rc
 import tech.shaffersoftworks.remotescreens.server.render.theme.Themes
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
+import tech.shaffersoftworks.remotescreens.shared.DeliveryStatus
 import tech.shaffersoftworks.remotescreens.shared.CalendarChoice
 import tech.shaffersoftworks.remotescreens.shared.CalendarDeleteTarget
 import tech.shaffersoftworks.remotescreens.shared.CalendarDialogMode
@@ -58,6 +59,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.ServiceRef
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.ServiceData
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.FireEvent
+import tech.shaffersoftworks.remotescreens.shared.Verb
 /**
  * One connected player: the documents it shows in each [Slot], kept up to date by sending only the values that
  * changed, and its taps turned into actions.
@@ -409,7 +411,7 @@ class PlayerSession(
                 val outcome = context.actionRouter.dispatch(ref = ref, screen = screen(), memory = tapMemory)
 
                 // Start HLS while the cameras page rebuilds, as openCard does for the camera dialog.
-                if (outcome == TapOutcome.Rebuild && ref.verb == "cameras_select") {
+                if (outcome == TapOutcome.Rebuild && ref.routedVerb == Verb.CAMERAS_SELECT) {
                     media.warmCameraStream(entityId = ref.arg)
                 }
 
@@ -529,13 +531,15 @@ class PlayerSession(
     suspend fun showAlert(alert: Alert) = documents.showAlert(alert)
 
     /**
-     * Shows [request] as an alert or a banner. Returns `unsupported` when this tablet cannot show
-     * it, otherwise `sent`.
+     * Shows [request] as an alert or a banner. [DeliveryStatus.UNSUPPORTED] when this tablet cannot show it,
+     * otherwise [DeliveryStatus.SENT]. Throws when sending fails.
      */
-    suspend fun notify(request: NotificationRequest): String {
+    suspend fun deliverNotification(request: NotificationRequest): DeliveryStatus {
         val supportsNotifications = Protocol.CAPABILITY_NOTIFICATIONS in hello.capabilities
 
-        if (!supportsNotifications && (request.presentation == "banner" || !request.wake)) return "unsupported"
+        if (!supportsNotifications && (!request.isAlert || !request.wake)) {
+            return DeliveryStatus.UNSUPPORTED
+        }
 
         val alert = alertFromNotification(request)
         notificationMutex.lock()
@@ -543,7 +547,7 @@ class PlayerSession(
         try {
             val failuresBefore = sendFailures.get()
 
-            if (request.presentation == "alert") {
+            if (request.isAlert) {
                 documents.showAlert(alert)
             } else {
                 sendNotificationBanner(alert = alert, wake = request.wake, durationSeconds = request.duration)
@@ -554,7 +558,7 @@ class PlayerSession(
             notificationMutex.unlock()
         }
 
-        return "sent"
+        return DeliveryStatus.SENT
     }
 
     private fun alertFromNotification(request: NotificationRequest): Alert {
@@ -566,7 +570,7 @@ class PlayerSession(
                 action = it.action,
             )
         }.ifEmpty {
-            if (request.presentation == "alert" && request.duration == 0) {
+            if (request.isAlert && request.duration == 0) {
                 listOf(AlertButton("Acknowledge", action = "acknowledge"))
             } else {
                 emptyList()
@@ -724,7 +728,7 @@ class PlayerSession(
         shownDocuments.remove(Slot.ALERT)
         send(ServerMessage.Close(Slot.ALERT))
 
-        if (ref.verb == "button") {
+        if (ref.routedVerb == Verb.ALERT_BUTTON) {
             alert.buttons.getOrNull(
                 ref.arg.toIntOrNull() ?: -1,
             )?.let { button ->

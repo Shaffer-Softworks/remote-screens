@@ -12,6 +12,7 @@ import tech.shaffersoftworks.remotescreens.server.render.panels.lights.green
 import tech.shaffersoftworks.remotescreens.server.render.panels.lights.red
 import tech.shaffersoftworks.remotescreens.server.render.panels.lights.supportsRgbColor
 import tech.shaffersoftworks.remotescreens.server.render.theme.Rpi
+import tech.shaffersoftworks.remotescreens.shared.Verb
 
 /** The verbs of a full lights page: the chosen room and RPI's light dialog. Light changes go through the catalogue. */
 class LightsActions(
@@ -23,7 +24,7 @@ class LightsActions(
      * Returns [TapOutcome.Ignored] when the tile is missing.
      */
     suspend fun dispatch(
-        verb: String,
+        verb: Verb,
         arg: String,
         target: TapTarget,
     ): TapOutcome {
@@ -32,7 +33,7 @@ class LightsActions(
 
         val isHandled = when {
             tileId == null || store == null -> false
-            verb == "lights_palette" || verb == "lights_effect" -> changeLight(
+            verb == Verb.LIGHTS_PALETTE || verb == Verb.LIGHTS_EFFECT -> changeLight(
                 store = store,
                 tileId = tileId,
                 verb = verb,
@@ -51,29 +52,30 @@ class LightsActions(
     private fun changePage(
         store: LightsUiStore,
         tileId: String,
-        verb: String,
+        verb: Verb,
         arg: String,
     ): Boolean {
         val mode = LightDetailMode.of(arg)
 
         when (verb) {
-            "lights_room" -> store.selectRoom(tileId, arg)
-            "lights_detail" -> store.openDetail(tileId, arg)
-            "lights_dismiss" -> store.dismissDetail(tileId)
-            "lights_effects" -> store.setEffectMenuOpen(tileId, !store.state(tileId).isEffectMenuOpen)
-            "lights_mode" -> if (mode != null) store.selectMode(tileId, mode)
+            Verb.LIGHTS_ROOM -> store.selectRoom(tileId, arg)
+            Verb.LIGHTS_DETAIL -> store.openDetail(tileId, arg)
+            Verb.LIGHTS_DISMISS -> store.dismissDetail(tileId)
+            Verb.LIGHTS_EFFECTS -> store.setEffectMenuOpen(tileId, !store.state(tileId).isEffectMenuOpen)
+            Verb.LIGHTS_MODE -> if (mode != null) store.selectMode(tileId, mode)
+            else -> Unit
         }
 
-        return verb != "lights_mode" || mode != null
+        return verb != Verb.LIGHTS_MODE || mode != null
     }
 
     private suspend fun changeLight(
         store: LightsUiStore,
         tileId: String,
-        verb: String,
+        verb: Verb,
         arg: String,
     ): Boolean {
-        if (verb == "lights_effect") {
+        if (verb == Verb.LIGHTS_EFFECT) {
             store.setEffectMenuOpen(tileId, false)
             turnOnDetailLight(tileId) { entityId -> LightTurnOn(entityId, effect = arg) }
 
