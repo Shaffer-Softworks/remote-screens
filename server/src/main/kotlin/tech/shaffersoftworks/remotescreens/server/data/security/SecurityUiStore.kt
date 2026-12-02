@@ -10,6 +10,7 @@ enum class SecuritySection(val key: String) {
     ;
 
     companion object {
+        /** The section whose tap key is [key], or null. */
         fun of(key: String?): SecuritySection? = entries.firstOrNull { it.key == key }
     }
 }
@@ -19,8 +20,12 @@ data class SecurityUiState(
     val selectedSection: SecuritySection = SecuritySection.OVERVIEW,
 )
 
-/** Session-wide security page UI state keyed by tile id. */
+/**
+ * Security page UI state keyed by tile id: the chosen section. Shared by every tablet showing the screen, in memory
+ * only (see [TileUiStore]).
+ */
 class SecurityUiStore : TileUiStore<SecurityUiState>(SecurityUiState()) {
+    /** Shows [section] in the page's right column. */
     fun selectSection(tileId: String, section: SecuritySection) {
         update(tileId) { it.copy(selectedSection = section) }
     }

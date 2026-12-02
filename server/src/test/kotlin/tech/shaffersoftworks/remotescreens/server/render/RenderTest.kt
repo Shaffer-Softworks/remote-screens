@@ -75,7 +75,7 @@ open class RenderFixture {
     protected val lightsScreen = DemoLayout.screen().let { it.copy(pages = it.pages + DemoLayout.lightsPage()) }
 
     protected fun renderLights(ui: LightsUiState? = null): Pair<RenderedDoc, String> {
-        val data = runBlocking { RenderDataRepository(ha).forScreen(lightsScreen) }
+        val data = runBlocking { RenderDataRepository(ha).loadForScreen(lightsScreen) }
         val withUi = if (ui == null) data else data.copy(lightsUi = mapOf("li1" to ui))
         val doc = ScreenRenderer.render(lightsScreen, tablet, input(withUi))
 
@@ -87,7 +87,7 @@ open class RenderFixture {
     }
 
     protected fun renderCameras(ui: CamerasUiState? = null): Pair<RenderedDoc, String> {
-        val data = runBlocking { RenderDataRepository(ha).forScreen(camerasScreen) }
+        val data = runBlocking { RenderDataRepository(ha).loadForScreen(camerasScreen) }
         val withUi = if (ui == null) data else data.copy(camerasUi = mapOf("cm1" to ui))
         val doc = ScreenRenderer.render(camerasScreen, tablet, input(withUi))
 
@@ -99,7 +99,7 @@ open class RenderFixture {
     }
 
     protected fun renderEnergyDashboard(): Pair<RenderedDoc, String> {
-        val data = runBlocking { RenderDataRepository(ha).forScreen(energyDashboardScreen) }
+        val data = runBlocking { RenderDataRepository(ha).loadForScreen(energyDashboardScreen) }
         val doc = ScreenRenderer.render(energyDashboardScreen, tablet, input(data))
 
         return doc to String(doc.bytes, Charsets.ISO_8859_1)
@@ -122,7 +122,7 @@ open class RenderFixture {
     protected val blindsScreen = DemoLayout.screen().let { it.copy(pages = it.pages + DemoLayout.blindsPage()) }
 
     protected fun renderBlinds(ui: BlindsUiState? = null): Pair<RenderedDoc, String> {
-        val data = runBlocking { RenderDataRepository(ha).forScreen(blindsScreen) }
+        val data = runBlocking { RenderDataRepository(ha).loadForScreen(blindsScreen) }
         val withUi = if (ui == null) data else data.copy(blindsUi = mapOf("bl1" to ui))
         val doc = ScreenRenderer.render(blindsScreen, tablet, input(withUi))
 
@@ -132,7 +132,7 @@ open class RenderFixture {
     protected val vacuumScreen = DemoLayout.screen().let { it.copy(pages = it.pages + DemoLayout.vacuumPage()) }
 
     protected fun renderVacuum(ui: VacuumUiState? = null): Pair<RenderedDoc, String> {
-        val data = runBlocking { RenderDataRepository(ha).forScreen(vacuumScreen) }
+        val data = runBlocking { RenderDataRepository(ha).loadForScreen(vacuumScreen) }
         val withUi = if (ui == null) data else data.copy(vacuumUi = mapOf("va1" to ui))
         val doc = ScreenRenderer.render(vacuumScreen, tablet, input(withUi))
 
@@ -144,7 +144,7 @@ class RenderTest : RenderFixture() {
     @Test
     fun everyPageOfTheDemoScreenIsOneDocument() {
         val screen = DemoLayout.screen()
-        val data = runBlocking { RenderDataRepository(ha).forScreen(screen) }
+        val data = runBlocking { RenderDataRepository(ha).loadForScreen(screen) }
         val doc = ScreenRenderer.render(screen, tablet, input(data))
         val core = parse(doc.bytes)
         assertContains(core.getNamedVariables(NamedVariable.INT_TYPE).toList(), "USER:page")
@@ -172,7 +172,7 @@ class RenderTest : RenderFixture() {
         val doc = ScreenRenderer.render(
             screen,
             tablet,
-            input(runBlocking { RenderDataRepository(ha).forScreen(screen) }),
+            input(runBlocking { RenderDataRepository(ha).loadForScreen(screen) }),
         )
 
         val small = Rc.compress(doc.bytes)
@@ -277,7 +277,7 @@ class RenderTest : RenderFixture() {
     @Test
     fun aFullWeatherTileIsTheRpiWeatherPage() {
         val screen = DemoLayout.screen()
-        val data = runBlocking { RenderDataRepository(ha).forScreen(screen) }
+        val data = runBlocking { RenderDataRepository(ha).loadForScreen(screen) }
         val doc = ScreenRenderer.render(screen, tablet, input(data))
         val vars = doc.vars(ha.states.value)
         assertEquals("Wind 12 km/h", vars["t.w1.wind_speed"]?.value)
@@ -359,7 +359,7 @@ class RenderTest : RenderFixture() {
     @Test
     fun aFullAssistTileRegistersNativeOverlayAndUpdateStub() {
         val screen = DemoLayout.screen().let { it.copy(pages = it.pages + DemoLayout.assistPage()) }
-        val data = runBlocking { RenderDataRepository(ha).forScreen(screen) }
+        val data = runBlocking { RenderDataRepository(ha).loadForScreen(screen) }
         val doc = ScreenRenderer.render(screen, tablet, input(data))
         val text = String(doc.bytes, Charsets.ISO_8859_1)
 
@@ -415,7 +415,7 @@ class RenderTest : RenderFixture() {
             it.copy(pages = it.pages + DemoLayout.energyPage())
         }
 
-        val data = runBlocking { RenderDataRepository(ha).forScreen(screen) }
+        val data = runBlocking { RenderDataRepository(ha).loadForScreen(screen) }
         val doc = ScreenRenderer.render(screen, tablet, input(data))
         val text = String(doc.bytes, Charsets.ISO_8859_1)
 
@@ -519,7 +519,7 @@ class RenderTest : RenderFixture() {
             "vacuum.robot",
             null,
             tablet,
-            input(runBlocking { repository.forCard("vacuum.robot", null) }),
+            input(runBlocking { repository.loadForCard("vacuum.robot", null) }),
         )
 
         val closedText = String(closed.bytes, Charsets.ISO_8859_1)
@@ -533,7 +533,7 @@ class RenderTest : RenderFixture() {
             "vacuum.robot",
             null,
             tablet,
-            input(runBlocking { repository.forCard("vacuum.robot", null) }),
+            input(runBlocking { repository.loadForCard("vacuum.robot", null) }),
         )
 
         val openText = String(open.bytes, Charsets.ISO_8859_1)
@@ -664,7 +664,7 @@ class RenderPanelsTest : RenderFixture() {
     private val securityScreen = DemoLayout.screen().let { it.copy(pages = it.pages + DemoLayout.securityPage()) }
 
     private fun renderSecurity(ui: SecurityUiState? = null): Pair<RenderedDoc, String> {
-        val data = runBlocking { RenderDataRepository(ha).forScreen(securityScreen) }
+        val data = runBlocking { RenderDataRepository(ha).loadForScreen(securityScreen) }
         val withUi = if (ui == null) data else data.copy(securityUi = mapOf("se1" to ui))
         val doc = ScreenRenderer.render(securityScreen, tablet, input(withUi))
 
@@ -838,7 +838,7 @@ class RenderPanelsTest : RenderFixture() {
     @Test
     fun aFullMusicTileIsTheMusicAssistantPage() {
         val screen = DemoLayout.screen()
-        val data = runBlocking { RenderDataRepository(ha).forScreen(screen) }
+        val data = runBlocking { RenderDataRepository(ha).loadForScreen(screen) }
         val doc = ScreenRenderer.render(screen, tablet, input(data))
         val vars = doc.vars(ha.states.value)
         assertTrue(vars.containsKey("e.media_player.living_room.title"))
@@ -983,7 +983,7 @@ class RenderPanelsTest : RenderFixture() {
     }
 
     private fun cardDocument(entityId: String): RenderedDoc {
-        val data = runBlocking { RenderDataRepository(ha).forCard(entityId, null) }
+        val data = runBlocking { RenderDataRepository(ha).loadForCard(entityId, null) }
 
         return CardRenderer.render(entityId, null, tablet, input(data))
     }
@@ -995,7 +995,7 @@ class RenderPanelsTest : RenderFixture() {
         )?.card?.let { CardType.fromWire(it) != CardType.NONE } == true }
 
         for (id in ids) {
-            val data = runBlocking { RenderDataRepository(ha).forCard(id, null) }
+            val data = runBlocking { RenderDataRepository(ha).loadForCard(id, null) }
             val doc = CardRenderer.render(id, null, tablet, input(data))
 
             assertTrue(
@@ -1004,7 +1004,7 @@ class RenderPanelsTest : RenderFixture() {
             )
         }
 
-        val energy = runBlocking { RenderDataRepository(ha).forCard(null, "energy") }
+        val energy = runBlocking { RenderDataRepository(ha).loadForCard(null, "energy") }
         CardRenderer.render("card.energy", "energy", tablet, input(energy))
     }
 

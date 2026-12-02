@@ -15,15 +15,18 @@ import kotlinx.serialization.json.Json
 import tech.shaffersoftworks.remotescreens.server.data.apk.PlayerApkRepository
 import tech.shaffersoftworks.remotescreens.server.di.serverIoDispatcher
 import tech.shaffersoftworks.remotescreens.shared.SentrySettings
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val MAPPING_POLL_MS = 30_000L
 private const val MAX_TOKEN_LENGTH = 4096
 private const val UPLOAD_FAILED_MESSAGE =
     "Upload failed. Check the token's upload scope, organization, network, and quota, then retry."
 
+/** The Sentry organization slug and upload token the editor saves; a blank token keeps the saved one. */
 @Serializable
 data class MappingUploadSettings(val organization: String = "", val token: String = "")
 
+/** One player build's ProGuard mapping: its Sentry UUID, version, and the SHA-256 of the APK and mapping. */
 @Serializable
 data class MappingBuild(
     val uuid: String,
@@ -32,6 +35,10 @@ data class MappingBuild(
     val mappingSha256: String,
 )
 
+/**
+ * What the editor shows: the organization, whether a token is saved (never the token), a [status] such as
+ * `unconfigured`, `uploading`, `uploaded` or `failed`, a message, and each archived build.
+ */
 @Serializable
 data class MappingUploadStatus(
     val organization: String = "",
@@ -41,10 +48,17 @@ data class MappingUploadStatus(
     val builds: List<MappingBuildStatus> = emptyList(),
 )
 
+/** Whether one archived build's mapping has been uploaded. */
 @Serializable
 data class MappingBuildStatus(val version: String, val uuid: String, val uploaded: Boolean)
 
-/** Uploads only locally packaged mappings. Credentials never enter layouts or player settings. */
+/**
+ * Uploads only locally packaged mappings. Credentials never enter layouts or player settings.
+ *
+ * The credentials and the set of uploaded builds are kept in the `sentry-mappings` folder, readable by the add-on
+ * only. A build is uploaded once per organization, project and mapping; a failed one is tried again only after the
+ * credentials change, on a forced [reconcile], or after a restart.
+ */
 class SentryMappingService(
     dataDir: File,
     apks: PlayerApkRepository,
@@ -69,17 +83,24 @@ class SentryMappingService(
         tokenConfigured = credentials.token.isNotBlank(),
     )
 
+    /** The last status, without doing anything. */
     fun status(): MappingUploadStatus = current
 
+    /** Runs [reconcile] in [scope] every 30 seconds until it is cancelled. */
     fun start(scope: CoroutineScope) {
         scope.launch {
             while (isActive) {
                 reconcile()
-                delay(MAPPING_POLL_MS)
+                delay(MAPPING_POLL_MS.milliseconds)
             }
         }
     }
 
+    /**
+     * Saves the organization and token, then uploads what is pending. The organization must be a slug of 1 to 100
+     * letters, digits, `-` or `_`. The token is up to 4096 characters with no spaces; blank keeps the saved one, but
+     * a new organization needs a new token.
+     */
     suspend fun configure(request: MappingUploadSettings): MappingUploadStatus = withContext(ioDispatcher) {
         mutex.withLock {
             val organization = request.organization.trim()
@@ -101,6 +122,7 @@ class SentryMappingService(
         reconcile()
     }
 
+    /** Forgets the organization and token. The uploaded set and archived mappings stay. */
     suspend fun clear(): MappingUploadStatus = withContext(ioDispatcher) {
         mutex.withLock {
             privateMappingWrite(credentialsFile, json.encodeToString(MappingUploadSettings()))
@@ -112,6 +134,12 @@ class SentryMappingService(
         current
     }
 
+    /**
+     * Archives the current APK's mapping, then uploads each build not yet uploaded. Stops with a status that says why
+     * when crash reporting is off, no token is saved, the DSN is not Sentry Cloud, or no build has a mapping. Stops at
+     * the first failed upload. [force] retries builds that failed before. Errors never carry their details, which
+     * may hold the token.
+     */
     suspend fun reconcile(force: Boolean = false): MappingUploadStatus = withContext(ioDispatcher) {
         mutex.withLock {
             try {

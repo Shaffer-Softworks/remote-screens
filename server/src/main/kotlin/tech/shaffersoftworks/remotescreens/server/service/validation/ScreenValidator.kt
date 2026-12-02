@@ -26,6 +26,14 @@ object ScreenValidator {
 
     private val NODE_SIZE = Regex("^(wrap|fill|dp:\\d+(\\.\\d+)?|weight:\\d+(\\.\\d+)?)$")
 
+    /**
+     * Rejects a screen that breaks a rule, with a bad request naming it: at least one page, page ids and tile ids
+     * that differ, at most [MAX_TILES_PER_SCREEN] tiles on grid pages, a grid within the cell range, and every
+     * free-form page passing [validateTree]. Then returns it tidied: the name normalized, a missing home page set to
+     * the first page, settings and bars made valid, the bottom bar shown when the drawer is off, the design size
+     * clamped, page titles cut to 40 characters, a background image id that is not 1 to 20 digits dropped, and grid
+     * tiles moved and sized to fit the grid.
+     */
     fun validate(screen: Screen): Screen {
         val pages = screen.pages
         val tiles = pages.flatMap { it.allTiles() }
@@ -89,10 +97,12 @@ object ScreenValidator {
         }
     }
 
+    /** The name trimmed and cut to 60 characters, or "Screen" when blank. */
     fun normalizeName(name: String): String = name.trim().ifEmpty { DEFAULT_SCREEN_NAME }.take(
         MAX_SCREEN_NAME_LENGTH,
     )
 
+    /** The size with each side clamped to the range [DeviceSize] allows. */
     fun coerceDesignSize(size: DeviceSize): DeviceSize = DeviceSize(
         size.widthDp.coerceIn(DeviceSize.MIN, DeviceSize.MAX),
         size.heightDp.coerceIn(DeviceSize.MIN, DeviceSize.MAX),

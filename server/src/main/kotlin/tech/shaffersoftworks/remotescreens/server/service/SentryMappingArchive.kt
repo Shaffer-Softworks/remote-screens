@@ -23,6 +23,12 @@ internal class SentryMappingArchive(dataDir: File, private val apks: PlayerApkRe
     val directory = File(dataDir, "sentry-mappings").also { it.mkdirs() }
     private val json = Json { ignoreUnknownKeys = true }
 
+    /**
+     * Copies the current APK's `mapping.txt` here as `<uuid>.txt`, with a `build-<apk sha>.json` record. The UUID comes
+     * from the APK's `sentry-debug-meta.properties`, and `mapping-apk.sha256` must match the APK. Does nothing when
+     * there is no APK, mapping or UUID, or the build is already archived; fails when a stored record or mapping
+     * differs.
+     */
     @Suppress("ReturnCount") // Missing APK/mapping/UUID is expected for releases before mapping support.
     fun archiveCurrent() {
         val apk = apks.current() ?: return
@@ -60,11 +66,13 @@ internal class SentryMappingArchive(dataDir: File, private val apks: PlayerApkRe
         privateMappingWrite(record, json.encodeToString(build))
     }
 
+    /** Every archived build, newest version first. */
     fun builds(): List<MappingBuild> = directory.listFiles().orEmpty()
         .filter { it.extension == "json" && it.name.startsWith("build-") }
         .map { json.decodeFromString<MappingBuild>(it.readText()) }
         .sortedByDescending { it.version }
 
+    /** The archived mapping of [build]; fails when it is missing or its SHA-256 does not match. */
     fun verifiedMapping(build: MappingBuild): File {
         val mapping = File(directory, "${UUID.fromString(build.uuid)}.txt")
         check(mapping.isFile && mappingSha256(mapping) == build.mappingSha256) { "Stored mapping verification failed" }
@@ -73,6 +81,7 @@ internal class SentryMappingArchive(dataDir: File, private val apks: PlayerApkRe
     }
 }
 
+/** The file's SHA-256 as lowercase hex. */
 internal fun mappingSha256(file: File): String {
     val digest = MessageDigest.getInstance("SHA-256")
 
@@ -91,6 +100,7 @@ internal fun mappingSha256(file: File): String {
     return digest.digest().joinToString("") { "%02x".format(Locale.ROOT, it) }
 }
 
+/** Writes [text] to [file] readable by the owner only, through a temporary file moved into place. */
 internal fun privateMappingWrite(file: File, text: String) {
     val temporary = Files.createTempFile(file.parentFile.toPath(), ".sentry-", ".tmp")
 

@@ -11,6 +11,7 @@ enum class LightDetailMode(val key: String) {
     ;
 
     companion object {
+        /** The mode whose tap key is [key], or null. */
         fun of(key: String?): LightDetailMode? = entries.firstOrNull { it.key == key }
     }
 }
@@ -27,8 +28,12 @@ data class LightsUiState(
     val isEffectMenuOpen: Boolean = false,
 )
 
-/** Session-wide lights page UI state keyed by tile id. */
+/**
+ * Lights page UI state keyed by tile id: the chosen room and the light dialog. Shared by every tablet showing the
+ * screen, in memory only (see [TileUiStore]).
+ */
 class LightsUiStore : TileUiStore<LightsUiState>(LightsUiState()) {
+    /** Shows the lights of area [areaId] and closes any open light dialog. */
     fun selectRoom(tileId: String, areaId: String) {
         update(tileId) { it.copy(selectedAreaId = areaId, detailEntityId = null) }
     }
@@ -45,18 +50,22 @@ class LightsUiStore : TileUiStore<LightsUiState>(LightsUiState()) {
         }
     }
 
+    /** Closes the light dialog and its effect menu. */
     fun dismissDetail(tileId: String) {
         update(tileId) { it.copy(detailEntityId = null, isEffectMenuOpen = false) }
     }
 
+    /** Switches the dialog's main control to [mode]. */
     fun selectMode(tileId: String, mode: LightDetailMode) {
         update(tileId) { it.copy(detailMode = mode) }
     }
 
+    /** Marks swatch [index] as the chosen one. */
     fun selectPalette(tileId: String, index: Int) {
         update(tileId) { it.copy(paletteIndex = index) }
     }
 
+    /** Opens or closes the dialog's effect menu. */
     fun setEffectMenuOpen(tileId: String, isOpen: Boolean) {
         update(tileId) { it.copy(isEffectMenuOpen = isOpen) }
     }

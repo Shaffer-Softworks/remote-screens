@@ -48,34 +48,49 @@ private val CALENDAR_JSON = Json { ignoreUnknownKeys = true }
 /**
  * The 14-day agenda for a full calendar page, plus the short notice under its title.
  * Home Assistant's calendar entity only carries the next event, so the list comes from the REST API.
+ *
+ * One agenda covers every calendar and is shared by all tablets. It is kept in memory for 30 seconds, and dropped
+ * sooner by [invalidate] when a calendar's next event changes or by [clear]. A failed load is cached too, as an
+ * error, so it is retried after the same 30 seconds. Notices are kept per tile until replaced or cleared.
  */
 class CalendarAgendaStore(private val homeAssistant: HomeAssistant) {
     private val logger = LoggerFactory.getLogger(CalendarAgendaStore::class.java)
     private val notices = ConcurrentHashMap<String, String>()
     private val cache = AtomicReference<Cached?>(null)
 
+    /** The last agenda [snapshot] returned, for actions that need a calendar without fetching again. */
     @Volatile
     var latest: AgendaSnapshot = AgendaSnapshot()
         private set
 
+    /** The notice shown under [tileId]'s title, such as "Event created". */
     fun notice(tileId: String): String? = notices[tileId]
 
+    /** Every tile's notice, keyed by tile id. */
     fun notices(): Map<String, String> = notices.toMap()
 
+    /** Shows [message] under [tileId]'s title, or removes it when null or blank. */
     fun setNotice(tileId: String, message: String?) {
         if (message.isNullOrBlank()) notices.remove(tileId) else notices[tileId] = message
     }
 
+    /** Drops the cached agenda, so the next [snapshot] fetches it again. Notices stay. */
     fun invalidate() {
         cache.set(null)
     }
 
+    /** Drops the agenda, every notice and [latest]. */
     fun clear() {
         cache.set(null)
         notices.clear()
         latest = AgendaSnapshot()
     }
 
+    /**
+     * The agenda: every calendar `/api/calendars` lists and their events for the next 14 days, earliest first.
+     * Cached 30 seconds. A calendar whose events fail to load is left out; when every one fails, or the list
+     * itself fails, the snapshot carries an error message instead.
+     */
     suspend fun snapshot(states: Map<String, EntityState>, zone: ZoneId): AgendaSnapshot {
         cache.get()?.takeIf { it.isFresh() }?.let { return it.value }
 
@@ -244,6 +259,7 @@ internal fun calendarEntityId(path: String): String? {
     }
 }
 
+/** Whether [path] is the calendar list `/api/calendars`, with or without a query or trailing slash. */
 internal fun isCalendarListPath(path: String): Boolean {
     val bare = path.substringBefore('?')
 

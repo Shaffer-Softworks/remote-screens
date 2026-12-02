@@ -7,8 +7,12 @@ data class CamerasUiState(
     val selectedCamera: String? = null,
 )
 
-/** Session-wide cameras page UI state keyed by tile id. */
+/**
+ * Cameras page UI state keyed by tile id: the camera chosen in the list. Shared by every tablet showing the screen, in
+ * memory only (see [TileUiStore]).
+ */
 class CamerasUiStore : TileUiStore<CamerasUiState>(CamerasUiState()) {
+    /** Plays [entityId] in the page's video pane. */
     fun selectCamera(tileId: String, entityId: String) {
         update(tileId) { it.copy(selectedCamera = entityId) }
     }
