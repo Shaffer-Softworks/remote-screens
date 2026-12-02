@@ -9,6 +9,7 @@ import tech.shaffersoftworks.remotescreens.server.render.cards.bigToggle
 import tech.shaffersoftworks.remotescreens.server.render.cards.flowKeys
 import tech.shaffersoftworks.remotescreens.server.render.cards.section
 
+/** Siren card. Taps `toggle`, and `tone` with a tone from `available_tones` (first 16) when it has any. */
 internal fun DocContext.sirenCard(entityId: String, entityState: EntityState?) {
     bigToggle(entityId, entityState)
     val tones = entityState?.siren?.availableTones.orEmpty()

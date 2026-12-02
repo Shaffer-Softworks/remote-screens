@@ -20,6 +20,7 @@ data class AssistPipelineInfo(
     val name: String = "",
 )
 
+/** Home Assistant's `assist_pipeline/pipeline/list` answer: the pipelines and the preferred one's id. */
 @Serializable
 data class AssistPipelineCatalog(
     val pipelines: List<AssistPipelineInfo> = emptyList(),
@@ -28,14 +29,31 @@ data class AssistPipelineCatalog(
 
 /** What a pipeline run tells the tablet bridge. Binary audio is not one of these. */
 sealed interface PipelineNotice {
+    /** `run-start`: the binary handler id to put in front of each PCM frame. */
     data class Handler(val id: Int) : PipelineNotice
+
+    /** `stt-start` or `stt-vad-start`: speech-to-text is listening. */
     data object Hearing : PipelineNotice
+
+    /** `stt-vad-end`: the speaker stopped, so no more audio is needed. */
     data object StopAudio : PipelineNotice
+
+    /** `stt-end`: what was heard. */
     data class Transcript(val text: String) : PipelineNotice
+
+    /** `intent-end`: the reply's plain speech, the conversation id, and `continue_conversation`. */
     data class Reply(val text: String, val conversationId: String?, val followUp: Boolean) : PipelineNotice
+
+    /** `tts-end`: the Home Assistant path of the spoken reply and its type (`audio/mpeg` when missing). */
     data class Speech(val path: String, val mimeType: String) : PipelineNotice
+
+    /** An `error` event or a failed `result`, with Home Assistant's message. */
     data class Failed(val message: String) : PipelineNotice
+
+    /** `run-end`. */
     data object Finished : PipelineNotice
+
+    /** Any other message, or one that is not JSON. */
     data object Ignored : PipelineNotice
 }
 

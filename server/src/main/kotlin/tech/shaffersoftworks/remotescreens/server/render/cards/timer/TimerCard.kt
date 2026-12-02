@@ -21,6 +21,7 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.key
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
 import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
 
+/** Timer card: the remaining time, keys that tap `start`, `pause` and `cancel`, and `finish` while active or paused. */
 internal fun DocContext.timerCard(entityId: String, entityState: EntityState?) {
     spacer(CardChrome.PANEL_CORNER_DP)
 

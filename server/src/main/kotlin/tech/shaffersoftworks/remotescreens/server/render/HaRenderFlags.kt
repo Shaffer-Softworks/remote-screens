@@ -6,6 +6,9 @@ package tech.shaffersoftworks.remotescreens.server.render
  */
 object HaRenderFlags {
     const val FAN_PERCENTAGE_FLAG = 1
+
+    /** `LockEntityFeature.OPEN`: the lock can unlatch the door. */
+    const val LOCK_OPEN_FLAG = 1
     const val COVER_OPEN_FLAG = 1
     const val COVER_CLOSE_FLAG = 2
     const val COVER_POSITION_FLAG = 4

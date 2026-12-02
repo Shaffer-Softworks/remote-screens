@@ -118,7 +118,7 @@ internal object TileChrome {
     const val MEDIA_TITLE_BUMP = 2f
     const val CAMERA_LIVE_MIN_S = 5
     const val CAMERA_LIVE_MAX_S = 30
-    const val CAMERA_LIVE_DEFAULT_S = 60
+    const val CAMERA_STILL_REFRESH_S = 60
     const val GAP_10_DP = 10f
     const val FAV_ART_MIN_W_DP = 120f
     const val FAV_ART_ALPHA = 0.45f

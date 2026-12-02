@@ -34,6 +34,7 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Catalogue
 
+/** Sizes, in dp, shared by every card: the panel, its header, keys, level bars and swatches. */
 internal object CardChrome {
     const val CAMERA_RESERVE_DP = 120f
     const val TOGGLE_DP = 132f
@@ -77,6 +78,10 @@ internal fun entityAction(
     arg = arg,
 )
 
+/**
+ * The card's top row: a round close key (`_`/`close`), then the entity's name and state, centred. The energy card
+ * shows "House" instead.
+ */
 internal fun DocContext.header(entityId: String, card: CardType) {
     val ink = role(Role.INK)
     val soft = role(Role.INK_SOFT)
@@ -129,6 +134,10 @@ internal fun DocContext.header(entityId: String, card: CardType) {
     }
 }
 
+/**
+ * The large round on/off key, coloured from the card's own tile colours, with the domain's catalogue icon. Taps
+ * [verb] (`toggle` unless given) and registers it as a prediction, so the key flips before Home Assistant answers.
+ */
 internal fun DocContext.bigToggle(
     entityId: String,
     entityState: EntityState?,
@@ -180,6 +189,7 @@ internal fun DocContext.bigToggle(
     }
 }
 
+/** A small heading between a card's sections. */
 internal fun DocContext.section(title: String) {
     spacer(CardChrome.SECTION_TITLE_GAP_DP)
 
@@ -193,6 +203,11 @@ internal fun DocContext.section(title: String) {
     spacer(CardChrome.FLOW_PAD_DP)
 }
 
+/**
+ * A level bar the user taps along, in [CardChrome.LEVEL_STEPS] steps from [min] to [max]. Each step taps [verb] with
+ * the value as its arg (whole numbers without a decimal), registered as a prediction. The fill follows the entity's
+ * [level] variable.
+ */
 internal fun DocContext.bar(
     entityId: String,
     verb: String,
@@ -229,6 +244,7 @@ internal fun DocContext.bar(
     }
 }
 
+/** A row of round colour swatches, each tapping its own action. */
 internal fun DocContext.swatches(colors: List<Pair<Int, ActionRef>>) {
     rcScope.Row(
         Modifier.fillMaxWidth(),
@@ -252,6 +268,11 @@ internal fun DocContext.swatches(colors: List<Pair<Int, ActionRef>>) {
     }
 }
 
+/**
+ * One key per choice, tapping [verb] with the choice's value; the key whose value [chosen] returns is lit, through
+ * bound variables, so a change does not rebuild. Two to five choices (or [isSegmented]) draw as one segmented row;
+ * more wrap as separate keys.
+ */
 internal fun DocContext.flowKeys(
     entityId: String,
     verb: String,

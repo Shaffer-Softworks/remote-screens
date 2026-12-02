@@ -14,11 +14,25 @@ import tech.shaffersoftworks.remotescreens.shared.AssistDownlink
 import tech.shaffersoftworks.remotescreens.shared.AssistUplink
 import tech.shaffersoftworks.remotescreens.shared.AssistWire
 
-/** Speaks Assist for one adopted tablet. The socket opens for the command, including one follow-up, then closes. */
+/**
+ * Speaks Assist for one adopted tablet. The socket opens for the command, and any follow-ups, then closes.
+ *
+ * Lifecycle of one `/assist` socket:
+ * 1. The tablet opens it after its own wake word and sends `Hello` with its player token, pipeline and wake word.
+ *    Anything else, or an untrusted token, closes the socket.
+ * 2. [AssistRuns.converse] runs the conversation. Meanwhile a reader takes the tablet's frames: binary PCM goes to the
+ *    current audio channel while it is open, and a `Ready` text marks the reply as played.
+ * 3. The conversation ends with `Ended`, and the handler returns, which closes the socket.
+ *
+ * The tablet socket is owned by Ktor's route handler; each run opens and owns its own Home Assistant socket inside
+ * it. A pipeline error, failed authentication or a dropped Home Assistant socket is sent as `Failed`, then `Ended`,
+ * before the socket closes. Cancelling the handler cancels the run and closes the Home Assistant socket with it.
+ */
 class AssistBridge(
     private val runs: AssistRuns,
     private val playerHub: PlayerHub,
 ) {
+    /** Checks the hello, then runs one conversation over [session]. Returns when it ends; the route then closes it. */
     suspend fun serve(session: WebSocketServerSession) {
         val hello = session.incoming.receive() as? Frame.Text ?: return session.close()
         val uplink = runCatching { AssistWire.decodeUplink(hello.readText()) }.getOrNull()
@@ -41,6 +55,7 @@ private class WebSocketPlayerLink(private val session: WebSocketServerSession) :
     private val ready = Channel<Unit>(capacity = 1)
     private var reader: Job? = null
 
+    /** Reads the tablet's frames while [block] runs, and stops reading when it returns. */
     suspend fun exchange(block: suspend (AssistPlayerLink) -> Unit) {
         coroutineScope {
             reader = launch { readFrames() }

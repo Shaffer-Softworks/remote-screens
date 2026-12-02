@@ -21,6 +21,11 @@ import tech.shaffersoftworks.remotescreens.shared.VarValue
 
 private const val PERCENT_SCALE = 100.0
 
+/**
+ * Cover card. Reads `supported_features` and `current_tilt_position`. Taps `open`, `stop` and `close`, or
+ * `open_tilt`, `stop_tilt` and `close_tilt` for a tilt-only blind; `position` on a bar when it can set a position,
+ * and `tilt` on a bar when it can set tilt.
+ */
 internal fun DocContext.coverCard(entityId: String, entityState: EntityState?, width: Float) {
     spacer(CardChrome.FLOW_PAD_DP)
     val verbs = coverKeyVerbs(entityState)

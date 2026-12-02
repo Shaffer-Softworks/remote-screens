@@ -46,7 +46,33 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.SwitchState
 private const val MAX_CODE_LENGTH = 12
 private const val ENTITY_TILE_PREFIX = "e:"
 
-/** Turns a tap on a document into a Home Assistant service call, and predicts the state it will lead to. */
+/**
+ * Turns a tap on a document into a Home Assistant service call, and predicts the state it will lead to.
+ *
+ * The tap flow:
+ * 1. The player sends the tapped key's [ActionRef] (tile, verb, arg) with the document's slot and revision.
+ *    `PlayerSession.handleAction` drops taps on an old revision, handles `alert` and local verbs (`_`/`close`)
+ *    itself, and passes the rest to [dispatch].
+ * 2. [dispatch] resolves the target: `e:<entity_id>` for a card, else a tile on the screen. `card` chrome taps and
+ *    unknown tiles are ignored. A plain `toggle` becomes `lock`/`unlock` on a lock, or `open_tilt`/`close_tilt` on a
+ *    tilt-only blind.
+ * 3. `dispatchTap` routes the verb, as plain strings for now:
+ *    - `card` opens the entity's card; `run` runs the tile's own action; `favourite` and `event`
+ *    - `code_digit`, `code_back`, `code_clear` edit the typed alarm code
+ *    - `alarm_*`, `lights_*`, `blinds_room`, `cameras_select`, `security_section`, `vacuum_*` and `energy_dash_*`
+ *      change a page's UI state
+ *    - `intercom_call`, `intercom_hangup`, `intercom_mute`
+ *    - the music verbs `browse_type`, `listen_mode`, `primary_tab`, `load_more`, `clear_queue`, `play_uri`,
+ *      `enqueue_uri`, `volume_up`, `volume_down`
+ *    - `calendar_create` and `calendar_delete` (handled before the rest)
+ *    - any other verb is looked up in the domain's catalogue actions (`toggle`, `brightness`, `position`, `preset`,
+ *      ...). It calls that service, asking for a second tap first when the action wants confirming, and sends a
+ *      typed code with it.
+ * 4. The result is a [TapOutcome]. `PlayerSession.applyTapOutcome` shows feedback (confirm prompt, code, failure
+ *    toast), changes documents (open a card, rebuild), or hands it to a feature (calendar, alarm, intercom).
+ *
+ * A failing call becomes [TapOutcome.Failed] rather than ending the session.
+ */
 class ActionRouter(
     private val homeAssistant: HomeAssistant,
     private val i18n: () -> I18n,

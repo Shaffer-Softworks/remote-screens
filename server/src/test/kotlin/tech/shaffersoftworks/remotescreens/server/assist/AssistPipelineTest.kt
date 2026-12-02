@@ -1,10 +1,17 @@
 package tech.shaffersoftworks.remotescreens.server.assist
 
+import io.ktor.websocket.Frame
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import java.util.Collections
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -132,7 +139,69 @@ class AssistPipelineTest {
         assertTrue(link.speech.isEmpty() || link.speech.all { it.isEmpty() })
         assertTrue(link.ended)
     }
+
+    @Test
+    fun noAudioIsLostWhenRunStartArrivesWhileTheTabletIsStreaming() = runBlocking(Dispatchers.Default) {
+        repeat(RACE_ROUNDS) {
+            val socket = RaceSocket()
+            val session = AssistPipelineSession(accessToken = "token") { block -> socket.block() }
+            val audio = Channel<ByteArray>(capacity = Channel.UNLIMITED)
+
+            val run = launch {
+                session.execute(pipelineId = null, conversationId = null, wakeWordPhrase = null, audio = audio) { }
+            }
+
+            for (index in 0 until RACE_CHUNKS) {
+                audio.send(byteArrayOf(index.toByte()))
+
+                if (index == RACE_CHUNKS / 2) socket.startRun()
+            }
+
+            audio.close()
+            run.join()
+
+            val frames = socket.sentBinary.toList()
+            assertEquals((0 until RACE_CHUNKS).toList(), frames.dropLast(1).map { it[1].toInt() })
+            assertTrue(frames.dropLast(1).all { it.size == 2 && it[0] == RACE_HANDLER })
+            assertEquals(listOf(RACE_HANDLER), frames.last().toList(), "one end frame, after every chunk")
+        }
+    }
+
+    @Test
+    fun aRunThatThrowsReachesTheTabletAsFailedThenEnded() = runTest {
+        val session = AssistPipelineSession(accessToken = "wrong") { block ->
+            val socket = RejectingSocket()
+            socket.block()
+        }
+
+        val link = ReadyLink()
+
+        AssistConversation(session = session, fetchSpeech = { null })
+            .talk(link = link, pipelineId = null, wakeWordId = "okay_nabu")
+
+        assertEquals(listOf("Assist authentication failed"), link.failures)
+        assertTrue(link.ended)
+    }
+
+    @Test
+    fun homeAssistantFramesSkipBinaryAndEndCleanlyOnClose() = runTest {
+        val frames = Channel<Frame>(capacity = Channel.UNLIMITED)
+        frames.trySend(Frame.Binary(fin = true, data = byteArrayOf(1)))
+        frames.trySend(Frame.Text("hello"))
+        frames.trySend(Frame.Close())
+
+        assertEquals("hello", frames.receiveText())
+        assertEquals(ASSIST_SOCKET_CLOSED, assertFailsWith<IllegalStateException> { frames.receiveText() }.message)
+
+        frames.close()
+
+        assertEquals(ASSIST_SOCKET_CLOSED, assertFailsWith<IllegalStateException> { frames.receiveText() }.message)
+    }
 }
+
+private const val RACE_ROUNDS = 200
+private const val RACE_CHUNKS = 40
+private const val RACE_HANDLER: Byte = 7
 
 private class ScriptedAssistSocket : AssistHaSocket {
     val sentText = mutableListOf<String>()
@@ -220,8 +289,60 @@ private class FollowUpSocket : AssistHaSocket {
     override suspend fun receiveText(): String = incoming.receive()
 }
 
+/** Answers like Home Assistant, but sends `run-start` only when the test says, while audio is still arriving. */
+private class RaceSocket : AssistHaSocket {
+    val sentBinary: MutableList<ByteArray> = Collections.synchronizedList(mutableListOf())
+    private val incoming = Channel<String>(capacity = Channel.UNLIMITED)
+    private val runRequested = CompletableDeferred<Unit>()
+
+    init {
+        incoming.trySend("""{"type":"auth_required"}""")
+    }
+
+    /** Sends `run-start` once the run has been asked for, as Home Assistant would. */
+    suspend fun startRun() {
+        runRequested.await()
+
+        incoming.trySend(
+            """{"type":"event","event":{"type":"run-start","data":{"runner_data":{"stt_binary_handler_id":7}}}}""",
+        )
+    }
+
+    override suspend fun sendText(text: String) {
+        if (text.contains("\"type\":\"auth\"")) incoming.trySend("""{"type":"auth_ok"}""")
+
+        if (text.contains("assist_pipeline/run")) runRequested.complete(Unit)
+    }
+
+    override suspend fun sendBinary(bytes: ByteArray) {
+        sentBinary += bytes
+
+        if (bytes.size == 1) incoming.trySend("""{"type":"event","event":{"type":"run-end","data":{}}}""")
+    }
+
+    override suspend fun receiveText(): String = incoming.receive()
+}
+
+/** Rejects the access token, as Home Assistant does with `auth_invalid`. */
+private class RejectingSocket : AssistHaSocket {
+    private val incoming = Channel<String>(capacity = Channel.UNLIMITED)
+
+    init {
+        incoming.trySend("""{"type":"auth_required"}""")
+    }
+
+    override suspend fun sendText(text: String) {
+        incoming.trySend("""{"type":"auth_invalid","message":"Invalid access token"}""")
+    }
+
+    override suspend fun sendBinary(bytes: ByteArray) = Unit
+
+    override suspend fun receiveText(): String = incoming.receive()
+}
+
 private class ReadyLink : AssistPlayerLink {
     val heard = mutableListOf<String>()
+    val failures = mutableListOf<String>()
     val replies = mutableListOf<String>()
     val speech = mutableListOf<ByteArray>()
     var ended = false
@@ -237,7 +358,7 @@ private class ReadyLink : AssistPlayerLink {
     override suspend fun reply(text: String, followUp: Boolean) { replies += text }
     override suspend fun speech(mimeType: String, audio: ByteArray) { speech += audio }
     override suspend fun ended() { ended = true }
-    override suspend fun failed(message: String) = Unit
+    override suspend fun failed(message: String) { failures += message }
 
     override fun openAudio(): ReceiveChannel<ByteArray> {
         if (!audioOpen) {

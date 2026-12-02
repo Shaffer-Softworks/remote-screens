@@ -23,6 +23,10 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.spinner
 internal const val CAMERA_CARD_REFRESH_S = 4
 internal const val CAMERA_SPINNER_DP = 48f
 
+/**
+ * Camera card: the camera proxy picture, refreshed every 4 seconds, under a live video slot that takes over when the
+ * stream plays. A spinner shows until a frame arrives. Reads no attributes and has no taps.
+ */
 internal fun DocContext.cameraCard(
     entityId: String,
     width: Float,

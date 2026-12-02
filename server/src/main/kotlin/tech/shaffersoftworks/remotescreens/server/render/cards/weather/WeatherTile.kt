@@ -31,6 +31,10 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.label
 import tech.shaffersoftworks.remotescreens.server.render.widgets.weatherStateIcon
 import tech.shaffersoftworks.remotescreens.shared.Tile
 
+/**
+ * Weather grid tile: the condition and temperature, then a forecast strip on a wide tile (or the name when [named]).
+ * Rebuilds on a new condition and every 30 minutes. No taps of its own.
+ */
 internal fun DocContext.weatherTile(tile: Tile, box: TileBox, entityState: EntityState?, named: Boolean) {
     val entityId = tile.entityId ?: return
     val ink = color(Vars.tile(tile.id, Vars.KEY_INK))

@@ -34,6 +34,11 @@ private const val KEYPAD_ROW_GAP_DP = 24f
 private const val KEYPAD_COLS = 3f
 private const val KEYPAD_KEY_MAX_DP = 110f
 
+/**
+ * Alarm panel card. Reads `supported_features` (arm home, away, night, vacation) and `code_format`. Taps one key per
+ * supported arm mode (`arm_home`, `arm_away`, `arm_night`, `arm_vacation`) plus `disarm`; with a code format it adds
+ * the [keypad].
+ */
 internal fun DocContext.alarmCard(entityId: String, entityState: EntityState?, width: Float) {
     val features = entityState?.features() ?: 0
 
@@ -94,6 +99,10 @@ internal fun DocContext.alarmCard(entityId: String, entityState: EntityState?, w
     }
 }
 
+/**
+ * The code shown as typed (the tile variable `code`, cleared on each build) above a 3×4 keypad. Taps `code_digit`
+ * with the digit, `code_clear` and `code_back`; the code itself is kept by the session, not here.
+ */
 internal fun DocContext.keypad(entityId: String, w: Float) {
     rcScope.Box(Modifier.fillMaxWidth(), horizontal = RcHorizontalPositioning.Center) {
         this@keypad.label(

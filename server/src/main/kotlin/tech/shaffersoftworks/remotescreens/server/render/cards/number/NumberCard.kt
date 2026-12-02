@@ -21,6 +21,10 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.key
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
 import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
 
+/**
+ * Number card. Reads `min`, `max` and `step`. Taps `value` with `-step` and `+step` from the − and + keys, and with
+ * an absolute value from the bar.
+ */
 internal fun DocContext.numberCard(entityId: String, entityState: EntityState?, width: Float) {
     val min = entityState?.input?.min ?: 0.0
     val max = entityState?.input?.max ?: CardChrome.LEVEL_DEFAULT_MAX

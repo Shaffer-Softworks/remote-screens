@@ -21,6 +21,7 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.key
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
 import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
 
+/** Counter card: the value between − and + keys. Taps `decrement`, `increment` and `reset`. No attributes read. */
 internal fun DocContext.counterCard(entityId: String, @Suppress(
     "UNUSED_PARAMETER",
 ) entityState: EntityState?,) {

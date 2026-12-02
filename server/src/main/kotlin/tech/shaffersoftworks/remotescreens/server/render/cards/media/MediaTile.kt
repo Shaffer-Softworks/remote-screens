@@ -39,6 +39,10 @@ import tech.shaffersoftworks.remotescreens.shared.VarValue
 
 private const val ART_REFRESH_S = 0
 
+/**
+ * Media player grid tile: title and artist (or the name and state when idle), artwork on a large tile, and on a wide
+ * or tall tile keys that tap `previous`, `play_pause` (predicted) and `next` on the tile id.
+ */
 internal fun DocContext.mediaTile(tile: Tile, box: TileBox, entityState: EntityState?) {
     val entityId = tile.entityId ?: return
     val ink = color(Vars.tile(tile.id, Vars.KEY_INK))

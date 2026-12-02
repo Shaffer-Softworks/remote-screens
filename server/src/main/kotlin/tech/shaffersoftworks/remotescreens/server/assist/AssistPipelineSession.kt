@@ -9,6 +9,8 @@ import io.ktor.websocket.readText
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -16,18 +18,37 @@ private const val AUTH = "auth"
 private const val PIPELINE_RUN = "assist_pipeline/run"
 private const val COMMAND_ID = 1
 
+/** Why a run ended when Home Assistant closed its socket. */
+internal const val ASSIST_SOCKET_CLOSED = "Home Assistant closed the Assist connection"
+
 /** One Home Assistant websocket used only for an Assist run, so binary audio stays off the state socket. */
 interface AssistHaSocket {
+    /** Sends a JSON command. */
     suspend fun sendText(text: String)
+
+    /** Sends a binary frame: the handler id byte, then PCM. */
     suspend fun sendBinary(bytes: ByteArray)
+
+    /** The next text message; fails with [ASSIST_SOCKET_CLOSED] when the socket closes. */
     suspend fun receiveText(): String
 }
 
-/** Opens a websocket, authenticates, and runs speech-to-text through to the spoken reply. */
+/**
+ * Opens a websocket, authenticates, and runs speech-to-text through to the spoken reply.
+ *
+ * Audio that arrives before `run-start` names the handler is held and sent once it does; the end of the audio
+ * channel sends the empty frame that ends the utterance. The run returns on `run-end` or an error notice, which
+ * stops sending audio. A broken greeting or failed authentication throws.
+ */
 class AssistPipelineSession(
     private val accessToken: String,
     private val open: suspend (suspend AssistHaSocket.() -> Unit) -> Unit,
 ) {
+    /**
+     * One run of [pipelineId] (Home Assistant's preferred one when null), from speech-to-text to text-to-speech at 16
+     * kHz, continuing [conversationId] when given. [wakeWordPhrase] tells Home Assistant which phrase was heard.
+     * Every notice goes to [onNotice], including the last.
+     */
     suspend fun execute(
         pipelineId: String?,
         conversationId: String?,
@@ -49,26 +70,31 @@ class AssistPipelineSession(
         onNotice: suspend (PipelineNotice) -> Unit,
     ) {
         coroutineScope {
+            // The pump and the read loop below can run on different threads; the lock keeps the handler id, the
+            // held chunks and the end flag consistent, so no chunk is held after the flush or sent out of order.
+            val lock = Mutex()
             var handlerId: Int? = null
             val pending = ArrayDeque<ByteArray>()
             var audioEnded = false
 
             val pump = launch {
                 for (chunk in audio) {
-                    val id = handlerId
+                    lock.withLock {
+                        val id = handlerId
 
-                    if (id == null) pending.addLast(chunk) else sendPcm(id, chunk)
+                        if (id == null) pending.addLast(chunk) else sendPcm(id, chunk)
+                    }
                 }
 
-                audioEnded = true
-                val id = handlerId
-
-                if (id != null) sendEnd(id)
+                lock.withLock {
+                    audioEnded = true
+                    handlerId?.let { id -> sendEnd(id) }
+                }
             }
 
             while (true) {
                 when (val notice = parsePipelineMessage(receiveText())) {
-                    is PipelineNotice.Handler -> {
+                    is PipelineNotice.Handler -> lock.withLock {
                         handlerId = notice.id
                         pending.forEach { chunk -> sendPcm(notice.id, chunk) }
                         pending.clear()
@@ -136,15 +162,32 @@ class KtorAssistSockets(
 ) {
     private val httpClient = HttpClient(CIO) { install(WebSockets) }
 
+    /** A session whose socket opens when it runs and closes when the run returns or fails. */
     fun session(): AssistPipelineSession = AssistPipelineSession(accessToken) { block ->
         httpClient.webSocket(urlString = webSocketUrl) {
             val socket = object : AssistHaSocket {
                 override suspend fun sendText(text: String) = send(Frame.Text(text))
                 override suspend fun sendBinary(bytes: ByteArray) = send(Frame.Binary(fin = true, bytes))
-                override suspend fun receiveText(): String = (incoming.receive() as Frame.Text).readText()
+                override suspend fun receiveText(): String = incoming.receiveText()
             }
 
             socket.block()
+        }
+    }
+}
+
+/**
+ * The next text frame's content. Binary, ping and pong frames are skipped, since a pipeline run sends only JSON.
+ * A Close frame, or the socket ending, fails with a clear message so the run ends as closed.
+ */
+internal suspend fun ReceiveChannel<Frame>.receiveText(): String {
+    while (true) {
+        val frame = receiveCatching().getOrNull() ?: error(ASSIST_SOCKET_CLOSED)
+
+        when (frame) {
+            is Frame.Text -> return frame.readText()
+            is Frame.Close -> error(ASSIST_SOCKET_CLOSED)
+            else -> Unit
         }
     }
 }

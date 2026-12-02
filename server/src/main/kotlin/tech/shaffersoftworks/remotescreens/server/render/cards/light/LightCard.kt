@@ -15,6 +15,11 @@ import tech.shaffersoftworks.remotescreens.server.render.cards.entityAction
 import tech.shaffersoftworks.remotescreens.server.render.cards.section
 import tech.shaffersoftworks.remotescreens.server.render.cards.swatches
 
+/**
+ * Light card. Reads `supported_color_modes`, `effect_list` and `effect`. Taps `toggle`; `brightness` on a bar unless
+ * the light is on/off only; `hue` with degrees from colour swatches when a mode is RGB-capable; `kelvin` from white
+ * swatches with `color_temp`; and `effect` with an effect name (first 24).
+ */
 internal fun DocContext.lightCard(
     entityId: String,
     entityState: EntityState?,
@@ -80,7 +85,9 @@ private const val RED_SHIFT = 16
 private const val GREEN_SHIFT = 8
 private const val CHANNEL_MAX = 255
 
+/** The hues, in degrees, of the light card's colour swatches. */
 internal val HUES = listOf(0, 30, 50, 120, 180, 220, 270, 320)
+/** The colour temperatures of the light card's white swatches. */
 internal val KELVINS = listOf(2200, 2700, 3500, 4500, 5500, 6500)
 
 /** The colour of white light at [k] kelvin, near enough for a swatch. */
