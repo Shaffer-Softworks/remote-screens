@@ -72,8 +72,8 @@ internal fun DocContext.sliderNode(node: Node, self: Dims, axis: Axis, pages: Pa
     ) ?: Metrics.SLIDER_DEFAULT_STEPS
 
     val h = if (node.size.height == "wrap") Metrics.SLIDER_NATURAL_H else self.h
-    val track = node.props["track"]?.let { paint(it) } ?: role(Role.TRACK)
-    val borderInk = node.style.borderColor?.let { paint(it) }
+    val track = node.props["track"]?.let { colorForKey(it) } ?: role(Role.TRACK)
+    val borderInk = node.style.borderColor?.let { colorForKey(it) }
 
     rcScope.Box(styled(node = node, axis = axis, pages = pages, applyBorder = false)) {
         val doc = this@sliderNode
@@ -326,6 +326,11 @@ internal class ChoiceSet(
     val icons: Map<String, String> = emptyMap(),
 )
 
+/**
+ * The options a `choices` component offers for [entityState], or null when [domain] has none.
+ * Reads `options` and the state of a select or input_select, `hvac_modes` and the state of a climate,
+ * and `effect_list` and `effect` of a light.
+ */
 internal fun DocContext.choicesOf(entityState: EntityState?, domain: Domain?): ChoiceSet? = when (domain) {
     Domain.SELECT, Domain.INPUT_SELECT -> ChoiceSet(
         verb = "option",

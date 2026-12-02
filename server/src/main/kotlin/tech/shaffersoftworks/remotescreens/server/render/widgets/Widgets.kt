@@ -27,7 +27,7 @@ import androidx.compose.remote.creation.dsl.size
 import androidx.compose.remote.creation.dsl.visibility
 import androidx.compose.remote.creation.dsl.width
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
-import tech.shaffersoftworks.remotescreens.server.render.Present
+import tech.shaffersoftworks.remotescreens.server.render.EntityPresenter
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
@@ -146,7 +146,7 @@ fun DocContext.weatherStateIcon(
     val pieces = HaWeatherIcons.pieces(condition, nightTime)
 
     if (pieces == null) {
-        icon(name = Present.weatherIcon(condition), sizeDp = sizeDp, color = fallbackColor)
+        icon(name = EntityPresenter.weatherIcon(condition), sizeDp = sizeDp, color = fallbackColor)
 
         return
     }
