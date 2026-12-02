@@ -10,6 +10,10 @@ object EnergyDashboardParser {
     private const val DEFAULT_GRID_NAME = "Grid"
     private const val FULL_FOSSIL = 1.0
 
+    /**
+     * The dashboard setup: the first grid source's import statistic and price, and each tracked device with the area
+     * its statistic is in. A device with no name takes its statistic's object id.
+     */
     fun config(
         preferences: EnergyPreferences,
         entityAreas: Map<String, Pair<String, String>>,
@@ -39,6 +43,7 @@ object EnergyDashboardParser {
         )
     }
 
+    /** The rows of [statisticId] in a `recorder/statistics_during_period` answer, as chart points. */
     fun statistics(response: Map<String, List<StatisticRow>>?, statisticId: String): List<EnergyStatPoint> =
         response?.get(statisticId).orEmpty().map { row -> EnergyStatPoint(startMs = row.start, change = row.change) }
 
@@ -49,5 +54,6 @@ object EnergyDashboardParser {
         return if (values.isEmpty()) FULL_FOSSIL else values.average().coerceIn(0.0, FULL_FOSSIL)
     }
 
+    /** The sum of a `energy/fossil_energy_consumption` answer, in kWh; 0 when empty. */
     fun fossilKwh(response: Map<String, Double?>?): Double = response?.values?.filterNotNull()?.sum() ?: 0.0
 }

@@ -715,7 +715,7 @@ class ActionRouterTest {
             ),
         )
 
-        renderData.forScreen(calendarScreen)
+        renderData.loadForScreen(calendarScreen)
         val create = router.dispatch(ActionRef("cal", "calendar_create"), calendarScreen, TapMemory())
         val opened = assertIs<TapOutcome.OpenCalendar>(create)
         assertEquals(CalendarDialogMode.CREATE, opened.mode)

@@ -19,7 +19,7 @@ A full `vacuum` tile is an edge-to-edge page: every `vacuum.*` in a list on the 
 ## Rooms (selective clean)
 
 - `VacuumRoomsRepository` picks the source. A vacuum with `VACUUM_CLEAN_AREA_FEATURE` (16384) lists the Home Assistant areas in its registry `options.vacuum.area_mapping` that map to at least one segment, and cleans with `vacuum.clean_area` / `cleaning_area_id`. Any other falls back to `room_ids` + `room_list` attributes and `vacuum.send_command` / `app_segment_clean` with a flat id list. The core Roborock integration exposes no room attributes, so real vacuums use the area path.
-- Rooms reach the renderer as `RenderData.vacuumRooms` (by entity): `forScreen` loads them when the screen has a full vacuum tile, `forCard` for a vacuum card.
+- Rooms reach the renderer as `RenderData.vacuumRooms` (by entity): `loadForScreen` loads them when the screen has a full vacuum tile, `loadForCard` for a vacuum card.
 - A Rooms key sits beside Locate. Verbs `vacuum_rooms`, `vacuum_rooms_toggle`, `vacuum_rooms_dismiss`, `vacuum_rooms_clean` → `Rebuild`. State is `VacuumUiStore` under the page tile id, or `e:<entity>` from a card.
 - Counts use `VacuumRooms.selectedIds`, so a selected room the vacuum no longer has is not counted or sent.
 - The dialog draws over the whole screen (`vacuumDialogLayer`, like the lights dialog) or the whole card document. A card lives in `Slot.OVERLAY`; `PlayerSession.rebuildTappedOverlay` rebuilds the tapped overlay on `Rebuild`, since that outcome otherwise only rebuilds MAIN.

@@ -47,6 +47,10 @@ object EnergyDashboardBuilder {
     private val dayLabel: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d", Locale.US)
     private val hourLabel: DateTimeFormatter = DateTimeFormatter.ofPattern("h a", Locale.US)
 
+    /**
+     * The dashboard for [ui]'s period: grid and device use per hour or day bucket, with labels in [zone], and the
+     * low-carbon share worked out from [fossilKwh].
+     */
     fun build(
         config: EnergyDashboardConfig,
         ui: EnergyDashboardUiState,
@@ -282,6 +286,10 @@ object EnergyDashboardBuilder {
         }
     }
 
+    /**
+     * The start and end, in epoch ms, of the day, week (from Monday) or month [ui] shows, [ui]'s offset periods from
+     * the current one in [zone]. The end is the start of the next period.
+     */
     fun window(
         ui: EnergyDashboardUiState,
         zone: ZoneId,
@@ -324,6 +332,7 @@ object EnergyDashboardBuilder {
         return start to end
     }
 
+    /** The recorder's statistics period: `hour` for a day view, `day` for a week or month. */
     fun recorderPeriod(ui: EnergyDashboardUiState): String = when (ui.period) {
         EnergyDashboardPeriod.DAY -> "hour"
         EnergyDashboardPeriod.WEEK, EnergyDashboardPeriod.MONTH -> "day"

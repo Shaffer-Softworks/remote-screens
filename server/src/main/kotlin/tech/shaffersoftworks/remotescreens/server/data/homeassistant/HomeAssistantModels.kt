@@ -92,10 +92,13 @@ data class EntityState(
     fun attributeList(key: String): List<String> =
         (attributes[key] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content }.orEmpty()
 
+    /** The entity's `supported_features` bits. */
     fun features(): Int = common.supportedFeatures
 
+    /** Whether [featureBit] is set in [features]. */
     fun supports(featureBit: Int): Boolean = features() and featureBit != 0
 
+    /** The state as a number, or null when it is not one, such as `unavailable`. */
     fun numericState(): Double? = state.toDoubleOrNull()
 
     /** Home Assistant's `rgb_color` as opaque ARGB, or null when the entity reports none. */
@@ -136,7 +139,10 @@ data class ServiceCall(
 ) {
     val domain: Domain get() = service.domain
 
-    fun num(key: String) = (data[key] as? JsonPrimitive)?.doubleOrNull
-    fun str(key: String) = (data[key] as? JsonPrimitive)?.contentOrNull
-    fun bool(key: String) = (data[key] as? JsonPrimitive)?.booleanOrNull
+    /** The service data value at [key] as a number; null when missing or not a number. */
+    fun numberArg(key: String) = (data[key] as? JsonPrimitive)?.doubleOrNull
+    /** The service data value at [key] as text; null when missing, JSON null or not a primitive. */
+    fun stringArg(key: String) = (data[key] as? JsonPrimitive)?.contentOrNull
+    /** The service data value at [key] as a boolean; null when missing or not `true`/`false`. */
+    fun booleanArg(key: String) = (data[key] as? JsonPrimitive)?.booleanOrNull
 }

@@ -19,7 +19,7 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.MediaPlayer
  * Applies Home Assistant service calls to demo entity state — one handler per service name.
  */
 internal class DemoServiceHandlers(
-    private val set: (entityId: String, state: String, attrs: Map<String, JsonElement>) -> Unit,
+    private val set: (entityId: String, state: String, attributes: Map<String, JsonElement>) -> Unit,
     private val completedTodos: MutableSet<String>,
 ) {
     /** Handlers are keyed by the service's name, which means the same in every domain that has it. */
@@ -40,32 +40,32 @@ internal class DemoServiceHandlers(
     }
 
     private fun ServiceCall.setStateFrom(key: String) {
-        str(key)?.let {
+        stringArg(key)?.let {
             set(entityId, it, emptyMap())
         }
     }
 
     private fun ServiceCall.setAttr(key: String) {
-        num(key)?.let { value ->
+        numberArg(key)?.let { value ->
             set(entityId, current.state, mapOf(key to JsonPrimitive(value)))
-        } ?: str(key)?.let { value ->
+        } ?: stringArg(key)?.let { value ->
             set(entityId, current.state, mapOf(key to JsonPrimitive(value)))
         }
     }
 
     /** Alarmo panels report the mode in `arm_mode` as well as the state; keep both in step. */
     private fun ServiceCall.armAlarm(state: String) {
-        val attrs = if ("arm_mode" in current.attributes) {
+        val attributes = if ("arm_mode" in current.attributes) {
             mapOf("arm_mode" to JsonPrimitive(state))
         } else {
             emptyMap()
         }
 
-        set(entityId, state, attrs)
+        set(entityId, state, attributes)
     }
 
     private fun ServiceCall.setPosition() {
-        num("position")?.let { position ->
+        numberArg("position")?.let { position ->
             set(
                 entityId,
                 if (position > 0) "open" else "closed",
@@ -89,26 +89,26 @@ internal class DemoServiceHandlers(
     private fun ServiceCall.turnOn() {
         if (current.domain == Domain.SCENE || current.domain == Domain.SCRIPT) return
 
-        val attrs = mutableMapOf<String, JsonElement>()
+        val attributes = mutableMapOf<String, JsonElement>()
 
-        num("brightness_pct")?.let {
-            attrs["brightness"] = JsonPrimitive((it * BRIGHTNESS_PCT_SCALE).toInt())
+        numberArg("brightness_pct")?.let {
+            attributes["brightness"] = JsonPrimitive((it * BRIGHTNESS_PCT_SCALE).toInt())
         }
 
-        num("percentage")?.let { attrs["percentage"] = JsonPrimitive(it.toInt()) }
-        (data["hs_color"] as? JsonArray)?.let { attrs["hs_color"] = it }
-        num("color_temp_kelvin")?.let { attrs["color_temp_kelvin"] = JsonPrimitive(it.toInt()) }
-        str("effect")?.let { attrs["effect"] = JsonPrimitive(it) }
-        set(entityId, "on", attrs)
+        numberArg("percentage")?.let { attributes["percentage"] = JsonPrimitive(it.toInt()) }
+        (data["hs_color"] as? JsonArray)?.let { attributes["hs_color"] = it }
+        numberArg("color_temp_kelvin")?.let { attributes["color_temp_kelvin"] = JsonPrimitive(it.toInt()) }
+        stringArg("effect")?.let { attributes["effect"] = JsonPrimitive(it) }
+        set(entityId, "on", attributes)
     }
 
     private fun ServiceCall.setTemperature() {
-        val attrs = mutableMapOf<String, JsonElement>()
-        num("temperature")?.let { attrs["temperature"] = JsonPrimitive(it) }
-        num("target_temp_high")?.let { attrs["target_temp_high"] = JsonPrimitive(it) }
-        num("target_temp_low")?.let { attrs["target_temp_low"] = JsonPrimitive(it) }
+        val attributes = mutableMapOf<String, JsonElement>()
+        numberArg("temperature")?.let { attributes["temperature"] = JsonPrimitive(it) }
+        numberArg("target_temp_high")?.let { attributes["target_temp_high"] = JsonPrimitive(it) }
+        numberArg("target_temp_low")?.let { attributes["target_temp_low"] = JsonPrimitive(it) }
 
-        if (attrs.isNotEmpty()) set(entityId, current.state, attrs)
+        if (attributes.isNotEmpty()) set(entityId, current.state, attributes)
     }
 
     private fun ServiceCall.startActivity() {
@@ -136,9 +136,9 @@ internal class DemoServiceHandlers(
     }
 
     private fun ServiceCall.updateTodoItem() {
-        val uid = str("item") ?: return
+        val uid = stringArg("item") ?: return
 
-        if (str("status") != "completed") return
+        if (stringArg("status") != "completed") return
 
         completedTodos += uid
         val open = (current.numericState()?.toInt() ?: DEFAULT_TODO_COUNT) - 1
@@ -164,13 +164,13 @@ internal class DemoServiceHandlers(
         "set_preset_mode" to { it.setAttr("preset_mode") },
         "set_fan_mode" to { it.setAttr("fan_mode") },
         "set_humidity" to {
-            it.num("humidity")?.let { humidity ->
+            it.numberArg("humidity")?.let { humidity ->
                 set(it.entityId, "on", mapOf("humidity" to JsonPrimitive(humidity.toInt())))
             }
         },
         "set_mode" to { it.setAttr("mode") },
         "oscillate" to {
-            it.bool("oscillating")?.let { oscillating ->
+            it.booleanArg("oscillating")?.let { oscillating ->
                 set(it.entityId, it.current.state, mapOf("oscillating" to JsonPrimitive(oscillating)))
             }
         },
@@ -190,7 +190,7 @@ internal class DemoServiceHandlers(
         "media_pause" to { set(it.entityId, "paused", emptyMap()) },
         "volume_set" to { it.setAttr("volume_level") },
         "media_seek" to {
-            it.num("seek_position")?.let { position ->
+            it.numberArg("seek_position")?.let { position ->
                 set(it.entityId, it.current.state, mapOf("media_position" to JsonPrimitive(position)))
             }
         },
@@ -208,7 +208,7 @@ internal class DemoServiceHandlers(
         "alarm_arm_home" to { it.armAlarm("armed_home") },
         "alarm_arm_night" to { it.armAlarm("armed_night") },
         "set_percentage" to {
-            it.num("percentage")?.let { percentage ->
+            it.numberArg("percentage")?.let { percentage ->
                 set(
                     it.entityId,
                     if (percentage > 0) "on" else "off",
@@ -245,7 +245,7 @@ internal class DemoServiceHandlers(
         "update_item" to { it.updateTodoItem() },
         "set_fan_speed" to { it.setAttr("fan_speed") },
         "send_command" to { call ->
-            if (call.str("command") == "app_segment_clean") {
+            if (call.stringArg("command") == "app_segment_clean") {
                 set(call.entityId, "cleaning", emptyMap())
             }
         },

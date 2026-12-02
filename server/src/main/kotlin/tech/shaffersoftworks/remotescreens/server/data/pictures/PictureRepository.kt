@@ -26,6 +26,10 @@ private const val QR_SOURCE_PREFIX = "qr:"
 /**
  * The pictures documents show, fetched and sized here so a tablet never talks to Home Assistant or the internet:
  * camera frames and album art from Home Assistant, maps drawn from OpenStreetMap tiles with a marker for each person.
+ *
+ * Pictures are not cached here: loads of the same source and size that overlap share one fetch, and the session
+ * decides when to send again by [sourceKey]. Map tiles are kept in memory, shared by all tablets, until more than
+ * 400 are held; then all are dropped and fetched again as needed.
  */
 class PictureRepository(
     private val homeAssistant: HomeAssistant,

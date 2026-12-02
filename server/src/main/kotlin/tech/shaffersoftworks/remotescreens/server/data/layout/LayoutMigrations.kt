@@ -17,6 +17,10 @@ object LayoutMigrations {
         1 to { it },
     )
 
+    /**
+     * [raw] brought to [target] one step at a time from its `schemaVersion` (1 when missing), stamping the version
+     * after each step. Fails when a step is missing. A layout already at or past [target] is returned as it is.
+     */
     fun migrate(
         raw: JsonObject,
         steps: Map<Int, LayoutMigration> = this.steps,

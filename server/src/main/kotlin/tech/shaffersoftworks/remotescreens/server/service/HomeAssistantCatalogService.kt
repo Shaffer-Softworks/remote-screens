@@ -11,6 +11,7 @@ import tech.shaffersoftworks.remotescreens.server.routes.model.EntityResponse
 /** The entities and areas the editor offers, from Home Assistant's registries. */
 class HomeAssistantCatalogService(private val homeAssistant: HomeAssistant) {
 
+    /** Every Home Assistant area, sorted by name; empty when the registry cannot be read. */
     suspend fun areas(): List<AreaResponse> =
         runCatching { homeAssistant.send(AreaRegistryList) }.getOrNull().orEmpty()
             .map { area -> AreaResponse(area.areaId, area.displayName) }

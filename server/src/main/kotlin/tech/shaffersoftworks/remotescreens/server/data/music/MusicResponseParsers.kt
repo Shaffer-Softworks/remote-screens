@@ -217,8 +217,8 @@ internal object MusicResponseParsers {
             (sole.containsKey("queue_id") || sole.containsKey("current_item"))
 
         val scanned = payload.entries.firstOrNull { (_, value) ->
-            val obj = value as? JsonObject ?: return@firstOrNull false
-            obj.containsKey("queue_id") || obj.containsKey("current_item")
+            val candidate = value as? JsonObject ?: return@firstOrNull false
+            candidate.containsKey("queue_id") || candidate.containsKey("current_item")
         }?.value as? JsonObject
 
         return when {

@@ -790,7 +790,7 @@ class FreeFormBindingTest : FreeFormFixture() {
         val tile = s.pages.first().allTiles().first { it.id == "chart" }
         assertEquals("history", tile.effectiveKind())
         assertEquals("12", tile.options["hours"])
-        val data = runBlocking { RenderDataRepository(ha).forScreen(s) }
+        val data = runBlocking { RenderDataRepository(ha).loadForScreen(s) }
         assertTrue("sensor.kitchen_temperature" in data.history.keys)
     }
 
@@ -878,7 +878,7 @@ class FreeFormBindingTest : FreeFormFixture() {
         }
 
         val screen = ScreenValidator.validate(demo.copy(pages = pages))
-        val data = runBlocking { RenderDataRepository(ha).forScreen(screen) }
+        val data = runBlocking { RenderDataRepository(ha).loadForScreen(screen) }
 
         val doc = ScreenRenderer.render(
             screen,

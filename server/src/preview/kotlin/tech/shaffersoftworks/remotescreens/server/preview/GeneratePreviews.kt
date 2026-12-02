@@ -43,9 +43,9 @@ fun main(args: Array<String>) = runBlocking {
     )
 
     val repository = RenderDataRepository(home)
-    val extras = extraPages.map { repository.forScreen(previewScreen(it)) }
+    val extras = extraPages.map { repository.loadForScreen(previewScreen(it)) }
 
-    val data = repository.forScreen(demo).copy(
+    val data = repository.loadForScreen(demo).copy(
         lightsRooms = extras.flatMap { it.lightsRooms },
         agenda = extras.mapNotNull { it.agenda }.firstOrNull(),
     )

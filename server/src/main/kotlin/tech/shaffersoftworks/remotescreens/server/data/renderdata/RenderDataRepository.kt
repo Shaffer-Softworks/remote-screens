@@ -55,6 +55,22 @@ typealias HistoryPoint = Pair<Long, Double>
 /**
  * Fetches what documents draw that is not an entity's state: forecasts, history, the energy setup, a player's
  * library, Music Assistant browse/queue. Each is kept for a while, so a page of five weather tiles asks once.
+ *
+ * Entry points: [loadForScreen] when a screen's main document is built, [loadForCard] when a card opens. Both fetch
+ * over the network on a cache miss, so call them from a coroutine, not while holding a lock other work waits on.
+ *
+ * One instance serves the whole add-on, so every cache and UI store here is shared by all tablets. The caches live
+ * in memory and are dropped on restart:
+ * - forecasts per weather entity, 15 minutes
+ * - history per entity and hour span, 5 minutes
+ * - a media player's library and a to-do list's items, 10 minutes. A screen's to-dos are dropped on every
+ *   [loadForScreen], so a completed item shows on the next rebuild.
+ * - Music Assistant config entry per player, 10 minutes; its queue, 30 seconds or until [invalidateMusic]
+ * - energy preferences, 30 minutes
+ *
+ * A fetch that fails keeps the last value (or an empty one) and stamps it fresh, so a failing call is retried only
+ * after its time runs out. [calendarAgenda], the lights and vacuum room lists, and the energy dashboard keep their
+ * own caches; see those classes.
  */
 class RenderDataRepository(
     private val homeAssistant: HomeAssistant,
@@ -85,11 +101,18 @@ class RenderDataRepository(
     private val musicQueueCache = ConcurrentHashMap<String, Cached<MusicQueueSnapshot>>()
     private val configEntryCache = ConcurrentHashMap<String, Cached<String>>()
 
+    /** Music tiles' browse and queue state, shared by every tablet. */
     val musicUi: MusicUiStore get() = musicUiStore
+
+    /** The Music Assistant client behind the music tiles. */
     val music: MusicAssistantClient get() = musicClient
 
-    /** What the screen needs, for its tiles and for any card that may be opened from them. */
-    suspend fun forScreen(screen: Screen): RenderData {
+    /**
+     * What the screen needs, for its tiles and for any card that may be opened from them: forecasts, to-dos,
+     * history, libraries, Music Assistant rows, the agenda, energy, rooms, and a copy of every UI store. Fetches
+     * only for the tile kinds the screen has. Called for every main document build.
+     */
+    suspend fun loadForScreen(screen: Screen): RenderData {
         val tiles = screen.pages.flatMap { it.allTiles() }
 
         val weatherEntities = tiles.mapNotNull { it.entityId }.filter { it.startsWith(
@@ -185,8 +208,11 @@ class RenderDataRepository(
             sankey = EnergySankey(),
         )
 
-    /** What the card of [entityId], or of a [kind] with no entity such as energy, needs. */
-    suspend fun forCard(entityId: String?, kind: String?): RenderData = when {
+    /**
+     * What the card of [entityId], or of a [kind] with no entity such as energy, needs: a weather forecast, a
+     * sensor's 24-hour history, a player's library, a to-do list, or a vacuum's rooms. Empty for other entities.
+     */
+    suspend fun loadForCard(entityId: String?, kind: String?): RenderData = when {
         entityId == null -> RenderData(energy = if (TileKind.fromWire(kind) == TileKind.ENERGY) energy() else null)
         Domain.WEATHER.owns(entityId) -> RenderData(forecasts = mapOf(entityId to forecast(entityId)))
         TileKind.fromWire(kind) == TileKind.HISTORY ||
@@ -201,6 +227,7 @@ class RenderDataRepository(
         else -> RenderData()
     }
 
+    /** Drops [tileId]'s browse rows, and the queue of [playerEntityId] (every queue when it is null). */
     fun invalidateMusic(tileId: String? = null, playerEntityId: String? = null) {
         if (tileId != null) musicUiStore.clearBrowse(tileId)
 
@@ -211,6 +238,7 @@ class RenderDataRepository(
         }
     }
 
+    /** The weather entity's forecast from `weather.get_forecasts`, cached 15 minutes. */
     suspend fun forecast(entityId: String): List<Forecast> = cached(
         cache = forecasts,
         key = entityId,
@@ -220,6 +248,7 @@ class RenderDataRepository(
         HomeAssistantResponseParser.forecasts(result, entityId)
     }
 
+    /** The entity's numeric history over the last [hours], cached 5 minutes per entity and span. */
     suspend fun history(entityId: String, hours: Int): List<HistoryPoint> =
         cached(cache = histories, key = "$entityId@$hours", ttlMs = HISTORY_TTL_MS) {
             val request = HistoryDuringPeriod(
@@ -230,6 +259,7 @@ class RenderDataRepository(
             HomeAssistantResponseParser.history(homeAssistant.send(request), entityId)
         }
 
+    /** Home Assistant's energy preferences, cached 30 minutes; null when it has none or the call fails. */
     suspend fun energy(): EnergyPrefs? {
         energyPreferences?.takeIf { it.isFresh(ENERGY_TTL_MS) }?.let { return it.value }
 
@@ -242,6 +272,7 @@ class RenderDataRepository(
         return value
     }
 
+    /** The top level of a media player's library from `media_player/browse_media`, cached 10 minutes. */
     suspend fun browse(entityId: String): List<BrowseItem> = cached(
         cache = libraries,
         key = entityId,
@@ -250,6 +281,7 @@ class RenderDataRepository(
         HomeAssistantResponseParser.library(homeAssistant.send(BrowseMedia(entityId)))
     }
 
+    /** A to-do list's items from `todo.get_items`, cached 10 minutes. */
     suspend fun todoItems(entityId: String): List<TodoItem> = cached(
         cache = todos,
         key = entityId,
@@ -259,6 +291,7 @@ class RenderDataRepository(
         HomeAssistantResponseParser.todos(result, entityId)
     }
 
+    /** Drops every cache here and in the agenda and room lists, so the next build fetches again. */
     fun clear() {
         forecasts.clear()
         histories.clear()
@@ -386,6 +419,7 @@ class RenderDataRepository(
     @Volatile
     private var energyPreferences: Cached<EnergyPrefs?>? = null
 
+    /** [cache]'s fresh value for [key], or [load]ed now; a failed load keeps the old value but restarts its time. */
     private suspend fun <T> cached(
         cache: ConcurrentHashMap<String, Cached<List<T>>>,
         key: String,
