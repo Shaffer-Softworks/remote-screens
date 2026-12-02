@@ -11,8 +11,6 @@ import tech.shaffersoftworks.remotescreens.shared.PlayerMessage
 import tech.shaffersoftworks.remotescreens.shared.ServerMessage
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.util.UUID
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * How one tablet shows a notification, and the banner it shows now. Which tablets get a notification, and the
@@ -22,14 +20,13 @@ import kotlin.time.Duration.Companion.seconds
  */
 internal class SessionBanner(
     private val host: SessionHost,
+    private val alerts: AlertState,
     private val showAlert: suspend (Alert) -> Unit,
     private val pressAlertButton: suspend (Alert, AlertButton) -> Unit,
     /** How many sends have failed on this socket so far. */
     private val sendFailures: () -> Long,
 ) {
     private val mutex = Mutex()
-    private var current: Pair<String, Alert>? = null
-    private var expiresAtNanos = 0L
 
     /**
      * Shows [request] as an alert or a banner. [DeliveryStatus.UNSUPPORTED] when this tablet cannot show it,
@@ -60,16 +57,11 @@ internal class SessionBanner(
     /** A tap on the banner or one of its buttons. Ignored when that banner is gone or has timed out. */
     suspend fun handleAction(message: PlayerMessage.NotificationAction) {
         mutex.withLock {
-            val shown = current
-            val alert = shown?.second
-
-            val isCurrent = host.screenId != null && shown?.first == message.id &&
-                System.nanoTime() < expiresAtNanos
-
+            val alert = alerts.banner(message.id)?.takeIf { host.screenState.screenId != null }
             val isValidButton = message.button == null || message.button in (alert?.buttons?.indices ?: IntRange.EMPTY)
 
-            if (isCurrent && alert != null && isValidButton) {
-                current = null
+            if (alert != null && isValidButton) {
+                alerts.clearBanner()
                 message.button?.let { pressAlertButton(alert, alert.buttons[it]) }
             }
         }
@@ -78,7 +70,7 @@ internal class SessionBanner(
     /** Clears the banner on the tablet, then runs [closeOthers] under the same lock. */
     suspend fun clear(closeOthers: suspend () -> Unit) {
         mutex.withLock {
-            current = null
+            alerts.clearBanner()
 
             if (host.capabilities.notifications) host.send(ServerMessage.NotificationClear)
 
@@ -91,9 +83,7 @@ internal class SessionBanner(
         wake: Boolean,
         durationSeconds: Int,
     ) {
-        val id = UUID.randomUUID().toString()
-        current = id to alert
-        expiresAtNanos = System.nanoTime() + durationSeconds.seconds.inWholeNanoseconds
+        val id = alerts.showBanner(shown = alert, durationSeconds = durationSeconds)
 
         if (wake) host.send(ServerMessage.Wake(true))
 
@@ -109,7 +99,7 @@ internal class SessionBanner(
                 iconPath = Icons.path(
                     alert.icon ?: if (alert.level == "info") "bell-ring" else "alert",
                 ),
-                topInsetDp = host.screen()?.let { Grid.topBarHeight(it.topBar) } ?: 0f,
+                topInsetDp = host.screenState.screen()?.let { Grid.topBarHeight(it.topBar) } ?: 0f,
             ),
         )
     }

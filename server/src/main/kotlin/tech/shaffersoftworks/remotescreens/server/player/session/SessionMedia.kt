@@ -32,7 +32,7 @@ internal class SessionMedia(
 ) {
     private val logger = LoggerFactory.getLogger(SessionMedia::class.java)
     private val context get() = host.context
-    private val shownDocuments get() = host.shownDocuments
+    private val slots get() = host.slots
 
     /**
      * Starts [video]'s stream and tells the player where it is. A camera card without a stream falls back to its
@@ -48,7 +48,7 @@ internal class SessionMedia(
 
             val path = context.cameraStreamService.hlsPath(video.entityId)
 
-            if (shownDocuments[shown.slot] !== shown) return@launch
+            if (!slots.isShowing(shown)) return@launch
 
             if (path == null) {
                 showCameraStillFallback(shown, video)
@@ -78,7 +78,7 @@ internal class SessionMedia(
         if (!host.capabilities.map) return
 
         context.scope.launch {
-            if (shownDocuments[shown.slot] !== shown) return@launch
+            if (!slots.isShowing(shown)) return@launch
 
             val markers = map.entityIds.mapNotNull { entityId ->
                 val entityState = states[entityId] ?: return@mapNotNull null
@@ -114,7 +114,7 @@ internal class SessionMedia(
         if (!host.capabilities.energyDashboard) return
 
         context.scope.launch {
-            if (shownDocuments[shown.slot] !== shown) return@launch
+            if (!slots.isShowing(shown)) return@launch
 
             val snapshot = shown.renderedDoc.docContext.data.energyDashboards[dashboard.tileId] ?: return@launch
 
@@ -147,9 +147,9 @@ internal class SessionMedia(
         if (!host.capabilities.assist) return
 
         context.scope.launch {
-            if (shownDocuments[shown.slot] !== shown) return@launch
+            if (!slots.isShowing(shown)) return@launch
 
-            val settings = host.screen()?.settings
+            val settings = host.screenState.screen()?.settings
             val pipelineId = settings?.assistPipeline
 
             host.send(
@@ -182,7 +182,7 @@ internal class SessionMedia(
     suspend fun sendSearch(shown: ShownDocument, search: LiveSearch) {
         if (!host.capabilities.musicSearch) return
 
-        if (shownDocuments[shown.slot] !== shown) return
+        if (!slots.isShowing(shown)) return
 
         host.send(
             ServerMessage.LiveSearch(
@@ -203,13 +203,13 @@ internal class SessionMedia(
     /** Runs Music Assistant search and pushes [ServerMessage.SearchResults] to the player. */
     fun runSearchQuery(tileId: String, query: String) {
         context.scope.launch {
-            val fromDoc = shownDocuments.values
+            val fromDoc = slots.all()
                 .asSequence()
                 .mapNotNull { it.renderedDoc.docContext.data.musicConfigEntry[tileId] }
                 .firstOrNull()
 
             val configEntryId = fromDoc ?: run {
-                val screen = host.screen() ?: return@launch
+                val screen = host.screenState.screen() ?: return@launch
 
                 val tile = screen.pages.flatMap { it.allTiles() }.firstOrNull { it.id == tileId }
                     ?: return@launch
@@ -239,7 +239,7 @@ internal class SessionMedia(
      * card falls back to its still picture.
      */
     fun restartVideo(message: PlayerMessage.VideoFailed) {
-        val shown = shownDocuments[message.slot]?.takeIf { it.revision == message.rev } ?: return
+        val shown = slots[message.slot]?.takeIf { it.revision == message.rev } ?: return
         val video = shown.renderedDoc.docContext.videos.firstOrNull { it.componentId == message.componentId } ?: return
         val restarts = shown.videoRestarts.getOrDefault(video.componentId, 0)
 
@@ -263,7 +263,7 @@ internal class SessionMedia(
 
         if (!shown.renderedDoc.docContext.declares(waiting)) return
 
-        if (shownDocuments[shown.slot] !== shown) return
+        if (!slots.isShowing(shown)) return
 
         host.send(
             ServerMessage.Vars(
@@ -308,7 +308,7 @@ internal class SessionMedia(
                 try {
                     val bytes = context.pictureRepository.load(picture, states) ?: return@launch
 
-                    if (shownDocuments[shown.slot] !== shown) return@launch
+                    if (!slots.isShowing(shown)) return@launch
 
                     if (shown.pictureInflightKeys[picture.name] != sourceKey) return@launch
 

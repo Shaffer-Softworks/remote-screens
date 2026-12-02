@@ -17,7 +17,6 @@ import tech.shaffersoftworks.remotescreens.shared.ServerMessage
 import tech.shaffersoftworks.remotescreens.shared.Slot
 import tech.shaffersoftworks.remotescreens.shared.VarValue
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.sync.withLock
 import org.slf4j.LoggerFactory
 import java.util.Base64
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
@@ -33,13 +32,13 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
  */
 internal class SessionDocument(
     private val host: SessionHost,
+    private val slots: SlotDocuments,
+    private val alerts: AlertState,
     private val media: SessionMedia,
 ) {
     private val logger = LoggerFactory.getLogger(SessionDocument::class.java)
     private val context get() = host.context
     private val homeAssistant get() = context.homeAssistant
-    private val shownDocuments get() = host.shownDocuments
-    private val buildMutex get() = host.buildMutex
 
     /** States, language, theme, and capabilities used to build a document for this tablet. */
     fun renderInput(renderData: RenderData) = RenderInput(
@@ -47,7 +46,7 @@ internal class SessionDocument(
         i18n = context.languageRepository.current(),
         homeAssistantConfig = homeAssistant.config.value,
         data = renderData,
-        palette = host.palette,
+        palette = host.screenState.palette,
         capabilities = host.capabilities,
         intercom = host.intercomView,
     )
@@ -63,25 +62,26 @@ internal class SessionDocument(
 
     /** Builds [screen] and publishes it in the main slot. */
     suspend fun showMain(screen: Screen) {
-        val builder: suspend () -> RenderedDoc? = { host.screen()?.let { renderScreen(it) } }
-        val renderedDoc = buildMutex.withLock { renderScreen(screen) }
+        val builder: suspend () -> RenderedDoc? = { host.screenState.screen()?.let { renderScreen(it) } }
+        val renderedDoc = slots.build { renderScreen(screen) }
         publishDocument(slot = Slot.MAIN, renderedDoc = renderedDoc, builder = builder)
     }
 
     /**
      * Publishes [renderedDoc] in [slot]. When the bytes match what is already showing, only changed
-     * vars and pictures are sent.
+     * vars and pictures are sent. A rebuilt alert keeps the open alert's wake, so a silent alert stays silent;
+     * every other slot wakes as usual.
      */
     suspend fun publishDocument(
         slot: Slot,
         renderedDoc: RenderedDoc,
         builder: suspend () -> RenderedDoc?,
         timeoutSeconds: Int = 0,
-        wakeOnShow: Boolean = host.currentAlert?.wake ?: true,
+        wakeOnShow: Boolean = slot != Slot.ALERT || alerts.alert?.wake != false,
         force: Boolean = false,
     ) {
         val states = host.displayStates()
-        val previous = shownDocuments[slot]
+        val previous = slots[slot]
 
         if (!force && previous != null && previous.renderedDoc.hasSameContent(renderedDoc)) {
             reuseShownDocument(
@@ -129,24 +129,18 @@ internal class SessionDocument(
         sendLiveAttachments(shown = shown, states = states, isForced = false)
     }
 
-    /** Installs a new [ShownDocument] for [slot] and bumps the session revision. */
+    /** Installs a new [ShownDocument] for [slot] with the next revision. */
     private fun installShownDocument(
         slot: Slot,
         renderedDoc: RenderedDoc,
         builder: suspend () -> RenderedDoc?,
         states: Map<String, EntityState>,
-    ): ShownDocument {
-        val shown = ShownDocument(
-            slot = slot,
-            renderedDoc = renderedDoc,
-            builder = builder,
-        ).also { document -> document.revision = ++host.lastRevision }
-
-        shown.sentVars = renderedDoc.vars(states)
-        shownDocuments[slot] = shown
-
-        return shown
-    }
+    ): ShownDocument = slots.install(
+        slot = slot,
+        renderedDoc = renderedDoc,
+        builder = builder,
+        sentVars = renderedDoc.vars(states),
+    )
 
     private suspend fun sendDocumentMessage(
         shown: ShownDocument,
@@ -196,7 +190,7 @@ internal class SessionDocument(
         renderedDoc: RenderedDoc,
         states: Map<String, EntityState>,
     ): List<VarValue> {
-        val intercomVars = if (slot == Slot.MAIN && host.screen()?.hasIntercomTile() == true) {
+        val intercomVars = if (slot == Slot.MAIN && host.screenState.screen()?.hasIntercomTile() == true) {
             IntercomVars.values(host.intercomView, context.languageRepository.current())
         } else {
             emptyList()
@@ -272,7 +266,7 @@ internal class SessionDocument(
      * on a changed entity is built again. Optimistic setpoint pushes pass false so they never flash.
      */
     suspend fun applyStateChange(states: Map<String, EntityState>, allowRebuild: Boolean = true) {
-        for (shown in shownDocuments.values.toList()) {
+        for (shown in slots.all()) {
             if (allowRebuild && shown.renderedDoc.needsRebuild(states)) {
                 if (calendarStructureChanged(shown.renderedDoc, states)) {
                     context.renderDataRepository.calendarAgenda.invalidate()
@@ -296,7 +290,7 @@ internal class SessionDocument(
      * not a rebuild — Home Assistant does not publish that attribute on a timer.
      */
     suspend fun sendTimeDrivenVars(states: Map<String, EntityState>) {
-        for (shown in shownDocuments.values.toList()) {
+        for (shown in slots.all()) {
             val vars = shown.renderedDoc.vars(states)
             val changed = vars.values.filter { shown.sentVars[it.name] != it }
 
@@ -315,7 +309,7 @@ internal class SessionDocument(
 
     /** Builds [shown] again and publishes it when that slot still holds the same document. */
     suspend fun rebuild(shown: ShownDocument) {
-        val renderedDoc = buildMutex.withLock {
+        val renderedDoc = slots.build {
             runCatching { shown.builder() }
                 .onFailure { error ->
                     if (error is CancellationException) throw error
@@ -325,7 +319,7 @@ internal class SessionDocument(
                 .getOrNull()
         } ?: return
 
-        if (shownDocuments[shown.slot] === shown) {
+        if (slots.isShowing(shown)) {
             publishDocument(slot = shown.slot, renderedDoc = renderedDoc, builder = shown.builder)
         }
     }
@@ -335,7 +329,7 @@ internal class SessionDocument(
      * The default keeps pending setpoint and fan overlays so a lagging snapshot cannot snap the dial back.
      */
     suspend fun resendAllVars(states: Map<String, EntityState> = host.displayStates()) {
-        for (shown in shownDocuments.values) {
+        for (shown in slots.all()) {
             val vars = shown.renderedDoc.vars(states)
             shown.sentVars = vars
 
@@ -355,7 +349,7 @@ internal class SessionDocument(
 
         val build: suspend () -> RenderedDoc? = {
             val renderData = context.renderDataRepository.loadForCard(entityId, kind)
-            val screen = host.screen()
+            val screen = host.screenState.screen()
 
             // The page area: the card sits between the bars like the page's own dialogs do.
             CardRenderer.render(
@@ -369,7 +363,7 @@ internal class SessionDocument(
             )
         }
 
-        val renderedDoc = buildMutex.withLock { build() } ?: return
+        val renderedDoc = slots.build { build() } ?: return
 
         publishDocument(
             slot = Slot.OVERLAY,
@@ -380,18 +374,18 @@ internal class SessionDocument(
 
     /** Opens [alert] in the alert slot, waking the tablet when the alert asks for it. */
     suspend fun showAlert(alert: Alert) {
-        host.currentAlert = alert
+        alerts.openAlert(alert)
         media.warmCameraStream(camera = alert.camera)
 
         val build: suspend () -> RenderedDoc? = {
-            host.currentAlert?.let { AlertRenderer.render(
+            alerts.alert?.let { AlertRenderer.render(
                 alert = it,
                 device = host.device,
                 input = renderInput(RenderData()),
             ) }
         }
 
-        val renderedDoc = buildMutex.withLock { build() } ?: return
+        val renderedDoc = slots.build { build() } ?: return
 
         if (alert.wake) host.send(ServerMessage.Wake(true))
 

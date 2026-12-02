@@ -1,7 +1,6 @@
 package tech.shaffersoftworks.remotescreens.server.player.session
 
 import tech.shaffersoftworks.remotescreens.server.render.panels.intercom.intercomPageIndexes
-import tech.shaffersoftworks.remotescreens.server.render.theme.Themes
 import tech.shaffersoftworks.remotescreens.shared.Screen
 import tech.shaffersoftworks.remotescreens.shared.ScreenSettings
 import tech.shaffersoftworks.remotescreens.shared.ServerMessage
@@ -18,13 +17,17 @@ import kotlin.time.Duration.Companion.milliseconds
  */
 internal class SessionLifecycle(
     private val host: SessionHost,
+    private val screenState: SessionScreen,
     private val documents: SessionDocument,
 ) {
     private val context get() = host.context
     private val layoutRepository get() = context.layoutRepository
-    private val shownDocuments get() = host.shownDocuments
+    private val slots get() = host.slots
 
-    /** Greets the player: with its screen when it is paired and its token matches, else with a pairing code. */
+    /**
+     * Greets the player: with its screen when it is paired and its token matches, else with a pairing code. Going
+     * back to pairing closes the card and the alert and drops an editor preview first.
+     */
     suspend fun greetPlayer() {
         // A token that does not match leaves the stored screen and token alone; the hub refuses this Hello.
         val record = context.playerRegistry.recordHello(host.hello) ?: return
@@ -32,10 +35,11 @@ internal class SessionLifecycle(
         val screen = record.screenId?.let { screenId -> screens.firstOrNull { it.id == screenId } }
 
         if (screen == null) {
-            host.screenId = null
-            val code = host.pairingCode ?: host.newPairingCode()
-            host.pairingCode = code
-            shownDocuments.clear()
+            cancelPreview()
+            closeAll()
+            val code = screenState.pairingCode ?: host.newPairingCode()
+            screenState.showPairingCode(code)
+            slots.clear()
 
             host.send(
                 ServerMessage.Welcome(
@@ -49,8 +53,7 @@ internal class SessionLifecycle(
             return
         }
 
-        host.pairingCode = null
-        host.screenId = screen.id
+        screenState.pair(screen.id)
 
         host.send(
             ServerMessage.Welcome(
@@ -70,11 +73,9 @@ internal class SessionLifecycle(
      * was issued. Returns to pairing when that screen is gone.
      */
     suspend fun completePairing(token: String?) {
-        host.pairingCode = null
+        screenState.pair(context.playerRegistry.player(host.hello.deviceId)?.screenId)
 
-        host.screenId = context.playerRegistry.player(host.hello.deviceId)?.screenId
-
-        val screen = host.screen() ?: return greetPlayer()
+        val screen = screenState.screen() ?: return greetPlayer()
 
         host.send(
             ServerMessage.Welcome(
@@ -94,14 +95,7 @@ internal class SessionLifecycle(
     fun timeZoneId(): String = context.screenClock.zone().id
 
     /** Picks the screen's theme for now, day or dark; true when it is another than before. */
-    fun applyTheme(settings: ScreenSettings): Boolean {
-        val newThemeId = context.screenClock.themeIdFor(settings)
-        val previousThemeId = host.themeId
-        host.themeId = newThemeId
-        host.palette = Themes.resolve(newThemeId, layoutRepository.layout.value.themes)
-
-        return newThemeId != previousThemeId
-    }
+    fun applyTheme(settings: ScreenSettings): Boolean = screenState.wearTheme(context.screenClock.themeIdFor(settings))
 
     /**
      * Applies [screen]'s theme, sends its settings and intercom config, and shows it as the main document.
@@ -127,10 +121,10 @@ internal class SessionLifecycle(
 
     /** Rebuilds every document when night switches the screen to or from its dark theme. */
     suspend fun applyNightTheme() {
-        val screen = host.screen() ?: return
+        val screen = screenState.screen() ?: return
 
         if (applyTheme(screen.settings)) {
-            for (shown in shownDocuments.values.toList()) {
+            for (shown in slots.all()) {
                 documents.rebuild(shown)
             }
         }
@@ -143,7 +137,7 @@ internal class SessionLifecycle(
     suspend fun layoutChanged(screen: Screen?) {
         cancelPreview()
 
-        if (host.screenId != null && screen == null) {
+        if (screenState.screenId != null && screen == null) {
             closeAll()
 
             return greetPlayer()
@@ -151,7 +145,7 @@ internal class SessionLifecycle(
 
         if (screen == null) return
 
-        val main = shownDocuments[Slot.MAIN]
+        val main = slots[Slot.MAIN]
         applyTheme(screen.settings)
         sendScreenSettings(screen)
 
@@ -162,25 +156,26 @@ internal class SessionLifecycle(
         }
     }
 
-    /** Shows [screen] for five minutes, then returns to the tablet's own screen. */
+    /**
+     * Shows [screen] for five minutes, then returns to the tablet's own screen. [SessionScreen] holds the one
+     * timer; a new preview or the end of the session cancels it.
+     */
     suspend fun showPreview(screen: Screen) {
         cancelPreview()
-        host.previewScreen = screen
+        screenState.startPreview(screen)
         showScreen(screen = screen, offerUpdate = false)
 
-        host.previewJob = context.scope.launch {
+        val timer = context.scope.launch {
             delay(PREVIEW_MS.milliseconds)
-            host.previewScreen = null
-            host.screen()?.let { showScreen(screen = it, offerUpdate = false) }
-        }.also { host.jobs += it }
+            screenState.endPreview()
+            screenState.screen()?.let { showScreen(screen = it, offerUpdate = false) }
+        }
+
+        screenState.setPreviewTimer(timer)
     }
 
     /** Stops the preview timer and clears the preview screen. */
-    fun cancelPreview() {
-        host.previewJob?.cancel()
-        host.previewJob = null
-        host.previewScreen = null
-    }
+    fun cancelPreview() = screenState.cancelPreview()
 
     private suspend fun sendScreenSettings(screen: Screen) {
         host.send(ServerMessage.Settings(
@@ -209,12 +204,12 @@ internal class SessionLifecycle(
     /** Closes the overlay and alert slots and clears the current alert. */
     suspend fun closeAll() {
         for (slot in listOf(Slot.OVERLAY, Slot.ALERT)) {
-            if (shownDocuments.remove(slot) != null) {
+            if (slots.remove(slot) != null) {
                 host.send(ServerMessage.Close(slot))
             }
         }
 
-        host.currentAlert = null
+        host.alerts.closeAlert()
     }
 
     companion object {
