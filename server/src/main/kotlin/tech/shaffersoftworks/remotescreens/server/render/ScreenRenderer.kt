@@ -3,7 +3,7 @@
 package tech.shaffersoftworks.remotescreens.server.render
 
 import tech.shaffersoftworks.remotescreens.server.render.freeform.freeForm
-import tech.shaffersoftworks.remotescreens.server.render.freeform.paint
+import tech.shaffersoftworks.remotescreens.server.render.freeform.colorForKey
 import tech.shaffersoftworks.remotescreens.server.render.theme.Palette
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.theme.Themes
@@ -464,8 +464,8 @@ object ScreenRenderer {
             spec.widthDp * CLOCK_WIDTH_SHARE,
         )
 
-        val background = bar.background?.let { paint(it) } ?: role(Role.HEADER)
-        val clockBackground = bar.clockBackground?.let { paint(it) } ?: role(Role.HEADER_DARK)
+        val background = bar.background?.let { colorForKey(it) } ?: role(Role.HEADER)
+        val clockBackground = bar.clockBackground?.let { colorForKey(it) } ?: role(Role.HEADER_DARK)
         val keyDp = minOf(BACK_KEY_BASE_DP * layoutScale, spec.topBar - BACK_KEY_INSET_DP)
         val drawer = screen.drawer
 
@@ -675,11 +675,11 @@ object ScreenRenderer {
         val style = NavStyle(
             labels = bar.labels,
             layoutScale = layoutScale,
-            on = bar.active?.let { paint(it) } ?: role(Role.NAV_ON),
+            on = bar.active?.let { colorForKey(it) } ?: role(Role.NAV_ON),
         )
 
-        val lineColor = bar.line?.let { paint(it) } ?: role(Role.NAV_LINE)
-        val background = bar.background?.let { paint(it) } ?: role(Role.NAV)
+        val lineColor = bar.line?.let { colorForKey(it) } ?: role(Role.NAV_LINE)
+        val background = bar.background?.let { colorForKey(it) } ?: role(Role.NAV)
 
         placeAt(
             0f,
