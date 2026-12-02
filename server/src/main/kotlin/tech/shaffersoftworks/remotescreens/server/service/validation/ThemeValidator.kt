@@ -8,6 +8,11 @@ import io.ktor.server.plugins.BadRequestException
 
 /** A custom theme the editor may store: its own id, a built-in base, colours in hex, and room for it. */
 object ThemeValidator {
+    /**
+     * Rejects, with a bad request: an id that is not lowercase letters, digits, `-` and `_`, or is a built-in's; a
+     * base that is not built in; a new theme past [Theme.MAX_THEMES]; a colour that is not hex. Then returns it with
+     * unknown roles and pastels dropped, role names lowercased and colours uppercased.
+     */
     fun validate(theme: Theme, existing: List<Theme>): Theme {
         val isNew = existing.none { it.id == theme.id }
 

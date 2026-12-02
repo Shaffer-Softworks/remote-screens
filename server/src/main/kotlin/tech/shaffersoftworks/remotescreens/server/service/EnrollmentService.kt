@@ -35,6 +35,18 @@ class EnrollmentService(
     /** Token to the time it expires. */
     private val tokens = ConcurrentHashMap<String, Long>()
 
+    /**
+     * The QR payload for enrolling tablets:
+     * 1. Takes the player APK the add-on carries; fails when there is none.
+     * 2. Uses the request's host, or else the add-on's own address; fails when neither is known.
+     * 3. Makes a download token that lasts 60 minutes, for `/player/apk?enroll=<token>`.
+     * 4. Builds the Android provisioning extras: the device admin receiver, the download URL, the APK's signature
+     *    checksum (or its file checksum when it has none), skip encryption, keep system apps, optional Wi-Fi, and the
+     *    add-on's `host:port` for the player.
+     *
+     * Wi-Fi is added only when an SSID is given; security is NONE, WPA or WEP (WPA otherwise), and the password is
+     * left out for NONE.
+     */
     fun createEnrollment(request: EnrollmentRequest): EnrollmentResponse {
         val apk = playerApkRepository.current()
             ?: throw EnrollmentUnavailableException("The add-on has no player app to hand out")
@@ -62,6 +74,7 @@ class EnrollmentService(
         )
     }
 
+    /** Whether [token] is an enrollment download token that has not expired. Drops expired tokens first. */
     fun isValidToken(token: String?): Boolean {
         val currentTime = now()
         tokens.entries.removeIf { (_, expiresAt) -> expiresAt <= currentTime }
@@ -121,6 +134,7 @@ class EnrollmentService(
     }
 
     companion object {
+        /** The player's device admin receiver, which provisioning makes the device owner. */
         const val ADMIN_COMPONENT =
             "tech.shaffersoftworks.remotescreens.player/tech.shaffersoftworks.remotescreens.player.receiver.LockTaskDeviceAdminReceiver"
 

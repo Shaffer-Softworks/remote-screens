@@ -11,12 +11,15 @@ private const val AREA_ROOMS_TTL_MS = 60_000L
 /**
  * The rooms a vacuum's dialog lists. A vacuum with `CLEAN_AREA` lists the Home Assistant areas its entity settings
  * map to segments (`options.vacuum.area_mapping`); any other falls back to its `room_list` attributes.
+ *
+ * The mapped areas are kept in memory for a minute per vacuum, shared by all tablets; a failed fetch keeps the last
+ * list for another minute. The `room_list` fallback is read from the entity's current state each time.
  */
 class VacuumRoomsRepository(private val homeAssistant: HomeAssistant) {
     private val logger = LoggerFactory.getLogger(VacuumRoomsRepository::class.java)
     private val areaRooms = ConcurrentHashMap<String, Pair<List<VacuumRoom>, Long>>()
 
-    /** Null when the vacuum has no rooms to choose from. */
+    /** The vacuum's areas, or its segment rooms when it maps none; null when it has no rooms to choose from. */
     suspend fun rooms(entityId: String): VacuumRooms? {
         val entityState = homeAssistant.states.value[entityId]
         val mapped = if (entityState?.supportsCleanArea() == true) mappedAreas(entityId) else emptyList()
@@ -30,6 +33,7 @@ class VacuumRoomsRepository(private val homeAssistant: HomeAssistant) {
         return rooms.takeIf { it.rooms.isNotEmpty() }
     }
 
+    /** Drops the cached areas, so the next [rooms] reads the entity registry again. */
     fun clear() {
         areaRooms.clear()
     }

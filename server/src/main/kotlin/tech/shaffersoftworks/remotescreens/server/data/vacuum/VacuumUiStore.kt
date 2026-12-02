@@ -12,8 +12,12 @@ data class VacuumUiState(
     val selectedRooms: Set<String> = emptySet(),
 )
 
-/** Session-wide vacuum UI state keyed by tile id (`va1`) or card entity tile (`e:vacuum.robot`). */
+/**
+ * Vacuum UI state keyed by tile id (`va1`) or card entity tile (`e:vacuum.robot`): the chosen vacuum and the
+ * rooms dialog. Shared by every tablet showing the screen, in memory only (see [TileUiStore]).
+ */
 class VacuumUiStore : TileUiStore<VacuumUiState>(VacuumUiState()) {
+    /** Shows [entityId]; choosing another vacuum closes the rooms dialog and clears its rooms. */
     fun selectVacuum(tileId: String, entityId: String) {
         update(tileId) { current ->
             if (current.selectedVacuum == entityId) {
@@ -28,14 +32,17 @@ class VacuumUiStore : TileUiStore<VacuumUiState>(VacuumUiState()) {
         }
     }
 
+    /** Opens the rooms dialog. */
     fun openRooms(tileId: String) {
         update(tileId) { it.copy(roomsDialogOpen = true) }
     }
 
+    /** Closes the rooms dialog and keeps the rooms chosen in it. */
     fun dismissRooms(tileId: String) {
         update(tileId) { it.copy(roomsDialogOpen = false) }
     }
 
+    /** Adds [roomId] to the rooms to clean, or removes it. */
     fun toggleRoom(tileId: String, roomId: String) {
         update(tileId) { current ->
             val rooms = current.selectedRooms

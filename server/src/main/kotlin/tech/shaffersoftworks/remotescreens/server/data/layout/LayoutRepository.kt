@@ -26,6 +26,7 @@ class LayoutRepository(dataDir: File) {
     private val _layout = MutableStateFlow(load())
     val layout: StateFlow<LayoutData> = _layout.asStateFlow()
 
+    /** Applies [change] to the layout and saves it when it differs. One update at a time. Returns the new layout. */
     @Synchronized
     fun update(change: (LayoutData) -> LayoutData): LayoutData {
         val next = change(_layout.value)

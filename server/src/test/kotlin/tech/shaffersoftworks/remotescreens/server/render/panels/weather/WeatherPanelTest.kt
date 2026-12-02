@@ -66,7 +66,7 @@ class WeatherPanelTest {
             ha.states.value,
             i18n,
             ha.config.value,
-            runBlocking { RenderDataRepository(ha).forScreen(DemoLayout.screen()) },
+            runBlocking { RenderDataRepository(ha).loadForScreen(DemoLayout.screen()) },
         ),
     )
 }

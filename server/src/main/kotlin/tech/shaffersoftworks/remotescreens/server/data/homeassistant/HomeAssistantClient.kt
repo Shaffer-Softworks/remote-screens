@@ -54,7 +54,23 @@ private const val COMPONENT_LOADED_EVENT = "component_loaded"
 private const val STATE_CHANGED_EVENT = "state_changed"
 private const val AUTH = "auth"
 
-/** Home Assistant over its WebSocket API, reconnecting with backoff. States are kept from `state_changed`. */
+/**
+ * Home Assistant over its WebSocket API, reconnecting with backoff. States are kept from `state_changed`.
+ *
+ * Connecting: [start] opens the WebSocket at [webSocketUrl], waits for `auth_required`, sends [accessToken], and
+ * gives up on that attempt unless the answer is `auth_ok`. It then loads the config and every state, and subscribes
+ * to `component_loaded`, `state_changed` and each [FollowedEvent] type. [isConnected] turns true only after that.
+ *
+ * Retry: a failed authentication, Home Assistant not answering while the connection is set up, or a dropped socket
+ * ends the attempt. [isConnected] turns false, every command still waiting fails with "disconnected", and the next
+ * attempt starts after a backoff that doubles from 1 second to at most 30 seconds. A connection that ends normally
+ * resets the backoff. Only cancelling [scope] stops it. A command sent with [send] waits at most 30 seconds for its
+ * answer; that timeout fails only the command.
+ *
+ * Subscriptions belong to one socket, so they are not carried over: each new connection subscribes again and
+ * reloads every state. [states] keeps the last known states while disconnected, and they are replaced in full on
+ * reconnect. REST calls ([fetch], [stream]) use the same token over plain HTTP and do not need the socket.
+ */
 class HomeAssistantClient(
     private val webSocketUrl: String,
     private val restBaseUrl: String,
@@ -85,6 +101,7 @@ class HomeAssistantClient(
     @Volatile
     private var session: DefaultClientWebSocketSession? = null
 
+    /** Connects in [scope], and reconnects with backoff whenever the connection ends. Call once. */
     // Any failure must end in a reconnect rather than ending the loop; only cancelling the scope stops it.
     @Suppress("TooGenericExceptionCaught")
     fun start() {
@@ -117,6 +134,10 @@ class HomeAssistantClient(
         }
     }
 
+    /**
+     * One connection: authenticates, loads the initial state, then reads messages until the socket closes.
+     * Throws when the greeting or the authentication answer is not the expected one.
+     */
     private suspend fun connectAndListen() {
         httpClient.webSocket(urlString = webSocketUrl) {
             check(readInbound() is HaInbound.AuthRequired) { "unexpected greeting" }
@@ -143,7 +164,10 @@ class HomeAssistantClient(
         }
     }
 
-    /** Config, every state, then the events we follow. */
+    /**
+     * Config, every state, then the events we follow. `component_loaded` is subscribed first so the integration
+     * loading during this step is not missed.
+     */
     private suspend fun loadInitialState() {
         send(SubscribeEvents(COMPONENT_LOADED_EVENT))
         _config.value = send(GetConfig).toConfig(REMOTE_SCREENS_DOMAIN)
@@ -153,6 +177,7 @@ class HomeAssistantClient(
         for (eventType in FollowedEvent.TYPES) send(SubscribeEvents(eventType))
     }
 
+    /** Completes the command a `result` answers, or applies an event. Other messages are ignored. */
     private fun handleMessage(message: HaInbound) {
         when (message) {
             is HaInbound.Result -> pendingCommands.remove(message.id)?.complete(message)
@@ -161,6 +186,10 @@ class HomeAssistantClient(
         }
     }
 
+    /**
+     * Applies `state_changed` to [states] (a null new state removes the entity) and notes when the Remote Screens
+     * integration loads. Every event, followed or not, is then passed on in [events]; a full buffer drops it.
+     */
     private fun handleEvent(event: HaEventEnvelope) {
         when (event.eventType) {
             STATE_CHANGED_EVENT -> readEventData(StateChangedData.serializer(), event)?.let { change ->
@@ -180,6 +209,7 @@ class HomeAssistantClient(
         _events.tryEmit(HomeAssistantEvent(event.eventType, event.data))
     }
 
+    /** The event's `data` as [T], or null (logged at debug) when it does not decode. */
     private fun <T> readEventData(serializer: KSerializer<T>, event: HaEventEnvelope): T? =
         runCatching { HA_JSON.decodeFromJsonElement(serializer, event.data) }
             .onFailure { logger.debug("Unreadable {} event: {}", event.eventType, it.message) }

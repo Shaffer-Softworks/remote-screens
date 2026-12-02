@@ -57,7 +57,7 @@ internal class SessionDocument(
         ScreenRenderer.render(
             screen = screen,
             device = host.device,
-            input = renderInput(context.renderDataRepository.forScreen(screen)),
+            input = renderInput(context.renderDataRepository.loadForScreen(screen)),
             initialPage = host.page,
         )
 
@@ -354,7 +354,7 @@ internal class SessionDocument(
         media.warmCameraStream(entityId = entityId, kind = kind)
 
         val build: suspend () -> RenderedDoc? = {
-            val renderData = context.renderDataRepository.forCard(entityId, kind)
+            val renderData = context.renderDataRepository.loadForCard(entityId, kind)
             val screen = host.screen()
 
             // The page area: the card sits between the bars like the page's own dialogs do.

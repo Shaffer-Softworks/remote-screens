@@ -59,6 +59,7 @@ class DemoHome : HomeAssistant {
     private val serviceHandlers = DemoServiceHandlers(::set, completedTodos)
     private val commandHandlers = DemoCommandHandlers(::fire, commands)
 
+    /** Sets the entity's state and merges [attrs] into its attributes, creating the entity when new. */
     fun set(
         entityId: String,
         state: String,
@@ -70,6 +71,7 @@ class DemoHome : HomeAssistant {
         }
     }
 
+    /** Emits a Home Assistant event, as if the socket had sent it. Dropped when the events buffer is full. */
     fun fire(
         type: String,
         data: JsonObject,
@@ -787,8 +789,8 @@ class DemoHome : HomeAssistant {
             w: Int = 320,
             h: Int = 240,
         ): ByteArray {
-            val img = BufferedImage(w, h, BufferedImage.TYPE_INT_RGB)
-            val graphics = img.createGraphics()
+            val image = BufferedImage(w, h, BufferedImage.TYPE_INT_RGB)
+            val graphics = image.createGraphics()
             val hue = (seed and 0xff) / 255f
 
             graphics.paint = GradientPaint(
@@ -803,7 +805,7 @@ class DemoHome : HomeAssistant {
             graphics.fillRect(0, 0, w, h)
             graphics.dispose()
 
-            return ByteArrayOutputStream().also { ImageIO.write(img, "png", it) }.toByteArray()
+            return ByteArrayOutputStream().also { ImageIO.write(image, "png", it) }.toByteArray()
         }
     }
 }

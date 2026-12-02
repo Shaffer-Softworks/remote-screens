@@ -22,13 +22,23 @@ private const val MAX_PORT = 65535
 private const val ERROR_LIMIT = 2000
 private const val READ_BUFFER_SIZE = 8192
 
+/** A device line of `adb devices -l`: its [serial], [state] such as `device` or `offline`, and the rest. */
 @Serializable
 data class AdbDevice(val serial: String, val state: String, val description: String)
 
+/** The devices ADB sees, and which device serial each tablet (by player id) is tied to. */
 @Serializable
 data class AdbStatus(val devices: List<AdbDevice>, val associations: Map<String, String>)
 
-/** Fixed ADB operations only. A private ADB server keeps add-on keys separate from workstation keys. */
+/**
+ * Fixed ADB operations only. A private ADB server keeps add-on keys separate from workstation keys.
+ *
+ * Every command runs the `adb` binary (or `REMOTE_SCREENS_ADB`) against its own server on port 5038, with its home
+ * and keys under the add-on's `adb` folder. Input is checked before it reaches the command line: endpoints must be
+ * `host:port` with a port from 1 to 65535, serials are up to 200 safe characters and never start with `-`. A command
+ * fails when it exits non-zero, runs past 120 seconds or prints more than 16 MB; the message is ADB's error output,
+ * cut to 2000 characters. The tablet-to-serial links are kept in `adb/tablets.json`.
+ */
 class AdbService(
     dataDir: File,
     private val apks: PlayerApkRepository,
@@ -45,6 +55,7 @@ class AdbService(
         mutableMapOf()
     }
 
+    /** The devices `adb devices -l` lists, and the saved tablet links. */
     suspend fun status(): AdbStatus = mutex.withLock {
         val lines = run(listOf("devices", "-l")).decodeToString().lineSequence()
 
@@ -66,18 +77,28 @@ class AdbService(
         AdbStatus(devices, associations.toMap())
     }
 
+    /**
+     * Pairs with a tablet's wireless debugging: `adb pair` to the pairing [endpoint], with the six-digit [code] it
+     * shows. Returns ADB's output. Pairing does not connect; [connect] to the tablet's debug port after.
+     */
     suspend fun pair(endpoint: String, code: String): String {
         require(code.matches(Regex("[0-9]{6}"))) { "Enter the six-digit pairing code" }
 
         return run(listOf("pair", endpoint(endpoint)), code + "\n").decodeToString()
     }
 
+    /** `adb connect` to a paired tablet at `host:port`; returns ADB's output. */
     suspend fun connect(endpoint: String): String =
         run(listOf("connect", endpoint(endpoint))).decodeToString()
 
+    /** `adb disconnect` from a network device; [serial] is its `host:port`. */
     suspend fun disconnect(serial: String): String =
         run(listOf("disconnect", endpoint(serial))).decodeToString()
 
+    /**
+     * Ties the tablet [playerId] to the device [serial], or unties it when [serial] is blank, and saves the links
+     * (written to a temporary file, then moved over the old one).
+     */
     suspend fun associate(playerId: String, serial: String): Unit = mutex.withLock {
         require(playerId.isNotBlank() && playerId.length <= MAX_IDENTIFIER_LENGTH) { "Invalid tablet" }
 
@@ -96,6 +117,7 @@ class AdbService(
         }
     }
 
+    /** Force-stops the player app on the device and starts it again, waiting for it to launch. */
     suspend fun restart(serial: String): String {
         device(serial, listOf("shell", "am", "force-stop", PLAYER_PACKAGE))
 
@@ -103,15 +125,18 @@ class AdbService(
             .decodeToString()
     }
 
+    /** Installs the player APK the add-on carries over the one on the device (`install -r`), keeping its data. */
     suspend fun install(serial: String): String {
         val apk = checkNotNull(apks.current()) { "No packaged player APK is available" }
 
         return device(serial, listOf("install", "-r", apk.file.absolutePath)).decodeToString()
     }
 
+    /** The device's screen as PNG bytes. */
     suspend fun screenshot(serial: String): ByteArray =
         device(serial, listOf("exec-out", "screencap", "-p"))
 
+    /** The device's last 500 logcat lines, with thread and time. */
     suspend fun logs(serial: String): ByteArray =
         device(serial, listOf("logcat", "-d", "-t", "500", "-v", "threadtime"))
 

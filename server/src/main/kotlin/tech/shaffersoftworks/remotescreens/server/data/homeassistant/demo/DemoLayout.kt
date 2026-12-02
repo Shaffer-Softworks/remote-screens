@@ -20,6 +20,7 @@ import tech.shaffersoftworks.remotescreens.shared.TopBar
 
 /** A screen over [DemoHome] with a tile of every kind, for demo mode and for tests. */
 object DemoLayout {
+    /** The demo screen, built fresh on each call. */
     fun screen(): Screen = Screen(
         id = "demo",
         name = "Living room tablet",

@@ -18,7 +18,13 @@ private const val ENERGY_UNIT = "energy"
 private const val KILOWATT_HOURS = "kWh"
 private const val FOSSIL_SHARE_SENSOR = "sensor.electricity_maps_grid_fossil_fuel_percentage"
 
-/** Loads Energy dashboard prefs, recorder statistics, and fossil share for a period. */
+/**
+ * Loads Energy dashboard prefs, recorder statistics, and fossil share for a period.
+ *
+ * Shared by all tablets. The dashboard setup (from the energy preferences) is kept in memory for 30 minutes and the
+ * entity-to-area map for a minute; a failed fetch is cached as empty for the same time. Statistics and the fossil
+ * share are fetched on every [snapshot].
+ */
 class EnergyDashboardRepository(private val homeAssistant: HomeAssistant) {
     private val logger = LoggerFactory.getLogger(EnergyDashboardRepository::class.java)
 
@@ -28,6 +34,10 @@ class EnergyDashboardRepository(private val homeAssistant: HomeAssistant) {
     @Volatile
     private var cachedAreas: Pair<Map<String, Pair<String, String>>, Long>? = null
 
+    /**
+     * The dashboard for the period [ui] selects: grid use and each device's use from the recorder, and the grid's
+     * fossil-fuel energy, all in kWh. Null when Home Assistant has no energy setup or it cannot be loaded.
+     */
     suspend fun snapshot(
         ui: EnergyDashboardUiState,
         zone: ZoneId,
@@ -66,7 +76,7 @@ class EnergyDashboardRepository(private val homeAssistant: HomeAssistant) {
             device.statConsumption to EnergyDashboardParser.statistics(statsResponse, device.statConsumption)
         }
 
-        val fossilFraction = fossilFraction(
+        val fossilKwh = fossilKwh(
             statisticIds = listOfNotNull(config.gridEnergyFrom),
             startMs = startMs,
             endMs = endMs,
@@ -79,10 +89,11 @@ class EnergyDashboardRepository(private val homeAssistant: HomeAssistant) {
             zone = zone,
             gridPoints = gridPoints,
             devicePoints = devicePoints,
-            fossilKwh = fossilFraction,
+            fossilKwh = fossilKwh,
         )
     }
 
+    /** The dashboard setup from Home Assistant's energy preferences, cached 30 minutes; null when there is none. */
     suspend fun config(homeName: String = "Home"): EnergyDashboardConfig? {
         cachedConfig?.takeIf { System.currentTimeMillis() - it.second < CONFIG_TTL_MS }?.let { return it.first }
 
@@ -101,12 +112,14 @@ class EnergyDashboardRepository(private val homeAssistant: HomeAssistant) {
         return value
     }
 
+    /** Drops the cached setup and area map. */
     fun clear() {
         cachedConfig = null
         cachedAreas = null
     }
 
-    private suspend fun fossilFraction(
+    /** The grid energy from fossil fuels over the period, in kWh; 1.0 when there is no grid statistic. */
+    private suspend fun fossilKwh(
         statisticIds: List<String>,
         startMs: Long,
         endMs: Long,

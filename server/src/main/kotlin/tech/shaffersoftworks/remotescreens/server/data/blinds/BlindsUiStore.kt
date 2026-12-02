@@ -7,8 +7,12 @@ data class BlindsUiState(
     val selectedAreaId: String? = null,
 )
 
-/** Session-wide blinds page UI state keyed by tile id. */
+/**
+ * Blinds page UI state keyed by tile id: the chosen room. Shared by every tablet showing the screen, in memory only
+ * (see [TileUiStore]).
+ */
 class BlindsUiStore : TileUiStore<BlindsUiState>(BlindsUiState()) {
+    /** Shows the covers of area [areaId]. */
     fun selectRoom(tileId: String, areaId: String) {
         update(tileId) { it.copy(selectedAreaId = areaId) }
     }

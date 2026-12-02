@@ -20,6 +20,7 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityId
 class MusicAssistantClient(private val homeAssistant: HomeAssistant) {
     private val logger = LoggerFactory.getLogger(MusicAssistantClient::class.java)
 
+    /** The Music Assistant config entry the player [entityId] belongs to; null when blank or not found. */
     suspend fun configEntryIdForEntity(entityId: String): String? {
         if (entityId.isBlank()) return null
 
@@ -29,6 +30,7 @@ class MusicAssistantClient(private val homeAssistant: HomeAssistant) {
             ?.configEntryId
     }
 
+    /** Search results for [query] as list rows; empty when either id or query is blank or the call fails. */
     suspend fun search(
         configEntryId: String,
         query: String,
@@ -41,6 +43,7 @@ class MusicAssistantClient(private val homeAssistant: HomeAssistant) {
         return result?.let(MusicResponseParsers::parseSearch).orEmpty()
     }
 
+    /** One page of the library's [mediaType] items from [offset]; empty when the call fails. */
     suspend fun getLibrary(
         configEntryId: String,
         mediaType: String,
@@ -61,6 +64,7 @@ class MusicAssistantClient(private val homeAssistant: HomeAssistant) {
         return result?.let(MusicResponseParsers::parseLibrary).orEmpty()
     }
 
+    /** The player's queue and current position; empty when the id is blank or the call fails. */
     suspend fun getQueue(playerEntityId: String): MusicQueueSnapshot {
         if (playerEntityId.isBlank()) return MusicQueueSnapshot(emptyList(), 0)
 
@@ -70,6 +74,10 @@ class MusicAssistantClient(private val homeAssistant: HomeAssistant) {
             ?: MusicQueueSnapshot(emptyList(), 0)
     }
 
+    /**
+     * Plays [uri] on the player, or queues it as [enqueue] says (passed to Music Assistant as is). False when an id
+     * is blank or the call fails.
+     */
     suspend fun playMediaUri(
         playerEntityId: String,
         uri: String,
@@ -86,6 +94,7 @@ class MusicAssistantClient(private val homeAssistant: HomeAssistant) {
         }.onFailure { logger.warn("play_media failed: {}", it.message) }.getOrDefault(false)
     }
 
+    /** Clears the player's queue; false when the id is blank or the call fails. */
     suspend fun clearPlaylist(playerEntityId: String): Boolean {
         if (playerEntityId.isBlank()) return false
 

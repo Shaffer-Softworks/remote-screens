@@ -26,6 +26,9 @@ data class LightsRoom(
 /**
  * Reads the areas for a lights or blinds page from Home Assistant's registries. An entity is in its own area, or in
  * its device's area when it has none, as the `area_entities()` template RPI asks for.
+ *
+ * The rooms are kept in memory for a minute per set of domains, shared by all tablets. A failed fetch keeps the
+ * last rooms (or none) for another minute.
  */
 class LightsRoomsRepository(private val homeAssistant: HomeAssistant) {
     private val logger = LoggerFactory.getLogger(LightsRoomsRepository::class.java)
@@ -33,6 +36,10 @@ class LightsRoomsRepository(private val homeAssistant: HomeAssistant) {
     @Volatile
     private var cachedByDomains: Map<String, Pair<List<LightsRoom>, Long>> = emptyMap()
 
+    /**
+     * Every area, sorted by name, with its entities of [domains]. Blinds lists only rooms that have a cover; lights
+     * keeps empty rooms.
+     */
     suspend fun rooms(domains: Set<Domain> = LIGHTS_DOMAINS): List<LightsRoom> {
         val cacheKey = domains.map { it.value }.sorted().joinToString(",")
 
@@ -49,6 +56,7 @@ class LightsRoomsRepository(private val homeAssistant: HomeAssistant) {
         return rooms
     }
 
+    /** Drops the cached rooms, so the next [rooms] fetches them again. */
     fun clear() {
         cachedByDomains = emptyMap()
     }
