@@ -7,7 +7,7 @@ import tech.shaffersoftworks.remotescreens.shared.Tile
 import tech.shaffersoftworks.remotescreens.shared.TileKind
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Icons
 import tech.shaffersoftworks.remotescreens.server.render.theme.Pastel
-import tech.shaffersoftworks.remotescreens.server.render.Present
+import tech.shaffersoftworks.remotescreens.server.render.EntityPresenter
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
 import tech.shaffersoftworks.remotescreens.server.render.Vars
@@ -54,7 +54,7 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
 import tech.shaffersoftworks.remotescreens.shared.NodeBinding
 
 private fun DocContext.boundCopy(binding: NodeBinding, entityState: EntityState?): String {
-    val view = Present.view(entityState, i18n)
+    val view = EntityPresenter.entityView(entityState, i18n)
 
     val raw = when (binding.format) {
         "value" -> view.value
@@ -66,10 +66,14 @@ private fun DocContext.boundCopy(binding: NodeBinding, entityState: EntityState?
     return binding.prefix + raw + binding.suffix
 }
 
+/**
+ * A `text` component: its `text` prop, or, when bound, the entity's state, value, name or an attribute, sent as a
+ * variable so it updates without a rebuild. Reads `fontSize`, `weight`, `color`, `lines`, `marquee` and `align`.
+ */
 internal fun DocContext.textNode(node: Node, axis: Axis, pages: Pages) {
     val sp = node.props["fontSize"]?.toFloatOrNull() ?: Type.TITLE
     val weight = node.props["weight"]?.toFloatOrNull() ?: Weight.NORMAL
-    val ink = node.props["color"]?.let { paint(it) } ?: role(Role.INK)
+    val ink = node.props["color"]?.let { colorForKey(it) } ?: role(Role.INK)
     val marquee = node.props["marquee"] == Tile.OPTION_TRUE
     val lines = if (marquee) 1 else node.props["lines"]?.toIntOrNull()?.coerceIn(1, Metrics.TEXT_MAX_LINES) ?: 1
     val textAlign = align(node.props["align"])
@@ -162,7 +166,7 @@ internal fun DocContext.iconNode(node: Node, axis: Axis, pages: Pages) {
  * `rgb_color` when Home Assistant sends one, else its pastel (or `colorOn`).
  */
 private fun DocContext.iconInk(node: Node, entityId: String?, domain: Domain?): RcColor {
-    val fixed = node.props["color"]?.let { paint(it) }
+    val fixed = node.props["color"]?.let { colorForKey(it) }
     val choosesEachState = node.props["colorOff"] != null || node.props["colorOn"] != null
 
     return if (entityId == null || (!choosesEachState && fixed != null)) {
@@ -172,7 +176,7 @@ private fun DocContext.iconInk(node: Node, entityId: String?, domain: Domain?): 
         val onColor = inkArgb(node.props["colorOn"], Pastel.forDomain(domain?.value).argb)
 
         bindValues(entityId) { states ->
-            val view = Present.view(states[entityId], i18n)
+            val view = EntityPresenter.entityView(states[entityId], i18n)
             val entityRgb = if (node.props["colorOn"] == null) states[entityId]?.readRgb() else null
 
             val argb = when {
@@ -189,7 +193,7 @@ private fun DocContext.iconInk(node: Node, entityId: String?, domain: Domain?): 
 }
 
 private fun DocContext.buttonFace(node: Node, axis: Axis, pages: Pages, bg: RcColor): Modifier {
-    var base = sized(node, axis)
+    var base = sizeModifier(node, axis)
 
     if (node.size.height == "wrap") base = base.height(units.px(Metrics.BUTTON_NATURAL_H))
 
@@ -215,9 +219,13 @@ private fun DocContext.buttonFace(node: Node, axis: Axis, pages: Pages, bg: RcCo
     )
 }
 
+/**
+ * A `button` component: an `icon`, `text` or both, on a `color` face with `ink` for the icon and words.
+ * Reads `fontSize` and `weight` for the words.
+ */
 internal fun DocContext.buttonNode(node: Node, axis: Axis, pages: Pages) {
-    val bg = node.props["color"]?.let { paint(it) } ?: role(Role.KEY)
-    val ink = node.props["ink"]?.let { paint(it) } ?: role(Role.INK)
+    val bg = node.props["color"]?.let { colorForKey(it) } ?: role(Role.KEY)
+    val ink = node.props["ink"]?.let { colorForKey(it) } ?: role(Role.INK)
     val modifier = buttonFace(node = node, axis = axis, pages = pages, bg = bg)
 
     val word = node.props["text"]?.takeIf { it.isNotEmpty() }
@@ -325,7 +333,7 @@ internal fun DocContext.tileNode(node: Node, self: Dims, axis: Axis, pages: Page
     val tile = node.tile
     val spec = tile?.let { Catalogue.of(it.effectiveKind()) }
 
-    val modifier = sized(
+    val modifier = sizeModifier(
         node,
         axis,
     ).let { if (node.size.width == "wrap" && node.size.height == "wrap") {
@@ -366,7 +374,7 @@ internal fun DocContext.tileNode(node: Node, self: Dims, axis: Axis, pages: Page
 internal fun DocContext.clockNode(node: Node, axis: Axis, pages: Pages) {
     val sp = node.props["fontSize"]?.toFloatOrNull() ?: Type.DISPLAY
     val weight = node.props["weight"]?.toFloatOrNull() ?: Weight.LIGHT
-    val ink = node.props["color"]?.let { paint(it) } ?: role(Role.INK)
+    val ink = node.props["color"]?.let { colorForKey(it) } ?: role(Role.INK)
     val show = node.props["show"] ?: "time"
     val textAlign = align(node.props["align"])
 
@@ -414,7 +422,7 @@ private fun DocContext.badgeFace(
     id: String?,
     domain: Domain?,
 ): Pair<Modifier, RcColor> {
-    val explicit = node.props["color"]?.let { paint(it) }
+    val explicit = node.props["color"]?.let { colorForKey(it) }
 
     val (bg, ink) = when {
         explicit != null -> explicit to role(Role.KEY_ON_INK)
@@ -425,7 +433,7 @@ private fun DocContext.badgeFace(
         else -> role(Role.KEY) to role(Role.INK)
     }
 
-    var base = sized(node, axis)
+    var base = sizeModifier(node, axis)
 
     if (node.size.height == "wrap") base = base.height(units.px(Metrics.BADGE_NATURAL_H))
 
@@ -529,7 +537,7 @@ internal fun DocContext.bindLevel(node: Node, id: String) {
     bindValues(id) { states ->
         val entityState = states[id]
 
-        val level = Present.view(
+        val level = EntityPresenter.entityView(
             entityState,
             i18n,
         ).level ?: entityState?.numericState()?.let { value ->
@@ -552,7 +560,7 @@ internal fun DocContext.progressNode(node: Node, self: Dims, axis: Axis, pages: 
     val w = units.px((self.w - node.style.padX).coerceAtLeast(1f))
     val h = (self.h - node.style.padY).coerceAtLeast(1f)
 
-    val fill = node.props["color"]?.let { paint(
+    val fill = node.props["color"]?.let { colorForKey(
         it,
     ) } ?: constantColor(Pastel.forDomain(id?.let { EntityId(it).domain.value }).argb)
 
@@ -599,7 +607,7 @@ internal fun DocContext.graphNode(node: Node, self: Dims, axis: Axis, pages: Pag
     }
 
     rebuildEvery(Metrics.GRAPH_REFRESH_SEC)
-    val line = node.props["color"]?.let { paint(it) } ?: constantColor(Pastel.BLUE.argb)
+    val line = node.props["color"]?.let { colorForKey(it) } ?: constantColor(Pastel.BLUE.argb)
     val w = (self.w - node.style.padX).coerceAtLeast(1f)
     val h = (self.h - node.style.padY).coerceAtLeast(1f)
 

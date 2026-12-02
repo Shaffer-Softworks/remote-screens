@@ -228,7 +228,7 @@ internal fun DocContext.gaugeNode(node: Node, axis: Axis, pages: Pages) {
     val stroke = px * Metrics.GAUGE_STROKE_RATIO
     val inset = stroke / 2f
 
-    val fill = node.props["color"]?.let { paint(
+    val fill = node.props["color"]?.let { colorForKey(
         it,
     ) } ?: constantColor(Pastel.forDomain(id?.let { EntityId(it).domain.value }).argb)
 
@@ -293,7 +293,7 @@ internal fun DocContext.analogNode(node: Node, axis: Axis, pages: Pages) {
 
     val px = units.px(sizeDp)
     val mid = px / 2f
-    val face = node.props["color"]?.let { paint(it) } ?: role(Role.CARD)
+    val face = node.props["color"]?.let { colorForKey(it) } ?: role(Role.CARD)
     val ink = role(Role.INK)
     val dim = role(Role.INK_DIM)
     val accent = role(Role.ACCENT)
@@ -348,7 +348,7 @@ internal fun DocContext.analogNode(node: Node, axis: Axis, pages: Pages) {
 }
 
 private fun DocContext.iconButtonColours(node: Node, id: String?, domain: Domain?): Pair<RcColor, RcColor> {
-    if (id == null) return (node.props["color"]?.let { paint(it) } ?: role(Role.KEY)) to role(Role.INK)
+    if (id == null) return (node.props["color"]?.let { colorForKey(it) } ?: role(Role.KEY)) to role(Role.INK)
 
     bindEntity(id)
 
@@ -378,7 +378,7 @@ internal fun DocContext.iconButtonNode(node: Node, axis: Axis, pages: Pages) {
         ?: domain?.let { Catalogue.of(it.value)?.icon }
         ?: "gesture-tap"
 
-    var base = sized(node, axis)
+    var base = sizeModifier(node, axis)
 
     if (node.size.width == "wrap" && node.size.height == "wrap") {
         base = base.size(
@@ -633,7 +633,7 @@ internal fun DocContext.dialNode(node: Node, axis: Axis, pages: Pages) {
     val px = units.px(sizeDp)
     val stroke = px * Metrics.DIAL_STROKE_RATIO
     val inset = stroke / 2f
-    val fill = node.props["color"]?.let { paint(it) } ?: constantColor(Pastel.forDomain(domain?.value).argb)
+    val fill = node.props["color"]?.let { colorForKey(it) } ?: constantColor(Pastel.forDomain(domain?.value).argb)
     val how = id?.let { stepOf(node = node, entityState = states[it], domain = domain) }
 
     if (id != null) {
@@ -747,7 +747,7 @@ internal fun DocContext.countdownNode(node: Node, axis: Axis, pages: Pages) {
 
     if (id != null) bindEntity(id)
 
-    val ink = node.props["color"]?.let { paint(it) } ?: role(Role.INK)
+    val ink = node.props["color"]?.let { colorForKey(it) } ?: role(Role.INK)
     val sp = node.props["fontSize"]?.toFloatOrNull() ?: Type.DISPLAY
     val weight = node.props["weight"]?.toFloatOrNull() ?: Weight.LIGHT
     val alignSpec = node.props["align"] ?: "center"
@@ -831,7 +831,7 @@ internal fun DocContext.qrNode(node: Node, axis: Axis, pages: Pages) {
 /** Constrained markdown: one Text line per source line, with whole-line bold or italic. */
 internal fun DocContext.markdownNode(node: Node, axis: Axis, pages: Pages) {
     val lines = MarkdownLines.parse(node.props["text"].orEmpty())
-    val ink = node.props["color"]?.let { paint(it) } ?: role(Role.INK)
+    val ink = node.props["color"]?.let { colorForKey(it) } ?: role(Role.INK)
     val sp = node.props["fontSize"]?.toFloatOrNull() ?: Type.BODY
     val textAlign = align(node.props["align"])
 
@@ -916,6 +916,7 @@ internal fun DocContext.tabStrip(
     }
 }
 
+/** One tab of a `tabs` strip: [label] over an accent underline while [active]. A tap sends [ref]. */
 internal fun DocContext.tabLabel(label: String, active: Boolean, ref: ActionRef) {
     val underlineW = maxOf(label.length * Metrics.TABS_CHAR_W_DP, Metrics.TABS_UNDERLINE_MIN_W)
 

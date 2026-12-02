@@ -52,7 +52,7 @@ fun DocContext.freeForm(
         rcScope.Box(Modifier.size(units.px(wDp), units.px(hDp))) {
             this@freeForm.node(
                 node = root,
-                self = this@freeForm.resolve(
+                self = this@freeForm.resolveNodeSize(
                     node = root,
                     avail = Dims(wDp, hDp),
                     axis = Axis.BOX,
@@ -68,8 +68,12 @@ fun DocContext.freeForm(
 /** The screen's pages: the index a page tap goes to, and the title a navigation card shows when it names none. */
 internal class Pages(val index: (String) -> Int?, val title: (String) -> String?)
 
-/** The size of [node] within its parent's inner space [avail]; [share] is what a weight of it comes to. */
-internal fun DocContext.sized(node: Node, axis: Axis): Modifier {
+/**
+ * The width and height modifier for [node]'s `size` spec, in a parent laid out along [axis].
+ * `fill` and `weight:N` take a weight on the parent's main axis and fill the cross axis, a dp size is exact,
+ * and `wrap` adds nothing.
+ */
+internal fun DocContext.sizeModifier(node: Node, axis: Axis): Modifier {
     var modifier: Modifier = Modifier
 
     modifier = when (val sizeSpec = Spec.of(node.size.width)) {
@@ -145,7 +149,7 @@ private fun DocContext.framed(
     applyBorder: Boolean
 ): Modifier {
     var modifier = base
-    val bg = node.style.background?.let { paint(it) }
+    val bg = node.style.background?.let { colorForKey(it) }
 
     if (node.style.corner > 0f) modifier = modifier.clip(rounded(node.style.corner))
 
@@ -155,7 +159,7 @@ private fun DocContext.framed(
         modifier = modifier.border(
             width = units.px(node.style.border),
             roundedCorner = units.px(node.style.corner),
-            color = node.style.borderColor?.let { paint(it) } ?: role(Role.DIVIDER),
+            color = node.style.borderColor?.let { colorForKey(it) } ?: role(Role.DIVIDER),
             shape = borderShape(node.style.corner),
         )
     }
@@ -178,7 +182,7 @@ internal fun DocContext.styled(
     node: Node,
     axis: Axis,
     pages: Pages,
-    base: Modifier = sized(node, axis),
+    base: Modifier = sizeModifier(node, axis),
     applyBorder: Boolean = true,
 ): Modifier {
     var modifier = shownWhen(node, base)
@@ -253,7 +257,7 @@ internal fun DocContext.refs(node: Node, pages: Pages): Pair<ActionRef?, ActionR
 }
 
 /** A theme role (`card`, `ink_soft`), a pastel key (`yellow`) or a `#RRGGBB` / `#AARRGGBB` colour, or null for none. */
-internal fun DocContext.paint(key: String): RcColor? =
+internal fun DocContext.colorForKey(key: String): RcColor? =
     Pastel.of(
         key,
     )?.let { pastel(it) } ?: Themes.parse(key)?.let { constantColor(it) } ?: Role.of(key)?.let { role(it) }
@@ -279,6 +283,10 @@ private val CONTROL_NODE_TYPES = setOf(
     "slider", "image", "tile", "switch", "stepper", "choices", "gauge", "analog", "iconbutton",
 )
 
+/**
+ * Draws [node] in [self] dp, in a parent laid out along [axis], by its `type`: a container, a shape, a control,
+ * or one of the larger blocks. A hidden node draws nothing.
+ */
 internal fun DocContext.node(node: Node, self: Dims, axis: Axis, pages: Pages) {
     if (node.hidden) return
 
@@ -309,7 +317,7 @@ private fun DocContext.shapeNode(node: Node, self: Dims, axis: Axis, pages: Page
                 axis = axis,
                 pages = pages,
                 base = dividerSize(node, axis),
-            ).background(paint(node.props["color"] ?: "divider") ?: role(Role.DIVIDER)),
+            ).background(colorForKey(node.props["color"] ?: "divider") ?: role(Role.DIVIDER)),
         )
         "clock" -> clockNode(node = node, axis = axis, pages = pages)
         "badge" -> badgeNode(node = node, axis = axis, pages = pages)

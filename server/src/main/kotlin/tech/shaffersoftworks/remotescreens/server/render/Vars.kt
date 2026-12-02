@@ -81,7 +81,7 @@ private class EntityBinding(
     val icon: String?,
 ) : (Map<String, EntityState>) -> List<VarValue> {
     override fun invoke(states: Map<String, EntityState>): List<VarValue> {
-        val view = Present.view(
+        val view = EntityPresenter.entityView(
             entityState = states[entityId],
             i18n = docContext.i18n,
             nameOverride = name,
@@ -123,7 +123,7 @@ fun DocContext.bindTileColors(
 ) {
     bindValues(entityId) { states ->
         val entityState = entityId?.let { states[it] }
-        val view = Present.view(entityState, i18n)
+        val view = EntityPresenter.entityView(entityState, i18n)
         val on = alwaysOn || view.on
         val isAvailable = entityId == null || view.isAvailable
         val lit = on && isAvailable

@@ -15,17 +15,27 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Availabilit
 
 /** How an entity reads on a tile: its name, the line under it, a big value, whether it is on, and a level. */
 data class EntityView(
+    /** The entity's `friendly_name`, or the name the layout gives it. */
     val name: String,
+    /**
+     * The line under the name: the translated state, or a level, position, temperature, media title or number with
+     * its unit where the entity has one.
+     */
     val stateText: String,
+    /** The big value: a number for a sensor, a temperature or humidity, or the line under the name otherwise. */
     val value: String,
+    /** True when the state is one of the domain's on states. */
     val on: Boolean,
     /** 0..1 for a bar (brightness, position, volume), or null when the entity has none. */
     val level: Float?,
+    /** False when the entity is missing or `unavailable`. */
     val isAvailable: Boolean,
+    /** The MDI icon: the layout's override, the entity's `icon` attribute, or Home Assistant's default. */
     val icon: String,
 )
 
-object Present {
+/** Turns a Home Assistant entity into the words, number, icon and level a tile or component shows. */
+object EntityPresenter {
     private const val KILO = 1000
     private const val LARGE_VALUE = 100
     private const val MEDIUM_VALUE = 10
@@ -101,7 +111,13 @@ object Present {
         "exceptional" to "alert-circle-outline",
     )
 
-    fun view(
+    /**
+     * How [entityState] reads, in [i18n]'s language. A missing entity reads as unavailable.
+     * Reads the state, `friendly_name`, `device_class`, `icon` and `unit_of_measurement`, and the domain's level
+     * attributes: brightness, position or tilt, fan percentage, humidity, temperature, volume, battery, or a
+     * number's `min` and `max`.
+     */
+    fun entityView(
         entityState: EntityState?,
         i18n: I18n,
         nameOverride: String? = null,
@@ -273,6 +289,10 @@ object Present {
         return i18n.number(scaled, decimals)
     }
 
+    /**
+     * The entity's numeric state with its `unit_of_measurement`, scaled to kW or kWh past 1000, or null when the
+     * state is not a number.
+     */
     fun numberWithUnit(entityState: EntityState, i18n: I18n): String? {
         val numeric = entityState.numericState() ?: return null
         val numberText = numberOnly(entityState = entityState, v = numeric, i18n = i18n)
@@ -315,6 +335,7 @@ object Present {
         }
     }
 
+    /** The MDI icon for a weather [condition], partly cloudy when the condition is unknown. */
     fun weatherIcon(condition: String): String = WEATHER_ICONS[condition] ?: "weather-partly-cloudy"
 
     /**

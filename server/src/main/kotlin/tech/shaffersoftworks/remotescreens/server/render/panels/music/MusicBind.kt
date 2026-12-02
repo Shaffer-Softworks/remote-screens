@@ -3,7 +3,7 @@ package tech.shaffersoftworks.remotescreens.server.render.panels.music
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.ControlVerb
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
-import tech.shaffersoftworks.remotescreens.server.render.Present
+import tech.shaffersoftworks.remotescreens.server.render.EntityPresenter
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.bindEntity
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
@@ -58,7 +58,7 @@ internal fun DocContext.bindMusicNowPlaying(tileId: String, entityId: String) {
             VarValue.float(Vars.entity(entityId, "progress"), progress),
             VarValue.float(
                 Vars.entity(entityId, Vars.KEY_LEVEL),
-                Present.view(entityState, i18n).level ?: 0f,
+                EntityPresenter.entityView(entityState, i18n).level ?: 0f,
             ),
         )
     }
