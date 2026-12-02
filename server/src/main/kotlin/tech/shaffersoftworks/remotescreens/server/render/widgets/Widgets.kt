@@ -42,7 +42,6 @@ object Type {
     const val HEADLINE = 22f
     const val VALUE = 28f
     const val DISPLAY = 44f
-    const val HUGE = 96f
 }
 
 /** Font weights, as CSS numbers them. */

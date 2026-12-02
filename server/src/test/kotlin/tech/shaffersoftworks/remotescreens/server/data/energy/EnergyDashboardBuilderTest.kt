@@ -40,7 +40,7 @@ class EnergyDashboardBuilderTest {
 
         assertEquals(5.0, snapshot.electricity.totalKwh, 0.001)
         assertEquals(1.0, snapshot.totals.first().cost ?: -1.0, 0.001)
-        assertEquals(40.0, snapshot.lowCarbonPercent, 0.001)
+        assertEquals(40.0, snapshot.lowCarbonPercent ?: -1.0, 0.001)
         assertEquals(2.0, snapshot.distribution.lowCarbonKwh, 0.001)
         assertTrue(snapshot.devicesRank.any { it.name == "Heat pump" && it.kwh == 2.5 })
         assertTrue(snapshot.sankey.links.any { it.toId == "untracked" })

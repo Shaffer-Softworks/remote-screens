@@ -102,6 +102,7 @@ the same key. The workflow reads it from these repository secrets:
 
 - User guide in-repo: [`addon/DOCS.md`](addon/DOCS.md) (also shown in the Supervisor add-on panel)
 - Deep guide: [GitHub Wiki](https://github.com/Shaffer-Softworks/remote-screens/wiki)
+- Server flows, document model and glossary: [`docs/SERVER.md`](docs/SERVER.md)
 - Remote Compose notes: [`docs/REMOTE_COMPOSE.md`](docs/REMOTE_COMPOSE.md)
 - Notifications: [`docs/NOTIFICATIONS.md`](docs/NOTIFICATIONS.md)
 - Intercom: [`docs/INTERCOM.md`](docs/INTERCOM.md)

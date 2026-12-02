@@ -110,7 +110,7 @@ private fun entityHasLevel(tile: Tile, box: TileBox, entityState: EntityState?):
     val wide = (box.w >= 2 * box.h * C.WIDE_ASPECT && box.h < C.TALL_HEIGHT_DP) || short
     val fits = tile.entityId != null && entityState != null && levelFits(box = box, wide = wide, short = short)
 
-    return fits && entityState != null && domainHasLevel(tile, entityState)
+    return fits && domainHasLevel(tile, entityState)
 }
 
 private fun levelFits(box: TileBox, wide: Boolean, short: Boolean): Boolean =

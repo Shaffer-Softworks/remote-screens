@@ -204,7 +204,7 @@ class RenderDataRepository(
             devicesDetail = emptyList(),
             devicesRank = emptyList(),
             distribution = EnergyDistribution(),
-            lowCarbonPercent = 0.0,
+            lowCarbonPercent = null,
             sankey = EnergySankey(),
         )
 

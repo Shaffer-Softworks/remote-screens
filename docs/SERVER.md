@@ -1,0 +1,156 @@
+# The server
+
+Maintainer notes for `server/`, the Kotlin add-on that turns Home Assistant into Remote Compose documents for the
+tablets. For the wire format and what we learned about Remote Compose itself, see
+[REMOTE_COMPOSE.md](REMOTE_COMPOSE.md).
+
+## What it does
+
+The server keeps one Home Assistant connection open and follows every entity's state. For each connected tablet it
+builds a Remote Compose document of that tablet's screen, sends it once, and then keeps it current by sending only the
+values that changed. Taps on the tablet come back as small messages and become Home Assistant service calls.
+
+One process runs three Ktor servers (`Application.kt`), one per port:
+
+| Server | Port | Module | What it serves |
+| ------ | ---- | ------ | -------------- |
+| Editor | ingress (8099 outside the Supervisor) | `editorModule` | The Vue editor and its REST API (`routes/EditorRoutes.kt`). Only Home Assistant ingress may reach it under the Supervisor (`OnlyIngress`) |
+| Player | 8100 | `playerModule` | The tablet WebSocket `/player`, the Assist socket `/assist`, and APK downloads (`routes/PlayerRoutes.kt`) |
+| Intercom | 8766 | `intercomModule` | WebRTC signaling `/webrtc` between tablets (`intercom/`). See [INTERCOM.md](INTERCOM.md) |
+
+Each port has its own server because Ktor's `port(...)` routing reads the Host header, and ingress sets that to Home
+Assistant's. The ports can be changed with `REMOTE_SCREENS_INGRESS_PORT`, `REMOTE_SCREENS_PLAYER_PORT` and
+`REMOTE_SCREENS_INTERCOM_PORT`.
+
+## Package map
+
+Under `server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/`:
+
+| Package | Holds |
+| ------- | ----- |
+| `Application.kt` | `main`: the three servers, mDNS, Supervisor discovery |
+| `config` | `ServerConfig`, read from the environment |
+| `di` | `ServerDependencies`: builds and wires every long-lived object |
+| `data.homeassistant` | The Home Assistant WebSocket client, entity states and requests; `demo` is the made-up home |
+| `data.*` | Stores and repositories per feature (`layout`, `renderdata`, `energy`, `music`, `lights`, ...) |
+| `player` | `PlayerHub` (every tablet) and `PlayerSession` (one tablet), pairing, tokens, status |
+| `player.session` | The parts of one session: `SessionDocument`, `SessionMedia`, `SessionLifecycle`, `ShownDocument` |
+| `player.action` | `ActionRouter` and one `*Actions` class per page that has its own taps; `TapOutcome` |
+| `render` | `ScreenRenderer`, `DocContext`, `Binding`, `Vars`: building one document |
+| `render.panels`, `render.cards`, `render.tiles`, `render.freeform`, `render.widgets`, `render.theme` | What gets drawn. See `render-package-layout-context.mdc` |
+| `assist` | The Assist bridge between a tablet's microphone and a Home Assistant pipeline |
+| `intercom` | Signaling for tablet-to-tablet calls |
+| `routes`, `service` | HTTP routes and the services behind them (screens, enrollment, ADB, camera streams) |
+| `i18n` | Translations and date formats |
+
+Where to start reading: `PlayerHub`, then `PlayerSession`, then `SessionDocument.publishDocument`, then
+`ScreenRenderer.render` and `DocContext`. For taps, `PlayerSession.handlePlayerMessage` and `ActionRouter.dispatch`.
+
+## The state-change flow
+
+1. `HomeAssistant.states` (a `StateFlow`) changes.
+2. `PlayerHub.start` debounces it by 80 ms and calls `PlayerSession.applyStateChange` on every session.
+3. `PlayerSession.applyStateChange` merges in pending tap predictions (`TapMemory`) and calls
+   `SessionDocument.applyStateChange`.
+4. For each shown document, `SessionDocument.applyStateChange` either
+   - rebuilds it, when `RenderedDoc.needsRebuild` finds a changed entity that is drawn into it
+     (`rebuildWhenChanged`), through `rebuild` → the document's builder → `publishDocument`; or
+   - sends only the vars that changed (`ServerMessage.Vars`), then any live attachments (pictures, map, energy
+     dashboard, Assist).
+5. `publishDocument` compares the new bytes with what is on screen. The same bytes keep the revision and send only
+   changed vars and media. Different bytes send a new `ServerMessage.Document`.
+
+Once a second `PlayerSession.advanceTimedContent` also rebuilds documents that asked for `rebuildEvery`, sends camera
+stills that are due, and sends time-driven vars such as the music playhead.
+
+## The tap flow
+
+1. The tablet sends `PlayerMessage.Action` with the slot, the document revision and an `ActionRef`
+   (`tile|verb|arg`).
+2. `PlayerHub.serve` passes it to `PlayerSession.handlePlayerMessage`, then `handleAction`. A tap on an old revision is
+   ignored. A local verb (`page`, `next`, `close`, ...) is handled by the tablet itself.
+3. `ActionRouter.dispatch` finds the tile or entity (`resolveTapTarget`), works out the verb, and calls `dispatchTap`.
+4. `dispatchTap` either calls the catalogue service through Home Assistant, records a prediction in `TapMemory`, or
+   hands the verb to a page's `*Actions` class. It returns a `TapOutcome`. A failure becomes `TapOutcome.Failed`, not a
+   dropped session.
+5. `PlayerSession.applyTapOutcome` applies it: feedback on the key (`Confirm`, `Code`, `Failed`), a document change
+   (`Card` opens the overlay, `Rebuild`, `Done`), or a feature of its own (calendar, alarm notice, intercom).
+6. Home Assistant's answer then arrives through the state-change flow.
+
+## The document model
+
+- **One document per slot.** The main slot holds every page of the screen; the overlay slot holds a card; the alert
+  slot holds an alert. Page changes happen on the tablet through the `page` var, not by sending a new document.
+- **Two-pass build.** `DocContext.build` runs the renderers twice. Variables, colours, paths and texts declared inside
+  a layout component are lost when the player reads the document, so the first pass only records what is declared and
+  the second declares all of it at the top before laying anything out.
+- **Vars and bindings, not rebuilds.** A live value (a temperature, on/off, a slider) is a named var. The renderer
+  registers a `Binding` with `bindValues` that computes var values from states, and a state change sends only the
+  values that changed. A rebuild replaces the whole document and can flash, so it is the exception.
+- **`rebuildWhenChanged(entityId) { ... }`** rebuilds when a drawn part of an entity changes, such as a weather
+  condition icon or a list of modes. **`rebuildEvery(seconds)`** rebuilds on a timer, for drawn content with no vars
+  (a forecast list, a to-do list). See `session-document-rebuild-context.mdc` for what must not be rebuilt.
+- **Predictions.** `registerPrediction` marks a tap whose result can be shown at once. The predicted vars go out with
+  each `Vars` message, so the tablet updates the key before Home Assistant answers. `TapMemory` keeps a pending
+  setpoint until Home Assistant catches up.
+- **Native overlays.** Some things Remote Compose cannot draw. The document leaves a blank box with a component id,
+  and the player draws a native view over it: `LiveVideo` (camera HLS), `LiveMap` (map tiles), `LiveSearch` (music
+  search field), `LiveEnergyDashboard` (charts) and `LiveAssist` (the Assist conversation). The session sends these
+  after the document (`SessionMedia`).
+
+## Glossary
+
+| Term | Meaning |
+| ---- | ------- |
+| RPI | Mike's earlier tablet app, `Shaffer-Softworks/RPI` (private): a hand-written Jetpack Compose Home Assistant wall panel. Several pages are ports of its screens (alarm, lights, cameras, music, intercom), the default theme is `rpi`, and its Kotlin style is the one detekt enforces. "As RPI does" in a comment means that app's behaviour |
+| var | A named Remote Compose variable in a document (`Vars`). The tablet repaints when its value changes |
+| binding | A `Binding`: how to compute some vars from Home Assistant states, and which entity they follow |
+| slot | Where a document is shown on the tablet: `MAIN`, `OVERLAY` or `ALERT` (`Slot` in `Protocol.kt`) |
+| shown document | `ShownDocument`: a document in a slot, its revision, its builder, and the vars last sent for it |
+| overlay | The `OVERLAY` slot (a card over the page), or a native view the player draws over a box in the document (`Live*`) |
+| verb | The middle part of an `ActionRef` (`tile|verb|arg`): what a tap does, such as `toggle`, `card` or `alarm_arm` |
+| role | A colour by purpose (`Role.PAGE`, `Role.CARD`, ...). The screen's theme gives each role its value |
+| pastel | The accent a tile lights up in when it is on (`Pastel`). Stored in layouts by key |
+| prediction | The vars a tap is expected to lead to, shown before Home Assistant confirms |
+
+## Run and check
+
+Run against the demo home (no Home Assistant needed); see [DEMO.md](DEMO.md) for the variables:
+
+```sh
+./gradlew :server:installDist
+REMOTE_SCREENS_DEMO=1 REMOTE_SCREENS_DATA=/tmp/rs-demo REMOTE_SCREENS_STATIC=editor/dist \
+REMOTE_SCREENS_INGRESS_PORT=18099 REMOTE_SCREENS_PLAYER_PORT=18100 \
+server/build/install/server/bin/server
+```
+
+Before committing server changes:
+
+```sh
+./gradlew :server:compileTestKotlin :server:test :server:detekt :detekt-rules:test
+./gradlew :shared:test --tests '*ProjectRuleIndexTest*'
+```
+
+More checks are in [TESTING.md](TESTING.md).
+
+## Cleanup still to come
+
+The server cleanup runs in phases. Phase 0 added this page, and Phase 1 renamed the session and render functions. Still
+to come:
+
+- **Phase 2, typed verbs and wire values.** A `Verb` enum beside `ActionRef`, so `ActionRouter.dispatchTap` is an
+  exhaustive `when` and an unknown verb is logged and ignored. Also a sealed `PictureSource`, and typed notification
+  presentation and `DeliveryStatus`.
+- **Phase 3, one capabilities object.** `PlayerCapabilities`, built once from `hello.capabilities`, replaces the
+  `supportsX` copies in the session helpers, `RenderInput` and `DocContext`.
+- **Phase 4, split `PlayerHub`.** `PlayerRegistry` (writes to `layout.players`), `NotificationService` (routing,
+  offline queue, banners) and `ScreenTicker` (minute clock, night theme, one-second tick). `PlayerHub` keeps track of
+  who is connected and fans out calls.
+- **Phase 5, give session state real owners.** `SlotDocuments`, `SessionScreen` and `AlertState` take their state out
+  of `SessionHost`, and the helpers get narrow constructor arguments. Then `SessionHost` is deleted. A session test
+  harness with a fake socket comes first.
+- **Phase 6, slim `DocContext`.** One `overlays: List<LiveOverlay>` replaces the five overlay lists. `DocOutputs` and
+  `DocInputs` group the outputs and inputs. The top and nav bars move to `render/chrome/`, and dialog layers sit
+  behind one hook. A golden-bytes render test comes first.
+- **Phase 7, feature slices.** Each feature, starting with music, owns its verbs, action handler and UI store, and
+  registers its verbs with `ActionRouter`. It also settles whether panel UI state belongs to the screen or the tablet.

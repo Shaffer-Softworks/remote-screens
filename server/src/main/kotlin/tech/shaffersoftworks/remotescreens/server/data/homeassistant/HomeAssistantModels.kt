@@ -76,7 +76,6 @@ data class EntityState(
     val alarmState: AlarmState get() = AlarmState.of(state)
     val mediaPlayerState: MediaPlayerState get() = MediaPlayerState.of(state)
     val hvacMode: HvacMode get() = HvacMode.of(state)
-    val vacuumState: VacuumState get() = VacuumState.of(state)
     val timerState: TimerState get() = TimerState.of(state)
     val presenceState: PresenceState get() = PresenceState.of(state)
 

@@ -45,6 +45,8 @@ private const val HEX_RADIX = 16
  * renderer again; its declarations now hit the cache and return the same ids. Only the second context is kept, with
  * its bindings, pictures and predictions. A renderer must therefore draw the same thing both times: anything it
  * declares depends only on its inputs.
+ *
+ * See docs/SERVER.md for the two-pass build, vars and rebuilds.
  */
 class DocContext(
     val units: Units,

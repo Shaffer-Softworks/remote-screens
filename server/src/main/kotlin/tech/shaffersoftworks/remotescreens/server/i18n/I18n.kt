@@ -81,9 +81,6 @@ class I18n(
         pattern("EEEE", locale),
     ).capitalized(locale)
 
-    fun shortDate(time: ZonedDateTime): String =
-        time.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(locale))
-
     fun optionLabel(value: String): String =
         value.replace('_', ' ')
             .lowercase(locale)

@@ -132,7 +132,8 @@ internal class SessionMedia(
                     devicesDetail = snapshot.devicesDetail,
                     devicesRank = snapshot.devicesRank,
                     distribution = snapshot.distribution,
-                    lowCarbonPercent = snapshot.lowCarbonPercent,
+                    // The wire has no "not worked out"; the gauge shows 0 then, as it always has.
+                    lowCarbonPercent = snapshot.lowCarbonPercent ?: 0.0,
                     sankey = snapshot.sankey,
                     supportsNative = true,
                     theme = shown.renderedDoc.docContext.palette.toEnergyTheme(),

@@ -65,6 +65,8 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.FireEvent
  * Part of both flows. A state change arrives from [PlayerHub] through [applyStateChange] and goes on to
  * [SessionDocument]. A tap arrives as a [PlayerMessage] through [handlePlayerMessage], is routed to an action,
  * and its [TapOutcome] is applied by [applyTapOutcome].
+ *
+ * See docs/SERVER.md for both flows and the document model.
  */
 @Suppress("TooManyFunctions")
 class PlayerSession(

@@ -49,7 +49,8 @@ object EnergyDashboardBuilder {
 
     /**
      * The dashboard for [ui]'s period: grid and device use per hour or day bucket, with labels in [zone], and the
-     * low-carbon share worked out from [fossilKwh].
+     * low-carbon share worked out from [fossilKwh]. A null [fossilKwh] (no grid statistic, or Home Assistant did not
+     * answer) gives no low-carbon figure: a null percent and 0 kWh on the distribution card.
      */
     fun build(
         config: EnergyDashboardConfig,
@@ -74,7 +75,7 @@ object EnergyDashboardBuilder {
         val lowCarbonPercent = if (fossilKwh != null && totalConsumed > 0.0) {
             (1.0 - fossilKwh / totalConsumed).coerceIn(0.0, 1.0) * PERCENT
         } else {
-            null  // or 0.0 until protocol/UI support “not calculated”
+            null
         }
 
         return EnergyDashboardSnapshot(
@@ -90,12 +91,13 @@ object EnergyDashboardBuilder {
             devicesDetail = deviceSeries,
             devicesRank = deviceTotals,
             distribution = EnergyDistribution(
-                lowCarbonKwh = lowCarbonKwh ?: 0.0,  // or keep nullable if you extend the type
+                // Shared wire type with no "not worked out": absent shows as 0 kWh.
+                lowCarbonKwh = lowCarbonKwh ?: 0.0,
                 gridKwh = gridTotal,
                 homeKwh = gridTotal,
                 homeName = config.homeName,
             ),
-            lowCarbonPercent = lowCarbonPercent ?: 0.0,
+            lowCarbonPercent = lowCarbonPercent,
             sankey = buildSankey(
                 config = config,
                 gridTotal = gridTotal,

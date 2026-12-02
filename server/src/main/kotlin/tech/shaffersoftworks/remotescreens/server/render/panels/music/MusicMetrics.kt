@@ -4,7 +4,6 @@ package tech.shaffersoftworks.remotescreens.server.render.panels.music
 internal object MusicMetrics {
     const val BASE_W = 900f
     const val BASE_H = 600f
-    const val WIDE_BREAKPOINT_DP = 720f
     const val PAD_DP = 16f
     /** Gap between the music cards and the navigation bar. Side inset stays [PAD_DP]. */
     const val BOTTOM_PAD_DP = 16f
@@ -21,15 +20,11 @@ internal object MusicMetrics {
     const val ART_CORNER_DP = 8f
     const val THUMB_DP = 40f
     const val THUMB_CORNER_DP = 8f
-    const val KEY_DP = 44f
     const val CHIP_H_DP = 36f
     const val ROW_H_DP = 52f
     const val SEGMENT_H_DP = 40f
     const val PROGRESS_H_DP = 4f
     const val PROGRESS_STEPS = 40
-    const val VOLUME_STEPS = 20
-    const val VOLUME_PERCENT = 100
-    const val VOLUME_W_DP = 100f
     const val TIME_GAP_DP = 8f
     const val MAX_BROWSE_ROWS = 40
     const val MAX_QUEUE_ROWS = 30
@@ -50,9 +45,6 @@ internal object MusicMetrics {
     const val TEXT_LINE_FACTOR = 1.25f
     /** Taken off a scrolling list so its last row stops inside the card padding. */
     const val LIST_SHORTFALL_DP = 0f
-    /** Floor for the native search overlay; the slot also gets an explicit size so it can be measured. */
-    const val SEARCH_MIN_H_DP = 160f
-    const val KEY_ICON_SHARE = 0.5f
     const val ROW_CORNER_DP = 10f
     const val ROW_PAD_H_DP = 8f
     const val ROW_PAD_V_DP = 6f

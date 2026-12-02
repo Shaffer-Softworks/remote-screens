@@ -72,6 +72,8 @@ private const val ENTITY_TILE_PREFIX = "e:"
  *    toast), changes documents (open a card, rebuild), or hands it to a feature (calendar, alarm, intercom).
  *
  * A failing call becomes [TapOutcome.Failed] rather than ending the session.
+ *
+ * See docs/SERVER.md for the tap flow.
  */
 class ActionRouter(
     private val homeAssistant: HomeAssistant,
