@@ -42,7 +42,7 @@ fun DocContext.assistPanel(tile: Tile, box: TileBox) {
         horizontal = RcHorizontalPositioning.Center,
         vertical = RcVerticalPositioning.Center,
     ) {
-        if (!supportsAssist) {
+        if (!capabilities.assist) {
             label(
                 text = "Update the tablet app for Assist",
                 sp = Type.BODY,

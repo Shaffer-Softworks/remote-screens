@@ -209,7 +209,6 @@ class IntegrationPlayersRouteTest {
                 heightDp = 480,
                 density = 1f,
                 appVersion = 1,
-                capabilities = listOf(Protocol.CAPABILITY_TELEMETRY),
             )
 
             send(Frame.Text(Protocol.encode(hello)))

@@ -1,0 +1,55 @@
+package tech.shaffersoftworks.remotescreens.player.ui.screens.player
+
+import tech.shaffersoftworks.remotescreens.shared.PlayerCapabilities
+import tech.shaffersoftworks.remotescreens.shared.Protocol
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Test
+
+/** The hello sends exactly what the add-on reads: nothing it ignores, and nothing it reads left out. */
+class PlayerCapabilitiesHelloTest {
+    @Test
+    fun theHelloSendsTheseCapabilities() {
+        val expected = listOf(
+            Protocol.CAPABILITY_DEFLATE,
+            Protocol.CAPABILITY_VIDEO,
+            Protocol.CAPABILITY_MAP,
+            Protocol.CAPABILITY_MUSIC_SEARCH,
+            Protocol.CAPABILITY_CALENDAR_DIALOGS,
+            Protocol.CAPABILITY_ENERGY_DASHBOARD,
+            Protocol.CAPABILITY_INTERCOM,
+            Protocol.CAPABILITY_ASSIST,
+            Protocol.CAPABILITY_NOTIFICATIONS,
+            Protocol.CAPABILITY_SENTRY_TEST,
+            Protocol.CAPABILITY_SCREENSAVER,
+        )
+
+        assertEquals(expected, PLAYER_CAPABILITIES)
+    }
+
+    @Test
+    fun theAddOnReadsEveryCapabilityTheHelloSends() {
+        for (capability in PLAYER_CAPABILITIES) {
+            assertNotEquals(capability, PlayerCapabilities.NONE, PlayerCapabilities.from(listOf(capability)))
+        }
+    }
+
+    @Test
+    fun theHelloTurnsOnEveryCapabilityTheAddOnReads() {
+        val all = PlayerCapabilities(
+            deflate = true,
+            video = true,
+            map = true,
+            musicSearch = true,
+            calendarDialogs = true,
+            energyDashboard = true,
+            assist = true,
+            intercom = true,
+            notifications = true,
+            screensaver = true,
+            sentryTest = true,
+        )
+
+        assertEquals(all, PlayerCapabilities.from(PLAYER_CAPABILITIES))
+    }
+}

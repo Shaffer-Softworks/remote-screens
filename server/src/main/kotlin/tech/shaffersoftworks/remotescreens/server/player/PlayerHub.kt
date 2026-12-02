@@ -267,7 +267,7 @@ class PlayerHub(
         val session = sessions[deviceId]?.takeIf { it.screenId != null }
             ?: return CrashTestResult("offline")
 
-        return if (Protocol.CAPABILITY_SENTRY_TEST in session.hello.capabilities) {
+        return if (session.capabilities.sentryTest) {
             session.testSentry()
         } else {
             CrashTestResult("unsupported")

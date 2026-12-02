@@ -111,6 +111,7 @@ stills that are due, and sends time-driven vars such as the music playhead.
 | shown document | `ShownDocument`: a document in a slot, its revision, its builder, and the vars last sent for it |
 | overlay | The `OVERLAY` slot (a card over the page), or a native view the player draws over a box in the document (`Live*`) |
 | verb | The middle part of an `ActionRef` (`tile|verb|arg`): what a tap does. One of the add-on's own (`Verb`, such as `card` or `alarm_arm`), a catalogue action (`toggle`, `brightness`), or a local verb the tablet handles (`page`, `close`) |
+| capabilities | What a tablet's app can do, from the strings in its hello. `PlayerCapabilities` reads them once per session; the session helpers, `RenderInput` and `DocContext` all use that one object. A missing capability hides its feature or shows an update prompt. The other direction is `Welcome.features`, which switches on telemetry and the app log |
 | role | A colour by purpose (`Role.PAGE`, `Role.CARD`, ...). The screen's theme gives each role its value |
 | pastel | The accent a tile lights up in when it is on (`Pastel`). Stored in layouts by key |
 | prediction | The vars a tap is expected to lead to, shown before Home Assistant confirms |
@@ -138,12 +139,11 @@ More checks are in [TESTING.md](TESTING.md).
 ## Cleanup still to come
 
 The server cleanup runs in phases. Phase 0 added this page, Phase 1 renamed the session and render functions, and
-Phase 2 typed the tap verbs (`Verb`), notification presentation and `DeliveryStatus`. Still to come:
+Phase 2 typed the tap verbs (`Verb`), notification presentation and `DeliveryStatus`, and Phase 3 put the player's
+capabilities in one `PlayerCapabilities`. Still to come:
 
 - **Phase 2 follow-up.** A sealed `PictureSource` with parse and key, in place of the prefix strings in
   `PictureRepository` and `BackgroundStore`.
-- **Phase 3, one capabilities object.** `PlayerCapabilities`, built once from `hello.capabilities`, replaces the
-  `supportsX` copies in the session helpers, `RenderInput` and `DocContext`.
 - **Phase 4, split `PlayerHub`.** `PlayerRegistry` (writes to `layout.players`), `NotificationService` (routing,
   offline queue, banners) and `ScreenTicker` (minute clock, night theme, one-second tick). `PlayerHub` keeps track of
   who is connected and fans out calls.

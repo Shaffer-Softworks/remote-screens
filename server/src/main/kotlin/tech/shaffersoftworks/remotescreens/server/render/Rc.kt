@@ -48,10 +48,7 @@ object Rc {
             RcHeaderTag.raw(tag = Header.DOC_PROFILES, value = PROFILES),
         ) { content() }
 
-    /** The player capability that says it reads documents [compress]ed. */
-    const val DEFLATE = "deflate"
-
-    /** [document] with everything after its header deflated, for players with the [DEFLATE] capability. */
+    /** [document] with everything after its header deflated, for players that send `deflate`. */
     fun compress(document: ByteArray): ByteArray = Header.compressDocument(document, document.size)
 
     /**

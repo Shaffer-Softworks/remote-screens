@@ -48,9 +48,7 @@ internal class SessionDocument(
         homeAssistantConfig = homeAssistant.config.value,
         data = renderData,
         palette = host.palette,
-        supportsCalendarDialogs = host.supportsCalendarDialogs,
-        supportsEnergyDashboard = host.supportsEnergyDashboard,
-        supportsAssist = host.supportsAssist,
+        capabilities = host.capabilities,
         intercom = host.intercomView,
     )
 
@@ -159,7 +157,7 @@ internal class SessionDocument(
     ) {
         val renderedDoc = shown.renderedDoc
 
-        val bytes = if (host.supportsDeflate) {
+        val bytes = if (host.capabilities.deflate) {
             Rc.compress(renderedDoc.bytes)
         } else {
             renderedDoc.bytes

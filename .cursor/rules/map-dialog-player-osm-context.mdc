@@ -10,7 +10,7 @@ alwaysApply: false
 
 - **Map card** (`cards/map/MapCard.kt`): rounded TRACK `Box` with `componentId(liveMap)` over a still `map.card` Image (fallback). Marker photos as `map.pic.<entityId>` PictureSlots when `entity_picture` exists.
 - **Protocol:** `CAPABILITY_MAP = "map"`; `ServerMessage.LiveMap` (`@SerialName("map")`) — not named `Map` (clashes with `kotlin.collections.Map`). Markers: lat/lon/label + optional bitmap name.
-- **Server:** `liveMap` is a file-level extension in `MapCard.kt`; `LiveMap` is its own type in `cards/map/LiveMap.kt` (component id `0x5D_0000+`) and does not import `DocContext`. `SessionMedia.sendMap` only if `supportsMap`; skips sending `map.card` bitmap for capable players. `mapTileUrl` from `PlayerSessionContext` / addon `map_tiles`.
+- **Server:** `liveMap` is a file-level extension in `MapCard.kt`; `LiveMap` is its own type in `cards/map/LiveMap.kt` (component id `0x5D_0000+`) and does not import `DocContext`. `SessionMedia.sendMap` only if `capabilities.map`; skips sending `map.card` bitmap for capable players. `mapTileUrl` from `PlayerSessionContext` / addon `map_tiles`.
 - **Player:** `LiveMapView` (osmdroid + `osm-android-compose`, same stack as RPI `MapViewDialog`) over component bounds; **consumes touches** (unlike `LiveVideoView`). Pinch-zoom / pan local. Initials markers or circle photos from bitmaps. Dark theme: tile multiply filter.
 - **Unchanged:** grid `mapTile` / `MapRenderer` still bitmaps; old APKs without `map` keep server-drawn stills.
 
@@ -18,7 +18,7 @@ alwaysApply: false
 
 ```
 tap card → openCard → mapCard + liveMap(componentId)
-  → publishDocument OVERLAY → sendPictures (skip map.card if supportsMap) + sendMap
+  → publishDocument OVERLAY → sendPictures (skip map.card if capabilities.map) + sendMap
   → ServerMessage.LiveMap → SlotMap → LiveMapView over bounds
 ```
 

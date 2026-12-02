@@ -61,6 +61,7 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.PresenceSta
 import tech.shaffersoftworks.remotescreens.shared.NavigationDrawer
 import tech.shaffersoftworks.remotescreens.shared.Tile
 import tech.shaffersoftworks.remotescreens.shared.TileKind
+import tech.shaffersoftworks.remotescreens.shared.PlayerCapabilities
 
 private const val CLOCK_WIDTH_SHARE = 0.42f
 private const val NAV_BOTH_ICON_SHARE = 0.4f
@@ -168,9 +169,8 @@ class RenderInput(
     val homeAssistantConfig: HomeAssistantConfig,
     val data: RenderData,
     val palette: Palette = Themes.RPI,
-    val supportsCalendarDialogs: Boolean = false,
-    val supportsEnergyDashboard: Boolean = false,
-    val supportsAssist: Boolean = false,
+    /** What the tablet's app can draw natively. A missing capability hides its feature or shows a fallback. */
+    val capabilities: PlayerCapabilities = PlayerCapabilities.NONE,
     val intercom: IntercomView? = null,
 ) {
     /** A fresh [DocContext] for one build pass on [device]. */
@@ -181,9 +181,7 @@ class RenderInput(
         states = states,
         homeAssistantConfig = homeAssistantConfig,
         data = data,
-        supportsCalendarDialogs = supportsCalendarDialogs,
-        supportsEnergyDashboard = supportsEnergyDashboard,
-        supportsAssist = supportsAssist,
+        capabilities = capabilities,
         intercom = intercom,
     )
 }

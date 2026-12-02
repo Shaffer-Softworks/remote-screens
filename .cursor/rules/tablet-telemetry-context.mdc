@@ -10,7 +10,7 @@ Each tablet is its own HA device with environment sensors, RPI-style diagnostics
 
 ## Wire
 
-- `Protocol.CAPABILITY_TELEMETRY` (`telemetry`): the player lists it in `Hello.capabilities`; the add-on lists it in `PlayerSession.FEATURES`. The player only reports when `Welcome.features` has it **and** it is paired.
+- `Protocol.CAPABILITY_TELEMETRY` (`telemetry`): the add-on lists it in `PlayerSession.FEATURES`. The player only reports when `Welcome.features` has it **and** it is paired. It is not in the player's `Hello.capabilities`: no add-on release ever read it there (removed Dec 2026).
 - `PlayerMessage.Telemetry(telemetry: DeviceTelemetry)` (`shared/.../DeviceTelemetry.kt`). Every group is optional: `hardware`, `battery`, `network`, `system`, `environment`, `motion`, `location`. `hardware` (`TelemetryHardware`) lists the sensors the tablet has; HA only creates hardware-backed entities for those.
 - `ScreenSettings.reportTelemetry` (default **true**) and `shareLocation` (default **false**). HA switches `report_telemetry` / `share_location`; editor checkboxes under **Tablet sensors** in `ScreenPanel.vue` (`reportTelemetry` absent means on).
 

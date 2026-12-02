@@ -82,20 +82,15 @@ private const val MAX_IDENTIFY_SECONDS = 60
 private const val PAIRING_CODE_GROUP_SIZE = 3
 /** After this many failed reconnects, look for the add-on over mDNS again (stale saved IP). */
 private const val REDISCOVER_AFTER_FAILURES = 5
-private val PLAYER_CAPABILITIES =
+/** What this player sends in its hello. Each one is read by `PlayerCapabilities` on the add-on. */
+internal val PLAYER_CAPABILITIES =
     listOf(
-        "predictions",
-        "bitmaps",
-        "alerts",
-        "cards",
-        "settings",
-        "deflate",
+        Protocol.CAPABILITY_DEFLATE,
         Protocol.CAPABILITY_VIDEO,
         Protocol.CAPABILITY_MAP,
         Protocol.CAPABILITY_MUSIC_SEARCH,
         Protocol.CAPABILITY_CALENDAR_DIALOGS,
         Protocol.CAPABILITY_ENERGY_DASHBOARD,
-        Protocol.CAPABILITY_TELEMETRY,
         Protocol.CAPABILITY_INTERCOM,
         Protocol.CAPABILITY_ASSIST,
         Protocol.CAPABILITY_NOTIFICATIONS,

@@ -42,7 +42,7 @@ fun DocContext.energyDashboardPanel(tile: Tile, box: TileBox) {
     ) {
         // Capable players cover this hole natively; the update prompt only matters for older APKs.
         // A blank PAGE-coloured hole also hides a one-frame swap when the overlay is briefly under RC.
-        if (!supportsEnergyDashboard) {
+        if (!capabilities.energyDashboard) {
             label(
                 text = "Update the tablet app for the Energy dashboard",
                 sp = Type.BODY,

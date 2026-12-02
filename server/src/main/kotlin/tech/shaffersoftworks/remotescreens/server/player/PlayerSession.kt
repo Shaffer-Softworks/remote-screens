@@ -18,10 +18,10 @@ import tech.shaffersoftworks.remotescreens.server.render.Device
 import tech.shaffersoftworks.remotescreens.server.render.panels.intercom.IntercomVars
 import tech.shaffersoftworks.remotescreens.server.render.panels.intercom.IntercomView
 import tech.shaffersoftworks.remotescreens.server.render.theme.Palette
-import tech.shaffersoftworks.remotescreens.server.render.Rc
 import tech.shaffersoftworks.remotescreens.server.render.theme.Themes
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
+import tech.shaffersoftworks.remotescreens.shared.PlayerCapabilities
 import tech.shaffersoftworks.remotescreens.shared.DeliveryStatus
 import tech.shaffersoftworks.remotescreens.shared.CalendarChoice
 import tech.shaffersoftworks.remotescreens.shared.CalendarDeleteTarget
@@ -86,14 +86,8 @@ class PlayerSession(
     private val sendMutex = Mutex()
     private val buildMutex = Mutex()
     private val device = Device(widthDp = hello.widthDp, heightDp = hello.heightDp, density = hello.density)
-    private val supportsDeflate = Rc.DEFLATE in hello.capabilities
-    private val supportsVideo = Protocol.CAPABILITY_VIDEO in hello.capabilities
-    private val supportsMap = Protocol.CAPABILITY_MAP in hello.capabilities
-    private val supportsMusicSearch = Protocol.CAPABILITY_MUSIC_SEARCH in hello.capabilities
-    private val supportsCalendarDialogs = Protocol.CAPABILITY_CALENDAR_DIALOGS in hello.capabilities
-    private val supportsEnergyDashboard = Protocol.CAPABILITY_ENERGY_DASHBOARD in hello.capabilities
-    private val supportsAssist = Protocol.CAPABILITY_ASSIST in hello.capabilities
-    private val supportsIntercom = Protocol.CAPABILITY_INTERCOM in hello.capabilities
+    /** What this tablet's app can do, read once from [hello]. */
+    val capabilities = PlayerCapabilities.from(hello.capabilities)
     private val tapMemory = TapMemory()
 
     var pairingCode: String? = null
@@ -152,7 +146,7 @@ class PlayerSession(
     )
 
     init {
-        if (Protocol.CAPABILITY_SCREENSAVER in hello.capabilities) {
+        if (capabilities.screensaver) {
             jobs += context.scope.launch { screensaverFeed.collect() }
         }
     }
@@ -263,7 +257,7 @@ class PlayerSession(
 
     private fun intercomView() = IntercomView.from(
         report = intercomReport,
-        supportsCalls = supportsIntercom,
+        supportsCalls = capabilities.intercom,
         i18n = context.languageRepository.current(),
     )
 
@@ -520,7 +514,7 @@ class PlayerSession(
 
                 shownDocuments[Slot.MAIN]?.let { documents.rebuild(it) }
             }
-            is TapOutcome.Intercom -> if (supportsIntercom) {
+            is TapOutcome.Intercom -> if (capabilities.intercom) {
                 send(ServerMessage.IntercomCommand(outcome.verb, outcome.clientId))
             }
             else -> error("Unexpected feature outcome: ${outcome::class.simpleName}")
@@ -535,9 +529,7 @@ class PlayerSession(
      * otherwise [DeliveryStatus.SENT]. Throws when sending fails.
      */
     suspend fun deliverNotification(request: NotificationRequest): DeliveryStatus {
-        val supportsNotifications = Protocol.CAPABILITY_NOTIFICATIONS in hello.capabilities
-
-        if (!supportsNotifications && (!request.isAlert || !request.wake)) {
+        if (!capabilities.notifications && (!request.isAlert || !request.wake)) {
             return DeliveryStatus.UNSUPPORTED
         }
 
@@ -782,7 +774,7 @@ class PlayerSession(
         try {
             currentBanner = null
 
-            if (Protocol.CAPABILITY_NOTIFICATIONS in hello.capabilities) send(ServerMessage.NotificationClear)
+            if (capabilities.notifications) send(ServerMessage.NotificationClear)
 
             lifecycle.closeAll()
         } finally {
@@ -795,14 +787,7 @@ class PlayerSession(
         override val context get() = this@PlayerSession.context
         override val hello get() = this@PlayerSession.hello
         override val device get() = this@PlayerSession.device
-        override val supportsDeflate get() = this@PlayerSession.supportsDeflate
-        override val supportsVideo get() = this@PlayerSession.supportsVideo
-        override val supportsMap get() = this@PlayerSession.supportsMap
-        override val supportsMusicSearch get() = this@PlayerSession.supportsMusicSearch
-        override val supportsCalendarDialogs get() = this@PlayerSession.supportsCalendarDialogs
-        override val supportsEnergyDashboard get() = this@PlayerSession.supportsEnergyDashboard
-        override val supportsAssist get() = this@PlayerSession.supportsAssist
-        override val supportsIntercom get() = this@PlayerSession.supportsIntercom
+        override val capabilities get() = this@PlayerSession.capabilities
         override val intercomView get() = this@PlayerSession.intercomView()
         override val buildMutex get() = this@PlayerSession.buildMutex
         override val shownDocuments get() = this@PlayerSession.shownDocuments

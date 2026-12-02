@@ -16,6 +16,7 @@ import tech.shaffersoftworks.remotescreens.shared.IntercomStation
 import tech.shaffersoftworks.remotescreens.shared.GridSize
 import tech.shaffersoftworks.remotescreens.shared.Page
 import tech.shaffersoftworks.remotescreens.shared.Screen
+import tech.shaffersoftworks.remotescreens.shared.PlayerCapabilities
 
 internal const val WALL_WIDTH = 800
 internal const val WALL_HEIGHT = 480
@@ -124,7 +125,7 @@ internal class PreviewSession(
         homeAssistantConfig = environment.config,
         data = renderData,
         palette = palette,
-        supportsCalendarDialogs = true,
+        capabilities = PlayerCapabilities(calendarDialogs = true),
         intercom = intercom,
     )
 
