@@ -6,20 +6,25 @@ import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.shared.ScreenSettings
 import tech.shaffersoftworks.remotescreens.shared.VarValue
 import tech.shaffersoftworks.remotescreens.shared.isDarkAt
+import java.time.Clock
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
-/** Time as the screens show it: in Home Assistant's time zone and the screens' language. */
+/**
+ * Time as the screens show it: in Home Assistant's time zone and the screens' language. [clock] is the system
+ * clock outside tests.
+ */
 class ScreenClock(
     private val homeAssistant: HomeAssistant,
     private val languageRepository: LanguageRepository,
+    private val clock: Clock = Clock.systemUTC(),
 ) {
     fun zone(): ZoneId =
         runCatching { ZoneId.of(
             homeAssistant.config.value.timeZone,
         ) }.getOrDefault(ZoneId.systemDefault())
 
-    fun now(): ZonedDateTime = ZonedDateTime.now(zone())
+    fun now(): ZonedDateTime = ZonedDateTime.now(clock.withZone(zone()))
 
     fun clockVars(): List<VarValue> {
         val now = now()

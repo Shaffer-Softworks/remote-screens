@@ -34,4 +34,6 @@ class PlayerSessionContext(
     val appLogs: PlayerAppLogs = PlayerAppLogs(),
     val assistRuns: AssistRuns = DemoAssistRuns(),
     val screensaverPhotos: ScreensaverPhotos,
+    /** The only writer of `layout.players`. */
+    val playerRegistry: PlayerRegistry = PlayerRegistry(layoutRepository),
 )
