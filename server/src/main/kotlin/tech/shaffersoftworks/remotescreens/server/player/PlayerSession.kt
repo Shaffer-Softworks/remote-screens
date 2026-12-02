@@ -7,6 +7,7 @@ import tech.shaffersoftworks.remotescreens.server.player.action.AgendaMutation
 import tech.shaffersoftworks.remotescreens.server.player.action.CalendarMutations
 import tech.shaffersoftworks.remotescreens.server.player.action.TapMemory
 import tech.shaffersoftworks.remotescreens.server.player.action.TapOutcome
+import tech.shaffersoftworks.remotescreens.server.player.session.SessionBanner
 import tech.shaffersoftworks.remotescreens.server.player.session.SessionDocument
 import tech.shaffersoftworks.remotescreens.server.player.session.SessionHost
 import tech.shaffersoftworks.remotescreens.server.player.session.SessionLifecycle
@@ -30,10 +31,6 @@ import tech.shaffersoftworks.remotescreens.shared.DeviceTelemetry
 import tech.shaffersoftworks.remotescreens.shared.PlayerMessage
 import tech.shaffersoftworks.remotescreens.shared.Protocol
 import tech.shaffersoftworks.remotescreens.shared.NotificationRequest
-import tech.shaffersoftworks.remotescreens.shared.Grid
-import tech.shaffersoftworks.remotescreens.server.render.widgets.Icons
-import java.util.UUID
-import kotlin.time.Duration.Companion.seconds
 import tech.shaffersoftworks.remotescreens.shared.Screen
 import tech.shaffersoftworks.remotescreens.shared.ServerMessage
 import tech.shaffersoftworks.remotescreens.shared.Slot
@@ -79,7 +76,7 @@ class PlayerSession(
     private val newPairingCode: () -> String,
     /** Awake, page, kiosk or charging changed. Battery and Wi-Fi level do not count. */
     private val onStatusChanged: () -> Unit = {},
-) {
+) : NotificationTarget, TickedScreen {
     private val logger = LoggerFactory.getLogger(PlayerSession::class.java)
     private val homeAssistant = context.homeAssistant
     private val layoutRepository = context.layoutRepository
@@ -88,11 +85,12 @@ class PlayerSession(
     private val device = Device(widthDp = hello.widthDp, heightDp = hello.heightDp, density = hello.density)
     /** What this tablet's app can do, read once from [hello]. */
     val capabilities = PlayerCapabilities.from(hello.capabilities)
+    override val deviceId: String get() = hello.deviceId
     private val tapMemory = TapMemory()
 
     var pairingCode: String? = null
         private set
-    var screenId: String? = null
+    override var screenId: String? = null
         private set
     var isAwake = true
         private set
@@ -126,15 +124,18 @@ class PlayerSession(
     private var lastRevision = 0
     private val jobs = mutableListOf<Job>()
     private var currentAlert: Alert? = null
-    private var currentBanner: Pair<String, Alert>? = null
-    private var bannerExpiresAt = 0L
-    private val notificationMutex = Mutex()
     private val sendFailures = AtomicLong()
 
     private val host = Host()
     private val media = SessionMedia(host)
     private val documents = SessionDocument(host, media)
     private val lifecycle = SessionLifecycle(host, documents)
+    private val banner = SessionBanner(
+        host = host,
+        showAlert = documents::showAlert,
+        pressAlertButton = ::pressAlertButton,
+        sendFailures = sendFailures::get,
+    )
     private val diagnostics = SessionDiagnostics(::send)
     private val screensaverFeed = ScreensaverFeed(
         photos = context.screensaverPhotos,
@@ -236,7 +237,7 @@ class PlayerSession(
     }
 
     /** Sends [vars] when this tablet has a screen. An empty list is skipped. */
-    suspend fun sendVars(vars: List<VarValue>) {
+    override suspend fun sendVars(vars: List<VarValue>) {
         if (screenId != null && vars.isNotEmpty()) send(ServerMessage.Vars(vars))
     }
 
@@ -262,7 +263,7 @@ class PlayerSession(
     )
 
     /** Once a second: rebuilds timed documents, sends pictures that are due, and pushes current music vars. */
-    suspend fun advanceTimedContent(states: Map<String, EntityState>) {
+    override suspend fun advanceTimedContent(states: Map<String, EntityState>) {
         if (!isAwake) return
 
         // Drop expired optimistic setpoints even when Home Assistant stays quiet.
@@ -283,7 +284,7 @@ class PlayerSession(
     }
 
     /** Rebuilds every document when night switches the screen to or from its dark theme. */
-    suspend fun applyNightTheme() = lifecycle.applyNightTheme()
+    override suspend fun applyNightTheme() = lifecycle.applyNightTheme()
 
     /** Rebuilds the main document after this tablet's saved layout changes. A missing screen returns it to pairing. */
     suspend fun layoutChanged(screen: Screen?) = lifecycle.layoutChanged(screen)
@@ -347,7 +348,7 @@ class PlayerSession(
             is PlayerMessage.CalendarCreate -> createCalendarEvent(message)
             is PlayerMessage.CalendarDelete -> deleteCalendarEvent(message)
             is PlayerMessage.IntercomReport -> applyIntercom(message)
-            is PlayerMessage.NotificationAction -> handleNotificationAction(message)
+            is PlayerMessage.NotificationAction -> banner.handleAction(message)
             else -> error("Unexpected interaction message: ${message::class.simpleName}")
         }
     }
@@ -528,105 +529,7 @@ class PlayerSession(
      * Shows [request] as an alert or a banner. [DeliveryStatus.UNSUPPORTED] when this tablet cannot show it,
      * otherwise [DeliveryStatus.SENT]. Throws when sending fails.
      */
-    suspend fun deliverNotification(request: NotificationRequest): DeliveryStatus {
-        if (!capabilities.notifications && (!request.isAlert || !request.wake)) {
-            return DeliveryStatus.UNSUPPORTED
-        }
-
-        val alert = alertFromNotification(request)
-        notificationMutex.lock()
-
-        try {
-            val failuresBefore = sendFailures.get()
-
-            if (request.isAlert) {
-                documents.showAlert(alert)
-            } else {
-                sendNotificationBanner(alert = alert, wake = request.wake, durationSeconds = request.duration)
-            }
-
-            check(sendFailures.get() == failuresBefore) { "Notification dispatch failed" }
-        } finally {
-            notificationMutex.unlock()
-        }
-
-        return DeliveryStatus.SENT
-    }
-
-    private fun alertFromNotification(request: NotificationRequest): Alert {
-        val buttons = request.buttons.map {
-            AlertButton(
-                title = it.title,
-                service = it.service,
-                data = it.data,
-                action = it.action,
-            )
-        }.ifEmpty {
-            if (request.isAlert && request.duration == 0) {
-                listOf(AlertButton("Acknowledge", action = "acknowledge"))
-            } else {
-                emptyList()
-            }
-        }
-
-        return Alert(
-            title = request.title,
-            message = request.message,
-            icon = request.icon,
-            level = request.level,
-            camera = request.camera,
-            timeout = request.duration,
-            tag = request.tag,
-            wake = request.wake,
-            buttons = buttons,
-        )
-    }
-
-    private suspend fun sendNotificationBanner(
-        alert: Alert,
-        wake: Boolean,
-        durationSeconds: Int,
-    ) {
-        val id = UUID.randomUUID().toString()
-        currentBanner = id to alert
-        bannerExpiresAt = System.nanoTime() + durationSeconds.seconds.inWholeNanoseconds
-
-        if (wake) send(ServerMessage.Wake(true))
-
-        send(
-            ServerMessage.NotificationBanner(
-                id = id,
-                title = alert.title,
-                message = alert.message,
-                level = alert.level,
-                icon = alert.icon,
-                buttons = alert.buttons.map { it.title },
-                timeout = alert.timeout,
-                iconPath = Icons.path(
-                    alert.icon ?: if (alert.level == "info") "bell-ring" else "alert",
-                ),
-                topInsetDp = screen()?.let { Grid.topBarHeight(it.topBar) } ?: 0f,
-            ),
-        )
-    }
-
-    private suspend fun handleNotificationAction(message: PlayerMessage.NotificationAction) {
-        notificationMutex.lock()
-
-        try {
-            val current = currentBanner
-            val alert = current?.second
-            val isCurrent = screenId != null && current?.first == message.id && System.nanoTime() < bannerExpiresAt
-            val isValidButton = message.button == null || message.button in (alert?.buttons?.indices ?: IntRange.EMPTY)
-
-            if (isCurrent && alert != null && isValidButton) {
-                currentBanner = null
-                message.button?.let { pressAlertButton(alert, alert.buttons[it]) }
-            }
-        } finally {
-            notificationMutex.unlock()
-        }
-    }
+    override suspend fun deliverNotification(request: NotificationRequest): DeliveryStatus = banner.deliver(request)
 
     private fun calendarDialog(outcome: TapOutcome.OpenCalendar): ServerMessage.CalendarDialog {
         val event = outcome.event
@@ -768,19 +671,7 @@ class PlayerSession(
     }
 
     /** Clears the banner and closes the overlay and alert slots. */
-    suspend fun closeOverlaysAndBanner() {
-        notificationMutex.lock()
-
-        try {
-            currentBanner = null
-
-            if (capabilities.notifications) send(ServerMessage.NotificationClear)
-
-            lifecycle.closeAll()
-        } finally {
-            notificationMutex.unlock()
-        }
-    }
+    suspend fun closeOverlaysAndBanner() = banner.clear { lifecycle.closeAll() }
 
     /** Bridges private session state to collaborators without exposing [SessionHost] on the public type. */
     private inner class Host : SessionHost {

@@ -17,7 +17,7 @@ data class QueuedNotification(
 )
 
 /**
- * In-memory offline queue for [PlayerHub.notify]. One banner and one alert per device (newest wins);
+ * In-memory offline queue for [NotificationService.notify]. One banner and one alert per device (newest wins);
  * optional [NotificationRequest.tag] replaces an earlier item with the same tag. Expired items are
  * dropped on enqueue and flush.
  */
@@ -65,6 +65,35 @@ class NotificationQueue {
         }
     }
 
+    /**
+     * Puts [items] (drained earlier, oldest first) back after a failed delivery, ahead of anything queued since and
+     * in their original order. An item a newer one has replaced (same presentation, or same tag) is left out, as is
+     * an expired one, and the queue keeps its limit by dropping the oldest.
+     */
+    fun restore(
+        deviceId: String,
+        items: List<QueuedNotification>,
+        nowMs: Long = System.currentTimeMillis(),
+    ) {
+        if (items.isEmpty()) return
+
+        val queue = byDevice.getOrPut(deviceId) { ArrayDeque() }
+
+        synchronized(queue) {
+            dropExpiredLocked(queue, nowMs)
+            val newer = queue.toList()
+
+            val kept = items.filter { item ->
+                val isExpired = nowMs - item.enqueuedAtMs > ttlMs(item.request)
+
+                !isExpired && newer.none { isReplacedBy(older = item.request, newer = it.request) }
+            }
+
+            queue.clear()
+            (kept + newer).takeLast(MAX_ITEMS_PER_DEVICE).forEach(queue::addLast)
+        }
+    }
+
     /** Request to deliver, with wake cleared when the item is older than [WAKE_WINDOW_MS]. */
     fun deliveryRequest(item: QueuedNotification, nowMs: Long = System.currentTimeMillis()): NotificationRequest {
         val keepWake = item.request.wake && nowMs - item.enqueuedAtMs <= WAKE_WINDOW_MS
@@ -77,6 +106,9 @@ class NotificationQueue {
 
         return request.duration * MS_PER_SECOND
     }
+
+    private fun isReplacedBy(older: NotificationRequest, newer: NotificationRequest): Boolean =
+        older.presentation == newer.presentation || (!older.tag.isNullOrBlank() && older.tag == newer.tag)
 
     private fun dropExpiredLocked(queue: ArrayDeque<QueuedNotification>, nowMs: Long) {
         queue.removeAll { nowMs - it.enqueuedAtMs > ttlMs(it.request) }

@@ -18,9 +18,12 @@ import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderDataRepo
 import tech.shaffersoftworks.remotescreens.server.data.security.ApiKeyRepository
 import tech.shaffersoftworks.remotescreens.server.i18n.LanguageRepository
 import tech.shaffersoftworks.remotescreens.server.network.siteLocalAddress
+import tech.shaffersoftworks.remotescreens.server.player.NotificationService
 import tech.shaffersoftworks.remotescreens.server.player.PlayerHub
+import tech.shaffersoftworks.remotescreens.server.player.PlayerRegistry
 import tech.shaffersoftworks.remotescreens.server.player.PlayerSessionContext
 import tech.shaffersoftworks.remotescreens.server.player.ScreenClock
+import tech.shaffersoftworks.remotescreens.server.player.ScreenTicker
 import tech.shaffersoftworks.remotescreens.server.player.action.ActionRouter
 import tech.shaffersoftworks.remotescreens.server.service.CameraStreamService
 import tech.shaffersoftworks.remotescreens.server.service.EnrollmentService
@@ -100,8 +103,11 @@ class ServerDependencies(
     val adbService = AdbService(config.dataDir, playerApkRepository)
     val signaling = SignalingService(scope)
 
+    private val screenClock = ScreenClock(homeAssistant, languageRepository)
+    private val playerRegistry = PlayerRegistry(layoutRepository)
+
     val playerHub = PlayerHub(
-        PlayerSessionContext(
+        sessionContext = PlayerSessionContext(
             serverVersion = config.version,
             homeAssistant = homeAssistant,
             layoutRepository = layoutRepository,
@@ -112,12 +118,15 @@ class ServerDependencies(
             languageRepository = languageRepository,
             playerApkRepository = playerApkRepository,
             actionRouter = actionRouter,
-            screenClock = ScreenClock(homeAssistant, languageRepository),
+            screenClock = screenClock,
             scope = scope,
             mapTileUrl = config.mapTileUrl,
             assistRuns = assistRuns,
             screensaverPhotos = ScreensaverPhotos(homeAssistant = homeAssistant, httpClient = httpClient),
+            playerRegistry = playerRegistry,
         ),
+        notificationService = NotificationService(layout = { layoutRepository.layout.value }),
+        screenTicker = ScreenTicker(screenClock = screenClock, states = { homeAssistant.states.value }),
     )
 
     fun start() {

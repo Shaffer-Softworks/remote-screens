@@ -33,8 +33,8 @@ Under `server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/`:
 | `di` | `ServerDependencies`: builds and wires every long-lived object |
 | `data.homeassistant` | The Home Assistant WebSocket client, entity states and requests; `demo` is the made-up home |
 | `data.*` | Stores and repositories per feature (`layout`, `renderdata`, `energy`, `music`, `lights`, ...) |
-| `player` | `PlayerHub` (every tablet) and `PlayerSession` (one tablet), pairing, tokens, status |
-| `player.session` | The parts of one session: `SessionDocument`, `SessionMedia`, `SessionLifecycle`, `ShownDocument` |
+| `player` | `PlayerHub` (who is connected, and fanning calls out to them) and `PlayerSession` (one tablet). `PlayerRegistry` is the only writer of the saved players (`layout.players`), `NotificationService` routes notifications and queues them for tablets that are away, `ScreenTicker` runs the minute clock, the night theme and the one-second tick. Also pairing, tokens, status |
+| `player.session` | The parts of one session: `SessionDocument`, `SessionMedia`, `SessionLifecycle`, `SessionBanner` (how one tablet shows a notification), `ShownDocument` |
 | `player.action` | `ActionRouter` and one `*Actions` class per page that has its own taps; `TapOutcome` |
 | `render` | `ScreenRenderer`, `DocContext`, `Binding`, `Vars`: building one document |
 | `render.panels`, `render.cards`, `render.tiles`, `render.freeform`, `render.widgets`, `render.theme` | What gets drawn. See `render-package-layout-context.mdc` |
@@ -60,8 +60,8 @@ Where to start reading: `PlayerHub`, then `PlayerSession`, then `SessionDocument
 5. `publishDocument` compares the new bytes with what is on screen. The same bytes keep the revision and send only
    changed vars and media. Different bytes send a new `ServerMessage.Document`.
 
-Once a second `PlayerSession.advanceTimedContent` also rebuilds documents that asked for `rebuildEvery`, sends camera
-stills that are due, and sends time-driven vars such as the music playhead.
+Once a second `ScreenTicker` calls `PlayerSession.advanceTimedContent`, which also rebuilds documents that asked for
+`rebuildEvery`, sends camera stills that are due, and sends time-driven vars such as the music playhead.
 
 ## The tap flow
 
@@ -139,14 +139,12 @@ More checks are in [TESTING.md](TESTING.md).
 ## Cleanup still to come
 
 The server cleanup runs in phases. Phase 0 added this page, Phase 1 renamed the session and render functions, and
-Phase 2 typed the tap verbs (`Verb`), notification presentation and `DeliveryStatus`, and Phase 3 put the player's
-capabilities in one `PlayerCapabilities`. Still to come:
+Phase 2 typed the tap verbs (`Verb`), notification presentation and `DeliveryStatus`, Phase 3 put the player's
+capabilities in one `PlayerCapabilities`, and Phase 4 split `PlayerRegistry`, `NotificationService` and `ScreenTicker`
+out of `PlayerHub`. Still to come:
 
 - **Phase 2 follow-up.** A sealed `PictureSource` with parse and key, in place of the prefix strings in
   `PictureRepository` and `BackgroundStore`.
-- **Phase 4, split `PlayerHub`.** `PlayerRegistry` (writes to `layout.players`), `NotificationService` (routing,
-  offline queue, banners) and `ScreenTicker` (minute clock, night theme, one-second tick). `PlayerHub` keeps track of
-  who is connected and fans out calls.
 - **Phase 5, give session state real owners.** `SlotDocuments`, `SessionScreen` and `AlertState` take their state out
   of `SessionHost`, and the helpers get narrow constructor arguments. Then `SessionHost` is deleted. A session test
   harness with a fake socket comes first.

@@ -57,6 +57,39 @@ class NotificationQueueTest {
     }
 
     @Test
+    fun restoredItemsGoBackInOrderAheadOfNewerOnes() {
+        queue.enqueue("one", NotificationRequest("Banner", targets = listOf("one")), nowMs = 1L)
+        queue.enqueue("one", NotificationRequest("Alert", targets = listOf("one"), presentation = "alert"), nowMs = 2L)
+        val drained = queue.drain("one", nowMs = 3L)
+
+        queue.enqueue("one", NotificationRequest("Tagged", targets = listOf("one"), tag = "x"), nowMs = 4L)
+        queue.restore("one", drained, nowMs = 5L)
+
+        assertEquals(listOf("Alert", "Tagged"), queue.drain("one", nowMs = 6L).map { it.request.title })
+    }
+
+    @Test
+    fun aRestoredItemDoesNotReplaceANewerOne() {
+        queue.enqueue("one", NotificationRequest("Old", targets = listOf("one")), nowMs = 1L)
+        val drained = queue.drain("one", nowMs = 2L)
+
+        queue.enqueue("one", NotificationRequest("New", targets = listOf("one")), nowMs = 3L)
+        queue.restore("one", drained, nowMs = 4L)
+
+        assertEquals(listOf("New"), queue.drain("one", nowMs = 5L).map { it.request.title })
+    }
+
+    @Test
+    fun anExpiredItemIsNotRestored() {
+        queue.enqueue("one", NotificationRequest("Gone", targets = listOf("one"), timeout = 10), nowMs = 1_000L)
+        val drained = queue.drain("one", nowMs = 2_000L)
+
+        queue.restore("one", drained, nowMs = 1_000L + 11_000L)
+
+        assertTrue(queue.drain("one", nowMs = 1_000L + 11_000L).isEmpty())
+    }
+
+    @Test
     fun wakeIsClearedAfterTheWakeWindow() {
         val request = NotificationRequest("Wake me", targets = listOf("one"), wake = true)
         val item = QueuedNotification(request, enqueuedAtMs = 1_000L)

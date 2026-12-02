@@ -65,15 +65,16 @@ Android Studio's **Split** or **Design** view. See [the preview guide](../previe
   variable comes from the add-on (a state change) or the player (a prediction, a page change).
 - `remoteThemedColor(Int, Int)` still passes the two colours as ids (`light.toShort()`, `dark.toShort()`) on
   alpha24. Don't use it. The add-on picks the colour of the screen's theme itself and sends it as a named colour.
-- So a theme is the add-on's, not the document's: `PlayerHub` resolves the screen's theme (or its dark theme, in
-  dark mode and at night) to a `Palette` (`render/theme/Themes.kt`), and `DocContext` draws fixed colours and computes
-  live colours from it. Switching theme rebuilds the document; there is no in-document theme switch.
+- So a theme is the add-on's, not the document's: each tablet's session (`SessionLifecycle.applyTheme`) resolves
+  the screen's theme (or its dark theme, in dark mode and at night) to a `Palette` (`render/theme/Themes.kt`), and
+  `DocContext` draws fixed colours and computes live colours from it. Switching theme rebuilds the document; there
+  is no in-document theme switch.
 
 ## Compression (since alpha21)
 
 - A document whose header has `COMPRESS = COMPRESSION_DEFLATE` has everything after the header deflated, and
   the player inflates it on read. Older players that lack the capability can't read one.
-- So the add-on builds documents uncompressed and `PlayerHub` deflates each with `Rc.compress`
+- So the add-on builds documents uncompressed and the session (`SessionDocument`) deflates each with `Rc.compress`
   (`Header.compressDocument`) only for a player whose hello lists the `deflate` capability. Documents shrink to
   well under half.
 

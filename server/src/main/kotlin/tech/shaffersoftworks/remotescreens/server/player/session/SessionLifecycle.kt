@@ -1,9 +1,7 @@
 package tech.shaffersoftworks.remotescreens.server.player.session
 
-import tech.shaffersoftworks.remotescreens.server.player.PlayerAuth
 import tech.shaffersoftworks.remotescreens.server.render.panels.intercom.intercomPageIndexes
 import tech.shaffersoftworks.remotescreens.server.render.theme.Themes
-import tech.shaffersoftworks.remotescreens.shared.PlayerRecord
 import tech.shaffersoftworks.remotescreens.shared.Screen
 import tech.shaffersoftworks.remotescreens.shared.ScreenSettings
 import tech.shaffersoftworks.remotescreens.shared.ServerMessage
@@ -28,34 +26,10 @@ internal class SessionLifecycle(
 
     /** Greets the player: with its screen when it is paired and its token matches, else with a pairing code. */
     suspend fun greetPlayer() {
-        val record = layoutRepository.layout.value.players.firstOrNull { it.deviceId == host.hello.deviceId }
-        val isTrusted = PlayerAuth.isTrusted(host.hello.token, record?.tokenHash)
-
-        if (record?.tokenHash != null && !isTrusted) {
-            // Leave the stored screen and token alone; the hub refuses this Hello.
-            return
-        }
-
-        layoutRepository.update { layout ->
-            val updated = (record ?: PlayerRecord(host.hello.deviceId, host.hello.deviceName)).copy(
-                widthDp = host.hello.widthDp,
-                heightDp = host.hello.heightDp,
-                appVersion = host.hello.appVersion,
-                lastSeen = System.currentTimeMillis(),
-                screenId = if (isTrusted) record?.screenId else null,
-                tokenHash = if (isTrusted) record?.tokenHash else null,
-            )
-
-            layout.copy(
-                players = layout.players.filterNot { it.deviceId == host.hello.deviceId } + updated,
-            )
-        }
-
-        val screen = if (isTrusted) {
-            layoutRepository.layout.value.screens.firstOrNull { it.id == record?.screenId }
-        } else {
-            null
-        }
+        // A token that does not match leaves the stored screen and token alone; the hub refuses this Hello.
+        val record = context.playerRegistry.recordHello(host.hello) ?: return
+        val screens = layoutRepository.layout.value.screens
+        val screen = record.screenId?.let { screenId -> screens.firstOrNull { it.id == screenId } }
 
         if (screen == null) {
             host.screenId = null
@@ -98,9 +72,7 @@ internal class SessionLifecycle(
     suspend fun completePairing(token: String?) {
         host.pairingCode = null
 
-        host.screenId = layoutRepository.layout.value.players.firstOrNull {
-            it.deviceId == host.hello.deviceId
-        }?.screenId
+        host.screenId = context.playerRegistry.player(host.hello.deviceId)?.screenId
 
         val screen = host.screen() ?: return greetPlayer()
 
@@ -220,8 +192,7 @@ internal class SessionLifecycle(
     }
 
     private fun intercomConfig(screen: Screen): ServerMessage.IntercomConfig {
-        val name = layoutRepository.layout.value.players
-            .firstOrNull { it.deviceId == host.hello.deviceId }
+        val name = context.playerRegistry.player(host.hello.deviceId)
             ?.name
             ?.takeIf { it.isNotBlank() }
             ?: NOT_SET
