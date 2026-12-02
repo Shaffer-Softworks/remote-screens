@@ -19,6 +19,9 @@ object Protocol {
     const val INTERCOM_PORT = 8766
     const val MDNS_TYPE = "_remotescreens._tcp.local."
 
+    /** A player that reads documents deflated after their header. Others are sent them as they are. */
+    const val CAPABILITY_DEFLATE = "deflate"
+
     /** A player that can play [ServerMessage.Video]. Only it is sent one, so no camera streams for one that can't. */
     const val CAPABILITY_VIDEO = "video"
 

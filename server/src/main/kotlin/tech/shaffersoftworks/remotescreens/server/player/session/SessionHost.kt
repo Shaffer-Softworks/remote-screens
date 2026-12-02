@@ -15,6 +15,7 @@ import tech.shaffersoftworks.remotescreens.shared.VarValue
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.sync.Mutex
 import java.util.concurrent.ConcurrentHashMap
+import tech.shaffersoftworks.remotescreens.shared.PlayerCapabilities
 
 /**
  * Shared mutable state and hooks that [SessionDocument], [SessionMedia], and [SessionLifecycle] use.
@@ -28,14 +29,7 @@ internal interface SessionHost {
     val context: PlayerSessionContext
     val hello: PlayerMessage.Hello
     val device: Device
-    val supportsDeflate: Boolean
-    val supportsVideo: Boolean
-    val supportsMap: Boolean
-    val supportsMusicSearch: Boolean
-    val supportsCalendarDialogs: Boolean
-    val supportsEnergyDashboard: Boolean
-    val supportsAssist: Boolean
-    val supportsIntercom: Boolean
+    val capabilities: PlayerCapabilities
     val intercomView: IntercomView
     val buildMutex: Mutex
     val shownDocuments: ConcurrentHashMap<Slot, ShownDocument>

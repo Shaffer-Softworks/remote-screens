@@ -14,6 +14,7 @@ import tech.shaffersoftworks.remotescreens.server.render.theme.Themes
 import tech.shaffersoftworks.remotescreens.shared.Page
 import tech.shaffersoftworks.remotescreens.shared.Screen
 import tech.shaffersoftworks.remotescreens.shared.Tile
+import tech.shaffersoftworks.remotescreens.shared.PlayerCapabilities
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -68,7 +69,7 @@ class CalendarPanelTest {
                 HomeAssistantConfig(timeZone = "UTC"),
                 data,
                 Themes.LIGHT,
-                supportsCalendarDialogs = true,
+                capabilities = PlayerCapabilities(calendarDialogs = true),
             ),
         )
 

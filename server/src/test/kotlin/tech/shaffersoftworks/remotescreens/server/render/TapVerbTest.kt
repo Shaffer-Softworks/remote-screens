@@ -7,6 +7,7 @@ import tech.shaffersoftworks.remotescreens.server.render.cards.CardType
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Catalogue
 import tech.shaffersoftworks.remotescreens.shared.Verb
+import tech.shaffersoftworks.remotescreens.shared.PlayerCapabilities
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -33,7 +34,7 @@ class TapVerbTest : RenderFixture() {
                 i18n = i18n,
                 homeAssistantConfig = ha.config.value,
                 data = data,
-                supportsCalendarDialogs = true,
+                capabilities = PlayerCapabilities(calendarDialogs = true),
             ),
         )
 

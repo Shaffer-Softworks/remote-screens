@@ -40,7 +40,7 @@ internal class SessionMedia(
      */
     fun sendVideo(shown: ShownDocument, video: LiveVideo) {
         context.scope.launch {
-            if (!host.supportsVideo) {
+            if (!host.capabilities.video) {
                 showCameraStillFallback(shown, video)
 
                 return@launch
@@ -75,7 +75,7 @@ internal class SessionMedia(
         map: LiveMap,
         states: Map<String, EntityState>,
     ) {
-        if (!host.supportsMap) return
+        if (!host.capabilities.map) return
 
         context.scope.launch {
             if (shownDocuments[shown.slot] !== shown) return@launch
@@ -111,7 +111,7 @@ internal class SessionMedia(
 
     /** Sends the native Energy dashboard payload; older players keep the RC update stub. */
     fun sendEnergyDashboard(shown: ShownDocument, dashboard: LiveEnergyDashboard) {
-        if (!host.supportsEnergyDashboard) return
+        if (!host.capabilities.energyDashboard) return
 
         context.scope.launch {
             if (shownDocuments[shown.slot] !== shown) return@launch
@@ -144,7 +144,7 @@ internal class SessionMedia(
 
     /** Sends the native Assist page shell. Live lines stay on the tablet. Older players keep the update stub. */
     fun sendAssist(shown: ShownDocument, assist: LiveAssist) {
-        if (!host.supportsAssist) return
+        if (!host.capabilities.assist) return
 
         context.scope.launch {
             if (shownDocuments[shown.slot] !== shown) return@launch
@@ -180,7 +180,7 @@ internal class SessionMedia(
 
     /** Opens the native Music Assistant search overlay; no-op for older players. */
     suspend fun sendSearch(shown: ShownDocument, search: LiveSearch) {
-        if (!host.supportsMusicSearch) return
+        if (!host.capabilities.musicSearch) return
 
         if (shownDocuments[shown.slot] !== shown) return
 
@@ -287,7 +287,7 @@ internal class SessionMedia(
 
         // Interactive map players draw OSM themselves; skip the server-drawn map still.
         val pictures = shown.renderedDoc.docContext.pictures
-            .filterNot { host.supportsMap && it.name == MAP_CARD_PICTURE }
+            .filterNot { host.capabilities.map && it.name == MAP_CARD_PICTURE }
 
         for (picture in pictures) {
             val sourceKey = context.pictureRepository.sourceKey(picture, states)
@@ -338,7 +338,7 @@ internal class SessionMedia(
         kind: String? = null,
         camera: String? = null,
     ) {
-        if (!host.supportsVideo) return
+        if (!host.capabilities.video) return
 
         val id = when {
             !camera.isNullOrBlank() -> camera

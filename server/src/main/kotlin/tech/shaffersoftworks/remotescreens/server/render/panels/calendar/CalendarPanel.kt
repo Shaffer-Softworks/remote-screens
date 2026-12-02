@@ -101,7 +101,7 @@ fun DocContext.calendarPanel(tile: Tile, box: TileBox) {
 
     rebuildEvery(AGENDA_REFRESH_SECONDS)
     val background = if (tileAccentArgb == null) constantColor(AgendaColor.BACKGROUND) else surfaceColor(Role.PAGE)
-    val showAdd = supportsCalendarDialogs && snapshot.calendars.any { it.canCreate }
+    val showAdd = capabilities.calendarDialogs && snapshot.calendars.any { it.canCreate }
 
     rcScope.Box(Modifier.size(units.px(box.w), units.px(box.h)).background(background)) {
         this@calendarPanel.agendaColumn(tileId = tile.id, snapshot = snapshot, zone = zone)
@@ -218,7 +218,7 @@ private fun DocContext.agendaDayHeader(label: String) {
 }
 
 private fun DocContext.agendaRow(tileId: String, event: AgendaEvent, zone: ZoneId) {
-    val hold = event.uid?.takeIf { supportsCalendarDialogs && event.canDelete }?.let { uid ->
+    val hold = event.uid?.takeIf { capabilities.calendarDialogs && event.canDelete }?.let { uid ->
         ActionRef(
             tile = tileId,
             verb = Verb.CALENDAR_DELETE,
@@ -322,7 +322,7 @@ private fun agendaTime(event: AgendaEvent, zone: ZoneId): String {
 }
 
 private fun DocContext.agendaMeta(event: AgendaEvent): String {
-    val hold = if (supportsCalendarDialogs && event.canDelete) AgendaCopy.HOLD_SUFFIX else ""
+    val hold = if (capabilities.calendarDialogs && event.canDelete) AgendaCopy.HOLD_SUFFIX else ""
 
     return listOfNotNull(
         event.calendarName.takeIf { it.isNotBlank() },

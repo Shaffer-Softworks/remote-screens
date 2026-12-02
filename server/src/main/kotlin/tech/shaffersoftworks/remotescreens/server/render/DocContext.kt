@@ -31,6 +31,7 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.Icons
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.VarValue
 import java.awt.image.BufferedImage
+import tech.shaffersoftworks.remotescreens.shared.PlayerCapabilities
 
 private const val HEX_RADIX = 16
 
@@ -55,12 +56,11 @@ class DocContext(
     val states: Map<String, EntityState>,
     val homeAssistantConfig: HomeAssistantConfig,
     val data: RenderData,
-    /** When false, the calendar page hides the add button and the hold-to-delete hint. */
-    val supportsCalendarDialogs: Boolean = false,
-    /** When true, the Energy page hole stays blank; the player paints the native dashboard over it. */
-    val supportsEnergyDashboard: Boolean = false,
-    /** When true, the Assist page hole stays blank; the player paints the conversation over it. */
-    val supportsAssist: Boolean = false,
+    /**
+     * What the tablet's app can draw. Without `calendarDialogs` the calendar page hides the add key and the
+     * hold-to-delete hint; with `energyDashboard` or `assist` that page's hole stays blank for the player to paint.
+     */
+    val capabilities: PlayerCapabilities = PlayerCapabilities.NONE,
     /** The intercom page for this tablet. Null on a document that has no intercom tile. */
     val intercom: IntercomView? = null,
 ) {

@@ -229,7 +229,7 @@ internal class SessionLifecycle(
         val pageIndexes = screen.intercomPageIndexes()
 
         return ServerMessage.IntercomConfig(
-            enabled = host.supportsIntercom && pageIndexes.isNotEmpty(),
+            enabled = host.capabilities.intercom && pageIndexes.isNotEmpty(),
             displayName = name,
             pageIndexes = pageIndexes,
         )
