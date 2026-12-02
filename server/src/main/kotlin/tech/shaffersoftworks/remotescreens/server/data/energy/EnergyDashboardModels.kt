@@ -47,7 +47,8 @@ data class EnergyDashboardSnapshot(
     val devicesDetail: List<EnergyNamedSeries>,
     val devicesRank: List<EnergyRankBar>,
     val distribution: EnergyDistribution,
-    val lowCarbonPercent: Double,
+    /** The low-carbon share of the energy used, 0..100. Null when there is no fossil figure or no energy used. */
+    val lowCarbonPercent: Double?,
     val sankey: EnergySankey,
 )
 

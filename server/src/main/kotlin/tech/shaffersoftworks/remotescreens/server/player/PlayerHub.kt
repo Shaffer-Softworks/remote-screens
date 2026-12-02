@@ -43,6 +43,8 @@ private const val IDENTIFY_SECONDS = 5
  *
  * The start of the state-change flow: [start] debounces Home Assistant states and hands them to each
  * [PlayerSession]. It also starts the tap flow, by passing each player's messages to its session in [serve].
+ *
+ * See docs/SERVER.md for both flows and the document model.
  */
 class PlayerHub(
     private val sessionContext: PlayerSessionContext,

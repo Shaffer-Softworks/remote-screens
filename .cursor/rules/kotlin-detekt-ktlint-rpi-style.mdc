@@ -6,6 +6,8 @@ alwaysApply: false
 
 # Detekt / ktlint style (align with RPI)
 
+**RPI** is Mike's earlier tablet app, `Shaffer-Softworks/RPI` (private): a hand-written Jetpack Compose Home Assistant wall panel. Several pages are ports of its screens, and "RPI" in comments means that app. See `docs/SERVER.md`.
+
 Style source of truth: **Shaffer-Softworks/RPI** (`StudioProjects/RPI`) — trailing commas, one arg per line when wrapped, braced multiline statement `if`/`else`, short expression `if`s allowed on one line.
 
 ## Wiring (Detekt 2.0)

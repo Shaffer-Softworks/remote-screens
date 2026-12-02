@@ -46,7 +46,11 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.SwitchState
 private const val MAX_CODE_LENGTH = 12
 private const val ENTITY_TILE_PREFIX = "e:"
 
-/** Turns a tap on a document into a Home Assistant service call, and predicts the state it will lead to. */
+/**
+ * Turns a tap on a document into a Home Assistant service call, and predicts the state it will lead to.
+ *
+ * See docs/SERVER.md for the tap flow.
+ */
 class ActionRouter(
     private val homeAssistant: HomeAssistant,
     private val i18n: () -> I18n,

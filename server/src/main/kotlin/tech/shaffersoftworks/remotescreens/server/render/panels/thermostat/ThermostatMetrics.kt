@@ -72,11 +72,8 @@ internal object ThermostatMetrics {
     const val TEMP_STEP_C = 0.5
     const val LAYOUT_SCALE_MIN = 0.4f
     const val LAYOUT_SCALE_MAX = 1.5f
-    /** Home Assistant `ClimateEntityFeature.TARGET_TEMPERATURE_RANGE`. */
-    const val CLIMATE_TEMP_RANGE_FLAG = 2
     /** Gap in degrees between the heat and cool arcs on a dual dial. */
     const val DUAL_ARC_GAP_DEG = 8f
     const val DUAL_TEMP_GAP_DP = 16f
     const val KEY_STACK_GAP_DP = 10f
-
 }

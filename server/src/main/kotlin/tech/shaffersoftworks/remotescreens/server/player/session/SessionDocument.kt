@@ -28,6 +28,8 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
  * The end of both flows. A state change reaches [applyStateChange], which sends the vars that changed or rebuilds a
  * document whose drawing depends on a changed entity. A tap's outcome reaches [openCard], [rebuild] or
  * [resendAllVars].
+ *
+ * See docs/SERVER.md for both flows and the document model.
  */
 internal class SessionDocument(
     private val host: SessionHost,

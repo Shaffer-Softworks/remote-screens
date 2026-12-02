@@ -10,7 +10,7 @@ alwaysApply: false
 
 - **Ownership:** install/docs/GHCR URLs use `Shaffer-Softworks/remote-screens` (not `sickkick/…`). Keep `@sickkick` codeowners and `sickkick40@gmail.com` maintainer email. Image: `ghcr.io/shaffer-softworks/remote-screens-{arch}`.
 - **GitHub Wiki:** enabled and published at https://github.com/Shaffer-Softworks/remote-screens/wiki (sidebar + Installation, Pairing, Editor, Free-form, Architecture, Demo, Screenshots, Troubleshooting, …). Wiki git remote only exists after the first page is created in the GitHub UI; then push to `remote-screens.wiki.git`.
-- **In-repo docs:** `addon/DOCS.md` (Supervisor panel — must stay self-contained), `CONTRIBUTING.md`, `docs/DEMO.md`, `docs/SCREENSHOTS.md`, `docs/TESTING.md`, `docs/REMOTE_COMPOSE.md`. README links the wiki and embeds live screenshots.
+- **In-repo docs:** `addon/DOCS.md` (Supervisor panel — must stay self-contained), `CONTRIBUTING.md`, `docs/DEMO.md`, `docs/SCREENSHOTS.md`, `docs/TESTING.md`, `docs/REMOTE_COMPOSE.md`, `docs/SERVER.md` (server flows, document model, glossary). README links the wiki and embeds live screenshots.
 - **Screenshots:** under `docs/screenshots/` — `editor-*`, `player-*`, `screens.png`, `themes.png`. No concept mockup JPGs. Wiki embeds via `https://raw.githubusercontent.com/Shaffer-Softworks/remote-screens/main/docs/screenshots/<file>.png` (after merge to `main`).
 
 ## Capture tooling

@@ -23,7 +23,7 @@ private const val FOSSIL_SHARE_SENSOR = "sensor.electricity_maps_grid_fossil_fue
  *
  * Shared by all tablets. The dashboard setup (from the energy preferences) is kept in memory for 30 minutes and the
  * entity-to-area map for a minute; a failed fetch is cached as empty for the same time. Statistics and the fossil
- * share are fetched on every [snapshot].
+ * share are fetched on every [snapshot] and never cached, so a failed fossil fetch (no figure) lasts one snapshot.
  */
 class EnergyDashboardRepository(private val homeAssistant: HomeAssistant) {
     private val logger = LoggerFactory.getLogger(EnergyDashboardRepository::class.java)
@@ -118,14 +118,17 @@ class EnergyDashboardRepository(private val homeAssistant: HomeAssistant) {
         cachedAreas = null
     }
 
-    /** The grid energy from fossil fuels over the period, in kWh; 1.0 when there is no grid statistic. */
+    /**
+     * The grid energy from fossil fuels over the period, in kWh. Null when there is no grid statistic or Home Assistant
+     * did not answer, so the dashboard shows no low-carbon figure.
+     */
     private suspend fun fossilKwh(
         statisticIds: List<String>,
         startMs: Long,
         endMs: Long,
         period: String,
-    ): Double {
-        if (statisticIds.isEmpty()) return 1.0
+    ): Double? {
+        if (statisticIds.isEmpty()) return null
 
         val response = runCatching {
             homeAssistant.send(

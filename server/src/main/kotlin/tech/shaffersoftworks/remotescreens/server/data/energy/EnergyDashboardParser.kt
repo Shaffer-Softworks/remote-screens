@@ -8,7 +8,6 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.StatisticRo
 object EnergyDashboardParser {
     private const val DEFAULT_HOME_NAME = "Home"
     private const val DEFAULT_GRID_NAME = "Grid"
-    private const val FULL_FOSSIL = 1.0
 
     /**
      * The dashboard setup: the first grid source's import statistic and price, and each tracked device with the area
@@ -47,13 +46,6 @@ object EnergyDashboardParser {
     fun statistics(response: Map<String, List<StatisticRow>>?, statisticId: String): List<EnergyStatPoint> =
         response?.get(statisticId).orEmpty().map { row -> EnergyStatPoint(startMs = row.start, change = row.change) }
 
-    /** Fossil energy share as 0..1 from `energy/fossil_energy_consumption`. */
-    fun fossilFraction(response: Map<String, Double?>?): Double {
-        val values = response?.values?.filterNotNull().orEmpty()
-
-        return if (values.isEmpty()) FULL_FOSSIL else values.average().coerceIn(0.0, FULL_FOSSIL)
-    }
-
-    /** The sum of a `energy/fossil_energy_consumption` answer, in kWh; 0 when empty. */
-    fun fossilKwh(response: Map<String, Double?>?): Double = response?.values?.filterNotNull()?.sum() ?: 0.0
+    /** The sum of a `energy/fossil_energy_consumption` answer, in kWh; 0 when empty, null when there is no answer. */
+    fun fossilKwh(response: Map<String, Double?>?): Double? = response?.values?.filterNotNull()?.sum()
 }
