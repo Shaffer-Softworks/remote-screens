@@ -46,6 +46,34 @@ class ServerConfigTest {
     }
 
     @Test
+    fun aDevAddonCanMoveItsPortsNameAndDiscovery() {
+        val dir = Files.createTempDirectory("config").toFile()
+        val env = mapOf("REMOTE_SCREENS_DEMO" to "1", "REMOTE_SCREENS_DATA" to dir.path)
+        val defaults = ServerConfig.fromEnvironment(env)
+
+        assertEquals("Remote Screens", defaults.instanceName)
+        assertTrue(defaults.isDiscoveryEnabled)
+
+        val dev = ServerConfig.fromEnvironment(
+            env + mapOf(
+                "REMOTE_SCREENS_PLAYER_PORT" to "8200",
+                "REMOTE_SCREENS_INTERCOM_PORT" to "8866",
+                "REMOTE_SCREENS_INSTANCE_NAME" to "Remote Screens dev",
+                "REMOTE_SCREENS_DISCOVERY" to "0",
+            ),
+        )
+
+        assertEquals(8200, dev.playerPort)
+        assertEquals(8866, dev.intercomPort)
+        assertEquals("Remote Screens dev", dev.instanceName)
+        assertFalse(dev.isDiscoveryEnabled)
+
+        val blankName = ServerConfig.fromEnvironment(env + ("REMOTE_SCREENS_INSTANCE_NAME" to " "))
+
+        assertEquals("Remote Screens", blankName.instanceName)
+    }
+
+    @Test
     fun ingressComesFromTheSupervisorNetwork() {
         listOf("172.30.32.2", "172.30.32.1", "172.30.33.5", "::ffff:172.30.32.2")
             .forEach { address -> assertTrue(ServerConfig.isIngressPeer(address), address) }

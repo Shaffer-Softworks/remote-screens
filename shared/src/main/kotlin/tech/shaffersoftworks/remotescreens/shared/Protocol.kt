@@ -610,7 +610,8 @@ sealed interface ServerMessage {
      * Whether this tablet should join intercom signaling, and the name other stations see.
      * Sent with [Settings] whenever the screen changes. [enabled] is false when the screen has no intercom page.
      * [pageIndexes] are the document pages that hold the tile, so a tablet that is not the device owner can ask
-     * for the microphone again when one of those pages opens.
+     * for the microphone again when one of those pages opens. [port] is the add-on's signaling port: only a dev
+     * add-on running beside the store one moves it off [Protocol.INTERCOM_PORT]. An older player ignores it.
      */
     @Serializable
     @SerialName("intercom_config")
@@ -618,6 +619,7 @@ sealed interface ServerMessage {
         val enabled: Boolean,
         val displayName: String,
         val pageIndexes: List<Int> = emptyList(),
+        val port: Int = Protocol.INTERCOM_PORT,
     ) : ServerMessage
 
     /**

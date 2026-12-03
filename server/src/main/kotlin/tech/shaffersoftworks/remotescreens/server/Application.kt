@@ -59,9 +59,17 @@ fun main() {
     dependencies.start()
     logger.info("Remote Screens {} ({})", config.version, describeMode(config))
 
-    val mdnsAdvertiser = MdnsAdvertiser(config.playerPort, config.version).also { it.start() }
+    val mdnsAdvertiser = MdnsAdvertiser(
+        playerPort = config.playerPort,
+        serverVersion = config.version,
+        instanceName = config.instanceName,
+    ).also { it.start() }
 
-    if (config.isSupervisor) {
+    if (config.isSupervisor && !config.isDiscoveryEnabled) {
+        logger.info("Discovery is off (REMOTE_SCREENS_DISCOVERY=0); Home Assistant keeps its current add-on")
+    }
+
+    if (config.isSupervisor && config.isDiscoveryEnabled) {
         scope.launch {
             runCatching { supervisorClient.announce(
                 config.playerPort,

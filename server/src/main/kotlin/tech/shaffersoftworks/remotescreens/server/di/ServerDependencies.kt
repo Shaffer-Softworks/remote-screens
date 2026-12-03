@@ -115,6 +115,7 @@ class ServerDependencies(
         sessionContext = PlayerSessionContext(
             serverVersion = config.version,
             homeAssistant = homeAssistant,
+            intercomPort = config.intercomPort,
             layoutRepository = layoutRepository,
             screenService = screenService,
             renderDataRepository = renderDataRepository,
