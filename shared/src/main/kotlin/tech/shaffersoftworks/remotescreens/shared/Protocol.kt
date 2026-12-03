@@ -225,7 +225,6 @@ enum class Verb(val wire: String) {
     INTERCOM_MUTE("intercom_mute"),
     BROWSE_TYPE("browse_type"),
     LISTEN_MODE("listen_mode"),
-    PRIMARY_TAB("primary_tab"),
     LOAD_MORE("load_more"),
     CLEAR_QUEUE("clear_queue"),
     PLAY_URI("play_uri"),

@@ -1,5 +1,6 @@
 package tech.shaffersoftworks.remotescreens.server.player.session
 
+import tech.shaffersoftworks.remotescreens.server.di.ServerFeatures
 import tech.shaffersoftworks.remotescreens.server.data.apk.PlayerApkRepository
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistant
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoHome
@@ -155,6 +156,7 @@ class SessionHarness(
                 homeAssistant = home,
                 i18n = { languageRepository.current() },
                 renderData = renderDataRepository,
+                features = ServerFeatures.actions(homeAssistant = home, renderData = renderDataRepository),
             ),
             screenClock = ScreenClock(home, languageRepository),
             scope = scope,

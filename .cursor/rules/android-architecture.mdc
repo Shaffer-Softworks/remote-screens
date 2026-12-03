@@ -1,6 +1,6 @@
 ---
 description: Apply when implementing business logic, databases, repositories, or dependency injection
-globs: ["*ViewModel.kt", "*Repository.kt", "*Dao.kt", "*Module.kt", "di/**/*.kt", "data/**/*.kt"]
+globs: ["*ViewModel.kt", "*Repository.kt", "*Dao.kt", "*Module.kt", "di/**/*.kt", "data/**/*.kt", "feature/**/*.kt"]
 alwaysApply: false
 ---
 # Android Architecture & Storage Standards

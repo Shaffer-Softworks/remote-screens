@@ -1,10 +1,10 @@
-package tech.shaffersoftworks.remotescreens.server.data.music
+package tech.shaffersoftworks.remotescreens.server.feature.music
 
 import java.util.concurrent.ConcurrentHashMap
 import tech.shaffersoftworks.remotescreens.server.data.ui.TileUiStore
 
 /**
- * Music page UI state keyed by tile id: the section, the listen mode, the browse type and offset, and the browse
+ * Music page UI state keyed by tile id: the listen mode, the browse type and offset, and the browse
  * rows loaded so far. Shared by every tablet showing the screen, in memory only (see [TileUiStore]).
  */
 class MusicUiStore : TileUiStore<MusicUiState>(MusicUiState()) {
@@ -49,16 +49,6 @@ class MusicUiStore : TileUiStore<MusicUiState>(MusicUiState()) {
         }
 
         return update(tileId) { it.copy(listenMode = listenMode) }
-    }
-
-    /** Shows the listen section, or browse for any other [section]. */
-    fun setPrimarySection(tileId: String, section: String): MusicUiState {
-        val primary = when (section) {
-            MusicUiState.PRIMARY_LISTEN -> MusicUiState.PRIMARY_LISTEN
-            else -> MusicUiState.PRIMARY_BROWSE
-        }
-
-        return update(tileId) { it.copy(primarySection = primary) }
     }
 
     /** Starts browsing at row [offset], at least 0. */

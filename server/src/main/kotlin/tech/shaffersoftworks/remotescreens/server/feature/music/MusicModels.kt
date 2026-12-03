@@ -1,4 +1,4 @@
-package tech.shaffersoftworks.remotescreens.server.data.music
+package tech.shaffersoftworks.remotescreens.server.feature.music
 
 /** One Music Assistant library, search, or queue row drawn on the music page or search overlay. */
 data class MusicListRow(
@@ -21,8 +21,6 @@ data class MusicQueueSnapshot(
 data class MusicUiState(
     val browseMediaType: String = DEFAULT_BROWSE_TYPE,
     val listenMode: String = LISTEN_SEARCH,
-    /** Narrow layout only: Browse | Listen (RPI keypad / phone tabs). */
-    val primarySection: String = PRIMARY_BROWSE,
     val browseOffset: Int = 0,
 ) {
     companion object {
@@ -30,8 +28,6 @@ data class MusicUiState(
         const val DEFAULT_BROWSE_TYPE = "artist"
         const val LISTEN_SEARCH = "search"
         const val LISTEN_QUEUE = "queue"
-        const val PRIMARY_BROWSE = "browse"
-        const val PRIMARY_LISTEN = "listen"
         val BROWSE_TYPES = listOf("artist", "album", "track", "playlist", "radio")
     }
 }
