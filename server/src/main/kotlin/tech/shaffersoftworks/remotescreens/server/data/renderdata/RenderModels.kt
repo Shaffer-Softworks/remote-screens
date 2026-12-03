@@ -1,6 +1,6 @@
 package tech.shaffersoftworks.remotescreens.server.data.renderdata
 
-import tech.shaffersoftworks.remotescreens.server.data.alarm.AlarmUiState
+import tech.shaffersoftworks.remotescreens.server.feature.alarm.AlarmUiState
 import tech.shaffersoftworks.remotescreens.server.data.blinds.BlindsUiState
 import tech.shaffersoftworks.remotescreens.server.data.cameras.CamerasUiState
 import tech.shaffersoftworks.remotescreens.server.data.energy.EnergyDashboardSnapshot

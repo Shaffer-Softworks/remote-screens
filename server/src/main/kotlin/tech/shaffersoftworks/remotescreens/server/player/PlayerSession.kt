@@ -1,6 +1,5 @@
 package tech.shaffersoftworks.remotescreens.server.player
 
-import tech.shaffersoftworks.remotescreens.server.data.alarm.AlarmNotice
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.player.action.ActionRouter
 import tech.shaffersoftworks.remotescreens.server.player.action.AgendaMutation
@@ -139,6 +138,7 @@ class PlayerSession(
         deviceStatus = ::deviceStatusVars,
         intercom = ::intercomView,
         currentPage = { page },
+        alarmNotices = { tapMemory.alarmNotices },
     )
     private val media = SessionMedia(
         link = link,
@@ -546,14 +546,8 @@ class PlayerSession(
         when (outcome) {
             is TapOutcome.OpenCalendar -> send(calendarDialog(outcome))
             is TapOutcome.AgendaNotice -> publishAgendaNotice(outcome.tileId, outcome.message)
-            is TapOutcome.AlarmNotice -> {
-                context.renderDataRepository.alarmUi.showNotice(
-                    outcome.tileId,
-                    AlarmNotice(outcome.title, outcome.message),
-                )
-
-                slots[Slot.MAIN]?.let { documents.rebuild(it) }
-            }
+            // AlarmActions put the notice in this tablet's TapMemory; only this tablet's page is rebuilt to show it.
+            is TapOutcome.AlarmNotice -> slots[Slot.MAIN]?.let { documents.rebuild(it) }
             is TapOutcome.Intercom -> if (capabilities.intercom) {
                 send(ServerMessage.IntercomCommand(outcome.verb, outcome.clientId))
             }

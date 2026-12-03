@@ -1,4 +1,4 @@
-package tech.shaffersoftworks.remotescreens.server.data.alarm
+package tech.shaffersoftworks.remotescreens.server.feature.alarm
 
 import tech.shaffersoftworks.remotescreens.server.data.ui.TileUiStore
 
@@ -7,28 +7,19 @@ data class AlarmNotice(val title: String, val message: String)
 
 /** What a full alarm page shows besides Home Assistant's states: the chosen zone and an open dialog. */
 data class AlarmUiState(
-    /** The zone entity the page shows and arms, or null for the tile's own entity (All Zones). */
+    /** The zone entity the page shows and arms, or null for the tile's own entity (All Zones). Shared by tablets. */
     val selectedZone: String? = null,
+    /** The dialog open on the tablet being drawn for. Never stored in [AlarmUiStore]: the session adds its own. */
     val notice: AlarmNotice? = null,
 )
 
 /**
- * Alarm page UI state keyed by tile id: the chosen zone and an open dialog. Shared by every tablet showing the screen,
- * in memory only (see [TileUiStore]).
+ * Alarm page UI state keyed by tile id: the chosen zone. Shared by every tablet showing the screen, in memory only
+ * (see [TileUiStore]). The dialog is not here: each tablet keeps its own in its session's `TapMemory.alarmNotices`.
  */
 class AlarmUiStore : TileUiStore<AlarmUiState>(AlarmUiState()) {
     /** Shows and arms [zoneEntityId] on the page. */
     fun selectZone(tileId: String, zoneEntityId: String) {
         update(tileId) { it.copy(selectedZone = zoneEntityId) }
-    }
-
-    /** Opens [notice] over the page until it is dismissed. */
-    fun showNotice(tileId: String, notice: AlarmNotice) {
-        update(tileId) { it.copy(notice = notice) }
-    }
-
-    /** Closes the page's dialog. */
-    fun dismissNotice(tileId: String) {
-        update(tileId) { it.copy(notice = null) }
     }
 }

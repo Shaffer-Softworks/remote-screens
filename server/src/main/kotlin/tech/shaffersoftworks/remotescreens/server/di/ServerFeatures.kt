@@ -2,9 +2,11 @@ package tech.shaffersoftworks.remotescreens.server.di
 
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistant
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderDataRepository
+import tech.shaffersoftworks.remotescreens.server.feature.alarm.AlarmActions
 import tech.shaffersoftworks.remotescreens.server.feature.lights.LightsActions
 import tech.shaffersoftworks.remotescreens.server.feature.music.MusicActions
 import tech.shaffersoftworks.remotescreens.server.feature.vacuum.VacuumActions
+import tech.shaffersoftworks.remotescreens.server.i18n.I18n
 import tech.shaffersoftworks.remotescreens.server.player.action.FeatureActions
 
 /**
@@ -12,10 +14,15 @@ import tech.shaffersoftworks.remotescreens.server.player.action.FeatureActions
  * gets them. A new feature slice adds its actions here.
  */
 object ServerFeatures {
-    /** Each feature's [FeatureActions], sharing [renderData]'s stores with the renderers. */
-    fun actions(homeAssistant: HomeAssistant, renderData: RenderDataRepository): List<FeatureActions> = listOf(
+    /** Each feature's [FeatureActions], sharing [renderData]'s stores with the renderers. [i18n] words dialogs. */
+    fun actions(
+        homeAssistant: HomeAssistant,
+        renderData: RenderDataRepository,
+        i18n: () -> I18n,
+    ): List<FeatureActions> = listOf(
         MusicActions(homeAssistant = homeAssistant, music = renderData.music),
         LightsActions(homeAssistant = homeAssistant, lights = renderData.lights),
         VacuumActions(homeAssistant = homeAssistant, vacuum = renderData.vacuum),
+        AlarmActions(homeAssistant = homeAssistant, i18n = i18n, alarm = renderData.alarm),
     )
 }

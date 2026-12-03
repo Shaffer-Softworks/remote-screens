@@ -1,6 +1,9 @@
 package tech.shaffersoftworks.remotescreens.server.player.session
 
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
+import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderData
+import tech.shaffersoftworks.remotescreens.server.feature.alarm.AlarmNotice
+import tech.shaffersoftworks.remotescreens.server.feature.alarm.AlarmUiState
 import tech.shaffersoftworks.remotescreens.server.render.panels.intercom.IntercomView
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.VarValue
@@ -16,6 +19,8 @@ internal class LiveValues(
     private val deviceStatus: () -> List<VarValue>,
     private val intercom: () -> IntercomView,
     private val currentPage: () -> Int,
+    /** The alarm dialogs open on this tablet, by tile id (`TapMemory.alarmNotices`). */
+    private val alarmNotices: () -> Map<String, AlarmNotice> = { emptyMap() },
 ) {
     /** The intercom stations and call state the tablet last reported. */
     val intercomView: IntercomView get() = intercom()
@@ -37,4 +42,17 @@ internal class LiveValues(
 
     /** Tablet battery and Wi-Fi for the top bar. */
     fun deviceStatusVars(): List<VarValue> = deviceStatus()
+
+    /** [data], the screen's shared render data, with this tablet's own alarm dialogs added to `alarmUi`. */
+    fun forThisTablet(data: RenderData): RenderData {
+        val notices = alarmNotices()
+
+        if (notices.isEmpty()) return data
+
+        val alarmUi = data.alarmUi + notices.mapValues { (tileId, notice) ->
+            (data.alarmUi[tileId] ?: AlarmUiState()).copy(notice = notice)
+        }
+
+        return data.copy(alarmUi = alarmUi)
+    }
 }
