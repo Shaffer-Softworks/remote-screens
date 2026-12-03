@@ -53,7 +53,7 @@ internal class SessionDocument(
         states = values.displayStates(),
         i18n = services.languageRepository.current(),
         homeAssistantConfig = services.homeAssistant.config.value,
-        data = renderData,
+        data = values.forThisTablet(renderData),
         palette = shownScreen.palette,
         capabilities = link.capabilities,
         intercom = values.intercomView,

@@ -1,6 +1,6 @@
 package tech.shaffersoftworks.remotescreens.server.data.renderdata
 
-import tech.shaffersoftworks.remotescreens.server.data.alarm.AlarmUiStore
+import tech.shaffersoftworks.remotescreens.server.feature.alarm.AlarmData
 import tech.shaffersoftworks.remotescreens.server.data.blinds.BlindsUiStore
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistant
 import tech.shaffersoftworks.remotescreens.server.data.cameras.CamerasUiStore
@@ -76,8 +76,9 @@ class RenderDataRepository(
     val lights: LightsData = LightsData(rooms = rooms),
     /** The vacuum feature's data: each vacuum page's and card's UI state, and each vacuum's rooms. */
     val vacuum: VacuumData = VacuumData(homeAssistant = homeAssistant, areas = rooms),
+    /** The alarm feature's data: each alarm page's UI state (chosen zone, open dialog). */
+    val alarm: AlarmData = AlarmData(),
     val calendarAgenda: CalendarAgendaStore = CalendarAgendaStore(homeAssistant),
-    val alarmUi: AlarmUiStore = AlarmUiStore(),
     val camerasUi: CamerasUiStore = CamerasUiStore(),
     val energyDashboardUi: EnergyDashboardUiStore = EnergyDashboardUiStore(),
     val blindsUi: BlindsUiStore = BlindsUiStore(),
@@ -154,7 +155,7 @@ class RenderDataRepository(
             musicBrowseHasMore = musicPayload.hasMore,
             agenda = agenda,
             agendaNotices = calendarAgenda.notices(),
-            alarmUi = alarmUi.snapshot(),
+            alarmUi = alarm.ui.snapshot(),
             lightsRooms = if (needsLights) rooms.rooms() else emptyList(),
             lightsUi = lights.ui.snapshot(),
             camerasUi = camerasUi.snapshot(),

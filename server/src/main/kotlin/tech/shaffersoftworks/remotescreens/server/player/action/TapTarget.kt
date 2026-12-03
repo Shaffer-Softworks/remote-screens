@@ -1,12 +1,14 @@
 package tech.shaffersoftworks.remotescreens.server.player.action
 
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
+import tech.shaffersoftworks.remotescreens.server.feature.alarm.AlarmNotice
 import tech.shaffersoftworks.remotescreens.shared.Catalogue
 import tech.shaffersoftworks.remotescreens.shared.Tile
 import tech.shaffersoftworks.remotescreens.shared.TypeSpec
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
+import java.util.concurrent.ConcurrentHashMap
 
 /** What a tap is about: a tile of the screen, or an entity named by a card. */
 data class TapTarget(
@@ -18,9 +20,19 @@ data class TapTarget(
     val spec: TypeSpec? get() = Catalogue.of(kind)
 }
 
-/** The per-player memory taps need: a code being typed, an action waiting for its second tap. */
+/**
+ * The per-player memory taps need: a code being typed, an action waiting for its second tap, an alarm dialog. One
+ * tablet's session owns it, so nothing here reaches another tablet, and it goes when the tablet disconnects.
+ */
 class TapMemory {
     val codes = HashMap<String, String>()
+
+    /**
+     * The alarm dialog open on this tablet, by alarm page tile id. Only this tablet's documents draw it, so a wrong
+     * pin typed here does not open the dialog on other tablets showing the same screen.
+     */
+    val alarmNotices: MutableMap<String, AlarmNotice> = ConcurrentHashMap()
+
     var pendingConfirm: PendingConfirm? = null
 
     /**

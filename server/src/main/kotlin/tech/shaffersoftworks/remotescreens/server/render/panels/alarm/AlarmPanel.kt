@@ -2,8 +2,8 @@
 
 package tech.shaffersoftworks.remotescreens.server.render.panels.alarm
 
-import tech.shaffersoftworks.remotescreens.server.data.alarm.AlarmNotice
-import tech.shaffersoftworks.remotescreens.server.data.alarm.AlarmUiState
+import tech.shaffersoftworks.remotescreens.server.feature.alarm.AlarmNotice
+import tech.shaffersoftworks.remotescreens.server.feature.alarm.AlarmUiState
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.surfaceColor

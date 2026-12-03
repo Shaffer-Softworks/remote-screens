@@ -36,6 +36,7 @@ Under `server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/`:
 | `data.rooms` | `RoomsRepository` and `Room`: Home Assistant areas with their entities, cached 60 s per domain set. The lights and blinds pages read the rooms, the vacuum Rooms dialog the area names |
 | `feature.lights` | The lights slice: `LightsActions` (the `lights_*` verbs), `LightsData` (`LightsUiStore` and the shared `RoomsRepository`). Its renderers stay in `render.panels.lights` |
 | `feature.vacuum` | The vacuum slice: `VacuumActions` (the `vacuum_*` verbs), `VacuumData` (`VacuumUiStore` and `VacuumRoomsRepository`), `VacuumRooms`. Its renderers stay in `render.panels.vacuum` |
+| `feature.alarm` | The alarm slice: `AlarmActions` (the `alarm_*` verbs), `AlarmData` (`AlarmUiStore`: chosen zone, open dialog). The pin keys stay with the router's `TapMemory`. Its renderers stay in `render.panels.alarm` |
 | `feature.music` | The music slice: `MusicActions` (its verbs), `MusicData` (browse paging, queues, config entries), `MusicUiStore`, and the Music Assistant client, models and parsers. Its renderers stay in `render.panels.music` |
 | `player` | `PlayerHub` (who is connected, and fanning calls out to them) and `PlayerSession` (one tablet). `PlayerRegistry` is the only writer of the saved players (`layout.players`), `NotificationService` routes notifications and queues them for tablets that are away, `ScreenTicker` runs the minute clock, the night theme and the one-second tick. Also pairing, tokens, status |
 | `player.session` | The parts of one session: `SessionDocument`, `SessionMedia`, `SessionLifecycle`, `SessionBanner` (how one tablet shows a notification), and the owners of its state: `SlotDocuments` (the document in each slot, the revision, the build lock), `SessionScreen` (paired or pairing, preview, theme) and `AlertState` (the open alert and the banner). `ShownDocument` is one slot's document. Each helper takes only what it uses: `TabletLink` (the tablet's hello, size, capabilities and send), `LiveValues` (what a document is painted with) and a bundle of shared services (`DocumentServices`, `MediaServices`, `LifecycleServices`) |
@@ -78,7 +79,8 @@ Once a second `ScreenTicker` calls `PlayerSession.advanceTimedContent`, which al
 3. `ActionRouter.dispatch` finds the tile or entity (`resolveTapTarget`), works out the verb, and decodes it once with
    `Verb.fromWire`.
 4. A `Verb` a registered feature owns goes to that feature's `FeatureActions` (music's verbs go to `MusicActions`, the
-   `lights_*` verbs to `LightsActions`, the `vacuum_*` verbs to `VacuumActions`). Any other `Verb` goes to
+   `lights_*` verbs to `LightsActions`, the `vacuum_*` verbs to `VacuumActions`, the `alarm_*` verbs to
+   `AlarmActions`). Any other `Verb` goes to
    `dispatchTap`, which routes it by `ActionRouter.routeOf` or hands it to a page's `*Actions` class. `FeatureVerbTest`
    fails when a `Verb` has neither a route nor a feature, or has both. Any other string is a catalogue action name
    (`toggle`, `brightness`, ...): `callService` calls that entity's service and records a prediction in `TapMemory`. A
@@ -171,11 +173,14 @@ sealed `PictureSource` (attribute, map, QR, wallpaper file, camera, Home Assista
 verbs (`MusicActions`, registered through `ServerFeatures`), its UI store and its browse paging (`MusicData`, out of
 `RenderDataRepository`), and the retired `primary_tab` verb is gone. Lights followed: `feature.lights` owns the
 `lights_*` verbs (`LightsActions`), its UI store and its rooms (`LightsData`). Vacuum came next: `feature.vacuum` owns
-the `vacuum_*` verbs (`VacuumActions`, out of `PanelUiActions`), its UI store and its rooms (`VacuumData`). Still to
-come:
+the `vacuum_*` verbs (`VacuumActions`, out of `PanelUiActions`), its UI store and its rooms (`VacuumData`). Then
+alarm: `feature.alarm` owns the `alarm_*` verbs (`AlarmActions`) and its UI store (`AlarmData`). The pin keys
+(`code_digit`, `code_back`, `code_clear`) stay with the router, since every keypad types through them into the
+tablet's `TapMemory`; `AlarmActions` reads and clears that code. RPI's alarm dialog is per tablet too
+(`TapMemory.alarmNotices`, added to that tablet's render data by `LiveValues.forThisTablet`); the chosen zone is
+still shared per screen. Still to come:
 
-- **Phase 7 follow-ups, one slice each.** Alarm (`AlarmActions`, `AlarmUiStore`; the code keys stay with the router's
-  `TapMemory`), the energy dashboard (`EnergyDashboardActions`, its store and repository), calendar (`handleCalendar`
+- **Phase 7 follow-ups, one slice each.** The energy dashboard (`EnergyDashboardActions`, its store and repository), calendar (`handleCalendar`
   and `CalendarMutations`, `CalendarAgendaStore`), then the small ones (blinds, cameras, security, intercom). The
   rooms the lights, blinds and vacuum pages read are now one `data.rooms.RoomsRepository`, so the blinds slice only
   moves its actions and UI store.

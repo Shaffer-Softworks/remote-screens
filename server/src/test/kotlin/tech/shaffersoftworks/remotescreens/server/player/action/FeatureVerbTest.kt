@@ -17,11 +17,12 @@ import kotlin.test.assertTrue
 class FeatureVerbTest {
     private val ha = DemoHome()
     private val renderData = RenderDataRepository(ha)
-    private val features = ServerFeatures.actions(homeAssistant = ha, renderData = renderData)
+    private val i18n = I18n("en", I18n.load("en"), emptyMap(), true)
+    private val features = ServerFeatures.actions(homeAssistant = ha, renderData = renderData, i18n = { i18n })
 
     private val router = ActionRouter(
         homeAssistant = ha,
-        i18n = { I18n("en", I18n.load("en"), emptyMap(), true) },
+        i18n = { i18n },
         renderData = renderData,
         features = features,
     )

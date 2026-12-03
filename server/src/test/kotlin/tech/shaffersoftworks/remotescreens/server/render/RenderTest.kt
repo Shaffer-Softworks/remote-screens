@@ -11,8 +11,8 @@ import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveMap
 import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.core.RemoteComposeBuffer
 import androidx.compose.remote.core.operations.NamedVariable
-import tech.shaffersoftworks.remotescreens.server.data.alarm.AlarmNotice
-import tech.shaffersoftworks.remotescreens.server.data.alarm.AlarmUiState
+import tech.shaffersoftworks.remotescreens.server.feature.alarm.AlarmNotice
+import tech.shaffersoftworks.remotescreens.server.feature.alarm.AlarmUiState
 import tech.shaffersoftworks.remotescreens.server.data.blinds.BlindsUiState
 import tech.shaffersoftworks.remotescreens.server.data.cameras.CamerasUiState
 import tech.shaffersoftworks.remotescreens.server.feature.lights.LightDetailMode

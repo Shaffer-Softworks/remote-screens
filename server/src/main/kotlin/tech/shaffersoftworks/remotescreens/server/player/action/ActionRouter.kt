@@ -59,11 +59,13 @@ private const val ENTITY_TILE_PREFIX = "e:"
  *    tilt-only blind.
  * 3. The verb is decoded once with [Verb.fromWire]. A [Verb] a registered feature owns goes to that feature's
  *    [FeatureActions]: music's `browse_type`, `listen_mode`, `load_more`, `clear_queue`, `play_uri`, `enqueue_uri`,
- *    `volume_up`, `volume_down` go to `MusicActions`, the `lights_*` verbs to `LightsActions`, and the `vacuum_*`
- *    verbs to `VacuumActions`. The router routes the rest itself, by [routeOf]:
+ *    `volume_up`, `volume_down` go to `MusicActions`, the `lights_*` verbs to `LightsActions`, the `vacuum_*` verbs
+ *    to `VacuumActions`, and `alarm_zone`, `alarm_arm`, `alarm_dismiss` to `AlarmActions`. The router routes the
+ *    rest itself, by [routeOf]:
  *    - `card` opens the entity's card; `run` runs the tile's own action; `favourite` and `event`
- *    - `code_digit`, `code_back`, `code_clear` edit the typed alarm code
- *    - `alarm_*`, `blinds_room`, `cameras_select`, `security_section` and `energy_dash_*`
+ *    - `code_digit`, `code_back`, `code_clear` edit the typed code in [TapMemory.codes], and light an alarm page's
+ *      pin dots; `AlarmActions` reads and clears that code when it arms
+ *    - `blinds_room`, `cameras_select`, `security_section` and `energy_dash_*`
  *      change a page's UI state
  *    - `intercom_call`, `intercom_hangup`, `intercom_mute`
  *    - `calendar_create` and `calendar_delete`
@@ -89,7 +91,6 @@ class ActionRouter(
     private val featureRegistry = FeatureRegistry(features)
 
     private val logger = LoggerFactory.getLogger(ActionRouter::class.java)
-    private val alarmActions = AlarmActions(homeAssistant = homeAssistant, i18n = i18n, renderData = renderData)
     private val panelUiActions = PanelUiActions(renderData)
     private val energyDashboardActions = EnergyDashboardActions(renderData)
 
@@ -200,7 +201,7 @@ class ActionRouter(
             Route.FAVOURITE -> playFavourite(target)
             Route.EVENT -> fireEvent(ref.arg, target)
             Route.CODE -> typeCode(verb = verb, arg = ref.arg, target = target, memory = memory)
-            Route.PAGE -> dispatchPageVerb(verb = verb, ref = ref, target = target, memory = memory)
+            Route.PAGE -> dispatchPageVerb(verb = verb, ref = ref, target = target)
             Route.CALENDAR -> handleCalendar(verb = verb, ref = ref, target = target)
             // PlayerSession answers taps on the alert before they reach the router.
             Route.ALERT -> TapOutcome.Ignored
@@ -211,19 +212,12 @@ class ActionRouter(
         }
     }
 
-    /** A verb of a full page: alarm, blinds, cameras, security, energy dashboard or intercom. */
+    /** A verb of a full page: blinds, cameras, security, energy dashboard or intercom. */
     private suspend fun dispatchPageVerb(
         verb: Verb,
         ref: ActionRef,
         target: TapTarget,
-        memory: TapMemory,
     ): TapOutcome = when (verb) {
-        Verb.ALARM_ARM, Verb.ALARM_ZONE, Verb.ALARM_DISMISS -> alarmActions.dispatch(
-            verb = verb,
-            arg = ref.arg,
-            target = target,
-            memory = memory,
-        )
         Verb.ENERGY_DASH_PREV, Verb.ENERGY_DASH_NEXT, Verb.ENERGY_DASH_NOW, Verb.ENERGY_DASH_PERIOD ->
             energyDashboardActions.dispatch(verb, target)
         Verb.INTERCOM_CALL, Verb.INTERCOM_HANGUP, Verb.INTERCOM_MUTE -> IntercomActions.dispatch(verb, ref.arg)
@@ -527,7 +521,6 @@ class ActionRouter(
             Verb.FAVOURITE -> Route.FAVOURITE
             Verb.EVENT -> Route.EVENT
             Verb.CODE_DIGIT, Verb.CODE_BACK, Verb.CODE_CLEAR -> Route.CODE
-            Verb.ALARM_ARM, Verb.ALARM_ZONE, Verb.ALARM_DISMISS,
             Verb.BLINDS_ROOM, Verb.CAMERAS_SELECT, Verb.SECURITY_SECTION,
             Verb.ENERGY_DASH_PREV, Verb.ENERGY_DASH_NEXT, Verb.ENERGY_DASH_NOW, Verb.ENERGY_DASH_PERIOD,
             Verb.INTERCOM_CALL, Verb.INTERCOM_HANGUP, Verb.INTERCOM_MUTE,

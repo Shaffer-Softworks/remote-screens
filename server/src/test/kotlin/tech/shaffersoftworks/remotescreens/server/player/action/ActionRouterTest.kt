@@ -1,7 +1,7 @@
 package tech.shaffersoftworks.remotescreens.server.player.action
 
 import tech.shaffersoftworks.remotescreens.server.di.ServerFeatures
-import tech.shaffersoftworks.remotescreens.server.data.alarm.AlarmNotice
+import tech.shaffersoftworks.remotescreens.server.feature.alarm.AlarmNotice
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoHome
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoLayout
@@ -41,11 +41,12 @@ class ActionRouterTest {
             HaRenderFlags.COVER_STOP_TILT_FLAG or HaRenderFlags.COVER_TILT_POSITION_FLAG
     private val ha = DemoHome()
     private val renderData = RenderDataRepository(ha)
+    private val i18n = I18n("en", I18n.load("en"), emptyMap(), true)
     private val router = ActionRouter(
         homeAssistant = ha,
-        i18n = { I18n("en", I18n.load("en"), emptyMap(), true) },
+        i18n = { i18n },
         renderData = renderData,
-        features = ServerFeatures.actions(homeAssistant = ha, renderData = renderData),
+        features = ServerFeatures.actions(homeAssistant = ha, renderData = renderData, i18n = { i18n }),
     )
     private val screen = DemoLayout.screen()
 
@@ -388,6 +389,8 @@ class ActionRouterTest {
         typePin("123", memory)
         val outcome = alarmTap("a1|alarm_arm|arm_home", memory)
         assertEquals(TapOutcome.AlarmNotice("a1", "Invalid Pin", "Pin Must Be 4 Digits"), outcome)
+        assertEquals(AlarmNotice("Invalid Pin", "Pin Must Be 4 Digits"), memory.alarmNotices["a1"], "on this tablet")
+        assertEquals(null, renderData.alarm.ui.state("a1").notice, "not in the store every tablet shares")
         assertTrue("alarm_control_panel.house" !in memory.codes, "the pin is cleared")
         assertTrue(ha.calls.isEmpty())
     }
@@ -411,7 +414,7 @@ class ActionRouterTest {
         val memory = TapMemory()
         typePin("12", memory)
         assertEquals(TapOutcome.Rebuild, alarmTap("a1|alarm_zone|alarm_control_panel.basement", memory))
-        assertEquals("alarm_control_panel.basement", renderData.alarmUi.state("a1").selectedZone)
+        assertEquals("alarm_control_panel.basement", renderData.alarm.ui.state("a1").selectedZone)
         assertTrue("alarm_control_panel.house" !in memory.codes, "changing zone clears the pin")
         typePin("1234", memory)
         assertEquals(TapOutcome.Done, alarmTap("a1|alarm_arm|arm_home", memory))
@@ -446,9 +449,12 @@ class ActionRouterTest {
     fun anAlarmPageOnlyChoosesItsOwnZonesAndDismissesItsDialog() {
         val memory = TapMemory()
         assertEquals(TapOutcome.Ignored, alarmTap("a1|alarm_zone|lock.front_door", memory))
-        renderData.alarmUi.showNotice("a1", AlarmNotice("Invalid Pin", "Pin Must Be 4 Digits"))
+        val other = TapMemory()
+        memory.alarmNotices["a1"] = AlarmNotice("Invalid Pin", "Pin Must Be 4 Digits")
+        other.alarmNotices["a1"] = AlarmNotice("Set Pin First", "You Must Set A Pin First")
         assertEquals(TapOutcome.Rebuild, alarmTap("a1|alarm_dismiss|", memory))
-        assertEquals(null, renderData.alarmUi.state("a1").notice)
+        assertEquals(null, memory.alarmNotices["a1"])
+        assertEquals("Set Pin First", other.alarmNotices["a1"]?.title, "another tablet's dialog stays open")
     }
 
     private val lightsScreen = screen.copy(pages = screen.pages + DemoLayout.lightsPage())
