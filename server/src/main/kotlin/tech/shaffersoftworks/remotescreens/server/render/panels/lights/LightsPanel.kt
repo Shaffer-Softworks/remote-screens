@@ -2,6 +2,7 @@
 
 package tech.shaffersoftworks.remotescreens.server.render.panels.lights
 
+import tech.shaffersoftworks.remotescreens.server.render.OverBarsLayer
 import tech.shaffersoftworks.remotescreens.server.data.lights.LightsRoom
 import tech.shaffersoftworks.remotescreens.server.data.lights.LightsUiState
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
@@ -106,6 +107,11 @@ fun DocContext.lightsPanel(tile: Tile, box: TileBox) {
         doc.roomsColumn(tileId = tile.id, rooms = rooms, selected = room, layout = layout)
         doc.devicesColumn(tileId = tile.id, room = room, layout = layout)
     }
+}
+
+/** [lightsDialogLayer] as the page's layer over the bars. */
+internal val LightsDialogLayer = OverBarsLayer { doc, tile, box, spec ->
+    doc.lightsDialogLayer(tile = tile, box = box, screenW = spec.widthDp, screenH = spec.heightDp)
 }
 
 /**

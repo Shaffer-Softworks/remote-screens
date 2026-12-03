@@ -36,7 +36,9 @@ Under `server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/`:
 | `player` | `PlayerHub` (who is connected, and fanning calls out to them) and `PlayerSession` (one tablet). `PlayerRegistry` is the only writer of the saved players (`layout.players`), `NotificationService` routes notifications and queues them for tablets that are away, `ScreenTicker` runs the minute clock, the night theme and the one-second tick. Also pairing, tokens, status |
 | `player.session` | The parts of one session: `SessionDocument`, `SessionMedia`, `SessionLifecycle`, `SessionBanner` (how one tablet shows a notification), and the owners of its state: `SlotDocuments` (the document in each slot, the revision, the build lock), `SessionScreen` (paired or pairing, preview, theme) and `AlertState` (the open alert and the banner). `ShownDocument` is one slot's document. Each helper takes only what it uses: `TabletLink` (the tablet's hello, size, capabilities and send), `LiveValues` (what a document is painted with) and a bundle of shared services (`DocumentServices`, `MediaServices`, `LifecycleServices`) |
 | `player.action` | `ActionRouter` and one `*Actions` class per page that has its own taps; `TapOutcome` |
-| `render` | `ScreenRenderer`, `DocContext`, `Binding`, `Vars`: building one document |
+| `render` | `ScreenRenderer`, `DocContext` (with `DocInputs` and `DocOutputs`), `Binding`, `Vars`, `OverBarsLayer`: building one document |
+| `render.chrome` | The top bar, the bottom navigation bar, the menu keys and the native drawer's metadata |
+| `render.overlay` | `LiveOverlay` and its kinds: the native views the player draws over a document's boxes |
 | `render.panels`, `render.cards`, `render.tiles`, `render.freeform`, `render.widgets`, `render.theme` | What gets drawn. See `render-package-layout-context.mdc` |
 | `assist` | The Assist bridge between a tablet's microphone and a Home Assistant pipeline |
 | `intercom` | Signaling for tablet-to-tablet calls |
@@ -83,6 +85,9 @@ Once a second `ScreenTicker` calls `PlayerSession.advanceTimedContent`, which al
 
 - **One document per slot.** The main slot holds every page of the screen; the overlay slot holds a card; the alert
   slot holds an alert. Page changes happen on the tablet through the `page` var, not by sending a new document.
+- **Inputs and outputs.** A renderer extends `DocContext`. It reads `DocInputs` (states, theme, language, the data
+  fetched for the screen, capabilities) and writes `DocOutputs` (bindings, pictures, overlays, predictions, drawn
+  dependencies, the rebuild interval), both through `DocContext`'s own functions. The session reads the outputs.
 - **Two-pass build.** `DocContext.build` runs the renderers twice. Variables, colours, paths and texts declared inside
   a layout component are lost when the player reads the document, so the first pass only records what is declared and
   the second declares all of it at the top before laying anything out.
@@ -97,8 +102,13 @@ Once a second `ScreenTicker` calls `PlayerSession.advanceTimedContent`, which al
   setpoint until Home Assistant catches up.
 - **Native overlays.** Some things Remote Compose cannot draw. The document leaves a blank box with a component id,
   and the player draws a native view over it: `LiveVideo` (camera HLS), `LiveMap` (map tiles), `LiveSearch` (music
-  search field), `LiveEnergyDashboard` (charts) and `LiveAssist` (the Assist conversation). The session sends these
-  after the document (`SessionMedia`).
+  search field), `LiveEnergyDashboard` (charts) and `LiveAssist` (the Assist conversation), each a kind of the sealed
+  `LiveOverlay` in one `overlays` list. The session sends them after the document (`SessionDocument.sendLiveAttachments`
+  and `SessionMedia`), kind by kind, in the session's own scope, so `PlayerSession.stop` cancels a fetch still running.
+- **Golden digests.** `GoldenRenderTest` renders the demo screen and one card of each type and checks a digest of the
+  bytes, vars, bindings, predictions, pictures, overlays and drawn dependencies against
+  `server/src/test/resources/golden/render-digests.txt`. A refactor leaves it unchanged; a meant change updates it with
+  `UPDATE_GOLDEN=1`.
 
 ## Glossary
 
@@ -145,12 +155,11 @@ Phase 2 typed the tap verbs (`Verb`), notification presentation and `DeliverySta
 capabilities in one `PlayerCapabilities`. Phase 4 split `PlayerRegistry`, `NotificationService` and `ScreenTicker` out
 of `PlayerHub`. Phase 5 gave session state its owners (`SlotDocuments`, `SessionScreen`, `AlertState`) and gave each
 session helper narrow constructor arguments, so `SessionHost` is gone. `PlayerSessionContext` stays as what `PlayerHub`
-hands each `PlayerSession`, which splits it into the helpers' service bundles. Still to come:
+hands each `PlayerSession`, which splits it into the helpers' service bundles. Phase 6 slimmed `DocContext`: one
+`overlays` list of `LiveOverlay`, `DocInputs` and `DocOutputs`, the bars in `render/chrome/`, and the dialogs drawn over
+the bars behind `OverBarsLayer`, all checked by `GoldenRenderTest`. Still to come:
 
 - **Phase 2 follow-up.** A sealed `PictureSource` with parse and key, in place of the prefix strings in
   `PictureRepository` and `BackgroundStore`.
-- **Phase 6, slim `DocContext`.** One `overlays: List<LiveOverlay>` replaces the five overlay lists. `DocOutputs` and
-  `DocInputs` group the outputs and inputs. The top and nav bars move to `render/chrome/`, and dialog layers sit
-  behind one hook. A golden-bytes render test comes first.
 - **Phase 7, feature slices.** Each feature, starting with music, owns its verbs, action handler and UI store, and
   registers its verbs with `ActionRouter`. It also settles whether panel UI state belongs to the screen or the tablet.

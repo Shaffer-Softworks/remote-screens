@@ -1,5 +1,6 @@
 package tech.shaffersoftworks.remotescreens.server.player.session
 
+import tech.shaffersoftworks.remotescreens.server.render.overlaysOf
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderData
 import tech.shaffersoftworks.remotescreens.server.render.Alert
@@ -11,6 +12,12 @@ import tech.shaffersoftworks.remotescreens.server.render.Rc
 import tech.shaffersoftworks.remotescreens.server.render.RenderInput
 import tech.shaffersoftworks.remotescreens.server.render.RenderedDoc
 import tech.shaffersoftworks.remotescreens.server.render.ScreenRenderer
+import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveAssist
+import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveEnergyDashboard
+import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveMap
+import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveOverlay
+import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveSearch
+import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveVideo
 import tech.shaffersoftworks.remotescreens.shared.Grid
 import tech.shaffersoftworks.remotescreens.shared.Screen
 import tech.shaffersoftworks.remotescreens.shared.ServerMessage
@@ -173,12 +180,12 @@ internal class SessionDocument(
                 restartTimeout = restartTimeout,
                 navigationDrawer = renderedDoc.navigationDrawer,
                 energyPages = if (shown.slot == Slot.MAIN) {
-                    renderedDoc.docContext.energyDashboards.map { it.page }.distinct()
+                    renderedDoc.docContext.overlaysOf<LiveEnergyDashboard>().map { it.page }.distinct()
                 } else {
                     null
                 },
                 assistPages = if (shown.slot == Slot.MAIN) {
-                    renderedDoc.docContext.assistPages.map { it.page }.distinct()
+                    renderedDoc.docContext.overlaysOf<LiveAssist>().map { it.page }.distinct()
                 } else {
                     null
                 },
@@ -227,6 +234,9 @@ internal class SessionDocument(
      * Pictures, maps, energy, and assist follow the document. A picture already on the player is not fetched
      * again; its refresh timer still sends a new frame. When [isForced], also warms videos and search
      * (new document path). Same-content updates skip video/search so a rebuild flash is avoided.
+     *
+     * Overlays go out by kind (maps, Energy, Assist, then videos and searches), each kind in the order it was drawn.
+     * Every camera stream is warmed before the first video is sent.
      */
     private suspend fun sendLiveAttachments(
         shown: ShownDocument,
@@ -235,31 +245,30 @@ internal class SessionDocument(
     ) {
         media.sendPictures(shown = shown, states = states)
 
-        for (map in shown.renderedDoc.docContext.maps) {
-            media.sendMap(shown = shown, map = map, states = states)
+        val overlays = shown.renderedDoc.docContext.overlays.sortedBy { it.sendOrder }
+        var isWarmed = false
+
+        for (overlay in overlays) {
+            when (overlay) {
+                is LiveMap -> media.sendMap(shown = shown, map = overlay, states = states)
+                is LiveEnergyDashboard -> media.sendEnergyDashboard(shown, overlay)
+                is LiveAssist -> media.sendAssist(shown, overlay)
+                is LiveVideo -> if (isForced) {
+                    isWarmed = isWarmed || warmCameraStreams(overlays)
+                    media.sendVideo(shown, overlay)
+                }
+                is LiveSearch -> if (isForced) media.sendSearch(shown, overlay)
+            }
+        }
+    }
+
+    /** Starts every camera stream among [overlays] before the first video is sent. Returns true. */
+    private fun warmCameraStreams(overlays: List<LiveOverlay>): Boolean {
+        for (video in overlays.filterIsInstance<LiveVideo>()) {
+            media.warmCameraStream(entityId = video.entityId)
         }
 
-        for (dashboard in shown.renderedDoc.docContext.energyDashboards) {
-            media.sendEnergyDashboard(shown, dashboard)
-        }
-
-        for (assist in shown.renderedDoc.docContext.assistPages) {
-            media.sendAssist(shown, assist)
-        }
-
-        if (!isForced) return
-
-        for ((entityId) in shown.renderedDoc.docContext.videos) {
-            media.warmCameraStream(entityId = entityId)
-        }
-
-        for (video in shown.renderedDoc.docContext.videos) {
-            media.sendVideo(shown, video)
-        }
-
-        for (search in shown.renderedDoc.docContext.searches) {
-            media.sendSearch(shown, search)
-        }
+        return true
     }
 
     /**
@@ -404,4 +413,14 @@ internal class SessionDocument(
 private fun calendarStructureChanged(rendered: RenderedDoc, states: Map<String, EntityState>): Boolean =
     rendered.docContext.drawnDependencies.any { (entityId, what, was) ->
         Domain.CALENDAR.owns(entityId) && what(states[entityId]) != was
+    }
+
+/** Where each kind of overlay goes in [SessionDocument.sendLiveAttachments]: the order the tablet has always seen. */
+private val LiveOverlay.sendOrder: Int
+    get() = when (this) {
+        is LiveMap -> 0
+        is LiveEnergyDashboard -> 1
+        is LiveAssist -> 2
+        is LiveVideo -> 3
+        is LiveSearch -> 4
     }

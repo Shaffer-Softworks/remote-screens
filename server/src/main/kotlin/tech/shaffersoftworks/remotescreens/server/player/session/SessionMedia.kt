@@ -1,11 +1,12 @@
 package tech.shaffersoftworks.remotescreens.server.player.session
 
+import tech.shaffersoftworks.remotescreens.server.render.overlaysOf
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
-import tech.shaffersoftworks.remotescreens.server.render.cards.camera.LiveVideo
-import tech.shaffersoftworks.remotescreens.server.render.cards.map.LiveMap
-import tech.shaffersoftworks.remotescreens.server.render.panels.assist.LiveAssist
-import tech.shaffersoftworks.remotescreens.server.render.panels.energydashboard.LiveEnergyDashboard
-import tech.shaffersoftworks.remotescreens.server.render.panels.music.LiveSearch
+import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveVideo
+import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveMap
+import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveAssist
+import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveEnergyDashboard
+import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveSearch
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.theme.Palette
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
@@ -241,7 +242,8 @@ internal class SessionMedia(
      */
     fun restartVideo(message: PlayerMessage.VideoFailed) {
         val shown = slots[message.slot]?.takeIf { it.revision == message.rev } ?: return
-        val video = shown.renderedDoc.docContext.videos.firstOrNull { it.componentId == message.componentId } ?: return
+        val videos = shown.renderedDoc.docContext.overlaysOf<LiveVideo>()
+        val video = videos.firstOrNull { it.componentId == message.componentId } ?: return
         val restarts = shown.videoRestarts.getOrDefault(video.componentId, 0)
 
         if (restarts < MAX_VIDEO_RESTARTS) {

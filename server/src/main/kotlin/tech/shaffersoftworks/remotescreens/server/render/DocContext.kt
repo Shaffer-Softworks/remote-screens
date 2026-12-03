@@ -14,11 +14,8 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssista
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderData
 import tech.shaffersoftworks.remotescreens.server.i18n.I18n
-import tech.shaffersoftworks.remotescreens.server.render.cards.camera.LiveVideo
-import tech.shaffersoftworks.remotescreens.server.render.cards.map.LiveMap
-import tech.shaffersoftworks.remotescreens.server.render.panels.assist.LiveAssist
-import tech.shaffersoftworks.remotescreens.server.render.panels.energydashboard.LiveEnergyDashboard
-import tech.shaffersoftworks.remotescreens.server.render.panels.music.LiveSearch
+import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveOverlay
+import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveVideo
 import tech.shaffersoftworks.remotescreens.server.render.theme.Palette
 import tech.shaffersoftworks.remotescreens.server.render.theme.Pastel
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
@@ -50,20 +47,47 @@ private const val HEX_RADIX = 16
  * See docs/SERVER.md for the two-pass build, vars and rebuilds.
  */
 class DocContext(
-    val units: Units,
-    val palette: Palette,
-    val i18n: I18n,
-    val states: Map<String, EntityState>,
-    val homeAssistantConfig: HomeAssistantConfig,
-    val data: RenderData,
-    /**
-     * What the tablet's app can draw. Without `calendarDialogs` the calendar page hides the add key and the
-     * hold-to-delete hint; with `energyDashboard` or `assist` that page's hole stays blank for the player to paint.
-     */
-    val capabilities: PlayerCapabilities = PlayerCapabilities.NONE,
-    /** The intercom page for this tablet. Null on a document that has no intercom tile. */
-    val intercom: IntercomView? = null,
+    /** What the document is drawn from. The vals below read it, so renderers need not. */
+    val inputs: DocInputs,
 ) {
+    constructor(
+        units: Units,
+        palette: Palette,
+        i18n: I18n,
+        states: Map<String, EntityState>,
+        homeAssistantConfig: HomeAssistantConfig,
+        data: RenderData,
+        capabilities: PlayerCapabilities = PlayerCapabilities.NONE,
+        intercom: IntercomView? = null,
+    ) : this(
+        DocInputs(
+            units = units,
+            palette = palette,
+            i18n = i18n,
+            states = states,
+            homeAssistantConfig = homeAssistantConfig,
+            data = data,
+            capabilities = capabilities,
+            intercom = intercom,
+        ),
+    )
+
+    /** What writing the document leaves for the session. The vals and functions below add to it. */
+    val outputs = DocOutputs()
+
+    val units: Units get() = inputs.units
+    val palette: Palette get() = inputs.palette
+    val i18n: I18n get() = inputs.i18n
+    val states: Map<String, EntityState> get() = inputs.states
+    val homeAssistantConfig: HomeAssistantConfig get() = inputs.homeAssistantConfig
+    val data: RenderData get() = inputs.data
+
+    /** See [DocInputs.capabilities]. */
+    val capabilities: PlayerCapabilities get() = inputs.capabilities
+
+    /** See [DocInputs.intercom]. */
+    val intercom: IntercomView? get() = inputs.intercom
+
     /** The Remote Compose scope of the pass being written. Set by [build] before any renderer runs. */
     lateinit var rcScope: RcScope
 
@@ -76,20 +100,14 @@ class DocContext(
     private val metas = HashMap<String, RcText>()
     private val literals = HashMap<String, RcText>()
 
-    /** How to compute each named variable from Home Assistant states. The session runs these to send live values. */
-    val bindings = mutableListOf<Binding>()
-    /** Bitmaps the session fetches and sends after the document, one per named image. See [requestPicture]. */
-    val pictures = mutableListOf<PictureSlot>()
-    /** Cameras whose live video plays over one of the document's images, for players that can play it. */
-    val videos = mutableListOf<LiveVideo>()
-    /** Maps whose interactive OSM view plays over one of the document's boxes, for players that can show it. */
-    val maps = mutableListOf<LiveMap>()
-    /** Music Assistant search overlays for players with CAPABILITY_MUSIC_SEARCH. */
-    val searches = mutableListOf<LiveSearch>()
-    /** Energy dashboard pages for players with CAPABILITY_ENERGY_DASHBOARD. */
-    val energyDashboards = mutableListOf<LiveEnergyDashboard>()
-    /** Assist pages for players with CAPABILITY_ASSIST. */
-    val assistPages = mutableListOf<LiveAssist>()
+    /** See [DocOutputs.bindings]. */
+    val bindings: MutableList<Binding> get() = outputs.bindings
+
+    /** See [DocOutputs.pictures] and [requestPicture]. */
+    val pictures: MutableList<PictureSlot> get() = outputs.pictures
+
+    /** See [DocOutputs.overlays]. A renderer adds one with `outputs.addOverlay`. */
+    val overlays: List<LiveOverlay> get() = outputs.overlays
     /** Page index currently being drawn, so a search overlay can hide on the other pages. */
     var renderingPage: Int = 0
 
@@ -98,12 +116,15 @@ class DocContext(
      * Lettering stays on the theme. [withTileAccent] restores the previous value.
      */
     internal var tileAccentArgb: Int? = null
-    /** Action metadata to the action and the entity it changes. */
-    val predicted = LinkedHashMap<String, Pair<ActionRef, String>>()
-    /** What of an entity is drawn into the document itself (an icon, a list of modes), and what it was. */
-    val drawnDependencies = mutableListOf<Triple<String, (EntityState?) -> String, String>>()
-    /** Rebuild after this many seconds (a forecast, a history graph), or 0 for never. */
-    var refreshSeconds = 0
+    /** See [DocOutputs.predicted]. */
+    val predicted: LinkedHashMap<String, Pair<ActionRef, String>> get() = outputs.predicted
+
+    /** See [DocOutputs.drawnDependencies]. */
+    val drawnDependencies: MutableList<Triple<String, (EntityState?) -> String, String>>
+        get() = outputs.drawnDependencies
+
+    /** See [DocOutputs.refreshSeconds]. */
+    val refreshSeconds: Int get() = outputs.refreshSeconds
 
     /** Every declaration so far, in order, to replay at the top of the next build (see [build]). */
     private val declarations = mutableListOf<DocContext.() -> Unit>()
@@ -292,18 +313,14 @@ class DocContext(
     }
 
     /** The component id to give the box [entityId]'s live video plays over, with `Modifier.componentId`. */
-    fun liveVideo(entityId: String, crop: Boolean): Int {
-        val componentId = LiveVideo.FIRST_COMPONENT_ID + videos.size
-
-        videos += LiveVideo(
+    fun liveVideo(entityId: String, crop: Boolean): Int = outputs.addOverlay(
+        LiveVideo(
             entityId = entityId,
-            componentId = componentId,
+            componentId = LiveVideo.FIRST_COMPONENT_ID + outputs.overlaysOf<LiveVideo>().size,
             crop = crop,
-            page = renderingPage
-        )
-
-        return componentId
-    }
+            page = renderingPage,
+        ),
+    )
 
     /** The document is built again when [what] of the entity changes, such as its icon or its list of modes. */
     fun rebuildWhenChanged(entityId: String, what: (EntityState?) -> String) {
@@ -318,13 +335,7 @@ class DocContext(
      * Builds the whole document again every [seconds], for drawn content with no variables (a forecast list, a
      * to-do list). The shortest interval asked for wins. Prefer variables: a rebuild can flash the screen.
      */
-    fun rebuildEvery(seconds: Int) {
-        refreshSeconds = if (refreshSeconds == 0) {
-            seconds
-        } else {
-            minOf(refreshSeconds, seconds)
-        }
-    }
+    fun rebuildEvery(seconds: Int) = outputs.rebuildEvery(seconds)
 
     companion object {
         /**
@@ -402,3 +413,6 @@ internal fun DocContext.surfaceArgb(r: Role): Int {
         else -> palette[r]
     }
 }
+
+/** The overlays of kind [T] this document has so far. See [DocOutputs.overlaysOf]. */
+inline fun <reified T : LiveOverlay> DocContext.overlaysOf(): List<T> = outputs.overlaysOf<T>()

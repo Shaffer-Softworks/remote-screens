@@ -1,5 +1,8 @@
 package tech.shaffersoftworks.remotescreens.server.render
 
+import tech.shaffersoftworks.remotescreens.server.render.overlaysOf
+import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveEnergyDashboard
+import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveAssist
 import kotlinx.coroutines.runBlocking
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoLayout
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderDataRepository
@@ -34,7 +37,7 @@ class CapabilitiesRenderTest : RenderFixture() {
         val (doc, text) = renderText(assistScreen, PlayerCapabilities(assist = true))
 
         assertFalse("Update the tablet app for Assist" in text)
-        assertEquals("as1", doc.docContext.assistPages.single().tileId)
+        assertEquals("as1", doc.docContext.overlaysOf<LiveAssist>().single().tileId)
     }
 
     @Test
@@ -49,7 +52,7 @@ class CapabilitiesRenderTest : RenderFixture() {
         val (doc, text) = renderText(energyDashboardScreen, PlayerCapabilities(energyDashboard = true))
 
         assertFalse("Update the tablet app for the Energy dashboard" in text)
-        assertEquals("ed1", doc.docContext.energyDashboards.single().tileId)
+        assertEquals("ed1", doc.docContext.overlaysOf<LiveEnergyDashboard>().single().tileId)
     }
 
     @Test
