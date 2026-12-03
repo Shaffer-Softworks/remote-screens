@@ -4,6 +4,7 @@ package tech.shaffersoftworks.remotescreens.server.render.panels.lights
 
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.feature.lights.LightDetailMode
+import tech.shaffersoftworks.remotescreens.server.feature.lights.LIGHT_SWATCHES
 import tech.shaffersoftworks.remotescreens.server.feature.lights.LightsUiState
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.Vars
@@ -334,7 +335,7 @@ private fun DocContext.palette(tileId: String, selectedIndex: Int?, layout: Ligh
     rcScope.Column(Modifier.fillMaxWidth()) {
         val doc = this@palette
 
-        Rpi.LightDetailPalette.chunked(D.PALETTE_COLUMNS).forEachIndexed { rowIndex, colours ->
+        LIGHT_SWATCHES.chunked(D.PALETTE_COLUMNS).forEachIndexed { rowIndex, colours ->
             if (rowIndex > 0) Spacer(Modifier.height(doc.units.px(layout.dp(D.PALETTE_ROW_GAP_DP))))
 
             Row(

@@ -29,8 +29,8 @@ data class LightsUiState(
 )
 
 /**
- * Lights page UI state keyed by tile id: the chosen room and the light dialog. Shared by every tablet showing the
- * screen, in memory only (see [TileUiStore]).
+ * Lights page UI state keyed by tile id: the chosen room and the light dialog. One tablet's, in its `PanelUi`, in
+ * memory only (see [TileUiStore]).
  */
 class LightsUiStore : TileUiStore<LightsUiState>(LightsUiState()) {
     /** Shows the lights of area [areaId] and closes any open light dialog. */

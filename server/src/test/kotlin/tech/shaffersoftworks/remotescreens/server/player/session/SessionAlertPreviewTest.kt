@@ -91,10 +91,9 @@ class SessionAlertPreviewTest {
         assertTrue(harness.socket.sent().none { it is ServerMessage.Close }, "no stale alert to close")
     }
 
-    @Suppress("UNCHECKED_CAST")
     private fun sessionJobs(): List<Job> {
         val field = PlayerSession::class.java.getDeclaredField("jobs").apply { isAccessible = true }
 
-        return (field.get(session) as List<Job>).toList()
+        return (field.get(session) as SessionJobs).snapshot()
     }
 }

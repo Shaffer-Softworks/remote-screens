@@ -52,10 +52,11 @@ class FeatureVerbTest {
     fun aFeatureVerbWithoutItsFeatureIsIgnored() {
         val bare = ActionRouter(ha, { I18n("en", I18n.load("en"), emptyMap(), true) }, renderData)
         val ref = checkNotNull(ActionRef.decode("ma1|browse_type|album"))
-        val outcome = runBlocking { bare.dispatch(ref, DemoLayout.screen(), TapMemory(), 0) }
+        val memory = TapMemory()
+        val outcome = runBlocking { bare.dispatch(ref, DemoLayout.screen(), memory, 0) }
 
         assertEquals(TapOutcome.Ignored, outcome)
-        assertEquals("artist", renderData.music.ui.state("ma1").browseMediaType)
+        assertEquals("artist", memory.panels(DemoLayout.screen().id).music.state("ma1").browseMediaType)
     }
 
     @Test

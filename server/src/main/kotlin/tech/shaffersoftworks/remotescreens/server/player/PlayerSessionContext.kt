@@ -9,6 +9,7 @@ import tech.shaffersoftworks.remotescreens.server.data.layout.LayoutRepository
 import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureRepository
 import tech.shaffersoftworks.remotescreens.server.data.screensaver.ScreensaverPhotos
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderDataRepository
+import tech.shaffersoftworks.remotescreens.server.data.ui.PanelUiRegistry
 import tech.shaffersoftworks.remotescreens.server.i18n.LanguageRepository
 import tech.shaffersoftworks.remotescreens.server.player.action.ActionRouter
 import tech.shaffersoftworks.remotescreens.server.service.CameraStreamService
@@ -36,4 +37,6 @@ class PlayerSessionContext(
     val screensaverPhotos: ScreensaverPhotos,
     /** The only writer of `layout.players`. */
     val playerRegistry: PlayerRegistry = PlayerRegistry(layoutRepository),
+    /** Each tablet's page choices, by device and screen, so they outlive a reconnect but never reach another tablet. */
+    val panelUi: PanelUiRegistry = PanelUiRegistry(),
 )

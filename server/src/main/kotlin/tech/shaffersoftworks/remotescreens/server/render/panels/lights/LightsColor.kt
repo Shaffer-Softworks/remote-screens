@@ -1,13 +1,10 @@
 package tech.shaffersoftworks.remotescreens.server.render.panels.lights
 
+import tech.shaffersoftworks.remotescreens.server.feature.lights.rgb
 import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-private const val CHANNEL_MAX = 255
-private const val RED_SHIFT = 16
-private const val GREEN_SHIFT = 8
-private const val OPAQUE = 0xFF shl 24
 
 /** Tanner Helland's blackbody fit, as RPI's `approximateColorForKelvin`. */
 private object Blackbody {
@@ -28,19 +25,6 @@ private object Blackbody {
     const val GREEN_COOL_EXP = -0.0755148492
     const val FULL = 255.0
 }
-
-internal fun rgb(red: Int, green: Int, blue: Int): Int =
-    OPAQUE or (red.coerceIn(0, CHANNEL_MAX) shl RED_SHIFT) or
-        (green.coerceIn(0, CHANNEL_MAX) shl GREEN_SHIFT) or blue.coerceIn(0, CHANNEL_MAX)
-
-internal fun Int.red(): Int = (this shr RED_SHIFT) and CHANNEL_MAX
-
-internal fun Int.green(): Int = (this shr GREEN_SHIFT) and CHANNEL_MAX
-
-internal fun Int.blue(): Int = this and CHANNEL_MAX
-
-/** `r,g,b`, the argument of the catalogue's `rgb` verb. */
-internal fun Int.rgbArg(): String = "${red()},${green()},${blue()}"
 
 internal fun blackbodyColor(kelvin: Int): Int {
     val k = kelvin.toDouble().coerceIn(Blackbody.MIN_KELVIN, Blackbody.MAX_KELVIN) / Blackbody.SCALE

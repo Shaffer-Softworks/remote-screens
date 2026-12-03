@@ -1,5 +1,6 @@
 package tech.shaffersoftworks.remotescreens.server.render
 
+import tech.shaffersoftworks.remotescreens.server.data.ui.PanelUi
 import tech.shaffersoftworks.remotescreens.server.render.overlaysOf
 import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveEnergyDashboard
 import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveAssist
@@ -13,12 +14,12 @@ import androidx.compose.remote.core.RemoteComposeBuffer
 import androidx.compose.remote.core.operations.NamedVariable
 import tech.shaffersoftworks.remotescreens.server.feature.alarm.AlarmNotice
 import tech.shaffersoftworks.remotescreens.server.feature.alarm.AlarmUiState
-import tech.shaffersoftworks.remotescreens.server.data.blinds.BlindsUiState
-import tech.shaffersoftworks.remotescreens.server.data.cameras.CamerasUiState
+import tech.shaffersoftworks.remotescreens.server.feature.blinds.BlindsUiState
+import tech.shaffersoftworks.remotescreens.server.feature.cameras.CamerasUiState
 import tech.shaffersoftworks.remotescreens.server.feature.lights.LightDetailMode
 import tech.shaffersoftworks.remotescreens.server.feature.lights.LightsUiState
-import tech.shaffersoftworks.remotescreens.server.data.security.SecuritySection
-import tech.shaffersoftworks.remotescreens.server.data.security.SecurityUiState
+import tech.shaffersoftworks.remotescreens.server.feature.security.SecuritySection
+import tech.shaffersoftworks.remotescreens.server.feature.security.SecurityUiState
 import tech.shaffersoftworks.remotescreens.server.feature.vacuum.VACUUM_CLEAN_AREA_FEATURE
 import tech.shaffersoftworks.remotescreens.server.feature.vacuum.VacuumUiState
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderData
@@ -27,7 +28,7 @@ import tech.shaffersoftworks.remotescreens.server.i18n.I18n
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoHome
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoLayout
 import tech.shaffersoftworks.remotescreens.server.render.HaRenderFlags
-import tech.shaffersoftworks.remotescreens.server.render.panels.alarm.ALARM_PIN_LENGTH
+import tech.shaffersoftworks.remotescreens.server.feature.alarm.ALARM_PIN_LENGTH
 import tech.shaffersoftworks.remotescreens.server.render.panels.alarm.alarmDotVar
 import tech.shaffersoftworks.remotescreens.server.render.theme.Palette
 import tech.shaffersoftworks.remotescreens.server.render.theme.Pastel
@@ -529,14 +530,15 @@ class RenderTest : RenderFixture() {
         assertContains(closedText, "e:vacuum.robot|vacuum_rooms|")
         assertFalse("e:vacuum.robot|vacuum_rooms_toggle|" in closedText)
 
-        repository.vacuum.ui.openRooms("e:vacuum.robot")
-        repository.vacuum.ui.toggleRoom("e:vacuum.robot", "17")
+        val panels = PanelUi()
+        panels.vacuum.openRooms("e:vacuum.robot")
+        panels.vacuum.toggleRoom("e:vacuum.robot", "17", roomIds = setOf("17"))
 
         val open = CardRenderer.render(
             "vacuum.robot",
             null,
             tablet,
-            input(runBlocking { repository.loadForCard("vacuum.robot", null) }),
+            input(runBlocking { repository.loadForCard("vacuum.robot", null, panels) }),
         )
 
         val openText = String(open.bytes, Charsets.ISO_8859_1)

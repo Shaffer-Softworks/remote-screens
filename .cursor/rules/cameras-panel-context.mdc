@@ -1,6 +1,6 @@
 ---
 description: RPI cameras page — full cameras tile kind, camera list chosen in the editor, live HLS video for the tapped camera (Oct 2026)
-globs: server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/render/panels/cameras/*.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/data/cameras/*.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/player/action/CamerasActions.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/player/action/ActionRouter.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/render/tiles/Tiles.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/render/tiles/TileBox.kt,catalogue/_kinds.yaml,editor/src/model/cameraList.ts,editor/src/components/GridMockup.vue,editor/src/components/TileDrawer.vue
+globs: server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/render/panels/cameras/*.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/feature/cameras/*.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/di/ServerFeatures.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/player/action/ActionRouter.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/render/tiles/Tiles.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/render/tiles/TileBox.kt,catalogue/_kinds.yaml,editor/src/model/cameraList.ts,editor/src/components/GridMockup.vue,editor/src/components/TileDrawer.vue
 alwaysApply: false
 ---
 
@@ -11,9 +11,10 @@ A 1:1 port of RPI's `CamerasScreen.kt` with `CameraListItemView.kt` and the righ
 ## Wiring
 
 - `Tile.edgeToEdge()` (`TileBox.kt`) and `Tiles.kt` dispatch `cameras` to `camerasPanel` (`render/panels/cameras/CamerasPanel.kt`). `hasOwnTaps` drops the page tap and hold, as for lights.
-- Files: `CamerasPanel.kt` (page, list, rows, video box), `CamerasList.kt` (the option parser, `Tile.cameraEntries()`, `selectedCamera`, `displayName`), `CamerasMetrics.kt` (RPI's dp and sp, scaled against 1280 x 650).
+- Files: `CamerasPanel.kt` (page, list, rows, video box), `CamerasMetrics.kt` (RPI's dp and sp, scaled against 1280 x 650).
 - Colours are theme roles, not new fixed colours: `Role.PAGE` (`colorBackground3`), `Role.STRIP` (`listBackground`), `Role.ACCENT_DARK` (`cardview_light_background`, the bar and the half-alpha row bar), `Role.INK`. `ThemesTest` rejects hex anywhere else in `render/`.
-- Per-tile UI state (the chosen camera) is `CamerasUiStore`, held by `RenderDataRepository.camerasUi` and copied into `RenderData.camerasUi`.
+- The cameras slice is `feature/cameras/`: `CamerasActions`, a `FeatureActions` registered in `ServerFeatures` that owns `cameras_select`, `CamerasUiStore` and `CameraEntries.kt` (the option parser, `Tile.cameraEntries()`, `selectedCamera`, `displayName`). The renderers stay in `render/panels/cameras/` and import those; the slice never imports `render` (`FeatureLayeringTest`).
+- Per-tile UI state (the chosen camera) is `CamerasUiStore`, copied into `RenderData.camerasUi`. Page choices are per tablet: the store lives in the tapping tablet's `PanelUi` (`FeatureTap.panels`; `PanelUiRegistry` keeps it per device and screen), `RenderDataRepository.loadForScreen` copies that tablet's own into `RenderData`, and only that tablet is rebuilt. Never keep page choices in shared data (`PanelChoicesPerTabletTest`).
 
 ## Which cameras
 
@@ -33,7 +34,7 @@ RPI lists only Frigate cameras (`client_id: frigate`). Here the editor chooses: 
 ## Testing on the dev tablet (verified 2026-10-24)
 
 - Tablet over USB (`adb devices`; M8L 2022). Its clock is an hour behind the add-on's (EST vs EDT), so compare times with that in mind. The UI is 1280 x 800 landscape; `adb exec-out screencap -p` returns it scaled by 0.8, so multiply screenshot pixels by 1.25 for `adb shell input tap`. Nav icons sit at y 744; Home x 70, the last page icon x 1066 (cameras was page 7 on this layout), the first list row about (160, 240).
-- Routine: tap the cameras page, tap a row, wait about 9 s, screenshot; tap Home, screenshot after 0.8 s (no video must show); tap the cameras page again (the chosen camera plays again). Selection survives page changes (`CamerasUiStore`) but not an add-on restart.
+- Routine: tap the cameras page, tap a row, wait about 9 s, screenshot; tap Home, screenshot after 0.8 s (no video must show); tap the cameras page again (the chosen camera plays again). Selection survives page changes and a reconnect of the same tablet (`CamerasUiStore`) but not an add-on restart.
 - The first start after choosing a camera can show the spinner for 5 to 10 s while Home Assistant starts the HLS stream, then plays.
 
 ## Cameras and streams on this install

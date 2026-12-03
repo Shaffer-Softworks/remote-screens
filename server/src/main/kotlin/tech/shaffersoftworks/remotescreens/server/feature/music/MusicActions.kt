@@ -36,11 +36,11 @@ class MusicActions(
 
         return when (verb) {
             Verb.BROWSE_TYPE -> {
-                music.ui.setBrowseType(tileId, arg)
+                tap.panels.music.setBrowseType(tileId, arg)
                 TapOutcome.Rebuild
             }
             Verb.LISTEN_MODE -> {
-                music.ui.setListenMode(tileId, arg)
+                tap.panels.music.setListenMode(tileId, arg)
                 TapOutcome.Rebuild
             }
             Verb.LOAD_MORE -> loadMore(tap = tap, entityId = entityId)
@@ -62,7 +62,7 @@ class MusicActions(
             ?: music.client.configEntryIdForEntity(entityId)
             ?: return TapOutcome.Failed("No Music Assistant config entry")
 
-        music.loadMoreBrowse(tap.target.tileId, configEntryId)
+        music.loadMoreBrowse(ui = tap.panels.music, tileId = tap.target.tileId, configEntryId = configEntryId)
 
         return TapOutcome.Rebuild
     }

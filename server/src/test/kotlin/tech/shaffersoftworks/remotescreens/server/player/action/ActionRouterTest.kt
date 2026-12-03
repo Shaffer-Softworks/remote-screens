@@ -1,5 +1,6 @@
 package tech.shaffersoftworks.remotescreens.server.player.action
 
+import tech.shaffersoftworks.remotescreens.server.data.ui.PanelUiRegistry
 import tech.shaffersoftworks.remotescreens.server.di.ServerFeatures
 import tech.shaffersoftworks.remotescreens.server.feature.alarm.AlarmNotice
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
@@ -10,11 +11,11 @@ import tech.shaffersoftworks.remotescreens.server.feature.music.MusicUiState
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.AGENDA_FIELD_SEPARATOR
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderDataRepository
 import tech.shaffersoftworks.remotescreens.server.feature.vacuum.VACUUM_CLEAN_AREA_FEATURE
+import tech.shaffersoftworks.remotescreens.server.feature.lights.LIGHT_SWATCHES
 import tech.shaffersoftworks.remotescreens.server.i18n.I18n
 import tech.shaffersoftworks.remotescreens.server.render.HaRenderFlags
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.panels.alarm.alarmDotVar
-import tech.shaffersoftworks.remotescreens.server.render.theme.Rpi
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.CalendarDialogMode
 import tech.shaffersoftworks.remotescreens.shared.Catalogue
@@ -50,7 +51,15 @@ class ActionRouterTest {
     )
     private val screen = DemoLayout.screen()
 
-    private fun tap(meta: String, memory: TapMemory = TapMemory(), now: Long = 0) =
+    private val tablet = PanelUiRegistry()
+    private val panels get() = tablet.forTablet(deviceId = "tablet", screenId = screen.id)
+
+    /** A fresh tap memory for the same tablet: codes and confirms start empty, page choices carry on. */
+    private fun newMemory() = TapMemory(
+        panelsFor = { screenId -> tablet.forTablet(deviceId = "tablet", screenId = screenId) },
+    )
+
+    private fun tap(meta: String, memory: TapMemory = newMemory(), now: Long = 0) =
         runBlocking {
             val action = checkNotNull(ActionRef.decode(meta))
             router.dispatch(action, screen, memory, now)
@@ -145,7 +154,7 @@ class ActionRouterTest {
 
     @Test
     fun rapidTemperatureStepsUseOptimisticBaseWhenHaLags() {
-        val memory = TapMemory()
+        val memory = newMemory()
 
         assertEquals(TapOutcome.Done, tap("c1|temperature_low|+0.5", memory))
         assertEquals(18.5, (ha.calls.last().third["target_temp_low"] as JsonPrimitive).doubleOrNull)
@@ -167,7 +176,7 @@ class ActionRouterTest {
 
     @Test
     fun rapidTemperatureDownStepsUseOptimisticBaseWhenHaLags() {
-        val memory = TapMemory()
+        val memory = newMemory()
 
         assertEquals(TapOutcome.Done, tap("c1|temperature_high|-0.5", memory))
         assertEquals(23.5, (ha.calls.last().third["target_temp_high"] as JsonPrimitive).doubleOrNull)
@@ -188,7 +197,7 @@ class ActionRouterTest {
 
     @Test
     fun optimisticOverlayClearsWhenHomeAssistantCatchesUp() {
-        val memory = TapMemory()
+        val memory = newMemory()
 
         assertEquals(TapOutcome.Done, tap("c1|temperature_low|+0.5", memory))
         assertTrue(memory.hasOptimistic)
@@ -214,7 +223,7 @@ class ActionRouterTest {
 
     @Test
     fun optimisticOverlayExpiresWithoutHomeAssistantUpdate() {
-        val memory = TapMemory()
+        val memory = newMemory()
 
         assertEquals(TapOutcome.Done, tap("c1|temperature_low|+0.5", memory, now = 1_000))
         assertTrue(memory.hasOptimistic)
@@ -235,7 +244,7 @@ class ActionRouterTest {
 
     @Test
     fun pairedRangeOverlayKeepsBothSidesForTheNextTap() {
-        val memory = TapMemory()
+        val memory = newMemory()
 
         // Raising low past high also raises high — remember both sides from the service payload.
         assertEquals(TapOutcome.Done, tap("c1|temperature_low|+10", memory))
@@ -258,7 +267,7 @@ class ActionRouterTest {
 
     @Test
     fun fanNextCyclesFromOptimisticModeWhenHaLags() {
-        val memory = TapMemory()
+        val memory = newMemory()
 
         assertEquals(TapOutcome.Done, tap("c1|fan|next", memory))
         assertEquals("on", (ha.calls.last().third["fan_mode"] as JsonPrimitive).content)
@@ -338,7 +347,7 @@ class ActionRouterTest {
 
     @Test
     fun unlockingAsksTwice() {
-        val memory = TapMemory()
+        val memory = newMemory()
         assertIs<TapOutcome.Confirm>(tap("t7|toggle|", memory, now = 1000))
         assertTrue(ha.calls.isEmpty())
         assertEquals(TapOutcome.Done, tap("t7|toggle|", memory, now = 2000))
@@ -347,7 +356,7 @@ class ActionRouterTest {
 
     @Test
     fun aLateSecondTapAsksAgain() {
-        val memory = TapMemory()
+        val memory = newMemory()
         tap("t7|toggle|", memory, now = 1000)
 
         assertIs<TapOutcome.Confirm>(
@@ -357,7 +366,7 @@ class ActionRouterTest {
 
     @Test
     fun theKeypadCodeGoesWithTheAlarm() {
-        val memory = TapMemory()
+        val memory = newMemory()
         tap("e:alarm_control_panel.house|code_digit|1", memory)
         tap("e:alarm_control_panel.house|code_digit|2", memory)
         val shown = tap("e:alarm_control_panel.house|code_digit|3", memory)
@@ -378,26 +387,26 @@ class ActionRouterTest {
 
     @Test
     fun anAlarmPageAsksForAPinFirst() {
-        val outcome = alarmTap("a1|alarm_arm|arm_away", TapMemory())
+        val outcome = alarmTap("a1|alarm_arm|arm_away", newMemory())
         assertEquals(TapOutcome.AlarmNotice("a1", "Set Pin First", "You Must Set A Pin First"), outcome)
         assertTrue(ha.calls.isEmpty())
     }
 
     @Test
     fun anAlarmPinMustBeFourDigits() {
-        val memory = TapMemory()
+        val memory = newMemory()
         typePin("123", memory)
         val outcome = alarmTap("a1|alarm_arm|arm_home", memory)
         assertEquals(TapOutcome.AlarmNotice("a1", "Invalid Pin", "Pin Must Be 4 Digits"), outcome)
         assertEquals(AlarmNotice("Invalid Pin", "Pin Must Be 4 Digits"), memory.alarmNotices["a1"], "on this tablet")
-        assertEquals(null, renderData.alarm.ui.state("a1").notice, "not in the store every tablet shares")
+        assertEquals(null, panels.alarm.state("a1").notice, "not in the store every tablet shares")
         assertTrue("alarm_control_panel.house" !in memory.codes, "the pin is cleared")
         assertTrue(ha.calls.isEmpty())
     }
 
     @Test
     fun alarmPageKeysLightThePinDots() {
-        val memory = TapMemory()
+        val memory = newMemory()
         alarmTap("a1|code_digit|4", memory)
         val shown = assertIs<TapOutcome.Code>(alarmTap("a1|code_digit|2", memory))
 
@@ -411,10 +420,10 @@ class ActionRouterTest {
 
     @Test
     fun anAlarmPageArmsTheChosenZoneWithThePin() {
-        val memory = TapMemory()
+        val memory = newMemory()
         typePin("12", memory)
         assertEquals(TapOutcome.Rebuild, alarmTap("a1|alarm_zone|alarm_control_panel.basement", memory))
-        assertEquals("alarm_control_panel.basement", renderData.alarm.ui.state("a1").selectedZone)
+        assertEquals("alarm_control_panel.basement", panels.alarm.state("a1").selectedZone)
         assertTrue("alarm_control_panel.house" !in memory.codes, "changing zone clears the pin")
         typePin("1234", memory)
         assertEquals(TapOutcome.Done, alarmTap("a1|alarm_arm|arm_home", memory))
@@ -429,7 +438,7 @@ class ActionRouterTest {
 
     @Test
     fun openSensorsStopArmingButNotDisarming() {
-        val memory = TapMemory()
+        val memory = newMemory()
         alarmTap("a1|alarm_zone|alarm_control_panel.garage", memory)
         typePin("1234", memory)
         val refused = alarmTap("a1|alarm_arm|arm_away", memory)
@@ -447,9 +456,9 @@ class ActionRouterTest {
 
     @Test
     fun anAlarmPageOnlyChoosesItsOwnZonesAndDismissesItsDialog() {
-        val memory = TapMemory()
+        val memory = newMemory()
         assertEquals(TapOutcome.Ignored, alarmTap("a1|alarm_zone|lock.front_door", memory))
-        val other = TapMemory()
+        val other = newMemory()
         memory.alarmNotices["a1"] = AlarmNotice("Invalid Pin", "Pin Must Be 4 Digits")
         other.alarmNotices["a1"] = AlarmNotice("Set Pin First", "You Must Set A Pin First")
         assertEquals(TapOutcome.Rebuild, alarmTap("a1|alarm_dismiss|", memory))
@@ -460,28 +469,28 @@ class ActionRouterTest {
     private val lightsScreen = screen.copy(pages = screen.pages + DemoLayout.lightsPage())
 
     private fun lightsTap(meta: String) = runBlocking {
-        router.dispatch(checkNotNull(ActionRef.decode(meta)), lightsScreen, TapMemory(), 0)
+        router.dispatch(checkNotNull(ActionRef.decode(meta)), lightsScreen, newMemory(), 0)
     }
 
     private val camerasScreen = screen.copy(pages = screen.pages + DemoLayout.camerasPage())
 
     private fun camerasTap(meta: String) = runBlocking {
-        router.dispatch(checkNotNull(ActionRef.decode(meta)), camerasScreen, TapMemory(), 0)
+        router.dispatch(checkNotNull(ActionRef.decode(meta)), camerasScreen, newMemory(), 0)
     }
 
     private val vacuumScreen = screen.copy(pages = screen.pages + DemoLayout.vacuumPage())
 
     private fun vacuumTap(meta: String) = runBlocking {
-        router.dispatch(checkNotNull(ActionRef.decode(meta)), vacuumScreen, TapMemory(), 0)
+        router.dispatch(checkNotNull(ActionRef.decode(meta)), vacuumScreen, newMemory(), 0)
     }
 
     @Test
     fun aVacuumPageOpensRoomsDialogAndCleansSelectedRooms() {
         assertEquals(TapOutcome.Rebuild, vacuumTap("va1|vacuum_rooms|"))
-        assertTrue(renderData.vacuum.ui.state("va1").roomsDialogOpen)
+        assertTrue(panels.vacuum.state("va1").roomsDialogOpen)
         assertEquals(TapOutcome.Rebuild, vacuumTap("va1|vacuum_rooms_toggle|16"))
         assertEquals(TapOutcome.Rebuild, vacuumTap("va1|vacuum_rooms_toggle|17"))
-        assertEquals(setOf("16", "17"), renderData.vacuum.ui.state("va1").selectedRooms)
+        assertEquals(setOf("16", "17"), panels.vacuum.state("va1").selectedRooms)
         assertEquals(TapOutcome.Rebuild, vacuumTap("va1|vacuum_rooms_clean|"))
         assertEquals("cleaning", ha.states.value["vacuum.robot"]?.state)
         val (_, service, data) = ha.calls.last()
@@ -493,7 +502,7 @@ class ActionRouterTest {
             data.getValue("params").jsonArray.map { it.jsonPrimitive.int },
         )
 
-        val ui = renderData.vacuum.ui.state("va1")
+        val ui = panels.vacuum.state("va1")
         assertTrue(!ui.roomsDialogOpen)
         assertTrue(ui.selectedRooms.isEmpty())
     }
@@ -501,7 +510,7 @@ class ActionRouterTest {
     @Test
     fun aVacuumCardOpensRoomsUnderItsEntityTile() {
         assertEquals(TapOutcome.Rebuild, vacuumTap("e:vacuum.robot|vacuum_rooms|"))
-        assertTrue(renderData.vacuum.ui.state("e:vacuum.robot").roomsDialogOpen)
+        assertTrue(panels.vacuum.state("e:vacuum.robot").roomsDialogOpen)
         assertEquals(TapOutcome.Rebuild, vacuumTap("e:vacuum.robot|vacuum_rooms_toggle|19"))
         assertEquals(TapOutcome.Rebuild, vacuumTap("e:vacuum.robot|vacuum_rooms_clean|"))
         val (_, service, data) = ha.calls.last()
@@ -536,40 +545,40 @@ class ActionRouterTest {
         val noEntityScreen = screen.copy(pages = screen.pages + page)
 
         val outcome = runBlocking {
-            router.dispatch(checkNotNull(ActionRef.decode("va2|vacuum_rooms|")), noEntityScreen, TapMemory(), 0)
+            router.dispatch(checkNotNull(ActionRef.decode("va2|vacuum_rooms|")), noEntityScreen, newMemory(), 0)
         }
 
         assertEquals(TapOutcome.Rebuild, outcome)
-        assertTrue(renderData.vacuum.ui.state("va2").roomsDialogOpen)
+        assertTrue(panels.vacuum.state("va2").roomsDialogOpen)
     }
 
     @Test
     fun aCamerasPageChoosesOnlyACameraItLists() {
-        assertEquals(null, renderData.camerasUi.state("cm1").selectedCamera)
+        assertEquals(null, panels.cameras.state("cm1").selectedCamera)
         assertEquals(TapOutcome.Rebuild, camerasTap("cm1|cameras_select|camera.driveway"))
-        assertEquals("camera.driveway", renderData.camerasUi.state("cm1").selectedCamera)
+        assertEquals("camera.driveway", panels.cameras.state("cm1").selectedCamera)
         assertEquals(TapOutcome.Ignored, camerasTap("cm1|cameras_select|camera.garage"))
         assertEquals(TapOutcome.Ignored, camerasTap("cm1|cameras_select|lock.front_door"))
-        assertEquals("camera.driveway", renderData.camerasUi.state("cm1").selectedCamera)
+        assertEquals("camera.driveway", panels.cameras.state("cm1").selectedCamera)
         assertTrue(ha.calls.isEmpty())
     }
 
     @Test
     fun aLightsPageChoosesARoomAndOpensAndClosesALightsDialog() {
         assertEquals(TapOutcome.Rebuild, lightsTap("li1|lights_room|living_room"))
-        assertEquals("living_room", renderData.lights.ui.state("li1").selectedAreaId)
+        assertEquals("living_room", panels.lights.state("li1").selectedAreaId)
         assertEquals(TapOutcome.Rebuild, lightsTap("li1|lights_detail|light.living_room"))
         assertEquals(TapOutcome.Rebuild, lightsTap("li1|lights_mode|wheel"))
         assertEquals(TapOutcome.Rebuild, lightsTap("li1|lights_effects|"))
-        val open = renderData.lights.ui.state("li1")
+        val open = panels.lights.state("li1")
         assertEquals("light.living_room", open.detailEntityId)
         assertEquals(LightDetailMode.COLOR_WHEEL, open.detailMode)
         assertTrue(open.isEffectMenuOpen)
         assertEquals(TapOutcome.Ignored, lightsTap("li1|lights_mode|sideways"))
         assertEquals(TapOutcome.Rebuild, lightsTap("li1|lights_dismiss|"))
-        assertEquals(null, renderData.lights.ui.state("li1").detailEntityId)
+        assertEquals(null, panels.lights.state("li1").detailEntityId)
         assertEquals(TapOutcome.Rebuild, lightsTap("li1|lights_room|kitchen"))
-        assertEquals("kitchen", renderData.lights.ui.state("li1").selectedAreaId)
+        assertEquals("kitchen", panels.lights.state("li1").selectedAreaId)
         assertTrue(ha.calls.isEmpty())
     }
 
@@ -580,18 +589,18 @@ class ActionRouterTest {
         val (domain, service, data) = ha.calls.last()
         assertEquals("light" to "turn_on", domain to service)
         assertEquals("light.living_room", (data["entity_id"] as JsonPrimitive).content)
-        val swatch = Rpi.LightDetailPalette[0]
+        val swatch = LIGHT_SWATCHES[0]
 
         assertEquals(
             listOf((swatch shr 16) and 0xFF, (swatch shr 8) and 0xFF, swatch and 0xFF),
             data.getValue("rgb_color").jsonArray.map { it.jsonPrimitive.int },
         )
 
-        assertEquals(0, renderData.lights.ui.state("li1").paletteIndex)
+        assertEquals(0, panels.lights.state("li1").paletteIndex)
         lightsTap("li1|lights_effects|")
         lightsTap("li1|lights_effect|Rainbow")
         assertEquals("Rainbow", (ha.calls.last().third["effect"] as JsonPrimitive).content)
-        assertTrue(!renderData.lights.ui.state("li1").isEffectMenuOpen, "picking an effect closes the menu")
+        assertTrue(!panels.lights.state("li1").isEffectMenuOpen, "picking an effect closes the menu")
     }
 
     @Test
@@ -652,9 +661,9 @@ class ActionRouterTest {
         )
 
         runBlocking {
-            router.dispatch(checkNotNull(ActionRef.decode("both|run|tap")), custom, TapMemory())
+            router.dispatch(checkNotNull(ActionRef.decode("both|run|tap")), custom, newMemory())
             assertEquals("script" to "turn_on", ha.calls.last().first to ha.calls.last().second)
-            router.dispatch(checkNotNull(ActionRef.decode("both|run|hold")), custom, TapMemory())
+            router.dispatch(checkNotNull(ActionRef.decode("both|run|hold")), custom, newMemory())
             assertEquals("light" to "turn_off", ha.calls.last().first to ha.calls.last().second)
         }
     }
@@ -682,13 +691,13 @@ class ActionRouterTest {
     @Test
     fun musicBrowseTypeRebuilds() {
         assertEquals(TapOutcome.Rebuild, tap("ma1|browse_type|album"))
-        assertEquals("album", renderData.music.ui.state("ma1").browseMediaType)
+        assertEquals("album", panels.music.state("ma1").browseMediaType)
     }
 
     @Test
     fun musicListenModeRebuilds() {
         assertEquals(TapOutcome.Rebuild, tap("ma1|listen_mode|search"))
-        assertEquals(MusicUiState.LISTEN_SEARCH, renderData.music.ui.state("ma1").listenMode)
+        assertEquals(MusicUiState.LISTEN_SEARCH, panels.music.state("ma1").listenMode)
     }
 
     @Test
@@ -722,13 +731,13 @@ class ActionRouterTest {
         )
 
         renderData.loadForScreen(calendarScreen)
-        val create = router.dispatch(ActionRef("cal", "calendar_create"), calendarScreen, TapMemory())
+        val create = router.dispatch(ActionRef("cal", "calendar_create"), calendarScreen, newMemory())
         val opened = assertIs<TapOutcome.OpenCalendar>(create)
         assertEquals(CalendarDialogMode.CREATE, opened.mode)
         assertTrue(opened.calendars.any { it.entityId == "calendar.family" && it.canCreate })
 
         val arg = listOf("calendar.family", "demo-dentist", "").joinToString(AGENDA_FIELD_SEPARATOR)
-        val delete = router.dispatch(ActionRef("cal", "calendar_delete", arg), calendarScreen, TapMemory())
+        val delete = router.dispatch(ActionRef("cal", "calendar_delete", arg), calendarScreen, newMemory())
         val confirm = assertIs<TapOutcome.OpenCalendar>(delete)
         assertEquals(CalendarDialogMode.DELETE, confirm.mode)
         assertEquals("Dentist appointment", confirm.event?.summary)

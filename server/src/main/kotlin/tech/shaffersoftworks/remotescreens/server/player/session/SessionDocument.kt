@@ -64,7 +64,9 @@ internal class SessionDocument(
         ScreenRenderer.render(
             screen = screen,
             device = link.device,
-            input = renderInput(services.renderDataRepository.loadForScreen(screen)),
+            input = renderInput(
+                services.renderDataRepository.loadForScreen(screen = screen, panels = values.panels(screen.id)),
+            ),
             initialPage = values.page,
         )
 
@@ -279,7 +281,7 @@ internal class SessionDocument(
         for (shown in slots.all()) {
             if (allowRebuild && shown.renderedDoc.needsRebuild(states)) {
                 if (calendarStructureChanged(shown.renderedDoc, states)) {
-                    services.renderDataRepository.calendarAgenda.invalidate()
+                    services.renderDataRepository.calendar.agenda.invalidate()
                 }
 
                 rebuild(shown)
@@ -358,8 +360,14 @@ internal class SessionDocument(
         media.warmCameraStream(entityId = entityId, kind = kind)
 
         val build: suspend () -> RenderedDoc? = {
-            val renderData = services.renderDataRepository.loadForCard(entityId, kind)
             val screen = shownScreen.screen()
+
+            val renderData = services.renderDataRepository.loadForCard(
+                entityId = entityId,
+                kind = kind,
+                panels = values.panels(screen?.id),
+            )
+
 
             // The page area: the card sits between the bars like the page's own dialogs do.
             CardRenderer.render(

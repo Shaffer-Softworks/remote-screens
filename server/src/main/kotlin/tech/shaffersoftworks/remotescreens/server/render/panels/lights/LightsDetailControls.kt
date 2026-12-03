@@ -5,6 +5,14 @@ package tech.shaffersoftworks.remotescreens.server.render.panels.lights
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.Vars
+import tech.shaffersoftworks.remotescreens.server.feature.lights.blue
+import tech.shaffersoftworks.remotescreens.server.feature.lights.green
+import tech.shaffersoftworks.remotescreens.server.feature.lights.red
+import tech.shaffersoftworks.remotescreens.server.feature.lights.rgb
+import tech.shaffersoftworks.remotescreens.server.feature.lights.rgbArg
+import tech.shaffersoftworks.remotescreens.server.feature.lights.supportsBrightness
+import tech.shaffersoftworks.remotescreens.server.feature.lights.supportsColorTemp
+import tech.shaffersoftworks.remotescreens.server.feature.lights.supportsRgbColor
 import tech.shaffersoftworks.remotescreens.server.render.theme.Rpi
 import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
 import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded

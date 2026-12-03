@@ -61,16 +61,6 @@ object Rpi {
     const val LightDetailTrack = 0xFF3D3530.toInt()
     const val LightDetailAccent = 0xFFFF9800.toInt()
     const val LightDetailEffect = 0xFF3A3A3A.toInt()
-    val LightDetailPalette = listOf(
-        0xFFFF9800.toInt(),
-        0xFFFFCCBC.toInt(),
-        0xFFFFF8E1.toInt(),
-        0xFFFFFFFF.toInt(),
-        0xFF81D4FA.toInt(),
-        0xFFE1BEE7.toInt(),
-        0xFFF8BBD0.toInt(),
-        0xFFFF8A80.toInt(),
-    )
     val LightDetailTemperatureChip = intArrayOf(0xFFB3E5FC.toInt(), 0xFFFFF9C4.toInt(), 0xFFFFE0B2.toInt())
     /** The colour wheel mode chip: white, yellow, red, magenta, blue, cyan from the centre out. */
     val LightDetailWheelChip = intArrayOf(

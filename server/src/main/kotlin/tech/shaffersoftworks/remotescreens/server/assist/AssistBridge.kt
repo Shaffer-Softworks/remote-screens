@@ -49,13 +49,13 @@ class AssistBridge(
     }
 }
 
-private class WebSocketPlayerLink(private val session: WebSocketServerSession) : AssistPlayerLink, AutoCloseable {
+private class WebSocketPlayerLink(private val session: WebSocketServerSession) : AssistPlayerLink {
     private var audio = Channel<ByteArray>(capacity = Channel.BUFFERED)
     private var audioOpen = true
     private val ready = Channel<Unit>(capacity = 1)
     private var reader: Job? = null
 
-    /** Reads the tablet's frames while [block] runs, and stops reading when it returns. */
+    /** Reads the tablet's frames while [block] runs. The scope stops the reader when [block] returns or throws. */
     suspend fun exchange(block: suspend (AssistPlayerLink) -> Unit) {
         coroutineScope {
             reader = launch { readFrames() }
@@ -98,11 +98,6 @@ private class WebSocketPlayerLink(private val session: WebSocketServerSession) :
     }
 
     override suspend fun awaitReady(): Boolean = ready.receiveCatching().isSuccess
-
-    override fun close() {
-        audio.close()
-        reader?.cancel()
-    }
 
     private suspend fun readFrames() {
         for (frame in session.incoming) {

@@ -46,6 +46,10 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Availabilit
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.AlarmState
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.AlarmVerb
 import tech.shaffersoftworks.remotescreens.shared.Verb
+import tech.shaffersoftworks.remotescreens.server.feature.alarm.selectedZone
+import tech.shaffersoftworks.remotescreens.server.feature.alarm.alarmZones
+import tech.shaffersoftworks.remotescreens.server.feature.alarm.AlarmZone
+import tech.shaffersoftworks.remotescreens.server.feature.alarm.ALARM_PIN_LENGTH
 
 /** An arm or disarm button under the zones: the catalogue verb it sends, its word, and its icon. */
 private data class AlarmAction(val verb: String, val labelKey: String, val icon: String, val isDanger: Boolean = false)

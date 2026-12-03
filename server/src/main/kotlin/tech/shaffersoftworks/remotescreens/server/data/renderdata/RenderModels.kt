@@ -1,17 +1,17 @@
 package tech.shaffersoftworks.remotescreens.server.data.renderdata
 
 import tech.shaffersoftworks.remotescreens.server.feature.alarm.AlarmUiState
-import tech.shaffersoftworks.remotescreens.server.data.blinds.BlindsUiState
-import tech.shaffersoftworks.remotescreens.server.data.cameras.CamerasUiState
-import tech.shaffersoftworks.remotescreens.server.data.energy.EnergyDashboardSnapshot
-import tech.shaffersoftworks.remotescreens.server.data.energy.EnergyDashboardUiState
+import tech.shaffersoftworks.remotescreens.server.feature.blinds.BlindsUiState
+import tech.shaffersoftworks.remotescreens.server.feature.cameras.CamerasUiState
+import tech.shaffersoftworks.remotescreens.server.feature.energydashboard.EnergyDashboardSnapshot
+import tech.shaffersoftworks.remotescreens.server.feature.energydashboard.EnergyDashboardUiState
 import tech.shaffersoftworks.remotescreens.server.data.rooms.Room
 import tech.shaffersoftworks.remotescreens.server.feature.lights.LightsUiState
 import tech.shaffersoftworks.remotescreens.server.feature.music.MusicListRow
 import tech.shaffersoftworks.remotescreens.server.feature.music.MusicQueueSnapshot
 import tech.shaffersoftworks.remotescreens.server.feature.music.MusicUiState
 import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
-import tech.shaffersoftworks.remotescreens.server.data.security.SecurityUiState
+import tech.shaffersoftworks.remotescreens.server.feature.security.SecurityUiState
 import tech.shaffersoftworks.remotescreens.server.feature.vacuum.VacuumRooms
 import tech.shaffersoftworks.remotescreens.server.feature.vacuum.VacuumUiState
 import java.time.Instant

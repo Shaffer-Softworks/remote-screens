@@ -1,6 +1,8 @@
 package tech.shaffersoftworks.remotescreens.server.player.action
 
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
+import tech.shaffersoftworks.remotescreens.server.data.ui.PanelUi
+import tech.shaffersoftworks.remotescreens.server.data.ui.PanelUiRegistry
 import tech.shaffersoftworks.remotescreens.server.feature.alarm.AlarmNotice
 import tech.shaffersoftworks.remotescreens.shared.Catalogue
 import tech.shaffersoftworks.remotescreens.shared.Tile
@@ -21,11 +23,23 @@ data class TapTarget(
 }
 
 /**
- * The per-player memory taps need: a code being typed, an action waiting for its second tap, an alarm dialog. One
- * tablet's session owns it, so nothing here reaches another tablet, and it goes when the tablet disconnects.
+ * The per-player memory taps need: a code being typed, an action waiting for its second tap, an alarm dialog, and
+ * the tablet's page choices. One tablet's session owns it, so nothing here reaches another tablet. All of it but the
+ * page choices goes when the tablet disconnects.
  */
-class TapMemory {
+class TapMemory(
+    /**
+     * This tablet's page choices on a screen, by screen id. The session hands in the add-on's `PanelUiRegistry` for
+     * its device, so they outlive a reconnect; the default keeps them in this memory only.
+     */
+    private val panelsFor: (screenId: String) -> PanelUi = PanelUiRegistry().let { registry ->
+        { screenId -> registry.forTablet(deviceId = "", screenId = screenId) }
+    },
+) {
     val codes = HashMap<String, String>()
+
+    /** This tablet's page choices on [screenId] (an empty id for a tap with no screen). */
+    fun panels(screenId: String?): PanelUi = panelsFor(screenId.orEmpty())
 
     /**
      * The alarm dialog open on this tablet, by alarm page tile id. Only this tablet's documents draw it, so a wrong

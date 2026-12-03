@@ -5,7 +5,7 @@ import tech.shaffersoftworks.remotescreens.server.data.ui.TileUiStore
 
 /**
  * Music page UI state keyed by tile id: the listen mode, the browse type and offset, and the browse
- * rows loaded so far. Shared by every tablet showing the screen, in memory only (see [TileUiStore]).
+ * rows loaded so far. One tablet's, in its `PanelUi`, in memory only (see [TileUiStore]).
  */
 class MusicUiStore : TileUiStore<MusicUiState>(MusicUiState()) {
     private val browseItems = ConcurrentHashMap<String, List<MusicListRow>>()

@@ -2,7 +2,7 @@
 
 package tech.shaffersoftworks.remotescreens.server.render.panels.cameras
 
-import tech.shaffersoftworks.remotescreens.server.data.cameras.CamerasUiState
+import tech.shaffersoftworks.remotescreens.server.feature.cameras.CamerasUiState
 import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
@@ -35,6 +35,10 @@ import androidx.compose.remote.creation.dsl.visibility
 import androidx.compose.remote.creation.dsl.width
 import tech.shaffersoftworks.remotescreens.server.render.panels.cameras.CamerasMetrics as M
 import tech.shaffersoftworks.remotescreens.shared.Verb
+import tech.shaffersoftworks.remotescreens.server.feature.cameras.selectedCamera
+import tech.shaffersoftworks.remotescreens.server.feature.cameras.displayName
+import tech.shaffersoftworks.remotescreens.server.feature.cameras.cameraEntries
+import tech.shaffersoftworks.remotescreens.server.feature.cameras.CameraEntry
 
 private const val ALPHA_SHIFT = 24
 private const val RGB_MASK = 0xFFFFFF
