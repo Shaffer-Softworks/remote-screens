@@ -19,8 +19,8 @@ import tech.shaffersoftworks.remotescreens.server.feature.lights.LightDetailMode
 import tech.shaffersoftworks.remotescreens.server.feature.lights.LightsUiState
 import tech.shaffersoftworks.remotescreens.server.data.security.SecuritySection
 import tech.shaffersoftworks.remotescreens.server.data.security.SecurityUiState
-import tech.shaffersoftworks.remotescreens.server.data.vacuum.VACUUM_CLEAN_AREA_FEATURE
-import tech.shaffersoftworks.remotescreens.server.data.vacuum.VacuumUiState
+import tech.shaffersoftworks.remotescreens.server.feature.vacuum.VACUUM_CLEAN_AREA_FEATURE
+import tech.shaffersoftworks.remotescreens.server.feature.vacuum.VacuumUiState
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderData
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderDataRepository
 import tech.shaffersoftworks.remotescreens.server.i18n.I18n
@@ -529,8 +529,8 @@ class RenderTest : RenderFixture() {
         assertContains(closedText, "e:vacuum.robot|vacuum_rooms|")
         assertFalse("e:vacuum.robot|vacuum_rooms_toggle|" in closedText)
 
-        repository.vacuumUi.openRooms("e:vacuum.robot")
-        repository.vacuumUi.toggleRoom("e:vacuum.robot", "17")
+        repository.vacuum.ui.openRooms("e:vacuum.robot")
+        repository.vacuum.ui.toggleRoom("e:vacuum.robot", "17")
 
         val open = CardRenderer.render(
             "vacuum.robot",

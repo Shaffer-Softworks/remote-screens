@@ -2,9 +2,9 @@
 
 package tech.shaffersoftworks.remotescreens.server.render.panels.vacuum
 
-import tech.shaffersoftworks.remotescreens.server.data.vacuum.VacuumRoom
-import tech.shaffersoftworks.remotescreens.server.data.vacuum.VacuumRooms
-import tech.shaffersoftworks.remotescreens.server.data.vacuum.VacuumUiState
+import tech.shaffersoftworks.remotescreens.server.feature.vacuum.VacuumRoom
+import tech.shaffersoftworks.remotescreens.server.feature.vacuum.VacuumRooms
+import tech.shaffersoftworks.remotescreens.server.feature.vacuum.VacuumUiState
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.theme.Rpi

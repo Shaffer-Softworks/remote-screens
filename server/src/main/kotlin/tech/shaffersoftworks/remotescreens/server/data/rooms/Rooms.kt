@@ -1,4 +1,4 @@
-package tech.shaffersoftworks.remotescreens.server.feature.lights
+package tech.shaffersoftworks.remotescreens.server.data.rooms
 
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.AreaRegistryList
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.DeviceRegistryList
@@ -16,31 +16,32 @@ val LIGHTS_DOMAINS: Set<Domain> = setOf(Domain.LIGHT, Domain.SWITCH, Domain.COVE
 /** Covers only, for the blinds page. */
 val BLINDS_DOMAINS: Set<Domain> = setOf(Domain.COVER)
 
-/** A Home Assistant area and the lights, switches and covers in it, in the order Home Assistant lists states. */
-data class LightsRoom(
+/** A Home Assistant area and its entities of the domains asked for, in the order Home Assistant lists states. */
+data class Room(
     val areaId: String,
     val name: String,
     val entityIds: List<String>,
 )
 
 /**
- * Reads the areas for a lights or blinds page from Home Assistant's registries. An entity is in its own area, or in
- * its device's area when it has none, as the `area_entities()` template RPI asks for.
+ * Home Assistant's areas as rooms, read from its registries, for the lights and blinds pages and for the names of a
+ * vacuum's areas. An entity is in its own area, or in its device's area when it has none, as the `area_entities()`
+ * template RPI asks for.
  *
  * The rooms are kept in memory for a minute per set of domains, shared by all tablets. A failed fetch keeps the
- * last rooms (or none) for another minute.
+ * last rooms (or none) for another minute. One instance serves the add-on, held by `RenderDataRepository.rooms`.
  */
-class LightsRoomsRepository(private val homeAssistant: HomeAssistant) {
-    private val logger = LoggerFactory.getLogger(LightsRoomsRepository::class.java)
+class RoomsRepository(private val homeAssistant: HomeAssistant) {
+    private val logger = LoggerFactory.getLogger(RoomsRepository::class.java)
 
     @Volatile
-    private var cachedByDomains: Map<String, Pair<List<LightsRoom>, Long>> = emptyMap()
+    private var cachedByDomains: Map<String, Pair<List<Room>, Long>> = emptyMap()
 
     /**
      * Every area, sorted by name, with its entities of [domains]. Blinds lists only rooms that have a cover; lights
      * keeps empty rooms.
      */
-    suspend fun rooms(domains: Set<Domain> = LIGHTS_DOMAINS): List<LightsRoom> {
+    suspend fun rooms(domains: Set<Domain> = LIGHTS_DOMAINS): List<Room> {
         val cacheKey = domains.map { it.value }.sorted().joinToString(",")
 
         cachedByDomains[cacheKey]
@@ -56,12 +57,18 @@ class LightsRoomsRepository(private val homeAssistant: HomeAssistant) {
         return rooms
     }
 
+    /**
+     * Every area's name by its id. Read from the [LIGHTS_DOMAINS] rooms, which keep every area, so it shares their
+     * cache with the lights page.
+     */
+    suspend fun areaNames(): Map<String, String> = rooms(LIGHTS_DOMAINS).associate { room -> room.areaId to room.name }
+
     /** Drops the cached rooms, so the next [rooms] fetches them again. */
     fun clear() {
         cachedByDomains = emptyMap()
     }
 
-    private suspend fun fetchRooms(domains: Set<Domain>): List<LightsRoom> {
+    private suspend fun fetchRooms(domains: Set<Domain>): List<Room> {
         val areas = homeAssistant.send(AreaRegistryList)
         val devices = homeAssistant.send(DeviceRegistryList)
         val entityAreas = homeAssistant.send(EntityRegistryListForDisplay).entityAreaIds(devices)
@@ -71,7 +78,7 @@ class LightsRoomsRepository(private val homeAssistant: HomeAssistant) {
             .map { area ->
                 val areaId = area.areaId
 
-                LightsRoom(
+                Room(
                     areaId = areaId,
                     name = area.displayName,
                     entityIds = ordered.filter { entityId -> entityAreas[entityId] == areaId },

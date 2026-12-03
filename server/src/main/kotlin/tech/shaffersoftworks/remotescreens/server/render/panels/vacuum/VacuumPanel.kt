@@ -4,8 +4,8 @@ package tech.shaffersoftworks.remotescreens.server.render.panels.vacuum
 
 import tech.shaffersoftworks.remotescreens.server.render.OverBarsLayer
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
-import tech.shaffersoftworks.remotescreens.server.data.vacuum.VacuumUiState
-import tech.shaffersoftworks.remotescreens.server.data.vacuum.selectedVacuumId
+import tech.shaffersoftworks.remotescreens.server.feature.vacuum.VacuumUiState
+import tech.shaffersoftworks.remotescreens.server.feature.vacuum.selectedVacuumId
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.surfaceColor
 import tech.shaffersoftworks.remotescreens.server.render.Vars

@@ -5,15 +5,15 @@ import tech.shaffersoftworks.remotescreens.server.data.blinds.BlindsUiState
 import tech.shaffersoftworks.remotescreens.server.data.cameras.CamerasUiState
 import tech.shaffersoftworks.remotescreens.server.data.energy.EnergyDashboardSnapshot
 import tech.shaffersoftworks.remotescreens.server.data.energy.EnergyDashboardUiState
-import tech.shaffersoftworks.remotescreens.server.feature.lights.LightsRoom
+import tech.shaffersoftworks.remotescreens.server.data.rooms.Room
 import tech.shaffersoftworks.remotescreens.server.feature.lights.LightsUiState
 import tech.shaffersoftworks.remotescreens.server.feature.music.MusicListRow
 import tech.shaffersoftworks.remotescreens.server.feature.music.MusicQueueSnapshot
 import tech.shaffersoftworks.remotescreens.server.feature.music.MusicUiState
 import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
 import tech.shaffersoftworks.remotescreens.server.data.security.SecurityUiState
-import tech.shaffersoftworks.remotescreens.server.data.vacuum.VacuumRooms
-import tech.shaffersoftworks.remotescreens.server.data.vacuum.VacuumUiState
+import tech.shaffersoftworks.remotescreens.server.feature.vacuum.VacuumRooms
+import tech.shaffersoftworks.remotescreens.server.feature.vacuum.VacuumUiState
 import java.time.Instant
 
 /** A picture the add-on fetches and sends as a `bitmap` message. */
@@ -53,7 +53,7 @@ data class RenderData(
     /** Chosen zone and open dialog of each full alarm page, keyed by tile id. */
     val alarmUi: Map<String, AlarmUiState> = emptyMap(),
     /** Home Assistant's areas with their lights, switches and covers, when the screen has a lights page. */
-    val lightsRooms: List<LightsRoom> = emptyList(),
+    val lightsRooms: List<Room> = emptyList(),
     /** Chosen room and open light dialog of each lights page, keyed by tile id. */
     val lightsUi: Map<String, LightsUiState> = emptyMap(),
     /** Chosen camera of each cameras page, keyed by tile id. */
@@ -63,7 +63,7 @@ data class RenderData(
     /** Period UI for each Energy dashboard page, keyed by tile id. */
     val energyDashboardUi: Map<String, EnergyDashboardUiState> = emptyMap(),
     /** Home Assistant's areas with covers, when the screen has a blinds page. */
-    val blindsRooms: List<LightsRoom> = emptyList(),
+    val blindsRooms: List<Room> = emptyList(),
     /** Chosen room of each blinds page, keyed by tile id. */
     val blindsUi: Map<String, BlindsUiState> = emptyMap(),
     /** Chosen vacuum and rooms dialog of each vacuum page or card, keyed by tile id (`e:<entity>` on a card). */

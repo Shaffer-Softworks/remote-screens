@@ -1,8 +1,8 @@
-package tech.shaffersoftworks.remotescreens.server.data.vacuum
+package tech.shaffersoftworks.remotescreens.server.feature.vacuum
 
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.AreaRegistryList
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityRegistryGet
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistant
+import tech.shaffersoftworks.remotescreens.server.data.rooms.RoomsRepository
 import org.slf4j.LoggerFactory
 import java.util.concurrent.ConcurrentHashMap
 
@@ -13,9 +13,13 @@ private const val AREA_ROOMS_TTL_MS = 60_000L
  * map to segments (`options.vacuum.area_mapping`); any other falls back to its `room_list` attributes.
  *
  * The mapped areas are kept in memory for a minute per vacuum, shared by all tablets; a failed fetch keeps the last
- * list for another minute. The `room_list` fallback is read from the entity's current state each time.
+ * list for another minute. Their names come from [areas], the rooms the lights and blinds pages share; an area it
+ * does not know is shown by its id. The `room_list` fallback is read from the entity's current state each time.
  */
-class VacuumRoomsRepository(private val homeAssistant: HomeAssistant) {
+class VacuumRoomsRepository(
+    private val homeAssistant: HomeAssistant,
+    private val areas: RoomsRepository,
+) {
     private val logger = LoggerFactory.getLogger(VacuumRoomsRepository::class.java)
     private val areaRooms = ConcurrentHashMap<String, Pair<List<VacuumRoom>, Long>>()
 
@@ -58,7 +62,7 @@ class VacuumRoomsRepository(private val homeAssistant: HomeAssistant) {
 
         if (areaIds.isEmpty()) return emptyList()
 
-        val names = homeAssistant.send(AreaRegistryList).associate { area -> area.areaId to area.displayName }
+        val names = areas.areaNames()
 
         return areaIds
             .map { areaId -> VacuumRoom(id = areaId, name = names[areaId] ?: areaId) }

@@ -9,7 +9,7 @@ import tech.shaffersoftworks.remotescreens.server.feature.lights.LightDetailMode
 import tech.shaffersoftworks.remotescreens.server.feature.music.MusicUiState
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.AGENDA_FIELD_SEPARATOR
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderDataRepository
-import tech.shaffersoftworks.remotescreens.server.data.vacuum.VACUUM_CLEAN_AREA_FEATURE
+import tech.shaffersoftworks.remotescreens.server.feature.vacuum.VACUUM_CLEAN_AREA_FEATURE
 import tech.shaffersoftworks.remotescreens.server.i18n.I18n
 import tech.shaffersoftworks.remotescreens.server.render.HaRenderFlags
 import tech.shaffersoftworks.remotescreens.server.render.Vars
@@ -472,10 +472,10 @@ class ActionRouterTest {
     @Test
     fun aVacuumPageOpensRoomsDialogAndCleansSelectedRooms() {
         assertEquals(TapOutcome.Rebuild, vacuumTap("va1|vacuum_rooms|"))
-        assertTrue(renderData.vacuumUi.state("va1").roomsDialogOpen)
+        assertTrue(renderData.vacuum.ui.state("va1").roomsDialogOpen)
         assertEquals(TapOutcome.Rebuild, vacuumTap("va1|vacuum_rooms_toggle|16"))
         assertEquals(TapOutcome.Rebuild, vacuumTap("va1|vacuum_rooms_toggle|17"))
-        assertEquals(setOf("16", "17"), renderData.vacuumUi.state("va1").selectedRooms)
+        assertEquals(setOf("16", "17"), renderData.vacuum.ui.state("va1").selectedRooms)
         assertEquals(TapOutcome.Rebuild, vacuumTap("va1|vacuum_rooms_clean|"))
         assertEquals("cleaning", ha.states.value["vacuum.robot"]?.state)
         val (_, service, data) = ha.calls.last()
@@ -487,7 +487,7 @@ class ActionRouterTest {
             data.getValue("params").jsonArray.map { it.jsonPrimitive.int },
         )
 
-        val ui = renderData.vacuumUi.state("va1")
+        val ui = renderData.vacuum.ui.state("va1")
         assertTrue(!ui.roomsDialogOpen)
         assertTrue(ui.selectedRooms.isEmpty())
     }
@@ -495,7 +495,7 @@ class ActionRouterTest {
     @Test
     fun aVacuumCardOpensRoomsUnderItsEntityTile() {
         assertEquals(TapOutcome.Rebuild, vacuumTap("e:vacuum.robot|vacuum_rooms|"))
-        assertTrue(renderData.vacuumUi.state("e:vacuum.robot").roomsDialogOpen)
+        assertTrue(renderData.vacuum.ui.state("e:vacuum.robot").roomsDialogOpen)
         assertEquals(TapOutcome.Rebuild, vacuumTap("e:vacuum.robot|vacuum_rooms_toggle|19"))
         assertEquals(TapOutcome.Rebuild, vacuumTap("e:vacuum.robot|vacuum_rooms_clean|"))
         val (_, service, data) = ha.calls.last()
@@ -534,7 +534,7 @@ class ActionRouterTest {
         }
 
         assertEquals(TapOutcome.Rebuild, outcome)
-        assertTrue(renderData.vacuumUi.state("va2").roomsDialogOpen)
+        assertTrue(renderData.vacuum.ui.state("va2").roomsDialogOpen)
     }
 
     @Test

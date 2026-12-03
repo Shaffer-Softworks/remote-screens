@@ -3,7 +3,7 @@
 package tech.shaffersoftworks.remotescreens.server.render.panels.blinds
 
 import tech.shaffersoftworks.remotescreens.server.data.blinds.BlindsUiState
-import tech.shaffersoftworks.remotescreens.server.feature.lights.LightsRoom
+import tech.shaffersoftworks.remotescreens.server.data.rooms.Room
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.surfaceColor
 import tech.shaffersoftworks.remotescreens.server.render.Vars
@@ -67,8 +67,8 @@ private fun pageScale(box: TileBox): Float =
 
 private fun DocContext.roomsColumn(
     tileId: String,
-    rooms: List<LightsRoom>,
-    selected: LightsRoom?,
+    rooms: List<Room>,
+    selected: Room?,
     layout: LightsLayout,
 ) {
     val headerH = layout.roomsHeaderHeight()
@@ -129,7 +129,7 @@ private fun DocContext.roomsHeader(layout: LightsLayout, headerH: Float) {
     }
 }
 
-private fun DocContext.roomRow(tileId: String, room: LightsRoom, isSelected: Boolean, layout: LightsLayout) {
+private fun DocContext.roomRow(tileId: String, room: Room, isSelected: Boolean, layout: LightsLayout) {
     val countVar = Vars.tile(tileId, "$KEY_BLINDS_OPEN_PREFIX${room.areaId}")
     bindBlindsOpenCount(countVar, room)
 
@@ -159,7 +159,7 @@ private fun DocContext.roomRow(tileId: String, room: LightsRoom, isSelected: Boo
     }
 }
 
-private fun DocContext.bindBlindsOpenCount(countVar: String, room: LightsRoom) {
+private fun DocContext.bindBlindsOpenCount(countVar: String, room: Room) {
     val coverIds = room.entityIds.filter(Domain.COVER::owns)
 
     for (entityId in coverIds) bindValues(entityId) { emptyList() }
@@ -215,7 +215,7 @@ private fun DocContext.roomsSpinner(layout: LightsLayout) {
     }
 }
 
-private fun DocContext.devicesColumn(tileId: String, room: LightsRoom?, layout: LightsLayout) {
+private fun DocContext.devicesColumn(tileId: String, room: Room?, layout: LightsLayout) {
     val pad = units.px(layout.dp(M.DEVICES_PAD_DP))
 
     rcScope.Column(
