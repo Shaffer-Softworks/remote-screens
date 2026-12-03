@@ -14,12 +14,15 @@ import tech.shaffersoftworks.remotescreens.server.i18n.LanguageRepository
 import tech.shaffersoftworks.remotescreens.server.player.action.ActionRouter
 import tech.shaffersoftworks.remotescreens.server.service.CameraStreamService
 import tech.shaffersoftworks.remotescreens.server.service.ScreenService
+import tech.shaffersoftworks.remotescreens.shared.Protocol
 import kotlinx.coroutines.CoroutineScope
 
 /** What every [PlayerSession] shares, handed down by the [PlayerHub]. */
 class PlayerSessionContext(
     val serverVersion: String,
     val homeAssistant: HomeAssistant,
+    /** The port tablets open for intercom signaling. Only a dev add-on beside the store one moves it. */
+    val intercomPort: Int = Protocol.INTERCOM_PORT,
     val layoutRepository: LayoutRepository,
     val screenService: ScreenService,
     val renderDataRepository: RenderDataRepository,

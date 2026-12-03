@@ -1153,7 +1153,7 @@ class PlayerViewModel @Inject constructor(
             !intercomCoordinator.hasMicrophone() -> requestMicrophoneIfNeeded()
             else -> intercomCoordinator.start(
                 scope = viewModelScope,
-                url = intercomSignalingUrl(server),
+                url = intercomSignalingUrl(playerServer = server, port = config.port),
                 clientId = intercomClientId(preferencesRepository.deviceId()),
                 displayName = config.displayName,
                 onReport = { report ->
