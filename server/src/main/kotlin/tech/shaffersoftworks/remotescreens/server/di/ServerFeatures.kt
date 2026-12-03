@@ -4,6 +4,7 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssista
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderDataRepository
 import tech.shaffersoftworks.remotescreens.server.feature.lights.LightsActions
 import tech.shaffersoftworks.remotescreens.server.feature.music.MusicActions
+import tech.shaffersoftworks.remotescreens.server.feature.vacuum.VacuumActions
 import tech.shaffersoftworks.remotescreens.server.player.action.FeatureActions
 
 /**
@@ -15,5 +16,6 @@ object ServerFeatures {
     fun actions(homeAssistant: HomeAssistant, renderData: RenderDataRepository): List<FeatureActions> = listOf(
         MusicActions(homeAssistant = homeAssistant, music = renderData.music),
         LightsActions(homeAssistant = homeAssistant, lights = renderData.lights),
+        VacuumActions(homeAssistant = homeAssistant, vacuum = renderData.vacuum),
     )
 }

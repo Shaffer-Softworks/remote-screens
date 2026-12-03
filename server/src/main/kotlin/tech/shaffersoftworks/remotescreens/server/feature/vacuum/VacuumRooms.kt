@@ -1,4 +1,4 @@
-package tech.shaffersoftworks.remotescreens.server.data.vacuum
+package tech.shaffersoftworks.remotescreens.server.feature.vacuum
 
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 

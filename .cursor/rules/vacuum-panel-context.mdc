@@ -1,6 +1,6 @@
 ---
 description: Full vacuum page and vacuum card — list of vacuums, vacuumCard controls, Rooms dialog and selective clean (clean_area / app_segment_clean)
-globs: server/src/main/kotlin/**/render/panels/vacuum/**/*.kt,server/src/main/kotlin/**/data/vacuum/**/*.kt,server/src/main/kotlin/**/player/action/VacuumActions.kt,server/src/main/kotlin/**/render/cards/CardRenderer.kt,server/src/main/kotlin/**/data/renderdata/RenderDataRepository.kt,server/src/main/kotlin/**/render/tiles/Tiles.kt,server/src/main/kotlin/**/render/tiles/TileBox.kt,catalogue/vacuum.yaml,editor/src/model/otherTiles.ts,editor/src/components/GridMockup.vue,editor/src/components/TileDrawer.vue
+globs: server/src/main/kotlin/**/render/panels/vacuum/**/*.kt,server/src/main/kotlin/**/feature/vacuum/**/*.kt,server/src/main/kotlin/**/data/rooms/Rooms.kt,server/src/main/kotlin/**/di/ServerFeatures.kt,server/src/main/kotlin/**/render/cards/CardRenderer.kt,server/src/main/kotlin/**/data/renderdata/RenderDataRepository.kt,server/src/main/kotlin/**/render/tiles/Tiles.kt,server/src/main/kotlin/**/render/tiles/TileBox.kt,catalogue/vacuum.yaml,editor/src/model/otherTiles.ts,editor/src/components/GridMockup.vue,editor/src/components/TileDrawer.vue
 alwaysApply: false
 ---
 
@@ -13,7 +13,8 @@ A full `vacuum` tile is an edge-to-edge page: every `vacuum.*` in a list on the 
 - Catalogue `vacuum.yaml`: sizes include `full`.
 - Other tiles: `PANELS` entry `{ name: 'Vacuum panel', icon: 'robot-vacuum', domain: 'vacuum' }` — first vacuum entity, `full: true`.
 - `Tile.edgeToEdge()` and `Tiles.kt` dispatch full vacuum to `vacuumPanel`. `hasOwnTaps` includes `vacuum`.
-- UI state: `VacuumUiStore` / `RenderData.vacuumUi`. Verb `vacuum_select` → Rebuild.
+- The vacuum slice is `feature/vacuum/`: `VacuumActions`, a `FeatureActions` registered in `ServerFeatures` that owns the five `vacuum_*` verbs (the router and `PanelUiActions` do not name them), `VacuumUiStore`, `VacuumRoomsRepository`, `VacuumRooms` and `VacuumData`, which holds the store and the rooms (`RenderDataRepository.vacuum`). `VacuumRoomsRepository` takes area names from the shared `RoomsRepository.areaNames()` (`data/rooms/Rooms.kt`, the lights page cache) and keeps its own entity-registry lookup. The renderers stay in `render/panels/vacuum/`.
+- UI state: `VacuumUiStore` / `RenderData.vacuumUi`, keyed by tile id like every panel store, so tablets showing the same screen share it. Verb `vacuum_select` → Rebuild.
 - Selection: the last `vacuum_select`, else the tile's entity, else the only vacuum (`selectedVacuumId`, shared by the page and `VacuumActions`). Controls reuse `vacuumCard` catalogue verbs on `e:<entity>`.
 
 ## Rooms (selective clean)

@@ -9,16 +9,16 @@ import tech.shaffersoftworks.remotescreens.server.data.energy.EnergyDashboardRep
 import tech.shaffersoftworks.remotescreens.server.data.energy.EnergyDashboardSnapshot
 import tech.shaffersoftworks.remotescreens.server.data.energy.EnergyDashboardUiState
 import tech.shaffersoftworks.remotescreens.server.data.energy.EnergyDashboardUiStore
-import tech.shaffersoftworks.remotescreens.server.feature.lights.BLINDS_DOMAINS
+import tech.shaffersoftworks.remotescreens.server.data.rooms.BLINDS_DOMAINS
+import tech.shaffersoftworks.remotescreens.server.data.rooms.RoomsRepository
 import tech.shaffersoftworks.remotescreens.server.feature.lights.LightsData
 import tech.shaffersoftworks.remotescreens.shared.EnergyBarSeries
 import tech.shaffersoftworks.remotescreens.shared.EnergyDistribution
 import tech.shaffersoftworks.remotescreens.shared.EnergySankey
 import tech.shaffersoftworks.remotescreens.server.feature.music.MusicData
 import tech.shaffersoftworks.remotescreens.server.data.security.SecurityUiStore
-import tech.shaffersoftworks.remotescreens.server.data.vacuum.VacuumRooms
-import tech.shaffersoftworks.remotescreens.server.data.vacuum.VacuumRoomsRepository
-import tech.shaffersoftworks.remotescreens.server.data.vacuum.VacuumUiStore
+import tech.shaffersoftworks.remotescreens.server.feature.vacuum.VacuumRooms
+import tech.shaffersoftworks.remotescreens.server.feature.vacuum.VacuumData
 import tech.shaffersoftworks.remotescreens.shared.Screen
 import tech.shaffersoftworks.remotescreens.shared.Tile
 import tech.shaffersoftworks.remotescreens.shared.TileKind
@@ -63,24 +63,26 @@ typealias HistoryPoint = Pair<Long, Double>
  * - energy preferences, 30 minutes
  *
  * A fetch that fails keeps the last value (or an empty one) and stamps it fresh, so a failing call is retried only
- * after its time runs out. [calendarAgenda], [lights], the vacuum room lists and the energy dashboard keep their
+ * after its time runs out. [calendarAgenda], [rooms], [vacuum] and the energy dashboard keep their
  * own caches; see those classes.
  */
 class RenderDataRepository(
     private val homeAssistant: HomeAssistant,
+    /** Home Assistant's areas as rooms, shared by the lights and blinds pages and the vacuum dialog. */
+    val rooms: RoomsRepository = RoomsRepository(homeAssistant),
     /** The music feature's data: Music Assistant, the music tiles' UI state, browse rows and queues. */
     val music: MusicData = MusicData(homeAssistant),
-    /** The lights feature's data: each lights page's UI state and the rooms, which the blinds page shares. */
-    val lights: LightsData = LightsData(homeAssistant),
+    /** The lights feature's data: each lights page's UI state, and [rooms]. */
+    val lights: LightsData = LightsData(rooms = rooms),
+    /** The vacuum feature's data: each vacuum page's and card's UI state, and each vacuum's rooms. */
+    val vacuum: VacuumData = VacuumData(homeAssistant = homeAssistant, areas = rooms),
     val calendarAgenda: CalendarAgendaStore = CalendarAgendaStore(homeAssistant),
     val alarmUi: AlarmUiStore = AlarmUiStore(),
     val camerasUi: CamerasUiStore = CamerasUiStore(),
     val energyDashboardUi: EnergyDashboardUiStore = EnergyDashboardUiStore(),
     val blindsUi: BlindsUiStore = BlindsUiStore(),
-    val vacuumUi: VacuumUiStore = VacuumUiStore(),
     val securityUi: SecurityUiStore = SecurityUiStore(),
     private val energyDashboard: EnergyDashboardRepository = EnergyDashboardRepository(homeAssistant),
-    private val vacuumRoomsRepository: VacuumRoomsRepository = VacuumRoomsRepository(homeAssistant),
 ) {
     private val logger = LoggerFactory.getLogger(RenderDataRepository::class.java)
 
@@ -153,21 +155,21 @@ class RenderDataRepository(
             agenda = agenda,
             agendaNotices = calendarAgenda.notices(),
             alarmUi = alarmUi.snapshot(),
-            lightsRooms = if (needsLights) lights.rooms.rooms() else emptyList(),
+            lightsRooms = if (needsLights) rooms.rooms() else emptyList(),
             lightsUi = lights.ui.snapshot(),
             camerasUi = camerasUi.snapshot(),
             energyDashboards = energyDashboards,
             energyDashboardUi = energyDashboardUi.snapshot(),
-            blindsRooms = if (needsBlinds) lights.rooms.rooms(BLINDS_DOMAINS) else emptyList(),
+            blindsRooms = if (needsBlinds) rooms.rooms(BLINDS_DOMAINS) else emptyList(),
             blindsUi = blindsUi.snapshot(),
-            vacuumUi = vacuumUi.snapshot(),
+            vacuumUi = vacuum.ui.snapshot(),
             vacuumRooms = if (tiles.any(::isVacuumPage)) allVacuumRooms() else emptyMap(),
             securityUi = securityUi.snapshot(),
         )
     }
 
     /** The rooms [entityId] can clean selectively, or null when it has none. */
-    suspend fun vacuumRooms(entityId: String): VacuumRooms? = vacuumRoomsRepository.rooms(entityId)
+    private suspend fun vacuumRooms(entityId: String): VacuumRooms? = vacuum.rooms.rooms(entityId)
 
     private suspend fun allVacuumRooms(): Map<String, VacuumRooms> =
         homeAssistant.states.value.keys
@@ -207,7 +209,7 @@ class RenderDataRepository(
         Domain.MEDIA_PLAYER.owns(entityId) -> RenderData(browse = mapOf(entityId to browse(entityId)))
         Domain.TODO.owns(entityId) -> RenderData(todos = mapOf(entityId to todoItems(entityId)))
         Domain.VACUUM.owns(entityId) -> RenderData(
-            vacuumUi = vacuumUi.snapshot(),
+            vacuumUi = vacuum.ui.snapshot(),
             vacuumRooms = vacuumRooms(entityId)?.let { mapOf(entityId to it) }.orEmpty(),
         )
         else -> RenderData()
@@ -275,8 +277,8 @@ class RenderDataRepository(
         music.clear()
         energyPreferences = null
         calendarAgenda.clear()
-        lights.rooms.clear()
-        vacuumRoomsRepository.clear()
+        rooms.clear()
+        vacuum.rooms.clear()
     }
 
     private fun isGraphed(tile: Tile): Boolean =

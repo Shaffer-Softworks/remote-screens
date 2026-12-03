@@ -3,7 +3,7 @@
 package tech.shaffersoftworks.remotescreens.server.render.panels.lights
 
 import tech.shaffersoftworks.remotescreens.server.render.OverBarsLayer
-import tech.shaffersoftworks.remotescreens.server.feature.lights.LightsRoom
+import tech.shaffersoftworks.remotescreens.server.data.rooms.Room
 import tech.shaffersoftworks.remotescreens.server.feature.lights.LightsUiState
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.surfaceColor
@@ -150,8 +150,8 @@ private fun pageScale(box: TileBox): Float =
  */
 private fun DocContext.roomsColumn(
     tileId: String,
-    rooms: List<LightsRoom>,
-    selected: LightsRoom?,
+    rooms: List<Room>,
+    selected: Room?,
     layout: LightsLayout,
 ) {
     val headerH = layout.roomsHeaderHeight()
@@ -227,7 +227,7 @@ private fun DocContext.roomsHeader(layout: LightsLayout, headerH: Float) {
 }
 
 /** RPI's `LightsRoomItemView`: the name, teal when chosen, over how many of the room's lights are on. */
-private fun DocContext.roomRow(tileId: String, room: LightsRoom, isSelected: Boolean, layout: LightsLayout) {
+private fun DocContext.roomRow(tileId: String, room: Room, isSelected: Boolean, layout: LightsLayout) {
     val countVar = Vars.tile(tileId, "$KEY_LIGHTS_ON_PREFIX${room.areaId}")
     bindLightsOnCount(countVar, room)
 
@@ -261,7 +261,7 @@ private fun DocContext.roomRow(tileId: String, room: LightsRoom, isSelected: Boo
  * The count RPI's `getNumberOfLightsOnByRoom` template gives (the area's `light.*` entities that are on), worded as
  * its `LightsScreen`. The room's lights are watched so the line follows them without a rebuild.
  */
-private fun DocContext.bindLightsOnCount(countVar: String, room: LightsRoom) {
+private fun DocContext.bindLightsOnCount(countVar: String, room: Room) {
     val lightIds = room.entityIds.filter(Domain.LIGHT::owns)
 
     for (entityId in lightIds) bindValues(entityId) { emptyList() }
@@ -319,7 +319,7 @@ private fun DocContext.roomsSpinner(layout: LightsLayout) {
 }
 
 /** The chosen room's name and its devices, each with a teal line under it; a prompt until a room is chosen. */
-private fun DocContext.devicesColumn(tileId: String, room: LightsRoom?, layout: LightsLayout) {
+private fun DocContext.devicesColumn(tileId: String, room: Room?, layout: LightsLayout) {
     val pad = units.px(layout.dp(M.DEVICES_PAD_DP))
 
     rcScope.Column(
