@@ -172,7 +172,10 @@ private fun DocContext.vacuumRow(
     layout: VacuumLayout,
 ) {
     // Live name / status via bindEntity vars — baking strings here never updates on state_changed.
+    val batteryId = vacuumBatteryEntityId(entityId)
+
     bindEntity(entityId)
+    bindEntity(batteryId)
 
     rcScope.Row(
         withTapAction(
@@ -191,6 +194,7 @@ private fun DocContext.vacuumRow(
 
         Spacer(Modifier.width(doc.units.px(layout.dp(M.ITEM_ICON_GAP_DP))))
 
+
         Column(Modifier.horizontalWeight(1f)) {
             doc.label(
                 text = doc.text(Vars.entity(entityId, Vars.KEY_NAME)),
@@ -200,11 +204,21 @@ private fun DocContext.vacuumRow(
 
             Spacer(Modifier.height(doc.units.px(layout.dp(M.ITEM_SUB_GAP_DP))))
 
-            doc.label(
-                text = doc.text(Vars.entity(entityId, Vars.KEY_STATE)),
-                sp = layout.sp(M.ITEM_SUB_SP),
-                color = doc.role(Role.INK_DIM),
-            )
+            Row(vertical = RcVerticalPositioning.Center) {
+                doc.label(
+                    text = doc.text(Vars.entity(entityId, Vars.KEY_STATE)),
+                    sp = layout.sp(M.ITEM_SUB_SP),
+                    color = doc.role(Role.INK_DIM),
+                )
+
+                Spacer(Modifier.height(doc.units.px(layout.dp(M.ITEM_SUB_GAP_DP))))
+
+                doc.label(
+                    text = doc.text(Vars.entity(batteryId, Vars.KEY_STATE)),
+                    sp = layout.sp(M.ITEM_SUB_SP),
+                    color = doc.role(Role.INK_DIM),
+                )
+            }
         }
     }
 }
@@ -228,7 +242,10 @@ private fun DocContext.vacuumDetail(
             return@Column
         }
 
+        val batteryId = vacuumBatteryEntityId(selected.entityId)
+
         doc.bindEntity(selected.entityId)
+        doc.bindEntity(batteryId)
 
         doc.label(
             text = doc.text(Vars.entity(selected.entityId, Vars.KEY_NAME)),
@@ -244,13 +261,22 @@ private fun DocContext.vacuumDetail(
 
         Spacer(Modifier.height(doc.units.px(layout.dp(M.BATTERY_GAP_DP))))
 
-        // EntityPresenter.entityView already formats vacuum as "state · battery%".
         // Keep it on KEY_STATE for live pushes.
-        doc.label(
-            text = doc.text(Vars.entity(selected.entityId, Vars.KEY_STATE)),
-            sp = layout.sp(M.DETAIL_STATUS_SP),
-            color = doc.role(Role.INK_DIM),
-        )
+        Row(vertical = RcVerticalPositioning.Center) {
+            doc.label(
+                text = doc.text(Vars.entity(selected.entityId, Vars.KEY_STATE)),
+                sp = layout.sp(M.DETAIL_STATUS_SP),
+                color = doc.role(Role.INK_DIM),
+            )
+
+            Spacer(Modifier.height(doc.units.px(layout.dp(M.ITEM_SUB_GAP_DP))))
+
+            doc.label(
+                text = doc.text(Vars.entity(batteryId, Vars.KEY_STATE)),
+                sp = layout.sp(M.ITEM_SUB_SP),
+                color = doc.role(Role.INK_DIM),
+            )
+        }
 
         Spacer(Modifier.height(doc.units.px(layout.dp(M.DETAIL_GAP_DP))))
 

@@ -677,7 +677,6 @@ class DemoHome : HomeAssistant {
                 state = "docked",
                 attributes = attrs(
                     "friendly_name" to "Robot",
-                    "battery_level" to 100,
                     "fan_speed" to "Standard",
                     "fan_speed_list" to listOf("Off", "Quiet", "Standard", "Turbo", "Max", "Max plus"),
                     "room_list" to listOf(
@@ -690,6 +689,15 @@ class DemoHome : HomeAssistant {
                     ),
                     "room_ids" to listOf("16", "17", "18", "19", "20", "21"),
                     "supported_features" to 13180,
+                ),
+            ),
+            EntityState(
+                entityId = "sensor.robot_battery",
+                state = "80",
+                attributes = attrs(
+                    "friendly_name" to "Robot Battery",
+                    "unit_of_measurement" to "%",
+                    "device_class" to "battery",
                 ),
             ),
             EntityState(
