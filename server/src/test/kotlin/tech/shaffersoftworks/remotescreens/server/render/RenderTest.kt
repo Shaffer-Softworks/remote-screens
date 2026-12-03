@@ -1214,7 +1214,7 @@ class RenderPanelsTest : RenderFixture() {
         val picture = ScreenRenderer.render(withPhoto, tablet, input()).docContext.pictures
             .single { it.name == "bg.home" }
 
-        assertEquals("file:s/home-$token", picture.source)
+        assertEquals("file:s/home-$token", picture.source.key())
         assertTrue(picture.crop)
         val plain = ScreenRenderer.render(Screen("s", "Wall"), tablet, input())
         assertTrue(plain.docContext.pictures.none { it.name.startsWith("bg.") })

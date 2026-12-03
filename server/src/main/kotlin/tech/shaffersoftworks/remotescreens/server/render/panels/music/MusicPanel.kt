@@ -4,6 +4,7 @@ package tech.shaffersoftworks.remotescreens.server.render.panels.music
 
 import tech.shaffersoftworks.remotescreens.server.data.music.MusicListRow
 import tech.shaffersoftworks.remotescreens.server.data.music.MusicUiState
+import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.surfaceColor
@@ -264,7 +265,7 @@ private fun DocContext.nowPlayingArt(tileId: String, entityId: String) {
     requestPicture(
         PictureSlot(
             name = "art.$entityId.$tileId",
-            source = "attr:$entityId:entity_picture",
+            source = PictureSource.Attribute.entityPicture(entityId),
             widthPx = px,
             heightPx = px,
             refreshSeconds = 0,
@@ -705,11 +706,13 @@ private fun DocContext.musicRowThumb(tileId: String, row: MusicListRow, thumb: F
     val px = units.px(thumb).toInt()
     val pictureName = "ma.$tileId.${row.uri.hashCode()}"
 
-    if (!row.imagePathOrUrl.isNullOrBlank()) {
+    val art = row.imagePathOrUrl?.takeIf { it.isNotBlank() }?.let(PictureSource::parse)
+
+    if (art != null) {
         requestPicture(
             PictureSlot(
                 name = pictureName,
-                source = row.imagePathOrUrl,
+                source = art,
                 widthPx = px,
                 heightPx = px,
                 refreshSeconds = 0,

@@ -15,6 +15,7 @@ import io.ktor.server.plugins.BadRequestException
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
+import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderData
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderDataRepository
 import tech.shaffersoftworks.remotescreens.server.i18n.I18n
@@ -332,7 +333,9 @@ class FreeFormTest : FreeFormFixture() {
         assertContains(core.getNamedVariables(NamedVariable.INT_TYPE).toList(), "USER:page")
 
         assertTrue(
-            doc.docContext.pictures.any { it.name == "img.cam" && it.source == "/api/camera_proxy/camera.front_door" },
+            doc.docContext.pictures.any {
+                it.name == "img.cam" && it.source == PictureSource.Camera("camera.front_door")
+            },
         )
     }
 

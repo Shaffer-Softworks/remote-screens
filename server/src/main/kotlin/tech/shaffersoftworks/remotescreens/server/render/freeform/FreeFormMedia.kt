@@ -23,6 +23,7 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
 import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.server.render.widgets.toggleIcon
 
+import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
 import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcCanvasScope
@@ -802,7 +803,7 @@ internal fun DocContext.qrNode(node: Node, axis: Axis, pages: Pages) {
     requestPicture(
         PictureSlot(
             name = slot,
-            source = "qr:$text",
+            source = PictureSource.Qr(text),
             widthPx = px,
             heightPx = px,
             refreshSeconds = 0,

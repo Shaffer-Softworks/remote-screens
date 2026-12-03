@@ -15,9 +15,6 @@ private const val JPEG_SIGNATURE_LENGTH = 2
 private val PNG_SIGNATURE = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47)
 private val SAFE_ID = Regex("^[A-Za-z0-9_-]{1,$MAX_ID_LENGTH}$")
 private val TOKEN = Regex("^[0-9]{1,$MAX_TOKEN_LENGTH}$")
-private val RELATIVE_FILE = Regex(
-    "^[A-Za-z0-9_-]{1,$MAX_ID_LENGTH}/[A-Za-z0-9_-]{1,$MAX_ID_LENGTH}-[0-9]{1,$MAX_TOKEN_LENGTH}$",
-)
 
 /** A page wallpaper the editor uploaded. [isPng] is false for a JPEG. */
 class StoredBackground(val bytes: ByteArray, val isPng: Boolean)
@@ -27,7 +24,7 @@ class BackgroundRejected(message: String) : IllegalArgumentException(message)
 
 /**
  * Page wallpapers on disk, under `backgrounds/<screenId>/<pageId>-<token>.jpg`.
- * The layout stores only the token. A `file:` source names one of these and nothing outside the folder.
+ * The layout stores only the token. A [PictureSource.File] names one of these and nothing outside the folder.
  */
 class BackgroundStore(dataDir: File) {
     private val root = File(dataDir, BACKGROUNDS_DIR)
@@ -58,23 +55,9 @@ class BackgroundStore(dataDir: File) {
         return StoredBackground(file.readBytes(), file.extension == PNG_EXTENSION)
     }
 
-    /**
-     * The file [source] names (`file:<screenId>/<pageId>-<token>`), or null when it is missing or leaves this folder.
-     */
-    fun resolve(source: String): File? {
-        val relative = source.removePrefix(FILE_PREFIX)
-            .takeIf { source.startsWith(FILE_PREFIX) && RELATIVE_FILE.matches(it) }
-
-        val file = relative?.let { path ->
-            val stem = path.substringAfter('/')
-
-            locate(
-                screenId = path.substringBefore('/'),
-                pageId = stem.substringBeforeLast('-'),
-                token = stem.substringAfterLast('-'),
-            )
-        }
-
+    /** The file [source] names, or null when it is missing or leaves this folder. */
+    fun resolve(source: PictureSource.File): File? {
+        val file = locate(screenId = source.screenId, pageId = source.pageId, token = source.token)
         val canonical = file?.canonicalFile
 
         val inside = canonical != null &&
@@ -85,7 +68,7 @@ class BackgroundStore(dataDir: File) {
     }
 
     /** Length and last-modified time, so replacing the file sends it to the tablet again. */
-    fun sourceKey(source: String): String? {
+    fun sourceKey(source: PictureSource.File): String? {
         val file = resolve(source) ?: return null
 
         return "${file.length()}:${file.lastModified()}"
@@ -147,17 +130,12 @@ class BackgroundStore(dataDir: File) {
 
     companion object {
         const val MAX_BYTES = 8 * 1024 * 1024
-        const val FILE_PREFIX = "file:"
 
         /** The picture source for a page wallpaper. Null when an id could leave the backgrounds folder. */
-        fun pictureSource(screenId: String, pageId: String, token: String): String? {
+        fun pictureSource(screenId: String, pageId: String, token: String): PictureSource.File? {
             if (!isSafeId(screenId) || !isSafeId(pageId) || !TOKEN.matches(token)) return null
 
-            return "$FILE_PREFIX$screenId/${fileName(
-                pageId = pageId,
-                token = token,
-                isPng = false
-            ).substringBeforeLast('.')}"
+            return PictureSource.File(screenId = screenId, pageId = pageId, token = token)
         }
     }
 }

@@ -18,6 +18,7 @@ import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.tiles.person.bindWhere
 import tech.shaffersoftworks.remotescreens.server.render.tiles.person.photo
 import tech.shaffersoftworks.remotescreens.server.render.tiles.TileBox
+import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
 import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcColumnVerticalPositioning
@@ -374,7 +375,7 @@ private fun DocContext.mediaBarNode(node: Node, self: Dims, axis: Axis, pages: P
                 doc.requestPicture(
                     PictureSlot(
                         name = "art.$id.${node.id}",
-                        source = "attr:$id:entity_picture",
+                        source = PictureSource.Attribute.entityPicture(id),
                         widthPx = px,
                         heightPx = px,
                         refreshSeconds = 0,

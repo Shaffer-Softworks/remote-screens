@@ -12,6 +12,7 @@ import androidx.compose.remote.creation.dsl.fillMaxSize
 import androidx.compose.remote.creation.dsl.fillMaxWidth
 import androidx.compose.remote.creation.dsl.padding
 import androidx.compose.remote.creation.dsl.visibility
+import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.Vars
@@ -54,7 +55,7 @@ internal fun DocContext.cameraTile(
     requestPicture(
         PictureSlot(
             name = pictureName,
-            source = "/api/camera_proxy/$entityId",
+            source = PictureSource.Camera(entityId),
             widthPx = widthPx,
             heightPx = heightPx,
             refreshSeconds = refreshSeconds,

@@ -12,6 +12,7 @@ import androidx.compose.remote.creation.dsl.componentId
 import androidx.compose.remote.creation.dsl.fillMaxSize
 import androidx.compose.remote.creation.dsl.size
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
+import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.Vars
@@ -48,7 +49,7 @@ internal fun DocContext.mapCard(entityId: String, width: Float, height: Float) {
             requestPicture(
                 PictureSlot(
                     name = "${Vars.MAP_PIC_PREFIX}$personId",
-                    source = "attr:$personId:entity_picture",
+                    source = PictureSource.Attribute.entityPicture(personId),
                     widthPx = markerPx,
                     heightPx = markerPx,
                     refreshSeconds = 0,
@@ -60,7 +61,7 @@ internal fun DocContext.mapCard(entityId: String, width: Float, height: Float) {
     requestPicture(
         PictureSlot(
             name = "map.card",
-            source = "map:${mapStyle()}:${who.joinToString(",")}",
+            source = PictureSource.Map(style = mapStyle(), entityIds = who),
             widthPx = pw,
             heightPx = ph,
             refreshSeconds = 0,

@@ -2,6 +2,7 @@
 
 package tech.shaffersoftworks.remotescreens.server.render
 
+import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
 import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcContentScale
@@ -191,7 +192,7 @@ object AlertRenderer {
         requestPicture(
             PictureSlot(
                 name = "alert.cam",
-                source = "/api/camera_proxy/$camera",
+                source = PictureSource.Camera(camera),
                 widthPx = pw,
                 heightPx = ph,
                 refreshSeconds = CAMERA_ALERT_REFRESH_S,

@@ -11,6 +11,7 @@ import androidx.compose.remote.creation.dsl.fillMaxWidth
 import androidx.compose.remote.creation.dsl.padding
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.PresenceState
+import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
@@ -46,7 +47,7 @@ internal fun DocContext.mapTile(tile: Tile, box: TileBox, named: Boolean) {
     requestPicture(
         PictureSlot(
             name = "map.${tile.id}",
-            source = "map:${mapStyle()}:${who.joinToString(",")}",
+            source = PictureSource.Map(style = mapStyle(), entityIds = who),
             widthPx = w,
             heightPx = h,
             refreshSeconds = 0,

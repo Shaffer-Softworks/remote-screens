@@ -26,6 +26,7 @@ import tech.shaffersoftworks.remotescreens.server.render.tiles.person.photo
 import tech.shaffersoftworks.remotescreens.server.render.tiles.tile
 import tech.shaffersoftworks.remotescreens.server.render.widgets.toggleIcon
 
+import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
 import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcColor
@@ -280,7 +281,7 @@ internal fun DocContext.imageNode(node: Node, self: Dims, axis: Axis, pages: Pag
     requestPicture(
         PictureSlot(
             name = slot,
-            source = if (camera) "/api/camera_proxy/$id" else "attr:$id:entity_picture",
+            source = if (camera) PictureSource.Camera(id) else PictureSource.Attribute.entityPicture(id),
             widthPx = w,
             heightPx = h,
             refreshSeconds = when {

@@ -16,6 +16,7 @@ import androidx.compose.remote.creation.dsl.width
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.ControlVerb
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.MediaPlayerState
+import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.Vars
@@ -63,7 +64,7 @@ private fun DocContext.mediaArtwork(entityId: String, artDp: Float) {
     requestPicture(
         PictureSlot(
             name = "art.card.$entityId",
-            source = "attr:$entityId:entity_picture",
+            source = PictureSource.Attribute.entityPicture(entityId),
             widthPx = px,
             heightPx = px,
             refreshSeconds = ART_REFRESH_S,

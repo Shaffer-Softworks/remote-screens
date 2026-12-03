@@ -52,10 +52,12 @@ class BackgroundStoreTest {
         val source = assertNotNull(BackgroundStore.pictureSource("s", "home", token))
 
         assertNotNull(store.resolve(source))
-        assertNull(store.resolve("file:../secret"))
-        assertNull(store.resolve("file:/etc/passwd"))
-        assertNull(store.resolve("file:s/../../etc/passwd"))
-        assertNull(store.resolve("$source.jpg"))
+        assertNull(PictureSource.parse("file:../secret"))
+        assertNull(PictureSource.parse("file:/etc/passwd"))
+        assertNull(PictureSource.parse("file:s/../../etc/passwd"))
+        assertNull(PictureSource.parse("$source.jpg"))
+        assertNull(store.resolve(PictureSource.File(screenId = "..", pageId = "home", token = token)))
+        assertNull(store.resolve(PictureSource.File(screenId = "s", pageId = "../home", token = token)))
         assertNull(BackgroundStore.pictureSource("../s", "home", token))
     }
 
