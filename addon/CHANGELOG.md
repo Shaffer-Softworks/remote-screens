@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.3.74
+
+### What's Changed
+* chore(release): sync 0.3.73 on main by @github-actions[bot] in https://github.com/Shaffer-Softworks/remote-screens/pull/236
+* Migrate energy dashboard charts to Vico 3.4.0 by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/237
+* Rename render helpers to the names they now carry by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/239
+* Rename Present and paint helpers, document render functions by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/240
+* Rename session methods to match the flow they serve by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/241
+* Rename render data loaders and add KDoc to stores and repositories by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/242
+* Document Assist, tap routing and cards; fix lock open key and failed … by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/243
+* Document server flows and make low-carbon share nullable by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/244
+* Type tap verbs as a Verb enum and notification values as enums by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/245
+* Refactor/player capabilities by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/246
+* Refactor/split player hub by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/247
+* Give session state real owners (Phase 5) by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/248
+* Split PlayerSession helpers off SessionHost by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/249
+* Slim DocContext into inputs, outputs and one overlay list by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/250
+* Pass picture sources as a sealed PictureSource by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/251
+* Move music into a feature slice that owns its verbs by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/252
+* Move lights slice into feature.lights by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/253
+* Move vacuum into a feature slice and share the rooms repository by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/254
+* Move alarm into feature slice; keep its dialog per tablet by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/255
+* Move page feature verbs and data into feature slices by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/256
+* Let a dev add-on run beside the store add-on by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/258
+* Show vacuum battery level in vacuum panel by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/257
+
+
+**Full Changelog**: https://github.com/Shaffer-Softworks/remote-screens/compare/v0.3.73...v0.3.74
+
 ## 0.3.73
 
 ### What's Changed
