@@ -1,6 +1,6 @@
 ---
 description: Full blinds page — Other-tiles blinds kind, rooms of covers, open-count subtitles
-globs: server/src/main/kotlin/**/render/panels/blinds/**/*.kt,server/src/main/kotlin/**/data/blinds/**/*.kt,server/src/main/kotlin/**/data/lights/LightsRooms.kt,server/src/main/kotlin/**/player/action/BlindsActions.kt,server/src/main/kotlin/**/render/tiles/Tiles.kt,server/src/main/kotlin/**/render/tiles/TileBox.kt,catalogue/_kinds.yaml,editor/src/model/otherTiles.ts,editor/src/model/blindsOpenCount.ts,editor/src/components/GridMockup.vue,editor/src/components/TileDrawer.vue
+globs: server/src/main/kotlin/**/render/panels/blinds/**/*.kt,server/src/main/kotlin/**/data/blinds/**/*.kt,server/src/main/kotlin/**/feature/lights/LightsRooms.kt,server/src/main/kotlin/**/player/action/BlindsActions.kt,server/src/main/kotlin/**/render/tiles/Tiles.kt,server/src/main/kotlin/**/render/tiles/TileBox.kt,catalogue/_kinds.yaml,editor/src/model/otherTiles.ts,editor/src/model/blindsOpenCount.ts,editor/src/components/GridMockup.vue,editor/src/components/TileDrawer.vue
 alwaysApply: false
 ---
 
@@ -13,7 +13,7 @@ A full `blinds` tile is an edge-to-edge page of Home Assistant areas that have c
 - Catalogue kind `blinds` in `_kinds.yaml`: sizes `[full]`, card `none`, no entity.
 - `OTHER_TILE_KINDS` / `OTHER_TILE_FULL_KINDS` include `blinds`. `kindSource('blinds')` opens a full page.
 - `Tile.edgeToEdge()` and `Tiles.kt` dispatch to `blindsPanel`. `hasOwnTaps` includes `blinds`.
-- Rooms: `LightsRoomsRepository.rooms(BLINDS_DOMAINS)` (`cover` only). Empty rooms are filtered out. Cached per domain set. Loaded into `RenderData.blindsRooms` when the screen has a blinds tile.
+- Rooms: `LightsRoomsRepository.rooms(BLINDS_DOMAINS)` (`cover` only), from the lights slice (`feature/lights/LightsRooms.kt`, held by `RenderDataRepository.lights.rooms`). Empty rooms are filtered out. Cached per domain set. Loaded into `RenderData.blindsRooms` when the screen has a blinds tile.
 - UI state: `BlindsUiStore` / `RenderData.blindsUi` (chosen room). Verb `blinds_room` → `BlindsActions` → Rebuild.
 - Cover taps go through catalogue verbs on `e:<entity>` (tilt, open_tilt, close_tilt, …).
 

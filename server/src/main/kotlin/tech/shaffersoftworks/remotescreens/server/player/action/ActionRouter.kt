@@ -58,11 +58,12 @@ private const val ENTITY_TILE_PREFIX = "e:"
  *    unknown tiles are ignored. A plain `toggle` becomes `lock`/`unlock` on a lock, or `open_tilt`/`close_tilt` on a
  *    tilt-only blind.
  * 3. The verb is decoded once with [Verb.fromWire]. A [Verb] a registered feature owns goes to that feature's
- *    [FeatureActions] (music's `browse_type`, `listen_mode`, `load_more`, `clear_queue`, `play_uri`, `enqueue_uri`,
- *    `volume_up`, `volume_down` go to `MusicActions`). The router routes the rest itself, by [routeOf]:
+ *    [FeatureActions]: music's `browse_type`, `listen_mode`, `load_more`, `clear_queue`, `play_uri`, `enqueue_uri`,
+ *    `volume_up`, `volume_down` go to `MusicActions`, and the `lights_*` verbs to `LightsActions`. The router routes
+ *    the rest itself, by [routeOf]:
  *    - `card` opens the entity's card; `run` runs the tile's own action; `favourite` and `event`
  *    - `code_digit`, `code_back`, `code_clear` edit the typed alarm code
- *    - `alarm_*`, `lights_*`, `blinds_room`, `cameras_select`, `security_section`, `vacuum_*` and `energy_dash_*`
+ *    - `alarm_*`, `blinds_room`, `cameras_select`, `security_section`, `vacuum_*` and `energy_dash_*`
  *      change a page's UI state
  *    - `intercom_call`, `intercom_hangup`, `intercom_mute`
  *    - `calendar_create` and `calendar_delete`
@@ -89,7 +90,6 @@ class ActionRouter(
 
     private val logger = LoggerFactory.getLogger(ActionRouter::class.java)
     private val alarmActions = AlarmActions(homeAssistant = homeAssistant, i18n = i18n, renderData = renderData)
-    private val lightsActions = LightsActions(homeAssistant, renderData)
     private val panelUiActions = PanelUiActions(homeAssistant, renderData)
     private val energyDashboardActions = EnergyDashboardActions(renderData)
 
@@ -211,7 +211,7 @@ class ActionRouter(
         }
     }
 
-    /** A verb of a full page: alarm, lights, blinds, cameras, security, vacuum, energy dashboard or intercom. */
+    /** A verb of a full page: alarm, blinds, cameras, security, vacuum, energy dashboard or intercom. */
     private suspend fun dispatchPageVerb(
         verb: Verb,
         ref: ActionRef,
@@ -224,9 +224,6 @@ class ActionRouter(
             target = target,
             memory = memory,
         )
-        Verb.LIGHTS_ROOM, Verb.LIGHTS_DETAIL, Verb.LIGHTS_DISMISS, Verb.LIGHTS_MODE, Verb.LIGHTS_PALETTE,
-        Verb.LIGHTS_EFFECTS, Verb.LIGHTS_EFFECT,
-        -> lightsActions.dispatch(verb = verb, arg = ref.arg, target = target)
         Verb.ENERGY_DASH_PREV, Verb.ENERGY_DASH_NEXT, Verb.ENERGY_DASH_NOW, Verb.ENERGY_DASH_PERIOD ->
             energyDashboardActions.dispatch(verb, target)
         Verb.INTERCOM_CALL, Verb.INTERCOM_HANGUP, Verb.INTERCOM_MUTE -> IntercomActions.dispatch(verb, ref.arg)
@@ -531,8 +528,6 @@ class ActionRouter(
             Verb.EVENT -> Route.EVENT
             Verb.CODE_DIGIT, Verb.CODE_BACK, Verb.CODE_CLEAR -> Route.CODE
             Verb.ALARM_ARM, Verb.ALARM_ZONE, Verb.ALARM_DISMISS,
-            Verb.LIGHTS_ROOM, Verb.LIGHTS_DETAIL, Verb.LIGHTS_DISMISS, Verb.LIGHTS_MODE, Verb.LIGHTS_PALETTE,
-            Verb.LIGHTS_EFFECTS, Verb.LIGHTS_EFFECT,
             Verb.BLINDS_ROOM, Verb.CAMERAS_SELECT, Verb.SECURITY_SECTION,
             Verb.VACUUM_SELECT, Verb.VACUUM_ROOMS, Verb.VACUUM_ROOMS_DISMISS, Verb.VACUUM_ROOMS_TOGGLE,
             Verb.VACUUM_ROOMS_CLEAN,

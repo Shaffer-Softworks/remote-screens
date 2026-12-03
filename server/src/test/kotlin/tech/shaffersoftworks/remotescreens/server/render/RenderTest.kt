@@ -15,8 +15,8 @@ import tech.shaffersoftworks.remotescreens.server.data.alarm.AlarmNotice
 import tech.shaffersoftworks.remotescreens.server.data.alarm.AlarmUiState
 import tech.shaffersoftworks.remotescreens.server.data.blinds.BlindsUiState
 import tech.shaffersoftworks.remotescreens.server.data.cameras.CamerasUiState
-import tech.shaffersoftworks.remotescreens.server.data.lights.LightDetailMode
-import tech.shaffersoftworks.remotescreens.server.data.lights.LightsUiState
+import tech.shaffersoftworks.remotescreens.server.feature.lights.LightDetailMode
+import tech.shaffersoftworks.remotescreens.server.feature.lights.LightsUiState
 import tech.shaffersoftworks.remotescreens.server.data.security.SecuritySection
 import tech.shaffersoftworks.remotescreens.server.data.security.SecurityUiState
 import tech.shaffersoftworks.remotescreens.server.data.vacuum.VACUUM_CLEAN_AREA_FEATURE

@@ -1,12 +1,12 @@
-package tech.shaffersoftworks.remotescreens.server.player.action
+package tech.shaffersoftworks.remotescreens.server.feature.lights
 
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityId
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistant
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.LightTurnOn
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.call
-import tech.shaffersoftworks.remotescreens.server.data.lights.LightDetailMode
-import tech.shaffersoftworks.remotescreens.server.data.lights.LightsUiStore
-import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderDataRepository
+import tech.shaffersoftworks.remotescreens.server.player.action.FeatureActions
+import tech.shaffersoftworks.remotescreens.server.player.action.FeatureTap
+import tech.shaffersoftworks.remotescreens.server.player.action.TapOutcome
 import tech.shaffersoftworks.remotescreens.server.render.panels.lights.blue
 import tech.shaffersoftworks.remotescreens.server.render.panels.lights.green
 import tech.shaffersoftworks.remotescreens.server.render.panels.lights.red
@@ -14,25 +14,35 @@ import tech.shaffersoftworks.remotescreens.server.render.panels.lights.supportsR
 import tech.shaffersoftworks.remotescreens.server.render.theme.Rpi
 import tech.shaffersoftworks.remotescreens.shared.Verb
 
-/** The verbs of a full lights page: the chosen room and RPI's light dialog. Light changes go through the catalogue. */
+/**
+ * The verbs of a full lights page: the chosen room and RPI's light dialog. Light changes (on, brightness, colour)
+ * are catalogue actions on `e:<entity>`, which the router calls.
+ */
 class LightsActions(
     private val homeAssistant: HomeAssistant,
-    private val renderData: RenderDataRepository?,
-) {
+    private val lights: LightsData,
+) : FeatureActions {
+    override val verbs: Set<Verb> = setOf(
+        Verb.LIGHTS_ROOM,
+        Verb.LIGHTS_DETAIL,
+        Verb.LIGHTS_DISMISS,
+        Verb.LIGHTS_MODE,
+        Verb.LIGHTS_PALETTE,
+        Verb.LIGHTS_EFFECTS,
+        Verb.LIGHTS_EFFECT,
+    )
+
     /**
-     * Applies a lights-page [verb]. A swatch or effect calls `light.turn_on`.
-     * Returns [TapOutcome.Ignored] when the tile is missing.
+     * Applies a lights-page [verb] and rebuilds. A swatch or effect calls `light.turn_on`.
+     * Returns [TapOutcome.Ignored] when the tap is not on a tile.
      */
-    suspend fun dispatch(
-        verb: Verb,
-        arg: String,
-        target: TapTarget,
-    ): TapOutcome {
-        val tileId = target.tile?.id
-        val store = renderData?.lightsUi
+    override suspend fun handle(verb: Verb, tap: FeatureTap): TapOutcome {
+        val tileId = tap.target.tile?.id
+        val arg = tap.ref.arg
+        val store = lights.ui
 
         val isHandled = when {
-            tileId == null || store == null -> false
+            tileId == null -> false
             verb == Verb.LIGHTS_PALETTE || verb == Verb.LIGHTS_EFFECT -> changeLight(
                 store = store,
                 tileId = tileId,
@@ -94,8 +104,8 @@ class LightsActions(
     /** RPI's swatch tap: the swatch is ringed, and a light that takes colour turns to it. */
     private suspend fun pickSwatch(tileId: String, index: Int) {
         val colour = Rpi.LightDetailPalette.getOrNull(index) ?: return
-        renderData?.lightsUi?.selectPalette(tileId = tileId, index = index)
-        val entityId = renderData?.lightsUi?.state(tileId)?.detailEntityId
+        lights.ui.selectPalette(tileId = tileId, index = index)
+        val entityId = lights.ui.state(tileId).detailEntityId
 
         if (entityId != null && homeAssistant.states.value[entityId]?.supportsRgbColor() == true) {
             val channels = listOf(colour.red(), colour.green(), colour.blue())
@@ -104,7 +114,7 @@ class LightsActions(
     }
 
     private suspend fun turnOnDetailLight(tileId: String, request: (EntityId) -> LightTurnOn) {
-        val entityId = renderData?.lightsUi?.state(tileId)?.detailEntityId ?: return
+        val entityId = lights.ui.state(tileId).detailEntityId ?: return
         homeAssistant.call(request(EntityId(entityId)))
     }
 }

@@ -4,8 +4,8 @@ import tech.shaffersoftworks.remotescreens.server.data.alarm.AlarmNotice
 import tech.shaffersoftworks.remotescreens.server.data.alarm.AlarmUiState
 import tech.shaffersoftworks.remotescreens.server.data.cameras.CamerasUiState
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoLayout
-import tech.shaffersoftworks.remotescreens.server.data.lights.LightDetailMode
-import tech.shaffersoftworks.remotescreens.server.data.lights.LightsUiState
+import tech.shaffersoftworks.remotescreens.server.feature.lights.LightDetailMode
+import tech.shaffersoftworks.remotescreens.server.feature.lights.LightsUiState
 import tech.shaffersoftworks.remotescreens.server.feature.music.MusicUiState
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.AgendaSnapshot
 import tech.shaffersoftworks.remotescreens.server.data.vacuum.VacuumUiState

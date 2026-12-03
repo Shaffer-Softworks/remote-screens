@@ -3,8 +3,8 @@
 package tech.shaffersoftworks.remotescreens.server.render.panels.lights
 
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
-import tech.shaffersoftworks.remotescreens.server.data.lights.LightDetailMode
-import tech.shaffersoftworks.remotescreens.server.data.lights.LightsUiState
+import tech.shaffersoftworks.remotescreens.server.feature.lights.LightDetailMode
+import tech.shaffersoftworks.remotescreens.server.feature.lights.LightsUiState
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role

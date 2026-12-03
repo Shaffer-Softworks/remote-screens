@@ -5,7 +5,7 @@ import tech.shaffersoftworks.remotescreens.server.data.alarm.AlarmNotice
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoHome
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoLayout
-import tech.shaffersoftworks.remotescreens.server.data.lights.LightDetailMode
+import tech.shaffersoftworks.remotescreens.server.feature.lights.LightDetailMode
 import tech.shaffersoftworks.remotescreens.server.feature.music.MusicUiState
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.AGENDA_FIELD_SEPARATOR
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderDataRepository
@@ -551,19 +551,19 @@ class ActionRouterTest {
     @Test
     fun aLightsPageChoosesARoomAndOpensAndClosesALightsDialog() {
         assertEquals(TapOutcome.Rebuild, lightsTap("li1|lights_room|living_room"))
-        assertEquals("living_room", renderData.lightsUi.state("li1").selectedAreaId)
+        assertEquals("living_room", renderData.lights.ui.state("li1").selectedAreaId)
         assertEquals(TapOutcome.Rebuild, lightsTap("li1|lights_detail|light.living_room"))
         assertEquals(TapOutcome.Rebuild, lightsTap("li1|lights_mode|wheel"))
         assertEquals(TapOutcome.Rebuild, lightsTap("li1|lights_effects|"))
-        val open = renderData.lightsUi.state("li1")
+        val open = renderData.lights.ui.state("li1")
         assertEquals("light.living_room", open.detailEntityId)
         assertEquals(LightDetailMode.COLOR_WHEEL, open.detailMode)
         assertTrue(open.isEffectMenuOpen)
         assertEquals(TapOutcome.Ignored, lightsTap("li1|lights_mode|sideways"))
         assertEquals(TapOutcome.Rebuild, lightsTap("li1|lights_dismiss|"))
-        assertEquals(null, renderData.lightsUi.state("li1").detailEntityId)
+        assertEquals(null, renderData.lights.ui.state("li1").detailEntityId)
         assertEquals(TapOutcome.Rebuild, lightsTap("li1|lights_room|kitchen"))
-        assertEquals("kitchen", renderData.lightsUi.state("li1").selectedAreaId)
+        assertEquals("kitchen", renderData.lights.ui.state("li1").selectedAreaId)
         assertTrue(ha.calls.isEmpty())
     }
 
@@ -581,11 +581,11 @@ class ActionRouterTest {
             data.getValue("rgb_color").jsonArray.map { it.jsonPrimitive.int },
         )
 
-        assertEquals(0, renderData.lightsUi.state("li1").paletteIndex)
+        assertEquals(0, renderData.lights.ui.state("li1").paletteIndex)
         lightsTap("li1|lights_effects|")
         lightsTap("li1|lights_effect|Rainbow")
         assertEquals("Rainbow", (ha.calls.last().third["effect"] as JsonPrimitive).content)
-        assertTrue(!renderData.lightsUi.state("li1").isEffectMenuOpen, "picking an effect closes the menu")
+        assertTrue(!renderData.lights.ui.state("li1").isEffectMenuOpen, "picking an effect closes the menu")
     }
 
     @Test
