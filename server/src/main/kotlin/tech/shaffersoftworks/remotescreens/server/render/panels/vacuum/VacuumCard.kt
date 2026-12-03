@@ -51,7 +51,6 @@ private val VACUUM_ACTIONS = listOf(
 internal fun cleaningModeEntityId(vacuumId: String): String =
     "select.${EntityId(vacuumId).objectId}_cleaning_mode"
 
-// TODO add battery
 internal fun vacuumBatteryEntityId(vacuumId: String): String =
     "sensor.${EntityId(vacuumId).objectId}_battery"
 
