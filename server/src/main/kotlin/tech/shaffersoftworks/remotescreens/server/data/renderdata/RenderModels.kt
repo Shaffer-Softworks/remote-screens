@@ -7,9 +7,9 @@ import tech.shaffersoftworks.remotescreens.server.data.energy.EnergyDashboardSna
 import tech.shaffersoftworks.remotescreens.server.data.energy.EnergyDashboardUiState
 import tech.shaffersoftworks.remotescreens.server.data.lights.LightsRoom
 import tech.shaffersoftworks.remotescreens.server.data.lights.LightsUiState
-import tech.shaffersoftworks.remotescreens.server.data.music.MusicListRow
-import tech.shaffersoftworks.remotescreens.server.data.music.MusicQueueSnapshot
-import tech.shaffersoftworks.remotescreens.server.data.music.MusicUiState
+import tech.shaffersoftworks.remotescreens.server.feature.music.MusicListRow
+import tech.shaffersoftworks.remotescreens.server.feature.music.MusicQueueSnapshot
+import tech.shaffersoftworks.remotescreens.server.feature.music.MusicUiState
 import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
 import tech.shaffersoftworks.remotescreens.server.data.security.SecurityUiState
 import tech.shaffersoftworks.remotescreens.server.data.vacuum.VacuumRooms

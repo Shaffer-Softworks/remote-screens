@@ -2,8 +2,8 @@
 
 package tech.shaffersoftworks.remotescreens.server.render.panels.music
 
-import tech.shaffersoftworks.remotescreens.server.data.music.MusicListRow
-import tech.shaffersoftworks.remotescreens.server.data.music.MusicUiState
+import tech.shaffersoftworks.remotescreens.server.feature.music.MusicListRow
+import tech.shaffersoftworks.remotescreens.server.feature.music.MusicUiState
 import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
@@ -69,7 +69,6 @@ fun DocContext.musicPanel(tile: Tile, box: TileBox) {
         listOf(
             ui.browseMediaType,
             ui.listenMode,
-            ui.primarySection,
             browseRows.size.toString(),
             queueRows.size.toString(),
         ).joinToString("|")

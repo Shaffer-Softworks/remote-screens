@@ -1,11 +1,12 @@
 package tech.shaffersoftworks.remotescreens.server.player.action
 
+import tech.shaffersoftworks.remotescreens.server.di.ServerFeatures
 import tech.shaffersoftworks.remotescreens.server.data.alarm.AlarmNotice
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoHome
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoLayout
 import tech.shaffersoftworks.remotescreens.server.data.lights.LightDetailMode
-import tech.shaffersoftworks.remotescreens.server.data.music.MusicUiState
+import tech.shaffersoftworks.remotescreens.server.feature.music.MusicUiState
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.AGENDA_FIELD_SEPARATOR
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderDataRepository
 import tech.shaffersoftworks.remotescreens.server.data.vacuum.VACUUM_CLEAN_AREA_FEATURE
@@ -40,7 +41,12 @@ class ActionRouterTest {
             HaRenderFlags.COVER_STOP_TILT_FLAG or HaRenderFlags.COVER_TILT_POSITION_FLAG
     private val ha = DemoHome()
     private val renderData = RenderDataRepository(ha)
-    private val router = ActionRouter(ha, { I18n("en", I18n.load("en"), emptyMap(), true) }, renderData)
+    private val router = ActionRouter(
+        homeAssistant = ha,
+        i18n = { I18n("en", I18n.load("en"), emptyMap(), true) },
+        renderData = renderData,
+        features = ServerFeatures.actions(homeAssistant = ha, renderData = renderData),
+    )
     private val screen = DemoLayout.screen()
 
     private fun tap(meta: String, memory: TapMemory = TapMemory(), now: Long = 0) =
@@ -670,19 +676,13 @@ class ActionRouterTest {
     @Test
     fun musicBrowseTypeRebuilds() {
         assertEquals(TapOutcome.Rebuild, tap("ma1|browse_type|album"))
-        assertEquals("album", renderData.musicUi.state("ma1").browseMediaType)
+        assertEquals("album", renderData.music.ui.state("ma1").browseMediaType)
     }
 
     @Test
     fun musicListenModeRebuilds() {
         assertEquals(TapOutcome.Rebuild, tap("ma1|listen_mode|search"))
-        assertEquals(MusicUiState.LISTEN_SEARCH, renderData.musicUi.state("ma1").listenMode)
-    }
-
-    @Test
-    fun musicPrimaryTabRebuilds() {
-        assertEquals(TapOutcome.Rebuild, tap("ma1|primary_tab|listen"))
-        assertEquals(MusicUiState.PRIMARY_LISTEN, renderData.musicUi.state("ma1").primarySection)
+        assertEquals(MusicUiState.LISTEN_SEARCH, renderData.music.ui.state("ma1").listenMode)
     }
 
     @Test

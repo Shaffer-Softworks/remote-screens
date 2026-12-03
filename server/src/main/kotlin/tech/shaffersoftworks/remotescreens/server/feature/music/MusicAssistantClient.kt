@@ -1,4 +1,4 @@
-package tech.shaffersoftworks.remotescreens.server.data.music
+package tech.shaffersoftworks.remotescreens.server.feature.music
 
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistant
 import kotlinx.serialization.json.JsonElement

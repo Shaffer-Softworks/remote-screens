@@ -1,4 +1,4 @@
-package tech.shaffersoftworks.remotescreens.server.data.music
+package tech.shaffersoftworks.remotescreens.server.feature.music
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject

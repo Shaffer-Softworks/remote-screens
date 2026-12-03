@@ -15,15 +15,11 @@ import tech.shaffersoftworks.remotescreens.shared.EnergyBarSeries
 import tech.shaffersoftworks.remotescreens.shared.EnergyDistribution
 import tech.shaffersoftworks.remotescreens.shared.EnergySankey
 import tech.shaffersoftworks.remotescreens.server.data.lights.LightsUiStore
-import tech.shaffersoftworks.remotescreens.server.data.music.MusicAssistantClient
+import tech.shaffersoftworks.remotescreens.server.feature.music.MusicData
 import tech.shaffersoftworks.remotescreens.server.data.security.SecurityUiStore
 import tech.shaffersoftworks.remotescreens.server.data.vacuum.VacuumRooms
 import tech.shaffersoftworks.remotescreens.server.data.vacuum.VacuumRoomsRepository
 import tech.shaffersoftworks.remotescreens.server.data.vacuum.VacuumUiStore
-import tech.shaffersoftworks.remotescreens.server.data.music.MusicListRow
-import tech.shaffersoftworks.remotescreens.server.data.music.MusicQueueSnapshot
-import tech.shaffersoftworks.remotescreens.server.data.music.MusicUiState
-import tech.shaffersoftworks.remotescreens.server.data.music.MusicUiStore
 import tech.shaffersoftworks.remotescreens.shared.Screen
 import tech.shaffersoftworks.remotescreens.shared.Tile
 import tech.shaffersoftworks.remotescreens.shared.TileKind
@@ -46,7 +42,6 @@ private const val FORECAST_TTL_MS = 15 * MS_PER_MINUTE
 private const val HISTORY_TTL_MS = 5 * MS_PER_MINUTE
 private const val BROWSE_TTL_MS = 10 * MS_PER_MINUTE
 private const val ENERGY_TTL_MS = 30 * MS_PER_MINUTE
-private const val MUSIC_TTL_MS = 30_000L
 private const val DEFAULT_HISTORY_HOURS = 24
 
 /** A sample of an entity's history: when, in epoch milliseconds, and its value. */
@@ -54,7 +49,8 @@ typealias HistoryPoint = Pair<Long, Double>
 
 /**
  * Fetches what documents draw that is not an entity's state: forecasts, history, the energy setup, a player's
- * library, Music Assistant browse/queue. Each is kept for a while, so a page of five weather tiles asks once.
+ * library. Each is kept for a while, so a page of five weather tiles asks once. Music Assistant's browse rows and
+ * queue are [music]'s, which this asks for the screen's music tiles.
  *
  * Entry points: [loadForScreen] when a screen's main document is built, [loadForCard] when a card opens. Both fetch
  * over the network on a cache miss, so call them from a coroutine, not while holding a lock other work waits on.
@@ -65,7 +61,6 @@ typealias HistoryPoint = Pair<Long, Double>
  * - history per entity and hour span, 5 minutes
  * - a media player's library and a to-do list's items, 10 minutes. A screen's to-dos are dropped on every
  *   [loadForScreen], so a completed item shows on the next rebuild.
- * - Music Assistant config entry per player, 10 minutes; its queue, 30 seconds or until [invalidateMusic]
  * - energy preferences, 30 minutes
  *
  * A fetch that fails keeps the last value (or an empty one) and stamps it fresh, so a failing call is retried only
@@ -74,8 +69,8 @@ typealias HistoryPoint = Pair<Long, Double>
  */
 class RenderDataRepository(
     private val homeAssistant: HomeAssistant,
-    private val musicClient: MusicAssistantClient = MusicAssistantClient(homeAssistant),
-    private val musicUiStore: MusicUiStore = MusicUiStore(),
+    /** The music feature's data: Music Assistant, the music tiles' UI state, browse rows and queues. */
+    val music: MusicData = MusicData(homeAssistant),
     val calendarAgenda: CalendarAgendaStore = CalendarAgendaStore(homeAssistant),
     val alarmUi: AlarmUiStore = AlarmUiStore(),
     val lightsUi: LightsUiStore = LightsUiStore(),
@@ -98,14 +93,6 @@ class RenderDataRepository(
     private val histories = ConcurrentHashMap<String, Cached<List<HistoryPoint>>>()
     private val libraries = ConcurrentHashMap<String, Cached<List<BrowseItem>>>()
     private val todos = ConcurrentHashMap<String, Cached<List<TodoItem>>>()
-    private val musicQueueCache = ConcurrentHashMap<String, Cached<MusicQueueSnapshot>>()
-    private val configEntryCache = ConcurrentHashMap<String, Cached<String>>()
-
-    /** Music tiles' browse and queue state, shared by every tablet. */
-    val musicUi: MusicUiStore get() = musicUiStore
-
-    /** The Music Assistant client behind the music tiles. */
-    val music: MusicAssistantClient get() = musicClient
 
     /**
      * What the screen needs, for its tiles and for any card that may be opened from them: forecasts, to-dos,
@@ -139,7 +126,7 @@ class RenderDataRepository(
         // Drop cached to-dos so a complete on the page is visible after the next rebuild.
         for (entityId in todoEntities) todos.remove(entityId)
 
-        val musicPayload = musicPayload(musicTiles)
+        val musicPayload = music.payload(musicTiles)
         val zone = runCatching { ZoneId.of(homeAssistant.config.value.timeZone) }.getOrDefault(ZoneId.of("UTC"))
         val agenda = if (needsAgenda) calendarAgenda.snapshot(homeAssistant.states.value, zone) else null
         val homeName = homeAssistant.config.value.locationName.takeIf { it.isNotBlank() } ?: "Home"
@@ -227,17 +214,6 @@ class RenderDataRepository(
         else -> RenderData()
     }
 
-    /** Drops [tileId]'s browse rows, and the queue of [playerEntityId] (every queue when it is null). */
-    fun invalidateMusic(tileId: String? = null, playerEntityId: String? = null) {
-        if (tileId != null) musicUiStore.clearBrowse(tileId)
-
-        if (playerEntityId != null) {
-            musicQueueCache.remove(playerEntityId)
-        } else {
-            musicQueueCache.clear()
-        }
-    }
-
     /** The weather entity's forecast from `weather.get_forecasts`, cached 15 minutes. */
     suspend fun forecast(entityId: String): List<Forecast> = cached(
         cache = forecasts,
@@ -297,119 +273,11 @@ class RenderDataRepository(
         histories.clear()
         libraries.clear()
         todos.clear()
-        musicQueueCache.clear()
-        configEntryCache.clear()
+        music.clear()
         energyPreferences = null
         calendarAgenda.clear()
         lightsRooms.clear()
         vacuumRoomsRepository.clear()
-    }
-
-    private data class MusicPayload(
-        val browse: Map<String, List<MusicListRow>>,
-        val queue: Map<String, MusicQueueSnapshot>,
-        val configEntries: Map<String, String>,
-        val ui: Map<String, MusicUiState>,
-        val hasMore: Map<String, Boolean>,
-    )
-
-    private suspend fun musicPayload(musicTiles: List<Tile>): MusicPayload {
-        val browse = linkedMapOf<String, List<MusicListRow>>()
-        val queue = linkedMapOf<String, MusicQueueSnapshot>()
-        val configEntries = linkedMapOf<String, String>()
-        val ui = linkedMapOf<String, MusicUiState>()
-        val hasMore = linkedMapOf<String, Boolean>()
-
-        for (tile in musicTiles) {
-            val playerEntityId = tile.entityId ?: continue
-            val state = musicUiStore.state(tile.id)
-            ui[tile.id] = state
-            val configEntryId = resolveConfigEntry(tile, playerEntityId)
-
-            if (configEntryId != null) {
-                configEntries[tile.id] = configEntryId
-                ensureBrowseLoaded(tileId = tile.id, configEntryId = configEntryId, state = state)
-                browse[tile.id] = musicUiStore.browseItems(tile.id)
-                hasMore[tile.id] = musicUiStore.browseHasMore(tile.id)
-                queue[tile.id] = musicQueue(playerEntityId)
-            }
-        }
-
-        return MusicPayload(browse = browse, queue = queue, configEntries = configEntries, ui = ui, hasMore = hasMore)
-    }
-
-    private suspend fun resolveConfigEntry(tile: Tile, playerEntityId: String): String? {
-        val fromOptions = tile.options["config_entry_id"]?.takeIf { it.isNotBlank() }
-        val cached = configEntryCache[playerEntityId]?.takeIf { it.isFresh(BROWSE_TTL_MS) }?.value
-
-        val resolved = when {
-            fromOptions != null -> fromOptions
-            cached != null -> cached
-            else -> {
-                val fetched = musicClient.configEntryIdForEntity(playerEntityId)
-
-                if (fetched != null) {
-                    configEntryCache[playerEntityId] = Cached(fetched, System.currentTimeMillis())
-                }
-
-                fetched
-            }
-        }
-
-        return resolved
-    }
-
-    /** Loads the first library page into [musicUiStore] when the tile has no rows yet. */
-    suspend fun ensureBrowseLoaded(tileId: String, configEntryId: String, state: MusicUiState) {
-        if (musicUiStore.browseItems(tileId).isNotEmpty()) return
-
-        val page = musicClient.getLibrary(
-            configEntryId = configEntryId,
-            mediaType = state.browseMediaType,
-            offset = 0,
-            limit = MusicAssistantClient.LIBRARY_PAGE_SIZE,
-        )
-
-        musicUiStore.setBrowseItems(
-            tileId = tileId,
-            items = page,
-            hasMore = page.size >= MusicAssistantClient.LIBRARY_PAGE_SIZE,
-        )
-
-        musicUiStore.setBrowseOffset(tileId, 0)
-    }
-
-    /** Fetches the next browse page for [tileId] and updates the store. */
-    suspend fun loadMoreBrowse(tileId: String, configEntryId: String): Boolean {
-        val state = musicUiStore.state(tileId)
-
-        if (!musicUiStore.browseHasMore(tileId)) return false
-
-        val offset = musicUiStore.browseItems(tileId).size
-        musicUiStore.setBrowseOffset(tileId, offset)
-
-        val page = musicClient.getLibrary(
-            configEntryId = configEntryId,
-            mediaType = state.browseMediaType,
-            offset = offset,
-            limit = MusicAssistantClient.LIBRARY_PAGE_SIZE,
-        )
-
-        musicUiStore.setBrowseItems(
-            tileId = tileId,
-            items = musicUiStore.browseItems(tileId) + page,
-            hasMore = page.size >= MusicAssistantClient.LIBRARY_PAGE_SIZE,
-        )
-
-        return page.isNotEmpty()
-    }
-
-    private suspend fun musicQueue(playerEntityId: String): MusicQueueSnapshot {
-        musicQueueCache[playerEntityId]?.takeIf { it.isFresh(MUSIC_TTL_MS) }?.let { return it.value }
-        val snapshot = musicClient.getQueue(playerEntityId)
-        musicQueueCache[playerEntityId] = Cached(snapshot, System.currentTimeMillis())
-
-        return snapshot
     }
 
     private fun isGraphed(tile: Tile): Boolean =

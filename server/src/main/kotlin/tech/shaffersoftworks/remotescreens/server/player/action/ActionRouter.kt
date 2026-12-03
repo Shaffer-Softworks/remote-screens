@@ -5,7 +5,6 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityId
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.FireEvent
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistant
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.MediaPlayerPlayMedia
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.MediaPlayerVolumeStep
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.ServiceData
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.ServiceRef
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.call
@@ -58,17 +57,17 @@ private const val ENTITY_TILE_PREFIX = "e:"
  * 2. [dispatch] resolves the target: `e:<entity_id>` for a card, else a tile on the screen. `card` chrome taps and
  *    unknown tiles are ignored. A plain `toggle` becomes `lock`/`unlock` on a lock, or `open_tilt`/`close_tilt` on a
  *    tilt-only blind.
- * 3. The verb is decoded once with [Verb.fromWire]. `dispatchTap` routes a [Verb] with a `when` that lists every
- *    entry:
+ * 3. The verb is decoded once with [Verb.fromWire]. A [Verb] a registered feature owns goes to that feature's
+ *    [FeatureActions] (music's `browse_type`, `listen_mode`, `load_more`, `clear_queue`, `play_uri`, `enqueue_uri`,
+ *    `volume_up`, `volume_down` go to `MusicActions`). The router routes the rest itself, by [routeOf]:
  *    - `card` opens the entity's card; `run` runs the tile's own action; `favourite` and `event`
  *    - `code_digit`, `code_back`, `code_clear` edit the typed alarm code
  *    - `alarm_*`, `lights_*`, `blinds_room`, `cameras_select`, `security_section`, `vacuum_*` and `energy_dash_*`
  *      change a page's UI state
  *    - `intercom_call`, `intercom_hangup`, `intercom_mute`
- *    - the music verbs `browse_type`, `listen_mode`, `primary_tab`, `load_more`, `clear_queue`, `play_uri`,
- *      `enqueue_uri`, `volume_up`, `volume_down`
  *    - `calendar_create` and `calendar_delete`
  *    - `dismiss` and `button` on the alert, which `PlayerSession` answers first, are ignored here
+ *    `FeatureVerbTest` fails when a [Verb] has neither a route here nor a registered feature.
  *    A string that is not a [Verb] is looked up in the domain's catalogue actions (`toggle`, `brightness`,
  *    `position`, `preset`, ...). It calls that service, asking for a second tap first when the action wants
  *    confirming, and sends a typed code with it. A string that is neither is logged and ignored, with no call.
@@ -83,7 +82,11 @@ class ActionRouter(
     private val homeAssistant: HomeAssistant,
     private val i18n: () -> I18n,
     private val renderData: RenderDataRepository? = null,
+    /** The features that own their verbs; see [FeatureActions]. `ServerFeatures.actions` lists the add-on's. */
+    features: List<FeatureActions> = emptyList(),
 ) {
+    private val featureRegistry = FeatureRegistry(features)
+
     private val logger = LoggerFactory.getLogger(ActionRouter::class.java)
     private val alarmActions = AlarmActions(homeAssistant = homeAssistant, i18n = i18n, renderData = renderData)
     private val lightsActions = LightsActions(homeAssistant, renderData)
@@ -146,9 +149,16 @@ class ActionRouter(
         )
 
         return try {
-            when (val routed = Verb.fromWire(verb)) {
+            val routed = Verb.fromWire(verb)
+            val feature = routed?.let(featureRegistry::handlerFor)
+
+            when {
                 // Not one of the add-on's own verbs: a catalogue action name, called as that entity's service.
-                null -> callService(tap)
+                routed == null -> callService(tap)
+                feature != null -> feature.handle(
+                    verb = routed,
+                    tap = FeatureTap(ref = ref, target = target, entity = entity, memory = memory, nowMs = nowMs),
+                )
                 else -> dispatchTap(verb = routed, tap = tap)
             }
         } catch (cancellation: CancellationException) {
@@ -168,52 +178,36 @@ class ActionRouter(
         val nowMs: Long,
     )
 
-    private data class MusicVerb(
-        val verb: Verb,
-        val ref: ActionRef,
-        val target: TapTarget,
-        val tileId: String,
-        val entityId: String,
-        val repo: RenderDataRepository,
-    )
+    /** True when a feature or the router itself routes [verb]. */
+    fun routes(verb: Verb): Boolean = featureRegistry.handlerFor(verb) != null || routeOf(verb) != null
 
-    /** Routes one of the add-on's own verbs. Every [Verb] is listed, so a new one cannot be left out. */
+    /** Every verb a registered feature owns. */
+    val featureVerbs: Set<Verb> get() = featureRegistry.verbs
+
+    /** Routes one of the add-on's own verbs that no feature owns; one with no [Route] is logged and ignored. */
     private suspend fun dispatchTap(verb: Verb, tap: TapDispatch): TapOutcome {
         val ref = tap.ref
         val target = tap.target
         val memory = tap.memory
 
-        return when (verb) {
-            Verb.CARD -> TapOutcome.Card(
+        return when (routeOf(verb)) {
+            Route.CARD -> TapOutcome.Card(
                 entityId = target.entityId,
                 kind = if (ref.arg == CardType.HISTORY.wire) CardType.HISTORY.wire else target.kind,
                 accent = target.tile?.color,
             )
-            Verb.RUN -> runTileAction(ref, target)
-            Verb.FAVOURITE -> playFavourite(target)
-            Verb.EVENT -> fireEvent(ref.arg, target)
-            Verb.CODE_DIGIT, Verb.CODE_BACK, Verb.CODE_CLEAR -> typeCode(
-                verb = verb,
-                arg = ref.arg,
-                target = target,
-                memory = memory,
-            )
-            Verb.ALARM_ARM, Verb.ALARM_ZONE, Verb.ALARM_DISMISS,
-            Verb.LIGHTS_ROOM, Verb.LIGHTS_DETAIL, Verb.LIGHTS_DISMISS, Verb.LIGHTS_MODE, Verb.LIGHTS_PALETTE,
-            Verb.LIGHTS_EFFECTS, Verb.LIGHTS_EFFECT,
-            Verb.BLINDS_ROOM, Verb.CAMERAS_SELECT, Verb.SECURITY_SECTION,
-            Verb.VACUUM_SELECT, Verb.VACUUM_ROOMS, Verb.VACUUM_ROOMS_DISMISS, Verb.VACUUM_ROOMS_TOGGLE,
-            Verb.VACUUM_ROOMS_CLEAN,
-            Verb.ENERGY_DASH_PREV, Verb.ENERGY_DASH_NEXT, Verb.ENERGY_DASH_NOW, Verb.ENERGY_DASH_PERIOD,
-            Verb.INTERCOM_CALL, Verb.INTERCOM_HANGUP, Verb.INTERCOM_MUTE,
-            -> dispatchPageVerb(verb = verb, ref = ref, target = target, memory = memory)
-            Verb.BROWSE_TYPE, Verb.LISTEN_MODE, Verb.PRIMARY_TAB, Verb.LOAD_MORE,
-            Verb.CLEAR_QUEUE, Verb.PLAY_URI, Verb.ENQUEUE_URI,
-            Verb.VOLUME_UP, Verb.VOLUME_DOWN,
-            -> handleMusic(verb = verb, ref = ref, target = target)
-            Verb.CALENDAR_CREATE, Verb.CALENDAR_DELETE -> handleCalendar(verb = verb, ref = ref, target = target)
+            Route.RUN -> runTileAction(ref, target)
+            Route.FAVOURITE -> playFavourite(target)
+            Route.EVENT -> fireEvent(ref.arg, target)
+            Route.CODE -> typeCode(verb = verb, arg = ref.arg, target = target, memory = memory)
+            Route.PAGE -> dispatchPageVerb(verb = verb, ref = ref, target = target, memory = memory)
+            Route.CALENDAR -> handleCalendar(verb = verb, ref = ref, target = target)
             // PlayerSession answers taps on the alert before they reach the router.
-            Verb.ALERT_DISMISS, Verb.ALERT_BUTTON -> TapOutcome.Ignored
+            Route.ALERT -> TapOutcome.Ignored
+            null -> {
+                logger.warn("No feature registered for verb {} on {}, ignored", verb.wire, target.tileId)
+                TapOutcome.Ignored
+            }
         }
     }
 
@@ -446,107 +440,6 @@ class ActionRouter(
         }
     }
 
-    private suspend fun handleMusic(
-        verb: Verb,
-        ref: ActionRef,
-        target: TapTarget,
-    ): TapOutcome {
-        val tileId = target.tileId
-        val entityId = target.entityId
-        val repo = renderData
-
-        return if (entityId == null || repo == null) {
-            TapOutcome.Ignored
-        } else {
-            musicVerb(
-                MusicVerb(
-                    verb = verb,
-                    ref = ref,
-                    target = target,
-                    tileId = tileId,
-                    entityId = entityId,
-                    repo = repo,
-                ),
-            )
-        }
-    }
-
-    private suspend fun musicVerb(verbCall: MusicVerb): TapOutcome {
-        val verb = verbCall.verb
-        val ref = verbCall.ref
-        val target = verbCall.target
-        val tileId = verbCall.tileId
-        val entityId = verbCall.entityId
-        val repo = verbCall.repo
-
-        return when (verb) {
-            Verb.BROWSE_TYPE -> {
-                repo.musicUi.setBrowseType(tileId, ref.arg)
-                TapOutcome.Rebuild
-            }
-            Verb.LISTEN_MODE -> {
-                repo.musicUi.setListenMode(tileId, ref.arg)
-                TapOutcome.Rebuild
-            }
-            Verb.PRIMARY_TAB -> {
-                repo.musicUi.setPrimarySection(tileId, ref.arg)
-                TapOutcome.Rebuild
-            }
-            Verb.LOAD_MORE -> musicLoadMore(repo = repo, target = target, tileId = tileId, entityId = entityId)
-            Verb.CLEAR_QUEUE -> {
-                repo.music.clearPlaylist(entityId)
-                repo.invalidateMusic(playerEntityId = entityId)
-                TapOutcome.Rebuild
-            }
-            Verb.PLAY_URI -> musicPlayUri(repo = repo, entityId = entityId, uri = ref.arg, enqueue = "play")
-            Verb.ENQUEUE_URI -> musicPlayUri(repo = repo, entityId = entityId, uri = ref.arg, enqueue = "add")
-            Verb.VOLUME_UP -> musicVolume(entityId, isUp = true)
-            Verb.VOLUME_DOWN -> musicVolume(entityId, isUp = false)
-            else -> TapOutcome.Ignored
-        }
-    }
-
-    private suspend fun musicLoadMore(
-        repo: RenderDataRepository,
-        target: TapTarget,
-        tileId: String,
-        entityId: String,
-    ): TapOutcome {
-        val configEntryId = target.tile?.options?.get("config_entry_id")
-            ?: repo.music.configEntryIdForEntity(entityId)
-
-        if (configEntryId == null) return TapOutcome.Failed("No Music Assistant config entry")
-
-        repo.loadMoreBrowse(tileId, configEntryId)
-
-        return TapOutcome.Rebuild
-    }
-
-    private suspend fun musicPlayUri(
-        repo: RenderDataRepository,
-        entityId: String,
-        uri: String,
-        enqueue: String,
-    ): TapOutcome {
-        val ok = repo.music.playMediaUri(playerEntityId = entityId, uri = uri, enqueue = enqueue)
-
-        if (!ok) {
-            val message = if (enqueue == "add") "Could not add to queue" else "Could not start playback"
-
-            return TapOutcome.Failed(message)
-        }
-
-        repo.invalidateMusic(playerEntityId = entityId)
-
-        return TapOutcome.Rebuild
-    }
-
-    private suspend fun musicVolume(entityId: String, isUp: Boolean): TapOutcome {
-        homeAssistant.call(MediaPlayerVolumeStep(EntityId(entityId), isUp = isUp))
-
-        return TapOutcome.Done
-    }
-
     /** For an action that asks to be confirmed: the prompt on the first tap, null on a second tap in time. */
     private fun confirmationNeeded(
         action: ActionSpec,
@@ -624,8 +517,32 @@ class ActionRouter(
         return TapOutcome.Done
     }
 
+    /** How the router itself handles one of its own verbs. */
+    internal enum class Route { CARD, RUN, FAVOURITE, EVENT, CODE, PAGE, CALENDAR, ALERT }
+
     companion object {
         const val CONFIRM_MS = 4000L
+
+        /** The router's own route for [verb], or null for a verb only a feature can answer. */
+        internal fun routeOf(verb: Verb): Route? = when (verb) {
+            Verb.CARD -> Route.CARD
+            Verb.RUN -> Route.RUN
+            Verb.FAVOURITE -> Route.FAVOURITE
+            Verb.EVENT -> Route.EVENT
+            Verb.CODE_DIGIT, Verb.CODE_BACK, Verb.CODE_CLEAR -> Route.CODE
+            Verb.ALARM_ARM, Verb.ALARM_ZONE, Verb.ALARM_DISMISS,
+            Verb.LIGHTS_ROOM, Verb.LIGHTS_DETAIL, Verb.LIGHTS_DISMISS, Verb.LIGHTS_MODE, Verb.LIGHTS_PALETTE,
+            Verb.LIGHTS_EFFECTS, Verb.LIGHTS_EFFECT,
+            Verb.BLINDS_ROOM, Verb.CAMERAS_SELECT, Verb.SECURITY_SECTION,
+            Verb.VACUUM_SELECT, Verb.VACUUM_ROOMS, Verb.VACUUM_ROOMS_DISMISS, Verb.VACUUM_ROOMS_TOGGLE,
+            Verb.VACUUM_ROOMS_CLEAN,
+            Verb.ENERGY_DASH_PREV, Verb.ENERGY_DASH_NEXT, Verb.ENERGY_DASH_NOW, Verb.ENERGY_DASH_PERIOD,
+            Verb.INTERCOM_CALL, Verb.INTERCOM_HANGUP, Verb.INTERCOM_MUTE,
+            -> Route.PAGE
+            Verb.CALENDAR_CREATE, Verb.CALENDAR_DELETE -> Route.CALENDAR
+            Verb.ALERT_DISMISS, Verb.ALERT_BUTTON -> Route.ALERT
+            else -> null
+        }
     }
 }
 

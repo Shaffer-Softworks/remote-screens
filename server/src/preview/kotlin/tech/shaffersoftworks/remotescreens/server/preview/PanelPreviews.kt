@@ -6,7 +6,7 @@ import tech.shaffersoftworks.remotescreens.server.data.cameras.CamerasUiState
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoLayout
 import tech.shaffersoftworks.remotescreens.server.data.lights.LightDetailMode
 import tech.shaffersoftworks.remotescreens.server.data.lights.LightsUiState
-import tech.shaffersoftworks.remotescreens.server.data.music.MusicUiState
+import tech.shaffersoftworks.remotescreens.server.feature.music.MusicUiState
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.AgendaSnapshot
 import tech.shaffersoftworks.remotescreens.server.data.vacuum.VacuumUiState
 import tech.shaffersoftworks.remotescreens.server.render.panels.intercom.IntercomView
@@ -140,19 +140,15 @@ private fun PreviewSession.noticesAndCamera() {
 private fun PreviewSession.musicStates() {
     val musicPage = demo.pages.first { it.id == "music" }
 
-    for (section in listOf(MusicUiState.PRIMARY_BROWSE, MusicUiState.PRIMARY_LISTEN)) {
-        for (mode in listOf(MusicUiState.LISTEN_SEARCH, MusicUiState.LISTEN_QUEUE)) {
-            val music = data.copy(
-                musicUi = mapOf("ma1" to MusicUiState(primarySection = section, listenMode = mode)),
-            )
+    for (mode in listOf(MusicUiState.LISTEN_SEARCH, MusicUiState.LISTEN_QUEUE)) {
+        val music = data.copy(musicUi = mapOf("ma1" to MusicUiState(listenMode = mode)))
 
-            page(
-                group = "Panels",
-                label = "Music · $section · $mode",
-                page = musicPage,
-                renderInput = input(renderData = music),
-            )
-        }
+        page(
+            group = "Panels",
+            label = "Music · $mode",
+            page = musicPage,
+            renderInput = input(renderData = music),
+        )
     }
 }
 

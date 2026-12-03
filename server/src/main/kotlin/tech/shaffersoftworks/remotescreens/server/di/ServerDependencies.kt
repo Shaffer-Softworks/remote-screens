@@ -84,6 +84,7 @@ class ServerDependencies(
         homeAssistant = homeAssistant,
         i18n = { languageRepository.current() },
         renderData = renderDataRepository,
+        features = ServerFeatures.actions(homeAssistant = homeAssistant, renderData = renderDataRepository),
     )
 
     val sentryMappings = SentryMappingService(

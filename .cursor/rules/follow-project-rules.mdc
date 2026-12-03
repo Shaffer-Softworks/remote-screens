@@ -21,7 +21,7 @@ Any `*.kt` or `*.kts`: read `kotlin-core.mdc`, `kotlin-coroutines-not-handler.md
 
 `*Screen.kt`, `*Component.kt`, `*Composable.kt`, and `ui/**/*.kt`: also `jetpack-compose.mdc` and `composable-preview.mdc`.
 
-`*ViewModel.kt`, `*Repository.kt`, `*Dao.kt`, `*Module.kt`, `di/**`, and `data/**`: also `android-architecture.mdc`.
+`*ViewModel.kt`, `*Repository.kt`, `*Dao.kt`, `*Module.kt`, `di/**`, `data/**`, and `feature/**`: also `android-architecture.mdc`.
 
 ## Editor
 
