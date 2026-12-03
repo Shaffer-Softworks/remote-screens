@@ -1,12 +1,10 @@
-package tech.shaffersoftworks.remotescreens.server.player.action
+package tech.shaffersoftworks.remotescreens.server.feature.calendar
 
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.CalendarCreateEvent
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.CalendarEventDelete
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityId
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistant
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.call
-import tech.shaffersoftworks.remotescreens.server.data.renderdata.AgendaCopy
-import tech.shaffersoftworks.remotescreens.server.data.renderdata.CalendarAgendaStore
 import tech.shaffersoftworks.remotescreens.shared.PlayerMessage
 import kotlinx.coroutines.CancellationException
 

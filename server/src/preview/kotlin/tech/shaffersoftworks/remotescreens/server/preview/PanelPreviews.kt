@@ -2,7 +2,7 @@ package tech.shaffersoftworks.remotescreens.server.preview
 
 import tech.shaffersoftworks.remotescreens.server.feature.alarm.AlarmNotice
 import tech.shaffersoftworks.remotescreens.server.feature.alarm.AlarmUiState
-import tech.shaffersoftworks.remotescreens.server.data.cameras.CamerasUiState
+import tech.shaffersoftworks.remotescreens.server.feature.cameras.CamerasUiState
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoLayout
 import tech.shaffersoftworks.remotescreens.server.feature.lights.LightDetailMode
 import tech.shaffersoftworks.remotescreens.server.feature.lights.LightsUiState

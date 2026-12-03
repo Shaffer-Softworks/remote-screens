@@ -3,7 +3,7 @@
 package tech.shaffersoftworks.remotescreens.server.render.panels.calendar
 
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.AGENDA_FIELD_SEPARATOR
-import tech.shaffersoftworks.remotescreens.server.data.renderdata.AgendaCopy
+import tech.shaffersoftworks.remotescreens.server.feature.calendar.AgendaCopy
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.AgendaEvent
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.AgendaSnapshot
 import tech.shaffersoftworks.remotescreens.server.render.DocContext

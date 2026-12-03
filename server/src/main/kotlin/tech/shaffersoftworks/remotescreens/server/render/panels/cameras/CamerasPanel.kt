@@ -2,7 +2,7 @@
 
 package tech.shaffersoftworks.remotescreens.server.render.panels.cameras
 
-import tech.shaffersoftworks.remotescreens.server.data.cameras.CamerasUiState
+import tech.shaffersoftworks.remotescreens.server.feature.cameras.CamerasUiState
 import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
 import tech.shaffersoftworks.remotescreens.server.render.DocContext

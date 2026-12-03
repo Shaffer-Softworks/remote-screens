@@ -1,4 +1,4 @@
-package tech.shaffersoftworks.remotescreens.server.data.energy
+package tech.shaffersoftworks.remotescreens.server.feature.energydashboard
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

@@ -1,4 +1,4 @@
-package tech.shaffersoftworks.remotescreens.server.data.blinds
+package tech.shaffersoftworks.remotescreens.server.feature.blinds
 
 import tech.shaffersoftworks.remotescreens.server.data.ui.TileUiStore
 

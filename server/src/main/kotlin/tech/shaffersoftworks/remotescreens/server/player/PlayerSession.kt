@@ -2,8 +2,7 @@ package tech.shaffersoftworks.remotescreens.server.player
 
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.player.action.ActionRouter
-import tech.shaffersoftworks.remotescreens.server.player.action.AgendaMutation
-import tech.shaffersoftworks.remotescreens.server.player.action.CalendarMutations
+import tech.shaffersoftworks.remotescreens.server.feature.calendar.AgendaMutation
 import tech.shaffersoftworks.remotescreens.server.player.action.TapMemory
 import tech.shaffersoftworks.remotescreens.server.player.action.TapOutcome
 import tech.shaffersoftworks.remotescreens.server.player.session.AlertState
@@ -629,7 +628,7 @@ class PlayerSession(
     }
 
     private suspend fun publishAgendaNotice(tileId: String, message: String) {
-        val agendas = context.renderDataRepository.calendarAgenda
+        val agendas = context.renderDataRepository.calendar.agenda
         agendas.setNotice(tileId, message)
         val main = slots[Slot.MAIN]
 
@@ -647,7 +646,7 @@ class PlayerSession(
         }
     }
 
-    private val calendarMutations = CalendarMutations(homeAssistant, context.renderDataRepository.calendarAgenda)
+    private val calendarMutations get() = context.renderDataRepository.calendar.mutations
 
     /** Closes the alert; for one of its buttons, also calls the button's service and tells Home Assistant. */
     private suspend fun handleAlertAction(ref: ActionRef) {

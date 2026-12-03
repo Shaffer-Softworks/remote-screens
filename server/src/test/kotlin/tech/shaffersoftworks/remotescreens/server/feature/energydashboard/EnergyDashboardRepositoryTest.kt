@@ -1,4 +1,4 @@
-package tech.shaffersoftworks.remotescreens.server.data.energy
+package tech.shaffersoftworks.remotescreens.server.feature.energydashboard
 
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EnergyGetPrefs
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityId
@@ -13,6 +13,11 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssista
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.ServiceData
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.ServiceRef
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.StatisticsDuringPeriod
+import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderDataRepository
+import tech.shaffersoftworks.remotescreens.shared.Page
+import tech.shaffersoftworks.remotescreens.shared.Screen
+import tech.shaffersoftworks.remotescreens.shared.Tile
+import tech.shaffersoftworks.remotescreens.shared.TileKind
 import io.ktor.utils.io.ByteReadChannel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -123,6 +128,23 @@ private class EnergyHome(
 class EnergyDashboardRepositoryTest {
     private suspend fun snapshot(home: EnergyHome): EnergyDashboardSnapshot =
         assertNotNull(EnergyDashboardRepository(home).snapshot(ui = EnergyDashboardUiState(), zone = ZoneOffset.UTC))
+
+    @Test
+    fun clearingTheRenderDataFetchesTheEnergySetupAgain() = runTest {
+        val home = EnergyHome { buildJsonObject { } }
+        val renderData = RenderDataRepository(home)
+        val dashboard = Tile(id = "ed1", kind = TileKind.ENERGY_DASHBOARD.wire, full = true)
+        val page = Page(id = "p", title = "P", tiles = listOf(dashboard))
+        val screen = Screen(id = "s", name = "S", pages = listOf(page))
+
+        renderData.loadForScreen(screen)
+        renderData.loadForScreen(screen)
+        assertEquals(1, home.requests.count { it == EnergyGetPrefs.type }, "the setup is cached")
+
+        renderData.clear()
+        renderData.loadForScreen(screen)
+        assertEquals(2, home.requests.count { it == EnergyGetPrefs.type }, "clear drops the dashboard's setup")
+    }
 
     @Test
     fun noGridStatisticGivesNoLowCarbonFigure() = runTest {

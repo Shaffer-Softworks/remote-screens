@@ -1,4 +1,4 @@
-package tech.shaffersoftworks.remotescreens.server.data.security
+package tech.shaffersoftworks.remotescreens.server.feature.security
 
 import tech.shaffersoftworks.remotescreens.server.data.ui.TileUiStore
 

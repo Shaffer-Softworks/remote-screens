@@ -8,9 +8,6 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.MediaPlayer
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.ServiceData
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.ServiceRef
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.call
-import tech.shaffersoftworks.remotescreens.server.data.renderdata.AGENDA_FIELD_SEPARATOR
-import tech.shaffersoftworks.remotescreens.server.data.renderdata.AgendaCopy
-import tech.shaffersoftworks.remotescreens.server.data.renderdata.AgendaSnapshot
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderDataRepository
 import tech.shaffersoftworks.remotescreens.server.i18n.I18n
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardRenderer
@@ -26,7 +23,6 @@ import tech.shaffersoftworks.remotescreens.server.render.panels.thermostat.nextF
 import tech.shaffersoftworks.remotescreens.shared.VarValue
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Verb
-import tech.shaffersoftworks.remotescreens.shared.CalendarDialogMode
 import tech.shaffersoftworks.remotescreens.shared.ActionSpec
 import tech.shaffersoftworks.remotescreens.shared.Catalogue
 import tech.shaffersoftworks.remotescreens.shared.PredictSpec
@@ -58,19 +54,13 @@ private const val ENTITY_TILE_PREFIX = "e:"
  *    unknown tiles are ignored. A plain `toggle` becomes `lock`/`unlock` on a lock, or `open_tilt`/`close_tilt` on a
  *    tilt-only blind.
  * 3. The verb is decoded once with [Verb.fromWire]. A [Verb] a registered feature owns goes to that feature's
- *    [FeatureActions]: music's `browse_type`, `listen_mode`, `load_more`, `clear_queue`, `play_uri`, `enqueue_uri`,
- *    `volume_up`, `volume_down` go to `MusicActions`, the `lights_*` verbs to `LightsActions`, the `vacuum_*` verbs
- *    to `VacuumActions`, and `alarm_zone`, `alarm_arm`, `alarm_dismiss` to `AlarmActions`. The router routes the
- *    rest itself, by [routeOf]:
+ *    [FeatureActions] (see `ServerFeatures`): music, lights, vacuum, alarm, energy dashboard, calendar, blinds,
+ *    cameras, security and intercom each own their page's verbs. The router routes the rest itself, by [routeOf]:
  *    - `card` opens the entity's card; `run` runs the tile's own action; `favourite` and `event`
  *    - `code_digit`, `code_back`, `code_clear` edit the typed code in [TapMemory.codes], and light an alarm page's
  *      pin dots; `AlarmActions` reads and clears that code when it arms
- *    - `blinds_room`, `cameras_select`, `security_section` and `energy_dash_*`
- *      change a page's UI state
- *    - `intercom_call`, `intercom_hangup`, `intercom_mute`
- *    - `calendar_create` and `calendar_delete`
  *    - `dismiss` and `button` on the alert, which `PlayerSession` answers first, are ignored here
- *    `FeatureVerbTest` fails when a [Verb] has neither a route here nor a registered feature.
+ *    `FeatureVerbTest` fails when a [Verb] has neither a route here nor a registered feature, or has both.
  *    A string that is not a [Verb] is looked up in the domain's catalogue actions (`toggle`, `brightness`,
  *    `position`, `preset`, ...). It calls that service, asking for a second tap first when the action wants
  *    confirming, and sends a typed code with it. A string that is neither is logged and ignored, with no call.
@@ -91,8 +81,6 @@ class ActionRouter(
     private val featureRegistry = FeatureRegistry(features)
 
     private val logger = LoggerFactory.getLogger(ActionRouter::class.java)
-    private val panelUiActions = PanelUiActions(renderData)
-    private val energyDashboardActions = EnergyDashboardActions(renderData)
 
     /** The tile or entity [ref] names, or null for a card chrome tap and for a tile that is not on [screen]. */
     fun resolveTapTarget(
@@ -201,8 +189,6 @@ class ActionRouter(
             Route.FAVOURITE -> playFavourite(target)
             Route.EVENT -> fireEvent(ref.arg, target)
             Route.CODE -> typeCode(verb = verb, arg = ref.arg, target = target, memory = memory)
-            Route.PAGE -> dispatchPageVerb(verb = verb, ref = ref, target = target)
-            Route.CALENDAR -> handleCalendar(verb = verb, ref = ref, target = target)
             // PlayerSession answers taps on the alert before they reach the router.
             Route.ALERT -> TapOutcome.Ignored
             null -> {
@@ -210,18 +196,6 @@ class ActionRouter(
                 TapOutcome.Ignored
             }
         }
-    }
-
-    /** A verb of a full page: blinds, cameras, security, energy dashboard or intercom. */
-    private suspend fun dispatchPageVerb(
-        verb: Verb,
-        ref: ActionRef,
-        target: TapTarget,
-    ): TapOutcome = when (verb) {
-        Verb.ENERGY_DASH_PREV, Verb.ENERGY_DASH_NEXT, Verb.ENERGY_DASH_NOW, Verb.ENERGY_DASH_PERIOD ->
-            energyDashboardActions.dispatch(verb, target)
-        Verb.INTERCOM_CALL, Verb.INTERCOM_HANGUP, Verb.INTERCOM_MUTE -> IntercomActions.dispatch(verb, ref.arg)
-        else -> panelUiActions.dispatch(verb = verb, arg = ref.arg, target = target)
     }
 
     /** See [ServiceDataBuilder.resolveArg]. */
@@ -387,50 +361,6 @@ class ActionRouter(
         }
     }
 
-    private fun handleCalendar(
-        verb: Verb,
-        ref: ActionRef,
-        target: TapTarget,
-    ): TapOutcome {
-        val agendas = renderData?.calendarAgenda ?: return TapOutcome.Ignored
-        val snapshot = agendas.latest
-
-        return when (verb) {
-            Verb.CALENDAR_CREATE -> TapOutcome.OpenCalendar(
-                tileId = target.tileId,
-                mode = CalendarDialogMode.CREATE,
-                calendars = snapshot.calendars.filter { it.canCreate },
-            )
-            Verb.CALENDAR_DELETE -> deleteDialog(arg = ref.arg, tileId = target.tileId, snapshot = snapshot)
-            else -> TapOutcome.Ignored
-        }
-    }
-
-    private fun deleteDialog(
-        arg: String,
-        tileId: String,
-        snapshot: AgendaSnapshot,
-    ): TapOutcome {
-        val parts = arg.split(AGENDA_FIELD_SEPARATOR)
-        val entityId = parts.getOrNull(0).orEmpty()
-        val uid = parts.getOrNull(1).orEmpty()
-
-        if (entityId.isBlank() || uid.isBlank()) return TapOutcome.Ignored
-
-        val recurrenceId = parts.getOrNull(2)?.takeIf { it.isNotEmpty() }
-
-        val event = snapshot.events.firstOrNull { candidate ->
-            candidate.entityId == entityId && candidate.uid == uid &&
-                (recurrenceId == null || candidate.recurrenceId == recurrenceId)
-        }
-
-        return if (event == null || !event.canDelete) {
-            TapOutcome.AgendaNotice(tileId, AgendaCopy.CANNOT_DELETE)
-        } else {
-            TapOutcome.OpenCalendar(tileId = tileId, mode = CalendarDialogMode.DELETE, event = event)
-        }
-    }
-
     /** For an action that asks to be confirmed: the prompt on the first tap, null on a second tap in time. */
     private fun confirmationNeeded(
         action: ActionSpec,
@@ -509,7 +439,7 @@ class ActionRouter(
     }
 
     /** How the router itself handles one of its own verbs. */
-    internal enum class Route { CARD, RUN, FAVOURITE, EVENT, CODE, PAGE, CALENDAR, ALERT }
+    internal enum class Route { CARD, RUN, FAVOURITE, EVENT, CODE, ALERT }
 
     companion object {
         const val CONFIRM_MS = 4000L
@@ -521,11 +451,6 @@ class ActionRouter(
             Verb.FAVOURITE -> Route.FAVOURITE
             Verb.EVENT -> Route.EVENT
             Verb.CODE_DIGIT, Verb.CODE_BACK, Verb.CODE_CLEAR -> Route.CODE
-            Verb.BLINDS_ROOM, Verb.CAMERAS_SELECT, Verb.SECURITY_SECTION,
-            Verb.ENERGY_DASH_PREV, Verb.ENERGY_DASH_NEXT, Verb.ENERGY_DASH_NOW, Verb.ENERGY_DASH_PERIOD,
-            Verb.INTERCOM_CALL, Verb.INTERCOM_HANGUP, Verb.INTERCOM_MUTE,
-            -> Route.PAGE
-            Verb.CALENDAR_CREATE, Verb.CALENDAR_DELETE -> Route.CALENDAR
             Verb.ALERT_DISMISS, Verb.ALERT_BUTTON -> Route.ALERT
             else -> null
         }

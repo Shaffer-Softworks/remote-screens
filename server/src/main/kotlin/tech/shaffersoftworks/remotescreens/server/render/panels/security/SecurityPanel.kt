@@ -3,8 +3,8 @@
 package tech.shaffersoftworks.remotescreens.server.render.panels.security
 
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
-import tech.shaffersoftworks.remotescreens.server.data.security.SecuritySection
-import tech.shaffersoftworks.remotescreens.server.data.security.SecurityUiState
+import tech.shaffersoftworks.remotescreens.server.feature.security.SecuritySection
+import tech.shaffersoftworks.remotescreens.server.feature.security.SecurityUiState
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.surfaceColor
 import tech.shaffersoftworks.remotescreens.server.render.keptVerticalScroll

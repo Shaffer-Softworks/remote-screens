@@ -11,8 +11,8 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HaRequest
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.ServiceData
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.ServiceRef
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistant
-import tech.shaffersoftworks.remotescreens.server.data.renderdata.calendarEntityId
-import tech.shaffersoftworks.remotescreens.server.data.renderdata.isCalendarListPath
+import tech.shaffersoftworks.remotescreens.server.feature.calendar.calendarEntityId
+import tech.shaffersoftworks.remotescreens.server.feature.calendar.isCalendarListPath
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistantConfig
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistantEvent
 import io.ktor.http.HttpStatusCode

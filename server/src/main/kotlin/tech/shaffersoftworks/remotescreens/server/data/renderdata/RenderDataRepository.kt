@@ -1,22 +1,16 @@
 package tech.shaffersoftworks.remotescreens.server.data.renderdata
 
 import tech.shaffersoftworks.remotescreens.server.feature.alarm.AlarmData
-import tech.shaffersoftworks.remotescreens.server.data.blinds.BlindsUiStore
+import tech.shaffersoftworks.remotescreens.server.feature.calendar.CalendarData
+import tech.shaffersoftworks.remotescreens.server.feature.energydashboard.EnergyDashboardData
+import tech.shaffersoftworks.remotescreens.server.feature.blinds.BlindsData
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistant
-import tech.shaffersoftworks.remotescreens.server.data.cameras.CamerasUiStore
-import tech.shaffersoftworks.remotescreens.server.data.energy.EnergyDashboardPeriod
-import tech.shaffersoftworks.remotescreens.server.data.energy.EnergyDashboardRepository
-import tech.shaffersoftworks.remotescreens.server.data.energy.EnergyDashboardSnapshot
-import tech.shaffersoftworks.remotescreens.server.data.energy.EnergyDashboardUiState
-import tech.shaffersoftworks.remotescreens.server.data.energy.EnergyDashboardUiStore
+import tech.shaffersoftworks.remotescreens.server.feature.cameras.CamerasData
 import tech.shaffersoftworks.remotescreens.server.data.rooms.BLINDS_DOMAINS
 import tech.shaffersoftworks.remotescreens.server.data.rooms.RoomsRepository
 import tech.shaffersoftworks.remotescreens.server.feature.lights.LightsData
-import tech.shaffersoftworks.remotescreens.shared.EnergyBarSeries
-import tech.shaffersoftworks.remotescreens.shared.EnergyDistribution
-import tech.shaffersoftworks.remotescreens.shared.EnergySankey
 import tech.shaffersoftworks.remotescreens.server.feature.music.MusicData
-import tech.shaffersoftworks.remotescreens.server.data.security.SecurityUiStore
+import tech.shaffersoftworks.remotescreens.server.feature.security.SecurityData
 import tech.shaffersoftworks.remotescreens.server.feature.vacuum.VacuumRooms
 import tech.shaffersoftworks.remotescreens.server.feature.vacuum.VacuumData
 import tech.shaffersoftworks.remotescreens.shared.Screen
@@ -63,7 +57,7 @@ typealias HistoryPoint = Pair<Long, Double>
  * - energy preferences, 30 minutes
  *
  * A fetch that fails keeps the last value (or an empty one) and stamps it fresh, so a failing call is retried only
- * after its time runs out. [calendarAgenda], [rooms], [vacuum] and the energy dashboard keep their
+ * after its time runs out. [calendar], [rooms], [vacuum] and the energy dashboard keep their
  * own caches; see those classes.
  */
 class RenderDataRepository(
@@ -78,12 +72,16 @@ class RenderDataRepository(
     val vacuum: VacuumData = VacuumData(homeAssistant = homeAssistant, areas = rooms),
     /** The alarm feature's data: each alarm page's UI state (chosen zone, open dialog). */
     val alarm: AlarmData = AlarmData(),
-    val calendarAgenda: CalendarAgendaStore = CalendarAgendaStore(homeAssistant),
-    val camerasUi: CamerasUiStore = CamerasUiStore(),
-    val energyDashboardUi: EnergyDashboardUiStore = EnergyDashboardUiStore(),
-    val blindsUi: BlindsUiStore = BlindsUiStore(),
-    val securityUi: SecurityUiStore = SecurityUiStore(),
-    private val energyDashboard: EnergyDashboardRepository = EnergyDashboardRepository(homeAssistant),
+    /** The Energy dashboard feature's data: each dashboard page's period and its charts. */
+    val energyDashboard: EnergyDashboardData = EnergyDashboardData(homeAssistant),
+    /** The calendar feature's data: the agenda every calendar page draws, and event create and delete. */
+    val calendar: CalendarData = CalendarData(homeAssistant),
+    /** The blinds feature's data: each blinds page's chosen room. Its rooms are [rooms]. */
+    val blinds: BlindsData = BlindsData(),
+    /** The cameras feature's data: each cameras page's chosen camera. */
+    val cameras: CamerasData = CamerasData(),
+    /** The security feature's data: each security page's chosen section. */
+    val security: SecurityData = SecurityData(),
 ) {
     private val logger = LoggerFactory.getLogger(RenderDataRepository::class.java)
 
@@ -130,17 +128,14 @@ class RenderDataRepository(
 
         val musicPayload = music.payload(musicTiles)
         val zone = runCatching { ZoneId.of(homeAssistant.config.value.timeZone) }.getOrDefault(ZoneId.of("UTC"))
-        val agenda = if (needsAgenda) calendarAgenda.snapshot(homeAssistant.states.value, zone) else null
+        val agenda = if (needsAgenda) calendar.agenda.snapshot(homeAssistant.states.value, zone) else null
         val homeName = homeAssistant.config.value.locationName.takeIf { it.isNotBlank() } ?: "Home"
 
-        val energyDashboards = energyDashboardTiles.associate { tile ->
-            val ui = energyDashboardUi.state(tile.id)
-
-            tile.id to (
-                energyDashboard.snapshot(ui = ui, zone = zone, homeName = homeName)
-                    ?: emptyEnergyDashboard(ui)
-                )
-        }
+        val energyDashboards = energyDashboard.snapshots(
+            dashboardTiles = energyDashboardTiles,
+            zone = zone,
+            homeName = homeName,
+        )
 
         return RenderData(
             forecasts = weatherEntities.associateWith { forecast(it) },
@@ -154,18 +149,18 @@ class RenderDataRepository(
             musicUi = musicPayload.ui,
             musicBrowseHasMore = musicPayload.hasMore,
             agenda = agenda,
-            agendaNotices = calendarAgenda.notices(),
+            agendaNotices = calendar.agenda.notices(),
             alarmUi = alarm.ui.snapshot(),
             lightsRooms = if (needsLights) rooms.rooms() else emptyList(),
             lightsUi = lights.ui.snapshot(),
-            camerasUi = camerasUi.snapshot(),
+            camerasUi = cameras.ui.snapshot(),
             energyDashboards = energyDashboards,
-            energyDashboardUi = energyDashboardUi.snapshot(),
+            energyDashboardUi = energyDashboard.ui.snapshot(),
             blindsRooms = if (needsBlinds) rooms.rooms(BLINDS_DOMAINS) else emptyList(),
-            blindsUi = blindsUi.snapshot(),
+            blindsUi = blinds.ui.snapshot(),
             vacuumUi = vacuum.ui.snapshot(),
             vacuumRooms = if (tiles.any(::isVacuumPage)) allVacuumRooms() else emptyMap(),
-            securityUi = securityUi.snapshot(),
+            securityUi = security.ui.snapshot(),
         )
     }
 
@@ -179,23 +174,6 @@ class RenderDataRepository(
             .toMap()
 
     private fun isVacuumPage(tile: Tile): Boolean = tile.full && tile.tileKind() == TileKind.VACUUM
-
-    private fun emptyEnergyDashboard(ui: EnergyDashboardUiState): EnergyDashboardSnapshot =
-        EnergyDashboardSnapshot(
-            periodLabel = when (ui.period) {
-                EnergyDashboardPeriod.DAY -> "Today"
-                EnergyDashboardPeriod.WEEK -> "This week"
-                EnergyDashboardPeriod.MONTH -> "This month"
-            },
-            isNow = ui.offset == 0,
-            electricity = EnergyBarSeries(title = "Electricity"),
-            totals = emptyList(),
-            devicesDetail = emptyList(),
-            devicesRank = emptyList(),
-            distribution = EnergyDistribution(),
-            lowCarbonPercent = null,
-            sankey = EnergySankey(),
-        )
 
     /**
      * What the card of [entityId], or of a [kind] with no entity such as energy, needs: a weather forecast, a
@@ -269,7 +247,7 @@ class RenderDataRepository(
         HomeAssistantResponseParser.todos(result, entityId)
     }
 
-    /** Drops every cache here and in the agenda and room lists, so the next build fetches again. */
+    /** Drops every cache here and in the agenda, room lists and energy dashboard, so the next build fetches again. */
     fun clear() {
         forecasts.clear()
         histories.clear()
@@ -277,7 +255,8 @@ class RenderDataRepository(
         todos.clear()
         music.clear()
         energyPreferences = null
-        calendarAgenda.clear()
+        calendar.agenda.clear()
+        energyDashboard.clear()
         rooms.clear()
         vacuum.rooms.clear()
     }

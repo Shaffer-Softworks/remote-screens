@@ -13,12 +13,12 @@ import androidx.compose.remote.core.RemoteComposeBuffer
 import androidx.compose.remote.core.operations.NamedVariable
 import tech.shaffersoftworks.remotescreens.server.feature.alarm.AlarmNotice
 import tech.shaffersoftworks.remotescreens.server.feature.alarm.AlarmUiState
-import tech.shaffersoftworks.remotescreens.server.data.blinds.BlindsUiState
-import tech.shaffersoftworks.remotescreens.server.data.cameras.CamerasUiState
+import tech.shaffersoftworks.remotescreens.server.feature.blinds.BlindsUiState
+import tech.shaffersoftworks.remotescreens.server.feature.cameras.CamerasUiState
 import tech.shaffersoftworks.remotescreens.server.feature.lights.LightDetailMode
 import tech.shaffersoftworks.remotescreens.server.feature.lights.LightsUiState
-import tech.shaffersoftworks.remotescreens.server.data.security.SecuritySection
-import tech.shaffersoftworks.remotescreens.server.data.security.SecurityUiState
+import tech.shaffersoftworks.remotescreens.server.feature.security.SecuritySection
+import tech.shaffersoftworks.remotescreens.server.feature.security.SecurityUiState
 import tech.shaffersoftworks.remotescreens.server.feature.vacuum.VACUUM_CLEAN_AREA_FEATURE
 import tech.shaffersoftworks.remotescreens.server.feature.vacuum.VacuumUiState
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderData

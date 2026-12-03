@@ -545,12 +545,12 @@ class ActionRouterTest {
 
     @Test
     fun aCamerasPageChoosesOnlyACameraItLists() {
-        assertEquals(null, renderData.camerasUi.state("cm1").selectedCamera)
+        assertEquals(null, renderData.cameras.ui.state("cm1").selectedCamera)
         assertEquals(TapOutcome.Rebuild, camerasTap("cm1|cameras_select|camera.driveway"))
-        assertEquals("camera.driveway", renderData.camerasUi.state("cm1").selectedCamera)
+        assertEquals("camera.driveway", renderData.cameras.ui.state("cm1").selectedCamera)
         assertEquals(TapOutcome.Ignored, camerasTap("cm1|cameras_select|camera.garage"))
         assertEquals(TapOutcome.Ignored, camerasTap("cm1|cameras_select|lock.front_door"))
-        assertEquals("camera.driveway", renderData.camerasUi.state("cm1").selectedCamera)
+        assertEquals("camera.driveway", renderData.cameras.ui.state("cm1").selectedCamera)
         assertTrue(ha.calls.isEmpty())
     }
 

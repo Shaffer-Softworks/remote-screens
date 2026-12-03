@@ -1,9 +1,7 @@
-package tech.shaffersoftworks.remotescreens.server.data.renderdata
+package tech.shaffersoftworks.remotescreens.server.feature.calendar
 
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistant
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoHome
-import tech.shaffersoftworks.remotescreens.server.player.action.AgendaMutation
-import tech.shaffersoftworks.remotescreens.server.player.action.CalendarMutations
 import tech.shaffersoftworks.remotescreens.shared.PlayerMessage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow

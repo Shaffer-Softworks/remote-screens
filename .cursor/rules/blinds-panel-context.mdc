@@ -1,6 +1,6 @@
 ---
 description: Full blinds page — Other-tiles blinds kind, rooms of covers, open-count subtitles
-globs: server/src/main/kotlin/**/render/panels/blinds/**/*.kt,server/src/main/kotlin/**/data/blinds/**/*.kt,server/src/main/kotlin/**/data/rooms/Rooms.kt,server/src/main/kotlin/**/player/action/BlindsActions.kt,server/src/main/kotlin/**/render/tiles/Tiles.kt,server/src/main/kotlin/**/render/tiles/TileBox.kt,catalogue/_kinds.yaml,editor/src/model/otherTiles.ts,editor/src/model/blindsOpenCount.ts,editor/src/components/GridMockup.vue,editor/src/components/TileDrawer.vue
+globs: server/src/main/kotlin/**/render/panels/blinds/**/*.kt,server/src/main/kotlin/**/feature/blinds/**/*.kt,server/src/main/kotlin/**/data/rooms/Rooms.kt,server/src/main/kotlin/**/di/ServerFeatures.kt,server/src/main/kotlin/**/render/tiles/Tiles.kt,server/src/main/kotlin/**/render/tiles/TileBox.kt,catalogue/_kinds.yaml,editor/src/model/otherTiles.ts,editor/src/model/blindsOpenCount.ts,editor/src/components/GridMockup.vue,editor/src/components/TileDrawer.vue
 alwaysApply: false
 ---
 
@@ -14,6 +14,7 @@ A full `blinds` tile is an edge-to-edge page of Home Assistant areas that have c
 - `OTHER_TILE_KINDS` / `OTHER_TILE_FULL_KINDS` include `blinds`. `kindSource('blinds')` opens a full page.
 - `Tile.edgeToEdge()` and `Tiles.kt` dispatch to `blindsPanel`. `hasOwnTaps` includes `blinds`.
 - Rooms: `RoomsRepository.rooms(BLINDS_DOMAINS)` (`cover` only), the shared area list (`data/rooms/Rooms.kt`, `RenderDataRepository.rooms`) the lights page and the vacuum Rooms dialog also read. Empty rooms are filtered out. Cached per domain set. Loaded into `RenderData.blindsRooms` when the screen has a blinds tile.
+- The blinds slice is `feature/blinds/`: `BlindsActions`, a `FeatureActions` registered in `ServerFeatures` that owns `blinds_room`, `BlindsUiStore` and `BlindsData`, which holds the store (`RenderDataRepository.blinds`). The rooms stay in the shared `data/rooms`. The renderers stay in `render/panels/blinds/`.
 - UI state: `BlindsUiStore` / `RenderData.blindsUi` (chosen room). Verb `blinds_room` → `BlindsActions` → Rebuild.
 - Cover taps go through catalogue verbs on `e:<entity>` (tilt, open_tilt, close_tilt, …).
 

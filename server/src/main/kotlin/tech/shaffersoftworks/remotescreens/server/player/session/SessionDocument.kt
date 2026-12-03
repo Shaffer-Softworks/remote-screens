@@ -279,7 +279,7 @@ internal class SessionDocument(
         for (shown in slots.all()) {
             if (allowRebuild && shown.renderedDoc.needsRebuild(states)) {
                 if (calendarStructureChanged(shown.renderedDoc, states)) {
-                    services.renderDataRepository.calendarAgenda.invalidate()
+                    services.renderDataRepository.calendar.agenda.invalidate()
                 }
 
                 rebuild(shown)

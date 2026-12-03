@@ -1,6 +1,6 @@
 ---
 description: RPI cameras page — full cameras tile kind, camera list chosen in the editor, live HLS video for the tapped camera (Oct 2026)
-globs: server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/render/panels/cameras/*.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/data/cameras/*.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/player/action/CamerasActions.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/player/action/ActionRouter.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/render/tiles/Tiles.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/render/tiles/TileBox.kt,catalogue/_kinds.yaml,editor/src/model/cameraList.ts,editor/src/components/GridMockup.vue,editor/src/components/TileDrawer.vue
+globs: server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/render/panels/cameras/*.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/feature/cameras/*.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/di/ServerFeatures.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/player/action/ActionRouter.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/render/tiles/Tiles.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/render/tiles/TileBox.kt,catalogue/_kinds.yaml,editor/src/model/cameraList.ts,editor/src/components/GridMockup.vue,editor/src/components/TileDrawer.vue
 alwaysApply: false
 ---
 
@@ -13,7 +13,8 @@ A 1:1 port of RPI's `CamerasScreen.kt` with `CameraListItemView.kt` and the righ
 - `Tile.edgeToEdge()` (`TileBox.kt`) and `Tiles.kt` dispatch `cameras` to `camerasPanel` (`render/panels/cameras/CamerasPanel.kt`). `hasOwnTaps` drops the page tap and hold, as for lights.
 - Files: `CamerasPanel.kt` (page, list, rows, video box), `CamerasList.kt` (the option parser, `Tile.cameraEntries()`, `selectedCamera`, `displayName`), `CamerasMetrics.kt` (RPI's dp and sp, scaled against 1280 x 650).
 - Colours are theme roles, not new fixed colours: `Role.PAGE` (`colorBackground3`), `Role.STRIP` (`listBackground`), `Role.ACCENT_DARK` (`cardview_light_background`, the bar and the half-alpha row bar), `Role.INK`. `ThemesTest` rejects hex anywhere else in `render/`.
-- Per-tile UI state (the chosen camera) is `CamerasUiStore`, held by `RenderDataRepository.camerasUi` and copied into `RenderData.camerasUi`.
+- The cameras slice is `feature/cameras/`: `CamerasActions`, a `FeatureActions` registered in `ServerFeatures` that owns `cameras_select`, `CamerasUiStore` and `CamerasData`, which holds the store. The renderers stay in `render/panels/cameras/`.
+- Per-tile UI state (the chosen camera) is `CamerasUiStore`, held by `RenderDataRepository.cameras.ui` and copied into `RenderData.camerasUi`.
 
 ## Which cameras
 

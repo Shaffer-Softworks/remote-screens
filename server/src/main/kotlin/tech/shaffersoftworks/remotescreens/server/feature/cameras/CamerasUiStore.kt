@@ -1,4 +1,4 @@
-package tech.shaffersoftworks.remotescreens.server.data.cameras
+package tech.shaffersoftworks.remotescreens.server.feature.cameras
 
 import tech.shaffersoftworks.remotescreens.server.data.ui.TileUiStore
 

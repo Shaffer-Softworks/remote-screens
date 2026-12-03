@@ -1,4 +1,4 @@
-package tech.shaffersoftworks.remotescreens.server.data.energy
+package tech.shaffersoftworks.remotescreens.server.feature.energydashboard
 
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.AreaRegistryList
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.DeviceRegistryList

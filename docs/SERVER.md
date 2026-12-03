@@ -32,15 +32,19 @@ Under `server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/`:
 | `config` | `ServerConfig`, read from the environment |
 | `di` | `ServerDependencies`: builds and wires every long-lived object. `ServerFeatures` lists the features that own their tap verbs |
 | `data.homeassistant` | The Home Assistant WebSocket client, entity states and requests; `demo` is the made-up home |
-| `data.*` | Stores and repositories per feature (`layout`, `renderdata`, `energy`, `lights`, ...) |
+| `data.*` | Stores and repositories shared across features (`layout`, `renderdata`, `pictures`, `rooms`, `ui`, `security` for the API key, ...) |
 | `data.rooms` | `RoomsRepository` and `Room`: Home Assistant areas with their entities, cached 60 s per domain set. The lights and blinds pages read the rooms, the vacuum Rooms dialog the area names |
 | `feature.lights` | The lights slice: `LightsActions` (the `lights_*` verbs), `LightsData` (`LightsUiStore` and the shared `RoomsRepository`). Its renderers stay in `render.panels.lights` |
 | `feature.vacuum` | The vacuum slice: `VacuumActions` (the `vacuum_*` verbs), `VacuumData` (`VacuumUiStore` and `VacuumRoomsRepository`), `VacuumRooms`. Its renderers stay in `render.panels.vacuum` |
-| `feature.alarm` | The alarm slice: `AlarmActions` (the `alarm_*` verbs), `AlarmData` (`AlarmUiStore`: chosen zone, open dialog). The pin keys stay with the router's `TapMemory`. Its renderers stay in `render.panels.alarm` |
+| `feature.alarm` | The alarm slice: `AlarmActions` (the `alarm_*` verbs), `AlarmData` (`AlarmUiStore`: chosen zone; the dialog is per tablet in `TapMemory`). The pin keys stay with the router's `TapMemory`. Its renderers stay in `render.panels.alarm` |
+| `feature.energydashboard` | The Energy dashboard slice: `EnergyDashboardActions` (the `energy_dash_*` verbs), `EnergyDashboardData` (`EnergyDashboardUiStore` and `EnergyDashboardRepository`), the builder, parser and models. Its renderer stays in `render.panels.energydashboard` |
+| `feature.calendar` | The calendar slice: `CalendarActions` (`calendar_create`, `calendar_delete`), `CalendarData` (`CalendarAgendaStore` and `CalendarMutations`, which `PlayerSession` calls for the dialogs' answers). The agenda models stay in `RenderModels`. Its renderer stays in `render.panels.calendar` |
+| `feature.blinds`, `feature.cameras`, `feature.security` | One small slice each: `*Actions` (`blinds_room`, `cameras_select`, `security_section`), `*Data` and `*UiStore`. Blinds reads its rooms from `data.rooms`. Their renderers stay in `render.panels.*` |
+| `feature.intercom` | `IntercomActions` (the `intercom_*` verbs, sent back to the tablet as commands). No data: the call server is `intercom` |
 | `feature.music` | The music slice: `MusicActions` (its verbs), `MusicData` (browse paging, queues, config entries), `MusicUiStore`, and the Music Assistant client, models and parsers. Its renderers stay in `render.panels.music` |
 | `player` | `PlayerHub` (who is connected, and fanning calls out to them) and `PlayerSession` (one tablet). `PlayerRegistry` is the only writer of the saved players (`layout.players`), `NotificationService` routes notifications and queues them for tablets that are away, `ScreenTicker` runs the minute clock, the night theme and the one-second tick. Also pairing, tokens, status |
 | `player.session` | The parts of one session: `SessionDocument`, `SessionMedia`, `SessionLifecycle`, `SessionBanner` (how one tablet shows a notification), and the owners of its state: `SlotDocuments` (the document in each slot, the revision, the build lock), `SessionScreen` (paired or pairing, preview, theme) and `AlertState` (the open alert and the banner). `ShownDocument` is one slot's document. Each helper takes only what it uses: `TabletLink` (the tablet's hello, size, capabilities and send), `LiveValues` (what a document is painted with) and a bundle of shared services (`DocumentServices`, `MediaServices`, `LifecycleServices`) |
-| `player.action` | `ActionRouter`, `FeatureActions` (a feature's verbs, registered in `FeatureRegistry`), and one `*Actions` class per page that the router still routes itself; `TapOutcome` |
+| `player.action` | `ActionRouter` (cards, tile actions, favourites, events, the code keys, catalogue actions), `FeatureActions` (a feature's verbs, registered in `FeatureRegistry`), `ServiceDataBuilder`, `TapMemory`, `TapOutcome` |
 | `render` | `ScreenRenderer`, `DocContext` (with `DocInputs` and `DocOutputs`), `Binding`, `Vars`, `OverBarsLayer`: building one document |
 | `render.chrome` | The top bar, the bottom navigation bar, the menu keys and the native drawer's metadata |
 | `render.overlay` | `LiveOverlay` and its kinds: the native views the player draws over a document's boxes |
@@ -78,10 +82,9 @@ Once a second `ScreenTicker` calls `PlayerSession.advanceTimedContent`, which al
    ignored. A local verb (`page`, `next`, `close`, ...) is handled by the tablet itself.
 3. `ActionRouter.dispatch` finds the tile or entity (`resolveTapTarget`), works out the verb, and decodes it once with
    `Verb.fromWire`.
-4. A `Verb` a registered feature owns goes to that feature's `FeatureActions` (music's verbs go to `MusicActions`, the
-   `lights_*` verbs to `LightsActions`, the `vacuum_*` verbs to `VacuumActions`, the `alarm_*` verbs to
-   `AlarmActions`). Any other `Verb` goes to
-   `dispatchTap`, which routes it by `ActionRouter.routeOf` or hands it to a page's `*Actions` class. `FeatureVerbTest`
+4. A `Verb` a registered feature owns goes to that feature's `FeatureActions` (`ServerFeatures` lists them: music,
+   lights, vacuum, alarm, energy dashboard, calendar, blinds, cameras, security, intercom). Any other `Verb` goes to
+   `dispatchTap`, which routes it by `ActionRouter.routeOf` (card, run, favourite, event, the code keys, the alert). `FeatureVerbTest`
    fails when a `Verb` has neither a route nor a feature, or has both. Any other string is a catalogue action name
    (`toggle`, `brightness`, ...): `callService` calls that entity's service and records a prediction in `TapMemory`. A
    string that is neither is logged and ignored. The result is a `TapOutcome`; a failure becomes `TapOutcome.Failed`,
@@ -178,12 +181,12 @@ alarm: `feature.alarm` owns the `alarm_*` verbs (`AlarmActions`) and its UI stor
 (`code_digit`, `code_back`, `code_clear`) stay with the router, since every keypad types through them into the
 tablet's `TapMemory`; `AlarmActions` reads and clears that code. RPI's alarm dialog is per tablet too
 (`TapMemory.alarmNotices`, added to that tablet's render data by `LiveValues.forThisTablet`); the chosen zone is
-still shared per screen. Still to come:
+still shared per screen. The last slices went in together: `feature.energydashboard` (out of `data.energy` and
+`RenderDataRepository`), `feature.calendar` (`handleCalendar` out of the router, with `CalendarAgendaStore` and
+`CalendarMutations`), `feature.blinds`, `feature.cameras`, `feature.security` (`PanelUiActions` is gone) and
+`feature.intercom`. The router now routes only cards, tile actions, favourites, events, the code keys and the alert;
+every page's verbs belong to a feature. Still open:
 
-- **Phase 7 follow-ups, one slice each.** The energy dashboard (`EnergyDashboardActions`, its store and repository), calendar (`handleCalendar`
-  and `CalendarMutations`, `CalendarAgendaStore`), then the small ones (blinds, cameras, security, intercom). The
-  rooms the lights, blinds and vacuum pages read are now one `data.rooms.RoomsRepository`, so the blinds slice only
-  moves its actions and UI store.
 - **Panel UI state: screen or tablet?** Decision pending. Today every `TileUiStore` is one instance for the add-on,
   keyed by tile id: tablets showing the same screen share a panel's state (a room chosen on one is chosen on the
   others after their next rebuild), and a screen made with the editor's Duplicate keeps its tiles' ids, so it shares

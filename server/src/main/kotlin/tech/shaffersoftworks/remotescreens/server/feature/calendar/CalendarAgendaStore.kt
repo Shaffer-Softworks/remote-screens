@@ -1,6 +1,9 @@
-package tech.shaffersoftworks.remotescreens.server.data.renderdata
+package tech.shaffersoftworks.remotescreens.server.feature.calendar
 
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
+import tech.shaffersoftworks.remotescreens.server.data.renderdata.AgendaCalendar
+import tech.shaffersoftworks.remotescreens.server.data.renderdata.AgendaEvent
+import tech.shaffersoftworks.remotescreens.server.data.renderdata.AgendaSnapshot
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistant
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerialName

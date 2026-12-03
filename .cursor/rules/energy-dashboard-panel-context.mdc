@@ -14,7 +14,8 @@ Full-page kind `energy_dashboard` (Other tiles). Charts are **player-native Comp
 - Editor: `OTHER_TILE_KINDS`, `TileDrawer` edge-to-edge, `GridMockup` static mock.
 - Server: `Tile.edgeToEdge` + `Tiles.kt` → `energyDashboardPanel` (`render/panels/energydashboard/`). Stub RC hole uses `Role.PAGE`.
 - Stub RC hole: blank PAGE colour when `capabilities.energyDashboard`; “Update the tablet app…” only for older APKs. Capable players overlay `EnergyDashboardScreen`.
-- Data: `EnergyDashboardRepository` (`energy/get_prefs`, `recorder/statistics_during_period`, `energy/fossil_energy_consumption`) + area map for Sankey. Prefetch in `RenderDataRepository.loadForScreen` when the kind is present.
+- Slice: `feature/energydashboard/` holds the data and verbs: `EnergyDashboardData` (the UI store and the repository, `RenderDataRepository.energyDashboard`), `EnergyDashboardActions` (a `FeatureActions` registered in `ServerFeatures`), and the builder, parser and models. The renderer stays in `render/panels/energydashboard/`.
+- Data: `EnergyDashboardRepository` (`energy/get_prefs`, `recorder/statistics_during_period`, `energy/fossil_energy_consumption`) + area map for Sankey. Prefetch in `RenderDataRepository.loadForScreen` (`EnergyDashboardData.snapshots`) when the kind is present.
 - Period UI: `EnergyDashboardUiStore` + verbs `energy_dash_prev` / `next` / `now` / `period` → `EnergyDashboardActions` → Rebuild.
 - Protocol: `CAPABILITY_ENERGY_DASHBOARD`, `ServerMessage.EnergyDashboard` (page, componentId, series, totals, sankey, `theme`, …). `Document.energyPages` lists MAIN pages that have a dashboard (null = older add-on).
 - Player: Hello capability; `RemoteScreenState.energyDashboards` / `playingEnergyDashboard`; `DocumentOverlays` places `EnergyDashboardScreen` on MAIN page bounds. Keep the overlay across document rebuilds until a matching-revision payload arrives (see `session-document-rebuild-context.mdc`).
