@@ -20,6 +20,7 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Availabilit
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.PresenceState
+import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.Vars
@@ -118,7 +119,7 @@ fun DocContext.photo(
     sizeDp: Float,
     ink: RcColor = role(Role.INK),
 ) {
-    val pic = entityState?.common?.entityPicture
+    val pic = entityState?.common?.entityPicture?.let(PictureSource::parse)
     val px = units.px(sizeDp).toInt()
 
     if (pic != null) {

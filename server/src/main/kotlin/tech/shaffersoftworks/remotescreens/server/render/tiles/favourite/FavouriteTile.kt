@@ -7,6 +7,7 @@ import androidx.compose.remote.creation.dsl.RcContentScale
 import androidx.compose.remote.creation.dsl.fillMaxSize
 import androidx.compose.remote.creation.dsl.padding
 import androidx.compose.remote.creation.dsl.verticalWeight
+import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.Vars
@@ -20,7 +21,7 @@ import tech.shaffersoftworks.remotescreens.shared.Tile
 
 internal fun DocContext.favouriteTile(tile: Tile, box: TileBox, named: Boolean) {
     val ink = color(Vars.tile(tile.id, Vars.KEY_INK))
-    val art = tile.options["image"]
+    val art = tile.options["image"]?.let(PictureSource::parse)
 
     rcScope.Box(Modifier.fillMaxSize()) {
         val doc = this@favouriteTile

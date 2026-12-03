@@ -157,9 +157,10 @@ of `PlayerHub`. Phase 5 gave session state its owners (`SlotDocuments`, `Session
 session helper narrow constructor arguments, so `SessionHost` is gone. `PlayerSessionContext` stays as what `PlayerHub`
 hands each `PlayerSession`, which splits it into the helpers' service bundles. Phase 6 slimmed `DocContext`: one
 `overlays` list of `LiveOverlay`, `DocInputs` and `DocOutputs`, the bars in `render/chrome/`, and the dialogs drawn over
-the bars behind `OverBarsLayer`, all checked by `GoldenRenderTest`. Still to come:
+the bars behind `OverBarsLayer`, all checked by `GoldenRenderTest`. The Phase 2 follow-up made `PictureSlot.source` a
+sealed `PictureSource` (attribute, map, QR, wallpaper file, camera, Home Assistant path, URL): `key()` gives the same
+`attr:`, `map:`, `qr:` and `file:` strings as before and `parse` reads them back, so `PictureRepository` and
+`BackgroundStore` no longer match prefixes. Still to come:
 
-- **Phase 2 follow-up.** A sealed `PictureSource` with parse and key, in place of the prefix strings in
-  `PictureRepository` and `BackgroundStore`.
 - **Phase 7, feature slices.** Each feature, starting with music, owns its verbs, action handler and UI store, and
   registers its verbs with `ActionRouter`. It also settles whether panel UI state belongs to the screen or the tablet.

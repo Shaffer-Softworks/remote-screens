@@ -3,6 +3,7 @@
 package tech.shaffersoftworks.remotescreens.server.render.panels.cameras
 
 import tech.shaffersoftworks.remotescreens.server.data.cameras.CamerasUiState
+import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.surfaceColor
@@ -133,7 +134,7 @@ private fun DocContext.cameraRow(tileId: String, camera: CameraEntry, layout: Ca
     requestPicture(
         PictureSlot(
             name = pictureName,
-            source = "/api/camera_proxy/${camera.entityId}",
+            source = PictureSource.Camera(camera.entityId),
             widthPx = imageW.toInt().coerceAtLeast(1),
             heightPx = rowH.toInt().coerceAtLeast(1),
             refreshSeconds = 0,
@@ -221,7 +222,7 @@ private fun DocContext.liveVideoBox(entityId: String, layout: CamerasLayout) {
     requestPicture(
         PictureSlot(
             name = pictureName,
-            source = "/api/camera_proxy/$entityId",
+            source = PictureSource.Camera(entityId),
             widthPx = pictureW,
             heightPx = pictureH,
             refreshSeconds = 0,

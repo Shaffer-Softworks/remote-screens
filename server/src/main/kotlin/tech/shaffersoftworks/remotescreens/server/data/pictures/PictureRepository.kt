@@ -19,9 +19,7 @@ import javax.imageio.ImageIO
 
 private const val USER_AGENT = "RemoteScreens/1 (Home Assistant add-on)"
 private const val MAX_CACHED_TILES = 400
-private const val ATTRIBUTE_SOURCE_PREFIX = "attr:"
-private const val MAP_SOURCE_PREFIX = "map:"
-private const val QR_SOURCE_PREFIX = "qr:"
+private const val URL_PREFIX = "http"
 
 /**
  * The pictures documents show, fetched and sized here so a tablet never talks to Home Assistant or the internet:
@@ -43,20 +41,14 @@ class PictureRepository(
     private val mapRenderer = MapRenderer(::tile)
 
     /** What the picture currently comes from: when it changes, the picture is sent again. */
-    fun sourceKey(slot: PictureSlot, states: Map<String, EntityState>): String? = when {
-        slot.source.startsWith(BackgroundStore.FILE_PREFIX) -> backgroundStore?.sourceKey(slot.source)
-        slot.source.startsWith(ATTRIBUTE_SOURCE_PREFIX) -> {
-            val (_, entityId, attribute) = slot.source.split(':', limit = 3)
-            states[entityId]?.attributeText(attribute)
+    fun sourceKey(slot: PictureSlot, states: Map<String, EntityState>): String? = when (val source = slot.source) {
+        is PictureSource.File -> backgroundStore?.sourceKey(source)
+        is PictureSource.Attribute -> states[source.entityId]?.attributeText(source.attribute)
+        is PictureSource.Map -> source.entityIds.joinToString(";") { entityId ->
+            states[entityId]?.let { "${it.common.latitude},${it.common.longitude},${it.state}" }.orEmpty()
         }
-        slot.source.startsWith(MAP_SOURCE_PREFIX) -> slot.source.removePrefix(MAP_SOURCE_PREFIX)
-            .substringAfter(':')
-            .split(',')
-            .joinToString(";") { entityId ->
-                states[entityId]?.let { "${it.common.latitude},${it.common.longitude},${it.state}" }.orEmpty()
-            }
-        slot.source.startsWith(QR_SOURCE_PREFIX) -> qrPayload(slot.source, states)
-        else -> slot.source
+        is PictureSource.Qr -> qrPayload(source, states)
+        is PictureSource.Camera, is PictureSource.HomeAssistantPath, is PictureSource.Url -> source.key()
     }
 
     /**
@@ -86,29 +78,24 @@ class PictureRepository(
     }
 
     private fun loadCacheKey(slot: PictureSlot, states: Map<String, EntityState>): String {
-        val source = sourceKey(slot, states) ?: slot.source
+        val source = sourceKey(slot, states) ?: slot.source.key()
 
         return "$source|${slot.widthPx}x${slot.heightPx}|${slot.crop}|${slot.round}"
     }
 
     private suspend fun loadOnce(slot: PictureSlot, states: Map<String, EntityState>): ByteArray? = runCatching {
-        val image = when {
-            slot.source.startsWith(BackgroundStore.FILE_PREFIX) ->
-                backgroundStore?.resolve(slot.source)?.let { ImageIO.read(it) }
-            slot.source.startsWith(MAP_SOURCE_PREFIX) -> {
-                val style = slot.source.removePrefix(MAP_SOURCE_PREFIX).substringBefore(':')
-                val people = mapEntityIds(slot).mapNotNull { states[it] }
-
-                mapRenderer.draw(
-                    entities = people,
-                    width = slot.widthPx,
-                    height = slot.heightPx,
-                    isDark = style == "dark",
-                )
-            }
-            slot.source.startsWith(QR_SOURCE_PREFIX) ->
-                QrBitmaps.encode(qrPayload(slot.source, states), maxOf(slot.widthPx, slot.heightPx))
-            else -> fetchImage(slot, states)
+        val image = when (val source = slot.source) {
+            is PictureSource.File -> backgroundStore?.resolve(source)?.let { ImageIO.read(it) }
+            is PictureSource.Map -> mapRenderer.draw(
+                entities = source.entityIds.mapNotNull { states[it] },
+                width = slot.widthPx,
+                height = slot.heightPx,
+                isDark = source.style == "dark",
+            )
+            is PictureSource.Qr -> QrBitmaps.encode(qrPayload(source, states), maxOf(slot.widthPx, slot.heightPx))
+            is PictureSource.Attribute -> sourceKey(slot, states)?.let { fetchImage(it) }
+            is PictureSource.Camera, is PictureSource.HomeAssistantPath, is PictureSource.Url ->
+                fetchImage(source.key())
         }
 
         image?.let { ImageEncoder.encode(
@@ -117,39 +104,16 @@ class PictureRepository(
         ) }
     }.onFailure { logger.warn("Picture {} failed: {}", slot.name, it.toString()) }.getOrNull()
 
-    private suspend fun fetchImage(slot: PictureSlot, states: Map<String, EntityState>): BufferedImage? {
-        val url = if (slot.source.startsWith(
-                ATTRIBUTE_SOURCE_PREFIX,
-            )) {
-            sourceKey(slot, states)
-        } else {
-            slot.source
-        }
-
-        val bytes = url?.let { if (it.startsWith(
-                "http",
-            )) {
-            fetchUrl(it)
-        } else {
-            homeAssistant.fetch(it)
-        } }
+    /** A URL from the internet, or else a path Home Assistant serves. */
+    private suspend fun fetchImage(pathOrUrl: String): BufferedImage? {
+        val bytes = if (pathOrUrl.startsWith(URL_PREFIX)) fetchUrl(pathOrUrl) else homeAssistant.fetch(pathOrUrl)
 
         return bytes?.let { ImageIO.read(ByteArrayInputStream(it)) }
     }
 
-    private fun mapEntityIds(slot: PictureSlot): List<String> =
-        slot.source.removePrefix(MAP_SOURCE_PREFIX).substringAfter(':', "").split(',')
-
-    /** Static text after `qr:`, or an entity's state when the source is `qr:@entity.id`. */
-    private fun qrPayload(source: String, states: Map<String, EntityState>): String {
-        val payload = source.removePrefix(QR_SOURCE_PREFIX)
-
-        return if (payload.startsWith("@")) {
-            states[payload.removePrefix("@")]?.state.orEmpty()
-        } else {
-            payload
-        }
-    }
+    /** The text of [source], or its entity's state when the source is `qr:@entity.id`. */
+    private fun qrPayload(source: PictureSource.Qr, states: Map<String, EntityState>): String =
+        source.entityId?.let { states[it]?.state.orEmpty() } ?: source.payload
 
     private suspend fun fetchUrl(url: String): ByteArray? {
         val response = httpClient.get(url) { header("User-Agent", USER_AGENT) }

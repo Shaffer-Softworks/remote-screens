@@ -10,6 +10,7 @@ import tech.shaffersoftworks.remotescreens.server.data.lights.LightsUiState
 import tech.shaffersoftworks.remotescreens.server.data.music.MusicListRow
 import tech.shaffersoftworks.remotescreens.server.data.music.MusicQueueSnapshot
 import tech.shaffersoftworks.remotescreens.server.data.music.MusicUiState
+import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
 import tech.shaffersoftworks.remotescreens.server.data.security.SecurityUiState
 import tech.shaffersoftworks.remotescreens.server.data.vacuum.VacuumRooms
 import tech.shaffersoftworks.remotescreens.server.data.vacuum.VacuumUiState
@@ -18,8 +19,8 @@ import java.time.Instant
 /** A picture the add-on fetches and sends as a `bitmap` message. */
 data class PictureSlot(
     val name: String,
-    /** A path Home Assistant serves (`/api/camera_proxy/camera.x`), or `map:<tile>` for a drawn map. */
-    val source: String,
+    /** Where the picture comes from: a camera, an attribute, a drawn map, a QR code, a wallpaper, a path or a URL. */
+    val source: PictureSource,
     val widthPx: Int,
     val heightPx: Int,
     /** 0 sends it once, and again when [source] changes. */

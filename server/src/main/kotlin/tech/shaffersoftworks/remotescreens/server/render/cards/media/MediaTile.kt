@@ -18,6 +18,7 @@ import androidx.compose.remote.creation.dsl.verticalWeight
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.MediaPlayerState
+import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.Vars
@@ -101,7 +102,7 @@ private fun DocContext.mediaArtwork(entityId: String, box: TileBox) {
     requestPicture(
         PictureSlot(
             name = "art.$entityId",
-            source = "attr:$entityId:entity_picture",
+            source = PictureSource.Attribute.entityPicture(entityId),
             widthPx = widthPx,
             heightPx = heightPx,
             refreshSeconds = ART_REFRESH_S,

@@ -110,7 +110,7 @@ private fun imageSnapshot(
             image.width,
             image.height,
             placeholder(
-                source = it.source,
+                source = it.source.key(),
                 width = image.width,
                 height = image.height,
             ),
