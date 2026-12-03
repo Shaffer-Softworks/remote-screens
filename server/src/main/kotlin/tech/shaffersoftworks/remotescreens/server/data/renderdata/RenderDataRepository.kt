@@ -1,16 +1,13 @@
 package tech.shaffersoftworks.remotescreens.server.data.renderdata
 
-import tech.shaffersoftworks.remotescreens.server.feature.alarm.AlarmData
 import tech.shaffersoftworks.remotescreens.server.feature.calendar.CalendarData
 import tech.shaffersoftworks.remotescreens.server.feature.energydashboard.EnergyDashboardData
-import tech.shaffersoftworks.remotescreens.server.feature.blinds.BlindsData
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistant
-import tech.shaffersoftworks.remotescreens.server.feature.cameras.CamerasData
+import tech.shaffersoftworks.remotescreens.server.data.ui.PanelUi
 import tech.shaffersoftworks.remotescreens.server.data.rooms.BLINDS_DOMAINS
 import tech.shaffersoftworks.remotescreens.server.data.rooms.RoomsRepository
 import tech.shaffersoftworks.remotescreens.server.feature.lights.LightsData
 import tech.shaffersoftworks.remotescreens.server.feature.music.MusicData
-import tech.shaffersoftworks.remotescreens.server.feature.security.SecurityData
 import tech.shaffersoftworks.remotescreens.server.feature.vacuum.VacuumRooms
 import tech.shaffersoftworks.remotescreens.server.feature.vacuum.VacuumData
 import tech.shaffersoftworks.remotescreens.shared.Screen
@@ -48,8 +45,9 @@ typealias HistoryPoint = Pair<Long, Double>
  * Entry points: [loadForScreen] when a screen's main document is built, [loadForCard] when a card opens. Both fetch
  * over the network on a cache miss, so call them from a coroutine, not while holding a lock other work waits on.
  *
- * One instance serves the whole add-on, so every cache and UI store here is shared by all tablets. The caches live
- * in memory and are dropped on restart:
+ * One instance serves the whole add-on, so every cache here is shared by all tablets. Page choices are not: each
+ * load is given the tablet's own [PanelUi] and copies it into the [RenderData] it returns. The caches live in memory
+ * and are dropped on restart:
  * - forecasts per weather entity, 15 minutes
  * - history per entity and hour span, 5 minutes
  * - a media player's library and a to-do list's items, 10 minutes. A screen's to-dos are dropped on every
@@ -64,24 +62,16 @@ class RenderDataRepository(
     private val homeAssistant: HomeAssistant,
     /** Home Assistant's areas as rooms, shared by the lights and blinds pages and the vacuum dialog. */
     val rooms: RoomsRepository = RoomsRepository(homeAssistant),
-    /** The music feature's data: Music Assistant, the music tiles' UI state, browse rows and queues. */
+    /** The music feature's shared data: Music Assistant, its config entries and queues. */
     val music: MusicData = MusicData(homeAssistant),
-    /** The lights feature's data: each lights page's UI state, and [rooms]. */
+    /** The lights feature's shared data: [rooms]. */
     val lights: LightsData = LightsData(rooms = rooms),
-    /** The vacuum feature's data: each vacuum page's and card's UI state, and each vacuum's rooms. */
+    /** The vacuum feature's shared data: each vacuum's rooms. */
     val vacuum: VacuumData = VacuumData(homeAssistant = homeAssistant, areas = rooms),
-    /** The alarm feature's data: each alarm page's UI state (chosen zone, open dialog). */
-    val alarm: AlarmData = AlarmData(),
-    /** The Energy dashboard feature's data: each dashboard page's period and its charts. */
+    /** The Energy dashboard feature's shared data: the energy setup its charts are drawn from. */
     val energyDashboard: EnergyDashboardData = EnergyDashboardData(homeAssistant),
     /** The calendar feature's data: the agenda every calendar page draws, and event create and delete. */
     val calendar: CalendarData = CalendarData(homeAssistant),
-    /** The blinds feature's data: each blinds page's chosen room. Its rooms are [rooms]. */
-    val blinds: BlindsData = BlindsData(),
-    /** The cameras feature's data: each cameras page's chosen camera. */
-    val cameras: CamerasData = CamerasData(),
-    /** The security feature's data: each security page's chosen section. */
-    val security: SecurityData = SecurityData(),
 ) {
     private val logger = LoggerFactory.getLogger(RenderDataRepository::class.java)
 
@@ -96,10 +86,11 @@ class RenderDataRepository(
 
     /**
      * What the screen needs, for its tiles and for any card that may be opened from them: forecasts, to-dos,
-     * history, libraries, Music Assistant rows, the agenda, energy, rooms, and a copy of every UI store. Fetches
-     * only for the tile kinds the screen has. Called for every main document build.
+     * history, libraries, Music Assistant rows, the agenda, energy, rooms, and a copy of [panels], the page choices
+     * of the tablet being drawn for. Fetches only for the tile kinds the screen has. Called for every main document
+     * build.
      */
-    suspend fun loadForScreen(screen: Screen): RenderData {
+    suspend fun loadForScreen(screen: Screen, panels: PanelUi = PanelUi()): RenderData {
         val tiles = screen.pages.flatMap { it.allTiles() }
 
         val weatherEntities = tiles.mapNotNull { it.entityId }.filter { it.startsWith(
@@ -126,13 +117,14 @@ class RenderDataRepository(
         // Drop cached to-dos so a complete on the page is visible after the next rebuild.
         for (entityId in todoEntities) todos.remove(entityId)
 
-        val musicPayload = music.payload(musicTiles)
+        val musicPayload = music.payload(musicTiles, ui = panels.music)
         val zone = runCatching { ZoneId.of(homeAssistant.config.value.timeZone) }.getOrDefault(ZoneId.of("UTC"))
         val agenda = if (needsAgenda) calendar.agenda.snapshot(homeAssistant.states.value, zone) else null
         val homeName = homeAssistant.config.value.locationName.takeIf { it.isNotBlank() } ?: "Home"
 
         val energyDashboards = energyDashboard.snapshots(
             dashboardTiles = energyDashboardTiles,
+            ui = panels.energyDashboard,
             zone = zone,
             homeName = homeName,
         )
@@ -149,18 +141,18 @@ class RenderDataRepository(
             musicUi = musicPayload.ui,
             musicBrowseHasMore = musicPayload.hasMore,
             agenda = agenda,
-            agendaNotices = calendar.agenda.notices(),
-            alarmUi = alarm.ui.snapshot(),
+            agendaNotices = panels.calendarNotices.toMap(),
+            alarmUi = panels.alarm.snapshot(),
             lightsRooms = if (needsLights) rooms.rooms() else emptyList(),
-            lightsUi = lights.ui.snapshot(),
-            camerasUi = cameras.ui.snapshot(),
+            lightsUi = panels.lights.snapshot(),
+            camerasUi = panels.cameras.snapshot(),
             energyDashboards = energyDashboards,
-            energyDashboardUi = energyDashboard.ui.snapshot(),
+            energyDashboardUi = panels.energyDashboard.snapshot(),
             blindsRooms = if (needsBlinds) rooms.rooms(BLINDS_DOMAINS) else emptyList(),
-            blindsUi = blinds.ui.snapshot(),
-            vacuumUi = vacuum.ui.snapshot(),
+            blindsUi = panels.blinds.snapshot(),
+            vacuumUi = panels.vacuum.snapshot(),
             vacuumRooms = if (tiles.any(::isVacuumPage)) allVacuumRooms() else emptyMap(),
-            securityUi = security.ui.snapshot(),
+            securityUi = panels.security.snapshot(),
         )
     }
 
@@ -177,9 +169,10 @@ class RenderDataRepository(
 
     /**
      * What the card of [entityId], or of a [kind] with no entity such as energy, needs: a weather forecast, a
-     * sensor's 24-hour history, a player's library, a to-do list, or a vacuum's rooms. Empty for other entities.
+     * sensor's 24-hour history, a player's library, a to-do list, or a vacuum's rooms with the tablet's own choices
+     * in [panels]. Empty for other entities.
      */
-    suspend fun loadForCard(entityId: String?, kind: String?): RenderData = when {
+    suspend fun loadForCard(entityId: String?, kind: String?, panels: PanelUi = PanelUi()): RenderData = when {
         entityId == null -> RenderData(energy = if (TileKind.fromWire(kind) == TileKind.ENERGY) energy() else null)
         Domain.WEATHER.owns(entityId) -> RenderData(forecasts = mapOf(entityId to forecast(entityId)))
         TileKind.fromWire(kind) == TileKind.HISTORY ||
@@ -188,7 +181,7 @@ class RenderDataRepository(
         Domain.MEDIA_PLAYER.owns(entityId) -> RenderData(browse = mapOf(entityId to browse(entityId)))
         Domain.TODO.owns(entityId) -> RenderData(todos = mapOf(entityId to todoItems(entityId)))
         Domain.VACUUM.owns(entityId) -> RenderData(
-            vacuumUi = vacuum.ui.snapshot(),
+            vacuumUi = panels.vacuum.snapshot(),
             vacuumRooms = vacuumRooms(entityId)?.let { mapOf(entityId to it) }.orEmpty(),
         )
         else -> RenderData()

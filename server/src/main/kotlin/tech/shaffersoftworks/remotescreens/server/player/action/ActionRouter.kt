@@ -13,11 +13,11 @@ import tech.shaffersoftworks.remotescreens.server.i18n.I18n
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardRenderer
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardType
 import tech.shaffersoftworks.remotescreens.shared.TileKind
-import tech.shaffersoftworks.remotescreens.server.render.panels.alarm.ALARM_PIN_LENGTH
+import tech.shaffersoftworks.remotescreens.server.feature.alarm.ALARM_PIN_LENGTH
 import tech.shaffersoftworks.remotescreens.server.render.HaRenderFlags
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.panels.alarm.alarmDotVar
-import tech.shaffersoftworks.remotescreens.server.render.panels.alarm.isAlarmPage
+import tech.shaffersoftworks.remotescreens.server.feature.alarm.isAlarmPage
 import tech.shaffersoftworks.remotescreens.server.render.panels.thermostat.FAN_NEXT
 import tech.shaffersoftworks.remotescreens.server.render.panels.thermostat.nextFanMode
 import tech.shaffersoftworks.remotescreens.shared.VarValue
@@ -146,7 +146,14 @@ class ActionRouter(
                 routed == null -> callService(tap)
                 feature != null -> feature.handle(
                     verb = routed,
-                    tap = FeatureTap(ref = ref, target = target, entity = entity, memory = memory, nowMs = nowMs),
+                    tap = FeatureTap(
+                        ref = ref,
+                        target = target,
+                        entity = entity,
+                        memory = memory,
+                        nowMs = nowMs,
+                        panels = memory.panels(screen?.id),
+                    ),
                 )
                 else -> dispatchTap(verb = routed, tap = tap)
             }
@@ -457,7 +464,10 @@ class ActionRouter(
     }
 }
 
-/** Types a digit, deletes one, or clears the alarm code typed on [target], and shows it as dots. */
+/**
+ * Types a digit, deletes one, or clears the alarm code typed on [target], and shows it as dots. An alarm page takes
+ * RPI's four-digit pin, so it stops at the four dots it draws; a card keypad takes up to [MAX_CODE_LENGTH] digits.
+ */
 private fun typeCode(
     verb: Verb,
     arg: String,
@@ -466,16 +476,18 @@ private fun typeCode(
 ): TapOutcome {
     val entityId = target.entityId ?: return TapOutcome.Ignored
     val typed = memory.codes[entityId].orEmpty()
+    val isAlarmPage = target.tile?.isAlarmPage() == true
+    val maxLength = if (isAlarmPage) ALARM_PIN_LENGTH else MAX_CODE_LENGTH
 
     val next = when (verb) {
-        Verb.CODE_DIGIT -> (typed + arg.filter(Char::isDigit)).take(MAX_CODE_LENGTH)
+        Verb.CODE_DIGIT -> (typed + arg.filter(Char::isDigit)).take(maxLength)
         Verb.CODE_BACK -> typed.dropLast(1)
         else -> ""
     }
 
     memory.codes[entityId] = next
 
-    val dots = if (target.tile?.isAlarmPage() == true) {
+    val dots = if (isAlarmPage) {
         (0 until ALARM_PIN_LENGTH).map { index ->
             VarValue.int(alarmDotVar(entityId, index), if (index < next.length) Vars.VISIBLE else Vars.GONE)
         }

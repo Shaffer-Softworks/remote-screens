@@ -11,10 +11,6 @@ import tech.shaffersoftworks.remotescreens.server.player.action.ServiceDataBuild
 import tech.shaffersoftworks.remotescreens.server.player.action.TapMemory
 import tech.shaffersoftworks.remotescreens.server.player.action.TapOutcome
 import tech.shaffersoftworks.remotescreens.server.player.action.callNamedService
-import tech.shaffersoftworks.remotescreens.server.render.panels.alarm.ALARM_PIN_LENGTH
-import tech.shaffersoftworks.remotescreens.server.render.panels.alarm.alarmZones
-import tech.shaffersoftworks.remotescreens.server.render.panels.alarm.hasOpenSensors
-import tech.shaffersoftworks.remotescreens.server.render.panels.alarm.selectedZone
 import tech.shaffersoftworks.remotescreens.shared.Catalogue
 import tech.shaffersoftworks.remotescreens.shared.Tile
 import tech.shaffersoftworks.remotescreens.shared.Verb
@@ -29,12 +25,11 @@ import tech.shaffersoftworks.remotescreens.shared.Verb
  * code, through [FeatureTap.memory].
  *
  * RPI's dialog (empty pin, a pin that is not four digits, open sensors) is per tablet too: it goes in
- * [TapMemory.alarmNotices] of the tablet that tapped, never in the shared [AlarmData]. The chosen zone is shared.
+ * [TapMemory.alarmNotices] of the tablet that tapped. The chosen zone is that tablet's too, in [FeatureTap.panels].
  */
 class AlarmActions(
     private val homeAssistant: HomeAssistant,
     private val i18n: () -> I18n,
-    private val alarm: AlarmData,
 ) : FeatureActions {
     override val verbs: Set<Verb> = setOf(Verb.ALARM_ZONE, Verb.ALARM_ARM, Verb.ALARM_DISMISS)
 
@@ -52,12 +47,12 @@ class AlarmActions(
             TapOutcome.Ignored
         } else {
             when (verb) {
-                Verb.ALARM_ZONE -> selectZone(tile = tile, entityId = entityId, zoneEntityId = arg, memory = memory)
+                Verb.ALARM_ZONE -> selectZone(tile = tile, entityId = entityId, zoneEntityId = arg, tap = tap)
                 Verb.ALARM_DISMISS -> {
                     memory.alarmNotices.remove(tile.id)
                     TapOutcome.Rebuild
                 }
-                Verb.ALARM_ARM -> arm(tile = tile, entityId = entityId, verb = arg, memory = memory)
+                Verb.ALARM_ARM -> arm(tile = tile, entityId = entityId, verb = arg, tap = tap)
                 else -> TapOutcome.Ignored
             }
         }
@@ -68,12 +63,12 @@ class AlarmActions(
         tile: Tile,
         entityId: String,
         zoneEntityId: String,
-        memory: TapMemory,
+        tap: FeatureTap,
     ): TapOutcome {
         if (tile.alarmZones().none { it.entityId == zoneEntityId }) return TapOutcome.Ignored
 
-        alarm.ui.selectZone(tile.id, zoneEntityId)
-        memory.codes.remove(entityId)
+        tap.panels.alarm.selectZone(tile.id, zoneEntityId)
+        tap.memory.codes.remove(entityId)
 
         return TapOutcome.Rebuild
     }
@@ -86,11 +81,12 @@ class AlarmActions(
         tile: Tile,
         entityId: String,
         verb: String,
-        memory: TapMemory,
+        tap: FeatureTap,
     ): TapOutcome {
         val action = Catalogue.of(Domain.ALARM_PANEL.value)?.actions?.get(verb) ?: return TapOutcome.Ignored
+        val memory = tap.memory
         val code = memory.codes.remove(entityId).orEmpty()
-        val selected = alarm.ui.state(tile.id).selectedZone
+        val selected = tap.panels.alarm.state(tile.id).selectedZone
         val zoneEntityId = tile.alarmZones().selectedZone(selected)?.entityId ?: entityId
         val zoneState = homeAssistant.states.value[zoneEntityId]
         val words = i18n()

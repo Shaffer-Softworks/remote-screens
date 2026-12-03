@@ -8,8 +8,8 @@ data class BlindsUiState(
 )
 
 /**
- * Blinds page UI state keyed by tile id: the chosen room. Shared by every tablet showing the screen, in memory only
- * (see [TileUiStore]).
+ * Blinds page UI state keyed by tile id: the chosen room. One tablet's, in its `PanelUi`, in memory only (see
+ * [TileUiStore]).
  */
 class BlindsUiStore : TileUiStore<BlindsUiState>(BlindsUiState()) {
     /** Shows the covers of area [areaId]. */

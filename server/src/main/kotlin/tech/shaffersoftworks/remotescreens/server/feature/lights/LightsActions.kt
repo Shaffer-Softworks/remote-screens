@@ -7,11 +7,6 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.call
 import tech.shaffersoftworks.remotescreens.server.player.action.FeatureActions
 import tech.shaffersoftworks.remotescreens.server.player.action.FeatureTap
 import tech.shaffersoftworks.remotescreens.server.player.action.TapOutcome
-import tech.shaffersoftworks.remotescreens.server.render.panels.lights.blue
-import tech.shaffersoftworks.remotescreens.server.render.panels.lights.green
-import tech.shaffersoftworks.remotescreens.server.render.panels.lights.red
-import tech.shaffersoftworks.remotescreens.server.render.panels.lights.supportsRgbColor
-import tech.shaffersoftworks.remotescreens.server.render.theme.Rpi
 import tech.shaffersoftworks.remotescreens.shared.Verb
 
 /**
@@ -20,7 +15,6 @@ import tech.shaffersoftworks.remotescreens.shared.Verb
  */
 class LightsActions(
     private val homeAssistant: HomeAssistant,
-    private val lights: LightsData,
 ) : FeatureActions {
     override val verbs: Set<Verb> = setOf(
         Verb.LIGHTS_ROOM,
@@ -39,7 +33,7 @@ class LightsActions(
     override suspend fun handle(verb: Verb, tap: FeatureTap): TapOutcome {
         val tileId = tap.target.tile?.id
         val arg = tap.ref.arg
-        val store = lights.ui
+        val store = tap.panels.lights
 
         val isHandled = when {
             tileId == null -> false
@@ -87,7 +81,7 @@ class LightsActions(
     ): Boolean {
         if (verb == Verb.LIGHTS_EFFECT) {
             store.setEffectMenuOpen(tileId, false)
-            turnOnDetailLight(tileId) { entityId -> LightTurnOn(entityId, effect = arg) }
+            turnOnDetailLight(store, tileId) { entityId -> LightTurnOn(entityId, effect = arg) }
 
             return true
         }
@@ -95,26 +89,30 @@ class LightsActions(
         val index = arg.toIntOrNull()
 
         if (index != null) {
-            pickSwatch(tileId, index)
+            pickSwatch(store, tileId, index)
         }
 
         return index != null
     }
 
     /** RPI's swatch tap: the swatch is ringed, and a light that takes colour turns to it. */
-    private suspend fun pickSwatch(tileId: String, index: Int) {
-        val colour = Rpi.LightDetailPalette.getOrNull(index) ?: return
-        lights.ui.selectPalette(tileId = tileId, index = index)
-        val entityId = lights.ui.state(tileId).detailEntityId
+    private suspend fun pickSwatch(store: LightsUiStore, tileId: String, index: Int) {
+        val colour = LIGHT_SWATCHES.getOrNull(index) ?: return
+        store.selectPalette(tileId = tileId, index = index)
+        val entityId = store.state(tileId).detailEntityId
 
         if (entityId != null && homeAssistant.states.value[entityId]?.supportsRgbColor() == true) {
             val channels = listOf(colour.red(), colour.green(), colour.blue())
-            turnOnDetailLight(tileId) { entityId -> LightTurnOn(entityId, rgbColor = channels) }
+            turnOnDetailLight(store, tileId) { entityId -> LightTurnOn(entityId, rgbColor = channels) }
         }
     }
 
-    private suspend fun turnOnDetailLight(tileId: String, request: (EntityId) -> LightTurnOn) {
-        val entityId = lights.ui.state(tileId).detailEntityId ?: return
+    private suspend fun turnOnDetailLight(
+        store: LightsUiStore,
+        tileId: String,
+        request: (EntityId) -> LightTurnOn,
+    ) {
+        val entityId = store.state(tileId).detailEntityId ?: return
         homeAssistant.call(request(EntityId(entityId)))
     }
 }

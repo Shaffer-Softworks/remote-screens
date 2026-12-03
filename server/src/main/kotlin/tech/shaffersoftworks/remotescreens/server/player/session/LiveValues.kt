@@ -2,6 +2,7 @@ package tech.shaffersoftworks.remotescreens.server.player.session
 
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderData
+import tech.shaffersoftworks.remotescreens.server.data.ui.PanelUi
 import tech.shaffersoftworks.remotescreens.server.feature.alarm.AlarmNotice
 import tech.shaffersoftworks.remotescreens.server.feature.alarm.AlarmUiState
 import tech.shaffersoftworks.remotescreens.server.render.panels.intercom.IntercomView
@@ -21,7 +22,12 @@ internal class LiveValues(
     private val currentPage: () -> Int,
     /** The alarm dialogs open on this tablet, by tile id (`TapMemory.alarmNotices`). */
     private val alarmNotices: () -> Map<String, AlarmNotice> = { emptyMap() },
+    /** This tablet's page choices on a screen, by screen id (`TapMemory.panels`). */
+    private val panelsFor: (screenId: String?) -> PanelUi = { PanelUi() },
 ) {
+    /** This tablet's page choices on [screenId], which its documents are built from. */
+    fun panels(screenId: String?): PanelUi = panelsFor(screenId)
+
     /** The intercom stations and call state the tablet last reported. */
     val intercomView: IntercomView get() = intercom()
 

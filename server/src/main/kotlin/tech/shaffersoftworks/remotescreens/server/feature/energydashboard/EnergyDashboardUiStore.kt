@@ -3,8 +3,8 @@ package tech.shaffersoftworks.remotescreens.server.feature.energydashboard
 import tech.shaffersoftworks.remotescreens.server.data.ui.TileUiStore
 
 /**
- * Energy dashboard period keyed by tile id: day, week or month, and how far back. Shared by every tablet showing the
- * screen, in memory only (see [TileUiStore]).
+ * Energy dashboard period keyed by tile id: day, week or month, and how far back. One tablet's, in its `PanelUi`, in
+ * memory only (see [TileUiStore]).
  */
 class EnergyDashboardUiStore : TileUiStore<EnergyDashboardUiState>(EnergyDashboardUiState()) {
     /** Moves [delta] periods back (negative) or forward, never past the current one. */

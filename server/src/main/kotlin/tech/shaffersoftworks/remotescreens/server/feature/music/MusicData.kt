@@ -17,18 +17,19 @@ data class MusicPayload(
 )
 
 /**
- * The music feature's data: the [client] for Music Assistant, the tiles' [ui] state, and what is fetched for them.
- * `RenderDataRepository` asks it for a screen's [payload]; [MusicActions] changes it when a music key is tapped.
+ * The music feature's shared data: the [client] for Music Assistant and what is fetched from it.
+ * `RenderDataRepository` asks it for a screen's [payload]; [MusicActions] calls it when a music key is tapped.
  *
- * One instance serves the whole add-on, so every tablet shares it (see [MusicUiStore]). Kept in memory:
+ * One instance serves the whole add-on. Kept in memory and shared by every tablet:
  * - each player's Music Assistant config entry, 10 minutes
  * - each player's queue, 30 seconds or until [invalidate]
- * - each tile's browse rows, until the browse type changes or [invalidate] names the tile
+ *
+ * The browse type, listen mode and the browse rows loaded for it are one tablet's: they are in the [MusicUiStore]
+ * each call is given (the tablet's `PanelUi.music`), so paging on one tablet does not page the others.
  */
 class MusicData(
     homeAssistant: HomeAssistant,
     val client: MusicAssistantClient = MusicAssistantClient(homeAssistant),
-    val ui: MusicUiStore = MusicUiStore(),
 ) {
     private data class Cached<T>(val value: T, val fetchedAtMs: Long) {
         fun isFresh(ttlMs: Long): Boolean = System.currentTimeMillis() - fetchedAtMs < ttlMs
@@ -38,10 +39,11 @@ class MusicData(
     private val configEntries = ConcurrentHashMap<String, Cached<String>>()
 
     /**
-     * Browse rows, queue, config entry and UI state for each of [musicTiles] that has a player. A tile whose player
-     * has no Music Assistant config entry gets only its UI state. Fetches the first browse page when a tile has none.
+     * Browse rows, queue, config entry and UI state for each of [musicTiles] that has a player, as [ui] (one tablet's)
+     * has them. A tile whose player has no Music Assistant config entry gets only its UI state. Fetches the first
+     * browse page into [ui] when a tile has none.
      */
-    suspend fun payload(musicTiles: List<Tile>): MusicPayload {
+    suspend fun payload(musicTiles: List<Tile>, ui: MusicUiStore): MusicPayload {
         val browse = linkedMapOf<String, List<MusicListRow>>()
         val queue = linkedMapOf<String, MusicQueueSnapshot>()
         val entries = linkedMapOf<String, String>()
@@ -56,7 +58,7 @@ class MusicData(
 
             if (configEntryId != null) {
                 entries[tile.id] = configEntryId
-                ensureBrowseLoaded(tileId = tile.id, configEntryId = configEntryId, state = state)
+                ensureBrowseLoaded(ui = ui, tileId = tile.id, configEntryId = configEntryId, state = state)
                 browse[tile.id] = ui.browseItems(tile.id)
                 hasMore[tile.id] = ui.browseHasMore(tile.id)
                 queue[tile.id] = queue(playerEntityId)
@@ -80,8 +82,8 @@ class MusicData(
         }
     }
 
-    /** Fetches the next browse page for [tileId] and adds it to the store; false when there was nothing more. */
-    suspend fun loadMoreBrowse(tileId: String, configEntryId: String): Boolean {
+    /** Fetches the next browse page for [tileId] and adds it to [ui]; false when there was nothing more. */
+    suspend fun loadMoreBrowse(ui: MusicUiStore, tileId: String, configEntryId: String): Boolean {
         val state = ui.state(tileId)
 
         if (!ui.browseHasMore(tileId)) return false
@@ -105,10 +107,8 @@ class MusicData(
         return page.isNotEmpty()
     }
 
-    /** Drops [tileId]'s browse rows, and the queue of [playerEntityId] (every queue when it is null). */
-    fun invalidate(tileId: String? = null, playerEntityId: String? = null) {
-        if (tileId != null) ui.clearBrowse(tileId)
-
+    /** Drops the queue of [playerEntityId], or every queue when it is null. */
+    fun invalidate(playerEntityId: String? = null) {
         if (playerEntityId != null) {
             queues.remove(playerEntityId)
         } else {
@@ -116,14 +116,19 @@ class MusicData(
         }
     }
 
-    /** Drops the cached queues and config entries. Browse rows and UI state stay. */
+    /** Drops the cached queues and config entries. Each tablet's browse rows and UI state stay. */
     fun clear() {
         queues.clear()
         configEntries.clear()
     }
 
     /** Loads the first library page into [ui] when the tile has no rows yet. */
-    private suspend fun ensureBrowseLoaded(tileId: String, configEntryId: String, state: MusicUiState) {
+    private suspend fun ensureBrowseLoaded(
+        ui: MusicUiStore,
+        tileId: String,
+        configEntryId: String,
+        state: MusicUiState,
+    ) {
         if (ui.browseItems(tileId).isNotEmpty()) return
 
         val page = client.getLibrary(

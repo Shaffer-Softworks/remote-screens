@@ -1,7 +1,6 @@
-package tech.shaffersoftworks.remotescreens.server.render.panels.alarm
+package tech.shaffersoftworks.remotescreens.server.feature.alarm
 
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
-import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.shared.Tile
 import tech.shaffersoftworks.remotescreens.shared.TileKind
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
@@ -15,8 +14,6 @@ private const val LABEL_SEPARATOR = '='
 /** RPI's alarm page takes a four-digit pin and shows one dot per digit. */
 const val ALARM_PIN_LENGTH = 4
 
-/** Whether dot [index] of the alarm page's pin row is lit, as a visibility: `t.e:<entity>.dot.<index>`. */
-fun alarmDotVar(entityId: String, index: Int): String = Vars.tile("e:$entityId", "dot.$index")
 
 /** A full page of its own for an alarm entity: RPI's alarm screen rather than a card. */
 fun Tile.isAlarmPage(): Boolean = full && tileKind() == TileKind.ALARM_PANEL

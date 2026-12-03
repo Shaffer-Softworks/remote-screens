@@ -21,8 +21,8 @@ data class SecurityUiState(
 )
 
 /**
- * Security page UI state keyed by tile id: the chosen section. Shared by every tablet showing the screen, in memory
- * only (see [TileUiStore]).
+ * Security page UI state keyed by tile id: the chosen section. One tablet's, in its `PanelUi`, in memory only (see
+ * [TileUiStore]).
  */
 class SecurityUiStore : TileUiStore<SecurityUiState>(SecurityUiState()) {
     /** Shows [section] in the page's right column. */

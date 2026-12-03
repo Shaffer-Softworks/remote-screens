@@ -9,6 +9,7 @@ import tech.shaffersoftworks.remotescreens.server.player.session.AlertState
 import tech.shaffersoftworks.remotescreens.server.player.session.DocumentServices
 import tech.shaffersoftworks.remotescreens.server.player.session.LifecycleServices
 import tech.shaffersoftworks.remotescreens.server.player.session.LiveValues
+import tech.shaffersoftworks.remotescreens.server.player.session.SessionJobs
 import tech.shaffersoftworks.remotescreens.server.player.session.MediaServices
 import tech.shaffersoftworks.remotescreens.server.player.session.SessionBanner
 import tech.shaffersoftworks.remotescreens.server.player.session.SessionDocument
@@ -87,7 +88,7 @@ class PlayerSession(
     /** What this tablet's app can do, read once from [hello]. */
     val capabilities = PlayerCapabilities.from(hello.capabilities)
     override val deviceId: String get() = hello.deviceId
-    private val tapMemory = TapMemory()
+    private val tapMemory = TapMemory(panelsFor = { screenId -> context.panelUi.forTablet(deviceId, screenId) })
 
     /** The pairing code this tablet shows, or null once it is paired. */
     val pairingCode: String? get() = screenState.pairingCode
@@ -121,7 +122,7 @@ class PlayerSession(
     private val slots = SlotDocuments()
     private val screenState = SessionScreen(layout = { layoutRepository.layout.value }, newPairingCode = newPairingCode)
     private val alerts = AlertState()
-    private val jobs = mutableListOf<Job>()
+    private val jobs = SessionJobs()
     private val sendFailures = AtomicLong()
 
     /** Where this tablet's media fetches run: a child of the hub's scope that [stop] cancels. */
@@ -138,6 +139,7 @@ class PlayerSession(
         intercom = ::intercomView,
         currentPage = { page },
         alarmNotices = { tapMemory.alarmNotices },
+        panelsFor = tapMemory::panels,
     )
     private val media = SessionMedia(
         link = link,
@@ -218,7 +220,7 @@ class PlayerSession(
     fun stop() {
         diagnostics.stop()
         screenState.cancelPreview()
-        jobs.forEach { it.cancel() }
+        jobs.cancelAll()
         mediaScope.cancel()
     }
 
@@ -480,7 +482,7 @@ class PlayerSession(
             -> applyFeatureOutcome(outcome)
         }
 
-        jobs.removeAll { !it.isActive }
+        jobs.prune()
     }
 
     /**
@@ -627,9 +629,10 @@ class PlayerSession(
         }
     }
 
+    /** Shows [message] under the calendar page's title on this tablet only, and takes it away after a while. */
     private suspend fun publishAgendaNotice(tileId: String, message: String) {
-        val agendas = context.renderDataRepository.calendar.agenda
-        agendas.setNotice(tileId, message)
+        val notices = tapMemory.panels(screen()?.id).calendarNotices
+        notices[tileId] = message
         val main = slots[Slot.MAIN]
 
         if (main != null) documents.rebuild(main)
@@ -637,8 +640,7 @@ class PlayerSession(
         jobs += context.scope.launch {
             delay(AGENDA_NOTICE_MS.milliseconds)
 
-            if (agendas.notice(tileId) == message) {
-                agendas.setNotice(tileId, null)
+            if (notices.remove(tileId, message)) {
                 val shown = slots[Slot.MAIN]
 
                 if (shown != null) documents.rebuild(shown)

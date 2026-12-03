@@ -20,21 +20,21 @@ import tech.shaffersoftworks.remotescreens.server.player.action.FeatureActions
  * gets them. A new feature slice adds its actions here.
  */
 object ServerFeatures {
-    /** Each feature's [FeatureActions], sharing [renderData]'s stores with the renderers. [i18n] words dialogs. */
+    /** Each feature's [FeatureActions], reading [renderData]'s shared data. [i18n] words dialogs. */
     fun actions(
         homeAssistant: HomeAssistant,
         renderData: RenderDataRepository,
         i18n: () -> I18n,
     ): List<FeatureActions> = listOf(
         MusicActions(homeAssistant = homeAssistant, music = renderData.music),
-        LightsActions(homeAssistant = homeAssistant, lights = renderData.lights),
+        LightsActions(homeAssistant = homeAssistant),
         VacuumActions(homeAssistant = homeAssistant, vacuum = renderData.vacuum),
-        AlarmActions(homeAssistant = homeAssistant, i18n = i18n, alarm = renderData.alarm),
-        EnergyDashboardActions(energyDashboard = renderData.energyDashboard),
+        AlarmActions(homeAssistant = homeAssistant, i18n = i18n),
+        EnergyDashboardActions,
         CalendarActions(calendar = renderData.calendar),
-        BlindsActions(blinds = renderData.blinds),
-        CamerasActions(cameras = renderData.cameras),
-        SecurityActions(security = renderData.security),
+        BlindsActions,
+        CamerasActions,
+        SecurityActions,
         IntercomActions,
     )
 }

@@ -14,7 +14,7 @@ data class VacuumUiState(
 
 /**
  * Vacuum UI state keyed by tile id (`va1`) or card entity tile (`e:vacuum.robot`): the chosen vacuum and the
- * rooms dialog. Shared by every tablet showing the screen, in memory only (see [TileUiStore]).
+ * rooms dialog. One tablet's, in its `PanelUi`, in memory only (see [TileUiStore]).
  */
 class VacuumUiStore : TileUiStore<VacuumUiState>(VacuumUiState()) {
     /** Shows [entityId]; choosing another vacuum closes the rooms dialog and clears its rooms. */
@@ -42,10 +42,13 @@ class VacuumUiStore : TileUiStore<VacuumUiState>(VacuumUiState()) {
         update(tileId) { it.copy(roomsDialogOpen = false) }
     }
 
-    /** Adds [roomId] to the rooms to clean, or removes it. */
-    fun toggleRoom(tileId: String, roomId: String) {
+    /**
+     * Adds [roomId] to the rooms to clean, or removes it. Only [roomIds], the vacuum's rooms now, are kept, so a room
+     * that has gone from the vacuum since it was chosen is dropped rather than coming back if the id returns.
+     */
+    fun toggleRoom(tileId: String, roomId: String, roomIds: Set<String>) {
         update(tileId) { current ->
-            val rooms = current.selectedRooms
+            val rooms = current.selectedRooms intersect roomIds
             current.copy(selectedRooms = if (roomId in rooms) rooms - roomId else rooms + roomId)
         }
     }

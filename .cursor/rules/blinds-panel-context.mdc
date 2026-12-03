@@ -14,8 +14,8 @@ A full `blinds` tile is an edge-to-edge page of Home Assistant areas that have c
 - `OTHER_TILE_KINDS` / `OTHER_TILE_FULL_KINDS` include `blinds`. `kindSource('blinds')` opens a full page.
 - `Tile.edgeToEdge()` and `Tiles.kt` dispatch to `blindsPanel`. `hasOwnTaps` includes `blinds`.
 - Rooms: `RoomsRepository.rooms(BLINDS_DOMAINS)` (`cover` only), the shared area list (`data/rooms/Rooms.kt`, `RenderDataRepository.rooms`) the lights page and the vacuum Rooms dialog also read. Empty rooms are filtered out. Cached per domain set. Loaded into `RenderData.blindsRooms` when the screen has a blinds tile.
-- The blinds slice is `feature/blinds/`: `BlindsActions`, a `FeatureActions` registered in `ServerFeatures` that owns `blinds_room`, `BlindsUiStore` and `BlindsData`, which holds the store (`RenderDataRepository.blinds`). The rooms stay in the shared `data/rooms`. The renderers stay in `render/panels/blinds/`.
-- UI state: `BlindsUiStore` / `RenderData.blindsUi` (chosen room). Verb `blinds_room` → `BlindsActions` → Rebuild.
+- The blinds slice is `feature/blinds/`: `BlindsActions`, a `FeatureActions` registered in `ServerFeatures` that owns `blinds_room`, and `BlindsUiStore`. The rooms stay in the shared `data/rooms`. The renderers stay in `render/panels/blinds/`.
+- UI state: `BlindsUiStore` / `RenderData.blindsUi` (chosen room). Verb `blinds_room` → `BlindsActions` → Rebuild. Page choices are per tablet: the store lives in the tapping tablet's `PanelUi` (`FeatureTap.panels`; `PanelUiRegistry` keeps it per device and screen), `RenderDataRepository.loadForScreen` copies that tablet's own into `RenderData`, and only that tablet is rebuilt. Never keep page choices in shared data (`PanelChoicesPerTabletTest`).
 - Cover taps go through catalogue verbs on `e:<entity>` (tilt, open_tilt, close_tilt, …).
 
 ## Room subtitle

@@ -8,23 +8,21 @@ import tech.shaffersoftworks.remotescreens.shared.Tile
 import java.time.ZoneId
 
 /**
- * The Energy dashboard feature's data: each dashboard page's period ([ui]) and what Home Assistant's energy setup
- * gives for it ([repository]). `RenderDataRepository` asks it for a screen's [snapshots];
- * [EnergyDashboardActions] moves the period.
- *
- * One instance serves the whole add-on, so every tablet shares it (see [EnergyDashboardUiStore]).
+ * The Energy dashboard feature's shared data: what Home Assistant's energy setup gives ([repository]), cached for
+ * every tablet. `RenderDataRepository` asks it for a screen's [snapshots] for one tablet's periods; each tablet's
+ * period is its own [EnergyDashboardUiStore] (its `PanelUi.energyDashboard`), which [EnergyDashboardActions] moves.
  */
 class EnergyDashboardData(
     homeAssistant: HomeAssistant,
-    val ui: EnergyDashboardUiStore = EnergyDashboardUiStore(),
     private val repository: EnergyDashboardRepository = EnergyDashboardRepository(homeAssistant),
 ) {
     /**
-     * Each of [dashboardTiles]' charts for its chosen period, by tile id. A tile whose home has no energy setup, or
-     * whose fetch failed, gets an empty dashboard with the period's label.
+     * Each of [dashboardTiles]' charts for the period chosen in [ui], by tile id. A tile whose home has no energy
+     * setup, or whose fetch failed, gets an empty dashboard with the period's label.
      */
     suspend fun snapshots(
         dashboardTiles: List<Tile>,
+        ui: EnergyDashboardUiStore,
         zone: ZoneId,
         homeName: String,
     ): Map<String, EnergyDashboardSnapshot> = dashboardTiles.associate { tile ->

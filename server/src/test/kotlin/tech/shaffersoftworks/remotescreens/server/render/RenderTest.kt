@@ -1,5 +1,6 @@
 package tech.shaffersoftworks.remotescreens.server.render
 
+import tech.shaffersoftworks.remotescreens.server.data.ui.PanelUi
 import tech.shaffersoftworks.remotescreens.server.render.overlaysOf
 import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveEnergyDashboard
 import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveAssist
@@ -27,7 +28,7 @@ import tech.shaffersoftworks.remotescreens.server.i18n.I18n
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoHome
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoLayout
 import tech.shaffersoftworks.remotescreens.server.render.HaRenderFlags
-import tech.shaffersoftworks.remotescreens.server.render.panels.alarm.ALARM_PIN_LENGTH
+import tech.shaffersoftworks.remotescreens.server.feature.alarm.ALARM_PIN_LENGTH
 import tech.shaffersoftworks.remotescreens.server.render.panels.alarm.alarmDotVar
 import tech.shaffersoftworks.remotescreens.server.render.theme.Palette
 import tech.shaffersoftworks.remotescreens.server.render.theme.Pastel
@@ -529,14 +530,15 @@ class RenderTest : RenderFixture() {
         assertContains(closedText, "e:vacuum.robot|vacuum_rooms|")
         assertFalse("e:vacuum.robot|vacuum_rooms_toggle|" in closedText)
 
-        repository.vacuum.ui.openRooms("e:vacuum.robot")
-        repository.vacuum.ui.toggleRoom("e:vacuum.robot", "17")
+        val panels = PanelUi()
+        panels.vacuum.openRooms("e:vacuum.robot")
+        panels.vacuum.toggleRoom("e:vacuum.robot", "17", roomIds = setOf("17"))
 
         val open = CardRenderer.render(
             "vacuum.robot",
             null,
             tablet,
-            input(runBlocking { repository.loadForCard("vacuum.robot", null) }),
+            input(runBlocking { repository.loadForCard("vacuum.robot", null, panels) }),
         )
 
         val openText = String(open.bytes, Charsets.ISO_8859_1)

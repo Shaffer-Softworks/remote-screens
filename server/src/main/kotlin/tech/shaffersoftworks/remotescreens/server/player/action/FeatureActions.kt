@@ -1,6 +1,7 @@
 package tech.shaffersoftworks.remotescreens.server.player.action
 
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
+import tech.shaffersoftworks.remotescreens.server.data.ui.PanelUi
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Verb
 
@@ -12,6 +13,8 @@ data class FeatureTap(
     val entity: EntityState?,
     val memory: TapMemory,
     val nowMs: Long,
+    /** The tapping tablet's page choices on this screen. A feature keeps its UI state here, never in shared data. */
+    val panels: PanelUi,
 )
 
 /**

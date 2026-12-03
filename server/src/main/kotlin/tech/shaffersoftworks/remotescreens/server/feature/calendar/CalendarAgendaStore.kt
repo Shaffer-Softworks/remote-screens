@@ -20,7 +20,6 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
 
 /** Copy from RPI `strings.xml` and the calendar view model. */
@@ -54,11 +53,11 @@ private val CALENDAR_JSON = Json { ignoreUnknownKeys = true }
  *
  * One agenda covers every calendar and is shared by all tablets. It is kept in memory for 30 seconds, and dropped
  * sooner by [invalidate] when a calendar's next event changes or by [clear]. A failed load is cached too, as an
- * error, so it is retried after the same 30 seconds. Notices are kept per tile until replaced or cleared.
+ * error, so it is retried after the same 30 seconds. The notice under a page's title ("Event created") is not here:
+ * it is the tablet's own, in its `PanelUi.calendarNotices`.
  */
 class CalendarAgendaStore(private val homeAssistant: HomeAssistant) {
     private val logger = LoggerFactory.getLogger(CalendarAgendaStore::class.java)
-    private val notices = ConcurrentHashMap<String, String>()
     private val cache = AtomicReference<Cached?>(null)
 
     /** The last agenda [snapshot] returned, for actions that need a calendar without fetching again. */
@@ -66,26 +65,14 @@ class CalendarAgendaStore(private val homeAssistant: HomeAssistant) {
     var latest: AgendaSnapshot = AgendaSnapshot()
         private set
 
-    /** The notice shown under [tileId]'s title, such as "Event created". */
-    fun notice(tileId: String): String? = notices[tileId]
-
-    /** Every tile's notice, keyed by tile id. */
-    fun notices(): Map<String, String> = notices.toMap()
-
-    /** Shows [message] under [tileId]'s title, or removes it when null or blank. */
-    fun setNotice(tileId: String, message: String?) {
-        if (message.isNullOrBlank()) notices.remove(tileId) else notices[tileId] = message
-    }
-
-    /** Drops the cached agenda, so the next [snapshot] fetches it again. Notices stay. */
+    /** Drops the cached agenda, so the next [snapshot] fetches it again. */
     fun invalidate() {
         cache.set(null)
     }
 
-    /** Drops the agenda, every notice and [latest]. */
+    /** Drops the agenda and [latest]. */
     fun clear() {
         cache.set(null)
-        notices.clear()
         latest = AgendaSnapshot()
     }
 

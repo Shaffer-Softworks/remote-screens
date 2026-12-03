@@ -35,7 +35,7 @@ class VacuumActions(
     override suspend fun handle(verb: Verb, tap: FeatureTap): TapOutcome {
         val target = tap.target
         val arg = tap.ref.arg
-        val store = vacuum.ui
+        val store = tap.panels.vacuum
         val tileId = target.tileId
 
         val isHandled = when (verb) {
@@ -46,36 +46,40 @@ class VacuumActions(
 
                 isVacuum
             }
-            Verb.VACUUM_ROOMS -> openRooms(target = target)
+            Verb.VACUUM_ROOMS -> openRooms(store = store, target = target)
             Verb.VACUUM_ROOMS_DISMISS -> {
                 store.dismissRooms(tileId)
                 true
             }
-            Verb.VACUUM_ROOMS_TOGGLE -> {
-                val isRoom = arg.isNotBlank()
-
-                if (isRoom) store.toggleRoom(tileId, arg)
-
-                isRoom
-            }
-            Verb.VACUUM_ROOMS_CLEAN -> cleanRooms(target = target)
+            Verb.VACUUM_ROOMS_TOGGLE -> toggleRoom(store = store, target = target, roomId = arg)
+            Verb.VACUUM_ROOMS_CLEAN -> cleanRooms(store = store, target = target)
             else -> false
         }
 
         return if (isHandled) TapOutcome.Rebuild else TapOutcome.Ignored
     }
 
-    private suspend fun openRooms(target: TapTarget): Boolean {
-        val entityId = roomsEntityId(store = vacuum.ui, target = target)
+    private suspend fun openRooms(store: VacuumUiStore, target: TapTarget): Boolean {
+        val entityId = roomsEntityId(store = store, target = target)
         val hasRooms = entityId != null && vacuum.rooms.rooms(entityId) != null
 
-        if (hasRooms) vacuum.ui.openRooms(target.tileId)
+        if (hasRooms) store.openRooms(target.tileId)
 
         return hasRooms
     }
 
-    private suspend fun cleanRooms(target: TapTarget): Boolean {
-        val store = vacuum.ui
+    /** Selects or clears [roomId] when it is one of the dialog's vacuum's rooms now; any other id is ignored. */
+    private suspend fun toggleRoom(store: VacuumUiStore, target: TapTarget, roomId: String): Boolean {
+        val entityId = roomsEntityId(store = store, target = target)
+        val roomIds = entityId?.let { vacuum.rooms.rooms(it) }?.rooms.orEmpty().map { it.id }.toSet()
+        val isRoom = roomId in roomIds
+
+        if (isRoom) store.toggleRoom(target.tileId, roomId, roomIds)
+
+        return isRoom
+    }
+
+    private suspend fun cleanRooms(store: VacuumUiStore, target: TapTarget): Boolean {
         val entityId = roomsEntityId(store = store, target = target)
         val rooms = entityId?.let { vacuum.rooms.rooms(it) }
         val roomIds = rooms?.selectedIds(store.state(target.tileId).selectedRooms).orEmpty()

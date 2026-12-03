@@ -13,8 +13,8 @@ A full `security` tile lists locks and door/window binary sensors. It does **not
 - Catalogue kind `security` in `_kinds.yaml`: sizes `[full]`, card `none`.
 - `OTHER_TILE_KINDS` / `OTHER_TILE_FULL_KINDS` include `security`.
 - `Tile.edgeToEdge()` and `Tiles.kt` dispatch to `securityPanel`. `hasOwnTaps` includes `security`.
-- The security slice is `feature/security/`: `SecurityActions`, a `FeatureActions` registered in `ServerFeatures` that owns `security_section`, `SecurityUiStore` (with `SecuritySection`) and `SecurityData`, which holds the store (`RenderDataRepository.security`). The renderers stay in `render/panels/security/`. `data/security/ApiKeyRepository` is the add-on's API key, not this page.
-- UI: `SecurityUiStore` / `RenderData.securityUi` with sections `overview`, `locks`, `openings`. Verb `security_section` → `SecurityActions` → Rebuild.
+- The security slice is `feature/security/`: `SecurityActions`, a `FeatureActions` registered in `ServerFeatures` that owns `security_section`, and `SecurityUiStore` (with `SecuritySection`). The renderers stay in `render/panels/security/`. `data/security/ApiKeyRepository` is the add-on's API key, not this page.
+- UI: `SecurityUiStore` / `RenderData.securityUi` with sections `overview`, `locks`, `openings`. Verb `security_section` → `SecurityActions` → Rebuild. Page choices are per tablet: the store lives in the tapping tablet's `PanelUi` (`FeatureTap.panels`; `PanelUiRegistry` keeps it per device and screen), `RenderDataRepository.loadForScreen` copies that tablet's own into `RenderData`, and only that tablet is rebuilt. Never keep page choices in shared data (`PanelChoicesPerTabletTest`).
 - Openings: `binary_sensor` with device class `door`, `window`, `garage_door`, or `opening`. Read-only open/closed. Locks use catalogue `lock` / `unlock`.
 
 ## Editor

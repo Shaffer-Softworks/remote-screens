@@ -3,6 +3,10 @@ package tech.shaffersoftworks.remotescreens.server.render.panels.lights
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.LightColorMode
 import tech.shaffersoftworks.remotescreens.server.feature.lights.LightDetailMode
+import tech.shaffersoftworks.remotescreens.server.feature.lights.supportsBrightness
+import tech.shaffersoftworks.remotescreens.server.feature.lights.supportsColorTemp
+import tech.shaffersoftworks.remotescreens.server.feature.lights.supportsEffects
+import tech.shaffersoftworks.remotescreens.server.feature.lights.supportsRgbColor
 import tech.shaffersoftworks.remotescreens.server.i18n.I18n
 import tech.shaffersoftworks.remotescreens.server.render.theme.Rpi
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Icons
@@ -12,22 +16,10 @@ import kotlin.math.roundToInt
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.CoverState
 
-private const val EFFECT_FEATURE = 4
 private const val ROW_ICON_FALLBACK = "toggle-switch"
 private const val SECONDS_PER_MINUTE = 60L
 private const val SECONDS_PER_HOUR = 3600L
 private const val SECONDS_PER_DAY = 86_400L
-
-/** RPI's `LightAttributes.supportsBrightness`: a brightness mode, or a brightness reported now. */
-internal fun EntityState.supportsBrightness(): Boolean =
-    LightColorMode.BRIGHTNESS in light.supportedColorModes || light.brightness != null
-
-internal fun EntityState.supportsColorTemp(): Boolean = LightColorMode.COLOR_TEMP in light.supportedColorModes
-
-internal fun EntityState.supportsRgbColor(): Boolean =
-    light.supportedColorModes.any { it in LightColorMode.RGB_CAPABLE }
-
-internal fun EntityState.supportsEffects(): Boolean = light.effectList.isNotEmpty() || supports(EFFECT_FEATURE)
 
 /** RPI's `hasSlider`: a brightness slider for any light with brightness or colour temperature. */
 internal fun EntityState.hasLightSlider(): Boolean = supportsBrightness() || supportsColorTemp()
