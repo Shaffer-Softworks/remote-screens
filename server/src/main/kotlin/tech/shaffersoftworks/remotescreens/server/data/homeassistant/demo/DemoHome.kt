@@ -509,7 +509,7 @@ class DemoHome : HomeAssistant {
             ),
             EntityState(
                 entityId = "sensor.battery_power",
-                state = "80",
+                state = "1500",
                 attributes = attrs(
                     "friendly_name" to "Battery",
                     "unit_of_measurement" to "W",
@@ -693,7 +693,7 @@ class DemoHome : HomeAssistant {
             ),
             EntityState(
                 entityId = "sensor.robot_battery",
-                state = " 80%",
+                state = "80",
                 attributes = attrs(
                     "friendly_name" to "Robot Battery",
                     "unit_of_measurement" to "%",

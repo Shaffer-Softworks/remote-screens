@@ -476,7 +476,8 @@ class RenderTest : RenderFixture() {
         assertFalse("va1|vacuum_rooms_toggle|" in text, "no rooms dialog until opened")
         val vars = doc.vars(ha.states.value)
         assertEquals("Robot", vars["e.vacuum.robot.name"]?.value)
-        assertEquals("Docked · 100%", vars["e.vacuum.robot.state"]?.value)
+        assertEquals("Docked", vars["e.vacuum.robot.state"]?.value)
+        assertEquals("80.0 %", vars["e.sensor.robot_battery.state"]?.value)
         assertEveryValueIsDeclared(doc)
     }
 
