@@ -3,7 +3,7 @@
 package tech.shaffersoftworks.remotescreens.server.render.panels.blinds
 
 import tech.shaffersoftworks.remotescreens.server.data.blinds.BlindsUiState
-import tech.shaffersoftworks.remotescreens.server.data.lights.LightsRoom
+import tech.shaffersoftworks.remotescreens.server.feature.lights.LightsRoom
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.surfaceColor
 import tech.shaffersoftworks.remotescreens.server.render.Vars

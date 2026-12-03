@@ -3,8 +3,8 @@
 package tech.shaffersoftworks.remotescreens.server.render.panels.lights
 
 import tech.shaffersoftworks.remotescreens.server.render.OverBarsLayer
-import tech.shaffersoftworks.remotescreens.server.data.lights.LightsRoom
-import tech.shaffersoftworks.remotescreens.server.data.lights.LightsUiState
+import tech.shaffersoftworks.remotescreens.server.feature.lights.LightsRoom
+import tech.shaffersoftworks.remotescreens.server.feature.lights.LightsUiState
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.surfaceColor
 import tech.shaffersoftworks.remotescreens.server.render.Vars

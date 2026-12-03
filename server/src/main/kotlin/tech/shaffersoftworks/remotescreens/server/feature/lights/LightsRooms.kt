@@ -1,4 +1,4 @@
-package tech.shaffersoftworks.remotescreens.server.data.lights
+package tech.shaffersoftworks.remotescreens.server.feature.lights
 
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.AreaRegistryList
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.DeviceRegistryList

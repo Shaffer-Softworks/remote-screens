@@ -33,6 +33,7 @@ Under `server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/`:
 | `di` | `ServerDependencies`: builds and wires every long-lived object. `ServerFeatures` lists the features that own their tap verbs |
 | `data.homeassistant` | The Home Assistant WebSocket client, entity states and requests; `demo` is the made-up home |
 | `data.*` | Stores and repositories per feature (`layout`, `renderdata`, `energy`, `lights`, ...) |
+| `feature.lights` | The lights slice: `LightsActions` (the `lights_*` verbs), `LightsData` (`LightsUiStore` and `LightsRoomsRepository`, whose rooms the blinds page shares). Its renderers stay in `render.panels.lights` |
 | `feature.music` | The music slice: `MusicActions` (its verbs), `MusicData` (browse paging, queues, config entries), `MusicUiStore`, and the Music Assistant client, models and parsers. Its renderers stay in `render.panels.music` |
 | `player` | `PlayerHub` (who is connected, and fanning calls out to them) and `PlayerSession` (one tablet). `PlayerRegistry` is the only writer of the saved players (`layout.players`), `NotificationService` routes notifications and queues them for tablets that are away, `ScreenTicker` runs the minute clock, the night theme and the one-second tick. Also pairing, tokens, status |
 | `player.session` | The parts of one session: `SessionDocument`, `SessionMedia`, `SessionLifecycle`, `SessionBanner` (how one tablet shows a notification), and the owners of its state: `SlotDocuments` (the document in each slot, the revision, the build lock), `SessionScreen` (paired or pairing, preview, theme) and `AlertState` (the open alert and the banner). `ShownDocument` is one slot's document. Each helper takes only what it uses: `TabletLink` (the tablet's hello, size, capabilities and send), `LiveValues` (what a document is painted with) and a bundle of shared services (`DocumentServices`, `MediaServices`, `LifecycleServices`) |
@@ -74,11 +75,12 @@ Once a second `ScreenTicker` calls `PlayerSession.advanceTimedContent`, which al
    ignored. A local verb (`page`, `next`, `close`, ...) is handled by the tablet itself.
 3. `ActionRouter.dispatch` finds the tile or entity (`resolveTapTarget`), works out the verb, and decodes it once with
    `Verb.fromWire`.
-4. A `Verb` a registered feature owns goes to that feature's `FeatureActions` (music's verbs go to `MusicActions`).
-   Any other `Verb` goes to `dispatchTap`, which routes it by `ActionRouter.routeOf` or hands it to a page's `*Actions`
-   class. `FeatureVerbTest` fails when a `Verb` has neither a route nor a feature, or has both. Any other string is a catalogue action name (`toggle`, `brightness`, ...): `callService` calls that entity's service
-   and records a prediction in `TapMemory`. A string that is neither is logged and ignored. The result is a
-   `TapOutcome`; a failure becomes `TapOutcome.Failed`, not a dropped session.
+4. A `Verb` a registered feature owns goes to that feature's `FeatureActions` (music's verbs go to `MusicActions`, the
+   `lights_*` verbs to `LightsActions`). Any other `Verb` goes to `dispatchTap`, which routes it by
+   `ActionRouter.routeOf` or hands it to a page's `*Actions` class. `FeatureVerbTest` fails when a `Verb` has neither a
+   route nor a feature, or has both. Any other string is a catalogue action name (`toggle`, `brightness`, ...):
+   `callService` calls that entity's service and records a prediction in `TapMemory`. A string that is neither is logged
+   and ignored. The result is a `TapOutcome`; a failure becomes `TapOutcome.Failed`, not a dropped session.
 5. `PlayerSession.applyTapOutcome` applies it: feedback on the key (`Confirm`, `Code`, `Failed`), a document change
    (`Card` opens the overlay, `Rebuild`, `Done`), or a feature of its own (calendar, alarm notice, intercom).
 6. Home Assistant's answer then arrives through the state-change flow.
@@ -164,13 +166,14 @@ sealed `PictureSource` (attribute, map, QR, wallpaper file, camera, Home Assista
 `attr:`, `map:`, `qr:` and `file:` strings as before and `parse` reads them back, so `PictureRepository` and
 `BackgroundStore` no longer match prefixes. Phase 7 started the feature slices with music: `feature.music` owns its
 verbs (`MusicActions`, registered through `ServerFeatures`), its UI store and its browse paging (`MusicData`, out of
-`RenderDataRepository`), and the retired `primary_tab` verb is gone. Still to come:
+`RenderDataRepository`), and the retired `primary_tab` verb is gone. Lights followed: `feature.lights` owns the
+`lights_*` verbs (`LightsActions`), its UI store and its rooms (`LightsData`). Still to come:
 
-- **Phase 7 follow-ups, one slice each.** Lights (`LightsActions`, `LightsUiStore`, `LightsRoomsRepository`), vacuum
-  (`VacuumUiStore`, `VacuumRoomsRepository`, its `PanelUiActions` verbs), alarm (`AlarmActions`, `AlarmUiStore`; the
-  code keys stay with the router's `TapMemory`), the energy dashboard (`EnergyDashboardActions`, its store and
-  repository), calendar (`handleCalendar` and `CalendarMutations`, `CalendarAgendaStore`), then the small ones
-  (blinds, cameras, security, intercom).
+- **Phase 7 follow-ups, one slice each.** Vacuum (`VacuumUiStore`, `VacuumRoomsRepository`, its `PanelUiActions`
+  verbs), alarm (`AlarmActions`, `AlarmUiStore`; the code keys stay with the router's `TapMemory`), the energy
+  dashboard (`EnergyDashboardActions`, its store and repository), calendar (`handleCalendar` and `CalendarMutations`,
+  `CalendarAgendaStore`), then the small ones (blinds, cameras, security, intercom). The blinds page reads its rooms
+  from the lights slice's `LightsRoomsRepository`; its slice decides whether rooms move to a shared package.
 - **Panel UI state: screen or tablet?** Decision pending. Today every `TileUiStore` is one instance for the add-on,
   keyed by tile id: tablets showing the same screen share a panel's state (a room chosen on one is chosen on the
   others after their next rebuild), and a screen made with the editor's Duplicate keeps its tiles' ids, so it shares

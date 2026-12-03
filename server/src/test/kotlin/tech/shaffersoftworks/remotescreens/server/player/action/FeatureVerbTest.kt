@@ -42,7 +42,7 @@ class FeatureVerbTest {
 
     @Test
     fun twoFeaturesCannotClaimOneVerb() {
-        val music = features.single()
+        val music = features.first()
 
         assertFailsWith<IllegalArgumentException> { FeatureRegistry(listOf(music, music)) }
     }
