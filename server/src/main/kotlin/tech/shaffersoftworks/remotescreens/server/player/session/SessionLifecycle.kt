@@ -199,6 +199,7 @@ internal class SessionLifecycle(
             enabled = link.capabilities.intercom && pageIndexes.isNotEmpty(),
             displayName = name,
             pageIndexes = pageIndexes,
+            port = services.intercomPort,
         )
     }
 

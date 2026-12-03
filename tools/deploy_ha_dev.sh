@@ -28,14 +28,20 @@
 #   - Uploads to Samba share local_apps/remote_screens (HA OS “Local apps”).
 #   - Strips image: from config.yaml and sets name/panel_title to "Remote Screens dev".
 #   - Same version → rebuild; bump addon/VERSION (+ config.yaml) for a store-style update.
-#   - Keep the published store add-on (032995b0_remote_screens) stopped while testing —
-#     both bind host port 8100.
+#   - Runs beside the store add-on (032995b0_remote_screens): the dev config moves tablets to
+#     DEV_PLAYER_PORT (8200) and intercom to DEV_INTERCOM_PORT (8866), advertises mDNS as
+#     "Remote Screens dev", and drops discovery so the integration stays on the store add-on.
+#     Point a test tablet at it with:
+#       adb shell am start -n tech.shaffersoftworks.remotescreens.player/.MainActivity \
+#         --es server <HA-IP>:8200
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 REMOTE="local_apps/remote_screens"
 ADDON_SLUG="local_remote_screens"
 DEV_NAME="Remote Screens dev"
+DEV_PLAYER_PORT="${DEV_PLAYER_PORT:-8200}"
+DEV_INTERCOM_PORT="${DEV_INTERCOM_PORT:-8866}"
 
 UPLOAD_ONLY=0
 # auto = rebuild when HA_TOKEN is set; on/off from flags
@@ -44,7 +50,7 @@ ENV_FILE=""
 APK=""
 
 usage() {
-  sed -n '2,28p' "$0" | sed 's/^# \?//'
+  sed -n '2,36p' "$0" | sed 's/^# \?//'
 }
 
 while [ $# -gt 0 ]; do
@@ -204,10 +210,23 @@ upload() {
 
   local tmp_cfg
   tmp_cfg=$(mktemp)
-  # Local build: no GHCR image line; distinct name from the store add-on.
+  # Local build: no GHCR image line; distinct name from the store add-on. No discovery, so the integration's
+  # single entry stays on the store add-on, and its own ports, since both add-ons use the host network.
   grep -v '^image:' "$ROOT/addon/config.yaml" | \
+    awk '/^discovery:/ { skip = 1; next } skip && /^  - / { next } { skip = 0; print }' | \
     sed "s/^name: Remote Screens\$/name: ${DEV_NAME}/" | \
-    sed "s/^panel_title: Remote Screens\$/panel_title: ${DEV_NAME}/" >"$tmp_cfg"
+    sed "s/^panel_title: Remote Screens\$/panel_title: ${DEV_NAME}/" | \
+    sed "s#^  8100/tcp: 8100\$#  ${DEV_PLAYER_PORT}/tcp: ${DEV_PLAYER_PORT}#" | \
+    sed "s#^  8766/tcp: 8766\$#  ${DEV_INTERCOM_PORT}/tcp: ${DEV_INTERCOM_PORT}#" | \
+    sed "s#^  8100/tcp: #  ${DEV_PLAYER_PORT}/tcp: #" | \
+    sed "s#^  8766/tcp: #  ${DEV_INTERCOM_PORT}/tcp: #" >"$tmp_cfg"
+  cat >>"$tmp_cfg" <<EOF
+environment:
+  REMOTE_SCREENS_PLAYER_PORT: "${DEV_PLAYER_PORT}"
+  REMOTE_SCREENS_INTERCOM_PORT: "${DEV_INTERCOM_PORT}"
+  REMOTE_SCREENS_INSTANCE_NAME: "${DEV_NAME}"
+  REMOTE_SCREENS_DISCOVERY: "0"
+EOF
   samba_put "$tmp_cfg" "$REMOTE/config.yaml"
   rm -f "$tmp_cfg"
 

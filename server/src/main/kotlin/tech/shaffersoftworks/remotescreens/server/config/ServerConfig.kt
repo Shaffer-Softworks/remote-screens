@@ -12,6 +12,7 @@ private const val SUPERVISOR_REST_URL = "http://supervisor/core/api"
 private const val ALL_INTERFACES = "0.0.0.0"
 private const val LOOPBACK = "127.0.0.1"
 private const val IPV4_OCTETS = 4
+private const val DEFAULT_INSTANCE_NAME = "Remote Screens"
 private const val INGRESS_NETWORK_FIRST_OCTET = 172
 private const val INGRESS_NETWORK_SECOND_OCTET = 30
 private val INGRESS_NETWORK_THIRD_OCTETS = 32..33
@@ -36,6 +37,13 @@ data class ServerConfig(
     val intercomPort: Int = Protocol.INTERCOM_PORT,
     val hostname: String,
     val version: String,
+    /** The mDNS name tablets see. A second add-on on the same network (a dev build) needs its own. */
+    val instanceName: String = DEFAULT_INSTANCE_NAME,
+    /**
+     * Whether the add-on tells Home Assistant where it is. The integration keeps one entry, so a second add-on
+     * that announced itself would take that entry over. A dev build beside the store add-on turns this off.
+     */
+    val isDiscoveryEnabled: Boolean = true,
     /** Map tile URL with `{z}`, `{x}` and `{y}`. */
     val mapTileUrl: String = OPENSTREETMAP_TILE_URL,
 ) {
@@ -66,6 +74,9 @@ data class ServerConfig(
                 intercomPort = env.intOrNull("REMOTE_SCREENS_INTERCOM_PORT") ?: Protocol.INTERCOM_PORT,
                 hostname = env["HOSTNAME"] ?: "localhost",
                 version = implementationVersion(),
+                instanceName = env["REMOTE_SCREENS_INSTANCE_NAME"]?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: DEFAULT_INSTANCE_NAME,
+                isDiscoveryEnabled = env["REMOTE_SCREENS_DISCOVERY"] != "0",
                 mapTileUrl = mapTileUrlOrDefault(
                     env["REMOTE_SCREENS_MAP_TILES"] ?: addonOptions.mapTiles,
                 ),

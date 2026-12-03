@@ -9,6 +9,7 @@ import javax.jmdns.ServiceInfo
 class MdnsAdvertiser(
     private val playerPort: Int,
     private val serverVersion: String,
+    private val instanceName: String,
 ) {
     private val logger = LoggerFactory.getLogger(MdnsAdvertiser::class.java)
     private var jmdns: JmDNS? = null
@@ -26,7 +27,7 @@ class MdnsAdvertiser(
             mdns.registerService(
                 ServiceInfo.create(
                     Protocol.MDNS_TYPE,
-                    "Remote Screens",
+                    instanceName,
                     playerPort,
                     0,
                     0,
@@ -35,8 +36,9 @@ class MdnsAdvertiser(
             )
 
             logger.info(
-                "Advertised {} on {}:{}",
+                "Advertised {} as {} on {}:{}",
                 Protocol.MDNS_TYPE,
+                instanceName,
                 address?.hostAddress,
                 playerPort,
             )
