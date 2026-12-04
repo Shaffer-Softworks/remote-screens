@@ -25,6 +25,8 @@ import tech.shaffersoftworks.remotescreens.player.data.image.ImageDecoder
 import tech.shaffersoftworks.remotescreens.player.data.kiosk.KioskManager
 import tech.shaffersoftworks.remotescreens.player.data.kiosk.KioskState
 import tech.shaffersoftworks.remotescreens.player.data.preferences.PlayerPreferencesRepository
+import tech.shaffersoftworks.remotescreens.player.data.screen.LastScreen
+import tech.shaffersoftworks.remotescreens.player.data.screen.LastScreenRepository
 import tech.shaffersoftworks.remotescreens.player.data.update.UpdateRepository
 import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.CalendarCreateForm
 import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.RemoteScreenState
@@ -71,6 +73,7 @@ import tech.shaffersoftworks.remotescreens.shared.SentrySettings
 import timber.log.Timber
 import java.time.LocalTime
 import javax.inject.Inject
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -80,6 +83,12 @@ private const val NIGHT_CHECK_INTERVAL_MS = 60_000L
 private const val MIN_IDENTIFY_SECONDS = 1
 private const val MAX_IDENTIFY_SECONDS = 60
 private const val PAIRING_CODE_GROUP_SIZE = 3
+
+/** How soon a new main screen's values and page are saved for the next start; see [LastScreenRepository]. */
+private val NEW_SCREEN_SAVE_DELAY = 10.seconds
+
+/** How often, at most, the screen's changing values are saved again. Each save rewrites a small file. */
+private val SCREEN_STATE_SAVE_DELAY = 5.minutes
 /** After this many failed reconnects, look for the add-on over mDNS again (stale saved IP). */
 private const val REDISCOVER_AFTER_FAILURES = 5
 /** What this player sends in its hello. Each one is read by `PlayerCapabilities` on the add-on. */
@@ -122,6 +131,7 @@ class PlayerViewModel @Inject constructor(
     private val locationAccuracy: LocationAccuracy,
     private val intercomCoordinator: IntercomCoordinator,
     private val assistCoordinator: AssistCoordinator,
+    private val lastScreenRepository: LastScreenRepository,
     @HaImageLoaderQualifier val haImageLoaderQualifier: ImageLoader,
 ) : ViewModel() {
 
@@ -202,10 +212,12 @@ class PlayerViewModel @Inject constructor(
     private var alertTimeoutJob: Job? = null
     private var bannerTimeoutJob: Job? = null
     private var identifyJob: Job? = null
+    private var screenStateSaveJob: Job? = null
 
     private val imageJobs = mutableMapOf<String, Job>()
 
     init {
+        restoreLastScreen()
         observeConnectionStatus()
         observeConnectionFailures()
         observeServerMessages()
@@ -422,7 +434,10 @@ class PlayerViewModel @Inject constructor(
         when (message) {
             is ServerMessage.Welcome -> onWelcome(message)
             is ServerMessage.Document -> onDocument(message)
-            is ServerMessage.Vars -> updateRemoteScreen { it.withVars(message) }
+            is ServerMessage.Vars -> {
+                updateRemoteScreen { it.withVars(message) }
+                saveScreenState()
+            }
             is ServerMessage.Bitmap -> onBitmap(message)
             is ServerMessage.Settings -> {
                 crashReporter.configure(message.sentry)
@@ -491,6 +506,8 @@ class PlayerViewModel @Inject constructor(
         if (pairingCode != null) {
             if (welcome.token == null && preferencesRepository.token.first() != null) preferencesRepository.forget()
 
+            forgetLastScreen()
+
             val groupedCode = pairingCode.chunked(PAIRING_CODE_GROUP_SIZE).joinToString(" ")
 
             _viewState.update {
@@ -526,6 +543,8 @@ class PlayerViewModel @Inject constructor(
             Slot.MAIN -> {
                 _viewState.update { it.copy(infoPanel = null) }
                 showPage(_viewState.value.remoteScreen.pageAfterNewDocument)
+                viewModelScope.launch { lastScreenRepository.saveDocument(document) }
+                saveScreenState(after = NEW_SCREEN_SAVE_DELAY, isReplacing = true)
             }
             Slot.ALERT -> {
                 if (document.restartTimeout) scheduleAlertTimeout(document.timeout)
@@ -543,6 +562,7 @@ class PlayerViewModel @Inject constructor(
 
     private fun onBitmap(message: ServerMessage.Bitmap) {
         imageJobs[message.name]?.cancel()
+        viewModelScope.launch { lastScreenRepository.saveBitmap(name = message.name, data = message.data) }
 
         imageJobs[message.name] = viewModelScope.launch {
             val bitmap = imageDecoder.decodeBitmap(message.data)
@@ -843,6 +863,7 @@ class PlayerViewModel @Inject constructor(
         updateRemoteScreen { it.withPage(index).withDrawerClosed() }
         send(PlayerMessage.PageShown(_viewState.value.remoteScreen.page))
         sendDeviceState()
+        saveScreenState()
 
         if (isIntercomPage(index)) {
             viewModelScope.launch { requestMicrophoneIfNeeded() }
@@ -866,6 +887,69 @@ class PlayerViewModel @Inject constructor(
 
         return true
     }
+
+    // region Last screen
+
+    /**
+     * Shows the main screen saved on the last run, so a tablet that starts while the add-on is out of reach shows its
+     * screen (with the disconnected notice) instead of the Connecting panel. A document from the add-on that arrives
+     * first wins, and the add-on's next document replaces this one.
+     */
+    private fun restoreLastScreen() {
+        viewModelScope.launch {
+            val saved = lastScreenRepository.load() ?: return@launch
+            val bytes = decodeBase64OrNull(saved.document.data) ?: return@launch
+
+            val current = _viewState.value
+
+            if (current.remoteScreen.hasMainDocument || current.infoPanel is InfoPanelState.Pairing) return@launch
+
+            showSavedScreen(saved = saved, bytes = bytes)
+
+            for ((name, data) in saved.bitmaps) {
+                val bitmap = imageDecoder.decodeBitmap(data) ?: continue
+
+                updateRemoteScreen { it.withBitmap(name, bitmap) }
+            }
+        }
+    }
+
+    private fun showSavedScreen(saved: LastScreen, bytes: ByteArray) {
+        val document = if (saved.values.isEmpty()) saved.document else saved.document.copy(vars = saved.values)
+
+        _viewState.update { state ->
+            state.copy(
+                remoteScreen = state.remoteScreen.withDocument(document, bytes).withPage(saved.page),
+                infoPanel = state.infoPanel.takeIf { panel -> panel is InfoPanelState.Disconnected },
+            )
+        }
+    }
+
+    /**
+     * Saves the main screen's values and page after [after], unless a save is already waiting. With [isReplacing], a
+     * waiting save is dropped and this one takes its place.
+     */
+    private fun saveScreenState(after: Duration = SCREEN_STATE_SAVE_DELAY, isReplacing: Boolean = false) {
+        if (screenStateSaveJob?.isActive == true && !isReplacing) return
+
+        screenStateSaveJob?.cancel()
+
+        screenStateSaveJob = viewModelScope.launch {
+            delay(after)
+            val screen = _viewState.value.remoteScreen
+
+            if (screen.hasMainDocument) {
+                lastScreenRepository.saveState(values = screen.values.values.toList(), page = screen.page)
+            }
+        }
+    }
+
+    private fun forgetLastScreen() {
+        screenStateSaveJob?.cancel()
+        viewModelScope.launch { lastScreenRepository.clear() }
+    }
+
+    // endregion
 
     private inline fun updateRemoteScreen(transform: (RemoteScreenState) -> RemoteScreenState) {
         _viewState.update { it.copy(remoteScreen = transform(it.remoteScreen)) }
@@ -1520,6 +1604,7 @@ class PlayerViewModel @Inject constructor(
         viewModelScope.launch {
             crashReporter.configure(SentrySettings())
             preferencesRepository.forget(resetDeviceId = true)
+            forgetLastScreen()
             updateRemoteScreen { it.cleared() }
             connectionRepository.reconnect()
         }

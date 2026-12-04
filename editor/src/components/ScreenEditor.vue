@@ -7,6 +7,7 @@ import { firstFree, fitsAt, MAX_CELLS, MIN_CELLS, reflow } from '../model/grid'
 import { history } from '../model/history'
 import { DEFAULT_THEME, activeThemeId } from '../model/palette'
 import { fromGrid, newRoot } from '../model/nodes'
+import { copyPage, newPageId } from '../model/pages'
 import { newTile } from '../model/tiles'
 import type { Page, Screen, Tile, TileSource } from '../model/types'
 import { attempt, dirty, editing, playersOf, save, toast } from '../store'
@@ -237,7 +238,7 @@ function removeTile(id: string): void {
 }
 
 function addPage(kind: 'free' | 'grid'): void {
-  const id = `p${Date.now().toString(36)}`
+  const id = newPageId()
   const newPage: Page = { id, title: `Page ${screen.value.pages.length + 1}`, tiles: [] }
   if (kind === 'free') newPage.root = newRoot()
   screen.value.pages.push(newPage)
@@ -257,6 +258,31 @@ function convert(): void {
   currentPage.root = fromGrid(currentPage, screen.value.grid.cols, screen.value.grid.rows)
   currentPage.tiles = []
   selectedId.value = null
+}
+
+/** Adds a copy of this page after it and opens it. Its background file is copied by the add-on's page id. */
+function duplicatePage(): void {
+  const source = page.value
+  const copy = copyPage(source, newPageId())
+  const pages = screen.value.pages
+  pages.splice(pages.indexOf(source) + 1, 0, copy)
+  pageId.value = copy.id
+  selectedId.value = null
+  design.select(null)
+  if (source.backgroundImage) void copyBackground(source.id, source.backgroundImage, copy.id)
+}
+
+async function copyBackground(fromPageId: string, token: string, toPageId: string): Promise<void> {
+  const screenId = screen.value.id
+  const saved = await attempt(async () =>
+    api.uploadPageBackground(
+      screenId,
+      toPageId,
+      await api.pageBackground(screenId, fromPageId, token),
+    ),
+  )
+  const copy = screen.value.pages.find(entry => entry.id === toPageId)
+  if (saved && copy) copy.backgroundImage = saved.backgroundImage
 }
 
 function deletePage(): void {
@@ -333,6 +359,7 @@ const online = computed(() => playersOf(screen.value.id).filter(player => player
       @move="moveTile"
       @add="add"
       @delete-page="deletePage"
+      @duplicate-page="duplicatePage"
       @convert="convert"
       @remove-tile="removeTile"
       @add-page="addPage"

@@ -79,6 +79,17 @@ export const api = {
       body,
     )
   },
+  /** The page's background file, to copy it onto another page. */
+  pageBackground: async (screenId: string, pageId: string, token: string): Promise<File> => {
+    const screen = encodeURIComponent(screenId)
+    const page = encodeURIComponent(pageId)
+    const response = await fetch(
+      `api/screens/${screen}/pages/${page}/background?v=${encodeURIComponent(token)}`,
+    )
+    if (!response.ok) throw new ApiError('Could not copy the background image')
+    const blob = await response.blob()
+    return new File([blob], 'background', { type: blob.type })
+  },
   deleteScreen: (id: string) => call<void>('DELETE', `screens/${encodeURIComponent(id)}`),
   themes: () => call<ResolvedTheme[]>('GET', 'themes'),
   saveTheme: (theme: Theme) =>

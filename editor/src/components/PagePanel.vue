@@ -10,6 +10,7 @@ const props = defineProps<{ screen: Screen; page: Page }>()
 const emit = defineEmits<{
   delete: []
   convert: []
+  duplicate: []
   addPage: [kind: 'free' | 'grid']
 }>()
 
@@ -129,6 +130,9 @@ const isHome = computed({
         <MdiIcon name="chevron-right" :size="18" />
       </button>
       <span class="grow" />
+      <button type="button" title="Add a copy of this page after it" @click="emit('duplicate')">
+        Duplicate
+      </button>
       <button class="danger" :disabled="screen.pages.length === 1" @click="emit('delete')">
         Delete page
       </button>
