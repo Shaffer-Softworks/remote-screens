@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.74
+
+### What's Changed
+* chore(release): sync 0.3.74 on main by @github-actions[bot] in https://github.com/Shaffer-Softworks/remote-screens/pull/259
+* Add tablet identify/reload buttons and tap-again confirm by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/260
+* Keep the last main screen on the tablet, add page duplication and mov… by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/261
+* Add show-when and colour-when rules for tiles and components by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/262
+* Add show-when and colour-when rules for tiles by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/263
+* Add page rules and multi-tile selection to the editor by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/264
+* Add tablet speaker as a Home Assistant media player by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/265
+
+
+**Full Changelog**: https://github.com/Shaffer-Softworks/remote-screens/compare/v0.3.74...v0.4.74
+
 ## 0.3.74
 
 ### What's Changed
