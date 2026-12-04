@@ -56,6 +56,12 @@ data class PlayerCapabilities(
 
     /** [Protocol.CAPABILITY_SENTRY_TEST], since Nov 2026: the editor's crash-report test. Without it, `unsupported`. */
     val sentryTest: Boolean = false,
+
+    /**
+     * [Protocol.CAPABILITY_MEDIA_PLAYER], since Dec 2026: plays Home Assistant media and announcements. Without it,
+     * the tablet has no media player entity.
+     */
+    val mediaPlayer: Boolean = false,
 ) {
     companion object {
         /** A player that sent no capabilities. */
@@ -74,6 +80,7 @@ data class PlayerCapabilities(
             notifications = Protocol.CAPABILITY_NOTIFICATIONS in capabilities,
             screensaver = Protocol.CAPABILITY_SCREENSAVER in capabilities,
             sentryTest = Protocol.CAPABILITY_SENTRY_TEST in capabilities,
+            mediaPlayer = Protocol.CAPABILITY_MEDIA_PLAYER in capabilities,
         )
     }
 }

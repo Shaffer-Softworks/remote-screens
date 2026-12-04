@@ -44,6 +44,9 @@
     "device_tracker": {
       "location": { "name": "Location" }
     },
+    "media_player": {
+      "speaker": { "name": "Speaker" }
+    },
     "sensor": {
       "illuminance": { "name": "Illuminance" },
       "pressure": { "name": "Pressure" },

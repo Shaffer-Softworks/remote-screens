@@ -47,11 +47,14 @@ import tech.shaffersoftworks.remotescreens.shared.AppLogLevel
 import tech.shaffersoftworks.remotescreens.shared.DeviceTelemetry
 import tech.shaffersoftworks.remotescreens.shared.EnvironmentTelemetry
 import tech.shaffersoftworks.remotescreens.shared.LocationTelemetry
+import tech.shaffersoftworks.remotescreens.shared.MediaAction
+import tech.shaffersoftworks.remotescreens.shared.MediaState
 import tech.shaffersoftworks.remotescreens.shared.PlayerMessage
 import tech.shaffersoftworks.remotescreens.shared.PlayerRecord
 import tech.shaffersoftworks.remotescreens.shared.Protocol
 import tech.shaffersoftworks.remotescreens.shared.ServerMessage
 import tech.shaffersoftworks.remotescreens.shared.Slot
+import tech.shaffersoftworks.remotescreens.shared.TabletMedia
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -67,6 +70,7 @@ private const val POLL_DELAY_MS = 20L
 private val EVENT_TIMEOUT = 5.seconds
 private val QUIET_PERIOD = 1.seconds
 private const val IDENTIFY_SECONDS = 5
+private const val TTS_URL = "http://homeassistant.local:8123/api/tts_proxy/abc.mp3"
 
 class IntegrationPlayersRouteTest {
     private val config = ServerConfig(
@@ -296,6 +300,59 @@ class IntegrationPlayersRouteTest {
     }
 
     @Test
+    fun theIntegrationPlaysMediaOnATabletWithASpeaker() = withRoutes { client ->
+        dependencies.layoutRepository.update { layout ->
+            layout.copy(screens = listOf(tech.shaffersoftworks.remotescreens.shared.Screen("home", "Home")))
+        }
+
+        client.webSocket("/player") {
+            val hello = hello(deviceId = "tablet", token = TABLET_TOKEN)
+                .copy(capabilities = listOf(Protocol.CAPABILITY_MEDIA_PLAYER))
+
+            send(Frame.Text(Protocol.encode(hello)))
+            awaitMessage<ServerMessage.Document>()
+            assertEquals(TabletMedia(), players(client).first { it.deviceId == "tablet" }.media)
+
+            val announce = """{"action": "announce", "targets": ["tablet"], "url": "$TTS_URL"}"""
+            assertEquals(HttpStatusCode.NoContent, postMedia(client = client, body = announce).status)
+
+            assertEquals(
+                ServerMessage.Media(action = MediaAction.ANNOUNCE, url = TTS_URL),
+                awaitMessage<ServerMessage.Media>(),
+            )
+
+            val noUrl = postMedia(client = client, body = """{"action": "play", "targets": ["tablet"]}""")
+            assertEquals(HttpStatusCode.BadRequest, noUrl.status)
+
+            val playing = TabletMedia(state = MediaState.PLAYING, title = "Radio", volume = 0.5f)
+            send(Frame.Text(Protocol.encode(PlayerMessage.MediaStatus(playing))))
+            var reported = players(client).first { it.deviceId == "tablet" }
+            var attempts = 0
+
+            while (reported.media != playing && attempts++ < POLL_ATTEMPTS) {
+                delay(POLL_DELAY_MS.milliseconds)
+                reported = players(client).first { it.deviceId == "tablet" }
+            }
+
+            assertEquals(playing, reported.media)
+        }
+    }
+
+    @Test
+    fun aTabletWithoutASpeakerHasNoMediaPlayer() = withRoutes { client ->
+        dependencies.layoutRepository.update { layout ->
+            layout.copy(screens = listOf(tech.shaffersoftworks.remotescreens.shared.Screen("home", "Home")))
+        }
+
+        client.webSocket("/player") {
+            send(Frame.Text(Protocol.encode(hello(deviceId = "tablet", token = TABLET_TOKEN))))
+            awaitMessage<ServerMessage.Document>()
+
+            assertNull(players(client).first { it.deviceId == "tablet" }.media)
+        }
+    }
+
+    @Test
     fun invalidCredentialsDoNotEraseAPairedTablet() = withRoutes { client ->
         client.webSocket("/player") {
             send(Frame.Text(Protocol.encode(hello(deviceId = "tablet", token = "wrong"))))
@@ -366,6 +423,12 @@ class IntegrationPlayersRouteTest {
         client.post("/integration/$path") {
             contentType(ContentType.Application.Json)
             setBody("""{"targets": ["$target"]}""")
+        }
+
+    private suspend fun postMedia(client: HttpClient, body: String): HttpResponse =
+        client.post("/integration/media") {
+            contentType(ContentType.Application.Json)
+            setBody(body)
         }
 
     /** Skips other messages until one of type [T] arrives. */

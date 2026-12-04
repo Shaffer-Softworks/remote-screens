@@ -11,6 +11,7 @@ import tech.shaffersoftworks.remotescreens.player.data.device.ScreenPowerReposit
 import tech.shaffersoftworks.remotescreens.player.data.device.assist.AssistCoordinator
 import tech.shaffersoftworks.remotescreens.player.data.device.assist.AssistUiState
 import tech.shaffersoftworks.remotescreens.player.data.device.intercom.IntercomCoordinator
+import tech.shaffersoftworks.remotescreens.player.data.device.media.TabletSpeaker
 import tech.shaffersoftworks.remotescreens.player.data.device.telemetry.LocationAccuracy
 import tech.shaffersoftworks.remotescreens.player.data.device.telemetry.TelemetryReporter
 import tech.shaffersoftworks.remotescreens.player.data.diagnostics.AppLog
@@ -23,6 +24,7 @@ import tech.shaffersoftworks.remotescreens.player.data.preferences.PlayerPrefere
 import tech.shaffersoftworks.remotescreens.player.data.screen.LastScreenRepository
 import tech.shaffersoftworks.remotescreens.player.data.update.UpdateRepository
 import tech.shaffersoftworks.remotescreens.shared.ServerMessage
+import tech.shaffersoftworks.remotescreens.shared.TabletMedia
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -71,6 +73,10 @@ abstract class PlayerViewModelTestBase {
     }
     protected val assistCoordinator: AssistCoordinator = mock {
         on { state } doReturn MutableStateFlow(AssistUiState())
+    }
+    protected val speakerStatus = MutableStateFlow(TabletMedia())
+    protected val tabletSpeaker: TabletSpeaker = mock {
+        on { status } doReturn speakerStatus
     }
     protected val deviceRepository: DeviceRepository = mock {
         on { batteryStatus() } doReturn BatteryStatus(levelPercent = 50, isCharging = true)
@@ -126,6 +132,7 @@ abstract class PlayerViewModelTestBase {
             intercomCoordinator = intercomCoordinator,
             assistCoordinator = assistCoordinator,
             lastScreenRepository = lastScreenRepository,
+            tabletSpeaker = tabletSpeaker,
             haImageLoaderQualifier = mock(),
         )
     }

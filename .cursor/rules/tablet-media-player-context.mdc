@@ -1,0 +1,47 @@
+---
+description: Tablet speaker as a Home Assistant media player — TTS, announcements, media, volume (Dec 2026)
+globs: shared/src/main/kotlin/tech/shaffersoftworks/remotescreens/shared/TabletMedia.kt,player/src/main/kotlin/tech/shaffersoftworks/remotescreens/player/data/device/media/*.kt,custom_components/remote_screens/media_player.py
+alwaysApply: false
+---
+
+# Tablet speaker as a media player (Dec 2026)
+
+Each paired tablet whose app can play media is a `media_player` (device class speaker) under its tablet device.
+`tts.speak`, `play_media`, announcements, pause, resume, stop, volume and mute work.
+
+## Wire
+
+- `Protocol.CAPABILITY_MEDIA_PLAYER` (`media_player`) in the player's hello; `PlayerCapabilities.mediaPlayer`.
+- Add-on → tablet: `ServerMessage.Media(action, url, title, volume, muted)`, `MediaAction` = play, announce, pause,
+  resume, stop, volume. Sent only to players with the capability.
+- Tablet → add-on: `PlayerMessage.MediaStatus(TabletMedia)` on every change and after each paired Welcome.
+  `TabletMedia` = state (idle, playing, paused), title, announcing, volume 0–1, muted.
+- `PlayerSession.media` keeps the last status and fires `remote_screens_players_changed`. `PlayerStatus.media` is
+  set only while a capable tablet is online (`TabletMedia()` until it reports).
+- `POST /integration/media` (`MediaRequest`): `{action, targets, url?, title?, volume?, muted?}`; 400 when play or
+  announce has no http(s) url.
+
+## Player (`data/device/media/`)
+
+- `TabletSpeaker` interface, bound in `di/MediaModule.kt` to `Media3TabletSpeaker` (singleton, ExoPlayer on main).
+- Media: one ExoPlayer with `USAGE_MEDIA` and `handleAudioFocus = true`, so Assist replies and calls pause it.
+- Announcement: its own ExoPlayer (`USAGE_ASSISTANT`, speech) under `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK`, which ducks
+  the media player. It ends through assist's `PlaybackEnd` (short HA clips stay BUFFERING), capped at 5 minutes.
+- Volume and mute are `STREAM_MUSIC`; side-key changes come from `android.media.VOLUME_CHANGED_ACTION` in a
+  `callbackFlow`.
+
+## Integration
+
+- `media_player.py`: created for a tablet with a screen once `/players` lists `media`. Announcing shows as playing.
+- `play_media` resolves `media-source://` ids and runs `async_process_play_media_url`: the tablet fetches audio from
+  Home Assistant itself, so HA's internal URL must be reachable from the tablet.
+- Browse is limited to `audio/` media sources.
+
+## Verify
+
+```bash
+./gradlew :shared:test --tests '*TabletMediaProtocolTest' --tests '*PlayerCapabilitiesTest' \
+  :server:test --tests '*IntegrationPlayersRouteTest' \
+  :player:testDebugUnitTest --tests '*PlayerViewModelSpeakerTest' --tests '*MediaStateTest'
+python -m pytest -q tests/integration/test_media_player.py
+```

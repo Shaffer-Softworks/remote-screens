@@ -22,6 +22,7 @@ class PlayerCapabilitiesHelloTest {
             Protocol.CAPABILITY_NOTIFICATIONS,
             Protocol.CAPABILITY_SENTRY_TEST,
             Protocol.CAPABILITY_SCREENSAVER,
+            Protocol.CAPABILITY_MEDIA_PLAYER,
         )
 
         assertEquals(expected, PLAYER_CAPABILITIES)
@@ -48,6 +49,7 @@ class PlayerCapabilitiesHelloTest {
             notifications = true,
             screensaver = true,
             sentryTest = true,
+            mediaPlayer = true,
         )
 
         assertEquals(all, PlayerCapabilities.from(PLAYER_CAPABILITIES))

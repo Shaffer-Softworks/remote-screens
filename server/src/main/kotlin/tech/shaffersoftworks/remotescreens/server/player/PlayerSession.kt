@@ -36,6 +36,7 @@ import tech.shaffersoftworks.remotescreens.shared.NotificationRequest
 import tech.shaffersoftworks.remotescreens.shared.Screen
 import tech.shaffersoftworks.remotescreens.shared.ServerMessage
 import tech.shaffersoftworks.remotescreens.shared.Slot
+import tech.shaffersoftworks.remotescreens.shared.TabletMedia
 import tech.shaffersoftworks.remotescreens.shared.VarValue
 import io.ktor.websocket.Frame
 import io.ktor.websocket.WebSocketSession
@@ -113,6 +114,9 @@ class PlayerSession(
         private set
     /** Epoch milliseconds when [telemetry] arrived. */
     var telemetryAt: Long? = null
+        private set
+    /** The tablet's speaker as it last reported it; null until it does, or from a player without a media player. */
+    var speaker: TabletMedia? = null
         private set
     /** The intercom snapshot last reported by this tablet. */
     var intercomReport: PlayerMessage.IntercomReport? = null
@@ -348,6 +352,7 @@ class PlayerSession(
             is PlayerMessage.Telemetry,
             is PlayerMessage.SettingsChanged,
             is PlayerMessage.Screensaver,
+            is PlayerMessage.MediaStatus,
             -> receiveStatus(message)
             is PlayerMessage.Action,
             is PlayerMessage.VideoFailed,
@@ -379,6 +384,10 @@ class PlayerSession(
             }
             is PlayerMessage.SettingsChanged -> applySettings(message)
             is PlayerMessage.Screensaver -> screensaverFeed.setShowing(message.showing)
+            is PlayerMessage.MediaStatus -> {
+                speaker = message.status
+                onStatusChanged()
+            }
             else -> error("Unexpected status message: ${message::class.simpleName}")
         }
     }

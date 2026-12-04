@@ -58,6 +58,12 @@ object Protocol {
     /** A player that draws the photo screensaver ([ServerMessage.ScreensaverPhoto]). */
     const val CAPABILITY_SCREENSAVER = "screensaver"
 
+    /**
+     * A player that plays audio for Home Assistant ([ServerMessage.Media]) and reports it
+     * ([PlayerMessage.MediaStatus]), so the integration gives it a media player entity.
+     */
+    const val CAPABILITY_MEDIA_PLAYER = "media_player"
+
     /** The most entries in one [PlayerMessage.AppLog]; the add-on rejects a larger batch. */
     const val MAX_APP_LOG_BATCH = 20
 
@@ -389,6 +395,11 @@ sealed interface PlayerMessage {
     @Serializable
     @SerialName("screensaver")
     data class Screensaver(val showing: Boolean) : PlayerMessage
+
+    /** What the tablet's speaker is doing, sent on every change. Only from [Protocol.CAPABILITY_MEDIA_PLAYER]. */
+    @Serializable
+    @SerialName("media_status")
+    data class MediaStatus(val status: TabletMedia) : PlayerMessage
 }
 
 /** One other intercom station, as the signaling roster reported it. */
@@ -693,6 +704,21 @@ sealed interface ServerMessage {
         val wakeWord: String,
         val pipelineLabel: String,
         val theme: AssistTheme = AssistTheme(),
+    ) : ServerMessage
+
+    /**
+     * Home Assistant playing on the tablet's speaker. Only for players with [Protocol.CAPABILITY_MEDIA_PLAYER].
+     * [url] is for [MediaAction.PLAY] and [MediaAction.ANNOUNCE]; [volume] (0 to 1) and [isMuted] are for
+     * [MediaAction.VOLUME], where a missing one stays as it is.
+     */
+    @Serializable
+    @SerialName("media")
+    data class Media(
+        val action: MediaAction,
+        val url: String? = null,
+        val title: String? = null,
+        val volume: Float? = null,
+        @SerialName("muted") val isMuted: Boolean? = null,
     ) : ServerMessage
 }
 

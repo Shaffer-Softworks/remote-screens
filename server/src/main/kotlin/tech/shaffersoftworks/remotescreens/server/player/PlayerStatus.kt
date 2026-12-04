@@ -3,6 +3,7 @@ package tech.shaffersoftworks.remotescreens.server.player
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import tech.shaffersoftworks.remotescreens.shared.DeviceTelemetry
+import tech.shaffersoftworks.remotescreens.shared.TabletMedia
 
 /** What the editor and the integration show about a player. */
 @Serializable
@@ -28,4 +29,6 @@ data class PlayerStatus(
     val telemetry: DeviceTelemetry? = null,
     /** Epoch milliseconds of the last [telemetry]. */
     val telemetryAt: Long? = null,
+    /** The tablet's speaker while it is online and can play media for Home Assistant; null otherwise. */
+    val media: TabletMedia? = null,
 )

@@ -1,7 +1,9 @@
 package tech.shaffersoftworks.remotescreens.server.routes.model
 
 import tech.shaffersoftworks.remotescreens.server.player.PlayerStatus
+import tech.shaffersoftworks.remotescreens.shared.MediaAction
 import tech.shaffersoftworks.remotescreens.shared.ScreenSettings
+import tech.shaffersoftworks.remotescreens.shared.ServerMessage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -49,6 +51,31 @@ data class OpenPageRequest(val page: String, val targets: List<String> = emptyLi
 
 @Serializable
 data class TargetsRequest(val targets: List<String> = emptyList())
+
+/** For the tablets' speakers: [url] to play or announce, or [volume] (0 to 1) and [isMuted] to set. */
+@Serializable
+data class MediaRequest(
+    val action: MediaAction,
+    val targets: List<String> = emptyList(),
+    val url: String? = null,
+    val title: String? = null,
+    val volume: Float? = null,
+    @SerialName("muted") val isMuted: Boolean? = null,
+) {
+    /** What the tablets are sent, or null when [action] needs a web address and [url] is not one. */
+    fun command(): ServerMessage.Media? {
+        val needsUrl = action == MediaAction.PLAY || action == MediaAction.ANNOUNCE
+        val isWebAddress = url != null && (url.startsWith("http://") || url.startsWith("https://"))
+
+        return ServerMessage.Media(
+            action = action,
+            url = url,
+            title = title,
+            volume = volume?.coerceIn(0f, 1f),
+            isMuted = isMuted,
+        ).takeUnless { needsUrl && !isWebAddress }
+    }
+}
 
 @Serializable
 data class IntegrationScreenResponse(

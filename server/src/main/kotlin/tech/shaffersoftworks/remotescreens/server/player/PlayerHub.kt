@@ -9,6 +9,7 @@ import tech.shaffersoftworks.remotescreens.shared.PlayerMessage
 import tech.shaffersoftworks.remotescreens.shared.Protocol
 import tech.shaffersoftworks.remotescreens.shared.Screen
 import tech.shaffersoftworks.remotescreens.shared.ServerMessage
+import tech.shaffersoftworks.remotescreens.shared.TabletMedia
 import io.ktor.websocket.Frame
 import io.ktor.websocket.WebSocketSession
 import io.ktor.websocket.close
@@ -116,7 +117,9 @@ class PlayerHub(
             socket = socket,
             hello = hello,
             context = sessionContext,
-            newPairingCode = ::newPairingCode,
+            newPairingCode = {
+                playerTokens.newPairingCode(taken = sessions.values.mapNotNull { it.pairingCode }.toSet())
+            },
             onStatusChanged = playersChanged::notifyChanged,
         )
 
@@ -166,6 +169,7 @@ class PlayerHub(
             wifi = session?.wifi,
             telemetry = session?.telemetry,
             telemetryAt = session?.telemetryAt,
+            media = session?.takeIf { it.capabilities.mediaPlayer }?.let { it.speaker ?: TabletMedia() },
         )
     }
 
@@ -274,6 +278,13 @@ class PlayerHub(
         }
     }
 
+    /** Sends [command] to the speaker of the adopted players in [targets] that can play media. */
+    suspend fun media(targets: List<String>, command: ServerMessage.Media) {
+        for (session in sessionsFor(targets).filter { it.capabilities.mediaPlayer }) {
+            session.send(command)
+        }
+    }
+
     /** Closes the card, the alert and the banner on the adopted players in [targets]. */
     suspend fun closeOverlays(targets: List<String>) {
         for (session in sessionsFor(targets)) {
@@ -299,7 +310,4 @@ class PlayerHub(
             is FollowedEvent.Unreadable -> logger.warn("Bad {} event: {}", event.type, event.reason)
         }
     }
-
-    private fun newPairingCode(): String =
-        playerTokens.newPairingCode(taken = sessions.values.mapNotNull { it.pairingCode }.toSet())
 }
