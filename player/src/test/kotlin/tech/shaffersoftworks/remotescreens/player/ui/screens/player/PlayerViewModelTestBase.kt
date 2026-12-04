@@ -20,6 +20,7 @@ import tech.shaffersoftworks.remotescreens.player.data.image.ImageDecoder
 import tech.shaffersoftworks.remotescreens.player.data.kiosk.KioskManager
 import tech.shaffersoftworks.remotescreens.player.data.kiosk.KioskState
 import tech.shaffersoftworks.remotescreens.player.data.preferences.PlayerPreferencesRepository
+import tech.shaffersoftworks.remotescreens.player.data.screen.LastScreenRepository
 import tech.shaffersoftworks.remotescreens.player.data.update.UpdateRepository
 import tech.shaffersoftworks.remotescreens.shared.ServerMessage
 import kotlinx.coroutines.Dispatchers
@@ -97,6 +98,9 @@ abstract class PlayerViewModelTestBase {
     protected val crashReporter: CrashReporter = mock()
     protected val appLog: AppLog = mock()
 
+    /** No saved screen by default; a test class overrides this to start with one. */
+    protected open val lastScreenRepository: LastScreenRepository = mock()
+
     protected lateinit var viewModel: PlayerViewModel
 
     @Before
@@ -121,6 +125,7 @@ abstract class PlayerViewModelTestBase {
             locationAccuracy = locationAccuracy,
             intercomCoordinator = intercomCoordinator,
             assistCoordinator = assistCoordinator,
+            lastScreenRepository = lastScreenRepository,
             haImageLoaderQualifier = mock(),
         )
     }

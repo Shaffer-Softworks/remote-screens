@@ -3,16 +3,19 @@ import { computed, ref } from 'vue'
 import { CATALOGUE } from '../generated/catalogue'
 import { dragged } from '../model/drag'
 import { OTHER_TILE_KINDS, PANELS, kindSource, panelSource } from '../model/otherTiles'
+import { entityPages, usedNote } from '../model/pages'
 import { newTile } from '../model/tiles'
-import type { EntityInfo, Page, TileSource } from '../model/types'
+import type { EntityInfo, Page, Screen, TileSource } from '../model/types'
 import { state } from '../store'
 import MdiIcon from './MdiIcon.vue'
 
-const props = defineProps<{ page: Page }>()
+const props = defineProps<{ screen: Screen; page: Page }>()
 const emit = defineEmits<{ add: [source: TileSource] }>()
 
 const query = ref('')
-const onPage = computed(() => new Set(props.page.tiles.map(tile => tile.entityId).filter(Boolean)))
+const used = computed(() => entityPages(props.screen))
+/** Where the entity already is on this screen, shown after its name; empty when it is not used yet. */
+const usedOn = (entity: EntityInfo) => usedNote(used.value.get(entity.entityId), props.page)
 
 const groups = computed(() => {
   const needle = query.value.trim().toLowerCase()
@@ -121,7 +124,7 @@ function icon(entity: EntityInfo): string {
           v-for="entity in entities"
           :key="entity.entityId"
           class="item"
-          :class="{ used: onPage.has(entity.entityId) }"
+          :class="{ used: usedOn(entity) }"
           draggable="true"
           :title="entity.entityId"
           @dragstart="drag($event, { entityId: entity.entityId })"
@@ -129,7 +132,7 @@ function icon(entity: EntityInfo): string {
           @click="emit('add', { entityId: entity.entityId })"
         >
           <MdiIcon :name="icon(entity)" :size="20" />
-          <span class="grow name">{{ entity.name }}</span>
+          <span class="grow name" :data-used="usedOn(entity)">{{ entity.name }}</span>
           <span class="muted state">{{
             entity.unit ? `${entity.state} ${entity.unit}` : entity.state
           }}</span>
@@ -195,7 +198,7 @@ section {
 }
 
 .item.used .name::after {
-  content: ' ·  on this page';
+  content: ' · ' attr(data-used);
   color: var(--muted);
   font-size: 12px;
 }

@@ -3,11 +3,11 @@ import { computed, inject, ref } from 'vue'
 import { DESIGN } from '../model/design'
 import { dragged } from '../model/drag'
 import { COMPONENTS, type ComponentSpec } from '../model/nodes'
-import type { Page } from '../model/types'
+import type { Page, Screen } from '../model/types'
 import EntityLibrary from './EntityLibrary.vue'
 import MdiIcon from './MdiIcon.vue'
 
-defineProps<{ page: Page }>()
+defineProps<{ screen: Screen; page: Page }>()
 const ctx = inject(DESIGN)!
 
 const tab = ref<'components' | 'entities'>('components')
@@ -66,7 +66,7 @@ function drag(e: DragEvent, spec: ComponentSpec): void {
         </div>
       </section>
     </template>
-    <EntityLibrary v-else :page="page" @add="ctx.addEntity($event)" />
+    <EntityLibrary v-else :screen="screen" :page="page" @add="ctx.addEntity($event)" />
   </div>
 </template>
 

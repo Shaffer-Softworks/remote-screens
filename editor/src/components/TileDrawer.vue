@@ -5,6 +5,7 @@ import { ALARM_ZONES_OPTION, formatAlarmZones, parseAlarmZones } from '../model/
 import type { CameraEntry } from '../model/cameraList'
 import { CAMERAS_OPTION, formatCameraList, parseCameraList } from '../model/cameraList'
 import { firstFree, fitsAt } from '../model/grid'
+import { moveTargets, moveTileToPage } from '../model/pages'
 import { INK_SWATCHES, PASTEL_KEYS, pastel } from '../model/palette'
 import { iconOf, nameOf, newTileId, sizesOf, specOf } from '../model/tiles'
 import type { Page, Screen, TapAction, TapType, Tile } from '../model/types'
@@ -271,6 +272,20 @@ function duplicate(): void {
   props.page.tiles.push({ ...JSON.parse(JSON.stringify(tile)), id: newTileId(), ...spot })
 }
 
+const targets = computed(() => moveTargets(props.screen, props.page))
+
+function moveToPage(event: Event): void {
+  const select = event.target as HTMLSelectElement
+  const target = targets.value.find(page => page.id === select.value)
+  select.value = ''
+  if (!target) return
+  if (!moveTileToPage(props.tile, props.page, target, props.screen.grid)) {
+    return toast(`No room for this tile on ${target.title}`)
+  }
+  toast(`Moved to ${target.title}`)
+  emit('close')
+}
+
 const entities = computed(() => state.entities.filter(entity => entity.domain === domain.value))
 const pageTitle = (id: string) => props.screen.pages.find(page => page.id === id)?.title
 </script>
@@ -520,6 +535,18 @@ const pageTitle = (id: string) => props.screen.pages.find(page => page.id === id
 
     <div class="row actions">
       <button @click="duplicate">Duplicate</button>
+      <select
+        v-if="targets.length"
+        class="move"
+        aria-label="Move to page"
+        title="Move this tile to another grid page"
+        @change="moveToPage"
+      >
+        <option value="">Move to page…</option>
+        <option v-for="target in targets" :key="target.id" :value="target.id">
+          {{ target.title }}
+        </option>
+      </select>
       <span class="grow" />
       <button class="danger" @click="emit('remove')">Remove</button>
     </div>
@@ -581,6 +608,11 @@ const pageTitle = (id: string) => props.screen.pages.find(page => page.id === id
 
 .error {
   color: var(--danger);
+}
+
+.move {
+  min-width: 0;
+  max-width: 150px;
 }
 
 .actions {

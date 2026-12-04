@@ -37,6 +37,7 @@ const emit = defineEmits<{
   move: [id: string, col: number, row: number]
   add: [source: TileSource, at?: { col: number; row: number }]
   deletePage: []
+  duplicatePage: []
   convert: []
   removeTile: [id: string]
   addPage: [kind: 'free' | 'grid']
@@ -168,8 +169,13 @@ function onLibraryAdd(source: TileSource): void {
         </button>
       </header>
       <div class="panel-body">
-        <ComponentPalette v-if="activeTool === 'insert' && free" :page="page" />
-        <EntityLibrary v-else-if="activeTool === 'insert'" :page="page" @add="onLibraryAdd" />
+        <ComponentPalette v-if="activeTool === 'insert' && free" :screen="screen" :page="page" />
+        <EntityLibrary
+          v-else-if="activeTool === 'insert'"
+          :screen="screen"
+          :page="page"
+          @add="onLibraryAdd"
+        />
         <ComponentTree v-else-if="activeTool === 'layers' && free" />
         <PagePanel
           v-else-if="activeTool === 'page'"
@@ -177,6 +183,7 @@ function onLibraryAdd(source: TileSource): void {
           :page="page"
           @delete="emit('deletePage')"
           @convert="emit('convert')"
+          @duplicate="emit('duplicatePage')"
           @add-page="kind => emit('addPage', kind)"
         />
         <ScreenPanel v-else-if="activeTool === 'screen'" :screen="screen" :device-width="device.w" />

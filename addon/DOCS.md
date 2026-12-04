@@ -20,6 +20,9 @@ The full guide (editor, free-form components, architecture, troubleshooting) is 
    and press **Pair**. The tablet shows the screen at once.
 6. Open the screen in the editor: add pages, drag entities from the library onto the grid, and press
    **Save & send**. **Preview on device** shows your changes on a tablet without saving them.
+   On the **Page** panel, **Duplicate** adds a copy of the page after it, background image included. A selected
+   tile can go to another grid page with **Move to page…**. The library marks entities the screen already shows,
+   with the page they are on.
 7. Optional: for screen entities and services in Home Assistant, open **Settings** and choose
    **Install integration** (HACS). Restart Home Assistant, then accept the setup prompt.
 
@@ -35,6 +38,9 @@ address of your Home Assistant host with port 8100.
   the tablet starts and after every update, and the Home button cannot leave it.
 - If you would rather keep your launcher, open the app's settings (long press the top bar) and choose **Open by
   itself after a restart or update**. Android calls this permission "Display over other apps".
+- The tablet keeps the last screen it was sent. If it restarts while the add-on is out of reach (Home Assistant
+  updating, a Wi-Fi drop), it shows that screen with the "Lost the connection" notice instead of a blank
+  Connecting panel, and swaps in the live screen once it reconnects. Unpairing the tablet forgets it.
 - Keep the tablet plugged in. The screen dims on its own after the standby time and at night.
 - To turn the screen fully off in standby instead of dimming it, tick **Turn the screen off in standby** for the
   screen, then on the tablet open the app's settings and choose **Allow turning the screen off in standby** (Android
