@@ -6,6 +6,7 @@ import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcBorderShape
 import androidx.compose.remote.creation.dsl.RcColor
 import androidx.compose.remote.creation.dsl.RcEnterExitAnimation
+import androidx.compose.remote.creation.dsl.RcInteger
 import androidx.compose.remote.creation.dsl.animationSpec
 import androidx.compose.remote.creation.dsl.background
 import androidx.compose.remote.creation.dsl.border
@@ -20,8 +21,10 @@ import androidx.compose.remote.creation.dsl.verticalWeight
 import androidx.compose.remote.creation.dsl.visibility
 import androidx.compose.remote.creation.dsl.width
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
+import tech.shaffersoftworks.remotescreens.server.render.KEY_SHOWN
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.bindEntity
+import tech.shaffersoftworks.remotescreens.server.render.shownWhen
 import tech.shaffersoftworks.remotescreens.server.render.theme.Pastel
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.theme.Themes
@@ -120,15 +123,13 @@ internal val OWN_TAPS = setOf(
 private const val SHOW_MOTION_S = 0.25f
 private const val SHOW_VISIBILITY_S = 0.2f
 
-/** Hides a bound component until `showWhen` matches, and plays [appear] as it comes and goes. */
-private fun DocContext.shownWhen(node: Node, base: Modifier): Modifier {
-    val id = node.bind?.entityId
-    val showWhen = node.props["showWhen"]
-
-    if (id == null || (showWhen != "on" && showWhen != "off")) return base
-
-    bindEntity(id)
-    var modifier = base.visibility(int(Vars.entity(id, showWhen)))
+/**
+ * Hides a component until its `showWhen` conditions hold (or, for the older `showWhen` prop, until its bound entity
+ * is on or off), and plays [appear] as it comes and goes.
+ */
+private fun DocContext.shownNode(node: Node, base: Modifier): Modifier {
+    val visibility = nodeVisibility(node) ?: return base
+    var modifier = base.visibility(visibility)
 
     appear(node.props["animate"])?.let { (enter, exit) ->
         modifier = modifier.animationSpec(
@@ -140,6 +141,25 @@ private fun DocContext.shownWhen(node: Node, base: Modifier): Modifier {
     }
 
     return modifier
+}
+
+/** The variable [node] is shown by, or null when it is always shown. */
+private fun DocContext.nodeVisibility(node: Node): RcInteger? {
+    val id = node.bind?.entityId
+    val legacy = node.props["showWhen"]?.takeIf { it == Vars.KEY_ON || it == Vars.KEY_OFF }
+
+    return when {
+        node.showWhen.isNotEmpty() -> shownWhen(
+            name = Vars.tile(node.id, KEY_SHOWN),
+            conditions = node.showWhen,
+            ownEntityId = id,
+        )
+        id != null && legacy != null -> {
+            bindEntity(id)
+            int(Vars.entity(id, legacy))
+        }
+        else -> null
+    }
 }
 
 /** Clip, fill and outline, in the order a key builds them. */
@@ -185,7 +205,7 @@ internal fun DocContext.styled(
     base: Modifier = sizeModifier(node, axis),
     applyBorder: Boolean = true,
 ): Modifier {
-    var modifier = shownWhen(node, base)
+    var modifier = shownNode(node, base)
 
     modifier = framed(
         node = node,

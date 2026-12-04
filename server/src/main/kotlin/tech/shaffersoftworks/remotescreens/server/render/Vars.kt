@@ -4,6 +4,7 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.render.theme.Pastel
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.theme.softenAccent
+import tech.shaffersoftworks.remotescreens.shared.ColorRule
 import tech.shaffersoftworks.remotescreens.shared.VarValue
 
 /**
@@ -113,31 +114,34 @@ private class EntityBinding(
 fun DocContext.bindTileColors(tileId: String, entityId: String?, pastel: Pastel, alwaysOn: Boolean = false) =
     bindTileColors(tileId = tileId, entityId = entityId, accent = pastel.argb, alwaysOn = alwaysOn)
 
-/** As above, lit in [accent] (ARGB). */
+/**
+ * As above, lit in [accent] (ARGB). The first of [colorWhen] that holds lights the tile in its own colour instead,
+ * whether or not the entity is on.
+ */
 fun DocContext.bindTileColors(
     tileId: String,
     entityId: String?,
     accent: Int,
     alwaysOn: Boolean = false,
     explicitColor: Boolean = false,
+    colorWhen: List<ColorRule> = emptyList(),
 ) {
     bindValues(entityId) { states ->
         val entityState = entityId?.let { states[it] }
         val view = EntityPresenter.entityView(entityState, i18n)
-        val on = alwaysOn || view.on
+        val ruled = ruleColor(rules = colorWhen, states = states, ownEntityId = entityId)
+        val on = alwaysOn || view.on || ruled != null
         val isAvailable = entityId == null || view.isAvailable
         val lit = on && isAvailable
+        val tint = ruled ?: accent
+        val isTinted = explicitColor || ruled != null
 
-        val iconColor = when {
-            !isAvailable -> Role.INK_FAINT.argb
-            on -> accent
-            else -> Role.INK_DIM.argb
-        }
+        val iconColor = iconArgb(isAvailable = isAvailable, on = on, tint = tint)
 
-        val line = lineArgb(lit = lit, explicitColor = explicitColor, accent = accent)
+        val line = lineArgb(lit = lit, explicitColor = isTinted, accent = tint)
 
         listOf(
-            VarValue.color(Vars.tile(tileId, Vars.KEY_BG), if (lit) accent else Role.KEY.argb),
+            VarValue.color(Vars.tile(tileId, Vars.KEY_BG), if (lit) tint else Role.KEY.argb),
             VarValue.color(
                 Vars.tile(tileId, Vars.KEY_BG_INK),
                 if (lit) Role.KEY_ON_INK.argb else Role.INK.argb,
@@ -156,6 +160,13 @@ fun DocContext.bindTileColors(
             VarValue.color(Vars.tile(tileId, Vars.KEY_FILL), Role.KEY.argb),
         )
     }
+}
+
+/** A tile's icon: faint while unavailable, in [tint] while on, dim while off. */
+private fun DocContext.iconArgb(isAvailable: Boolean, on: Boolean, tint: Int): Int = when {
+    !isAvailable -> Role.INK_FAINT.argb
+    on -> tint
+    else -> Role.INK_DIM.argb
 }
 
 /** A row of choices (modes, options, speeds): the chosen one is teal; icon and label stay page ink. */

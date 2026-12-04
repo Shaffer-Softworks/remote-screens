@@ -14,6 +14,8 @@ import tech.shaffersoftworks.remotescreens.server.render.panels.assist.assistPan
 import tech.shaffersoftworks.remotescreens.server.render.widgets.placeAt
 import tech.shaffersoftworks.remotescreens.server.render.bindEntity
 import tech.shaffersoftworks.remotescreens.server.render.bindTileColors
+import tech.shaffersoftworks.remotescreens.server.render.KEY_SHOWN
+import tech.shaffersoftworks.remotescreens.server.render.shownWhen
 import tech.shaffersoftworks.remotescreens.server.render.panels.calendar.calendarPanel
 import tech.shaffersoftworks.remotescreens.server.render.panels.home.homeTile
 import tech.shaffersoftworks.remotescreens.server.render.panels.cameras.camerasPanel
@@ -52,6 +54,7 @@ import androidx.compose.remote.creation.dsl.fillMaxWidth
 import androidx.compose.remote.creation.dsl.height
 import androidx.compose.remote.creation.dsl.padding
 import androidx.compose.remote.creation.dsl.size
+import androidx.compose.remote.creation.dsl.visibility
 import tech.shaffersoftworks.remotescreens.shared.Catalogue
 import tech.shaffersoftworks.remotescreens.shared.Tile
 import tech.shaffersoftworks.remotescreens.shared.TileKind
@@ -79,6 +82,7 @@ fun DocContext.tile(tile: Tile, box: TileBox, pageIndex: (String) -> Int?) {
         accent = lit,
         alwaysOn = kind in C.ALWAYS_LIT,
         explicitColor = tile.color != null,
+        colorWhen = tile.colorWhen,
     )
 
     val tapRef = tapRef(tile = tile, action = tile.tap, spec = spec, pageIndex = pageIndex, hold = false)
@@ -112,7 +116,11 @@ fun DocContext.tile(tile: Tile, box: TileBox, pageIndex: (String) -> Int?) {
             box.x,
             box.y,
         ) { rcScope.Box(
-            withTapAction(modifier = Modifier.size(units.px(box.w), units.px(box.h)), ref = pageTap, hold = pageHold)
+            withTapAction(
+                modifier = shownTile(tile, Modifier.size(units.px(box.w), units.px(box.h))),
+                ref = pageTap,
+                hold = pageHold,
+            ),
         ) {
             when (kind) {
                 TileKind.HOME -> this@tile.homeTile(tile, box)
@@ -165,7 +173,7 @@ fun DocContext.tile(tile: Tile, box: TileBox, pageIndex: (String) -> Int?) {
     withTileAccent(colorKey = tile.color, fallback = Pastel.forDomain(tile.domain ?: kindWire)) { placeAt(
         box.x,
         box.y,
-    ) { rcScope.Box(withTapAction(modifier = modifier, ref = tapRef, hold = holdRef)) {
+    ) { rcScope.Box(withTapAction(modifier = shownTile(tile, modifier), ref = tapRef, hold = holdRef)) {
         val docContext = this@tile
 
         Column(
@@ -274,4 +282,15 @@ fun DocContext.tile(tile: Tile, box: TileBox, pageIndex: (String) -> Int?) {
             }
         }
     } } }
+}
+
+/**
+ * Hides [tile] while its `showWhen` does not hold. Its cells stay empty, so nothing else moves and nothing rebuilds.
+ */
+private fun DocContext.shownTile(tile: Tile, modifier: Modifier): Modifier {
+    if (tile.showWhen.isEmpty()) return modifier
+
+    return modifier.visibility(
+        shownWhen(name = Vars.tile(tile.id, KEY_SHOWN), conditions = tile.showWhen, ownEntityId = tile.entityId),
+    )
 }

@@ -18,6 +18,23 @@ export interface TapAction {
   confirm?: boolean
 }
 
+/** How a condition compares an entity (Layout.kt `ConditionOp`). */
+export type ConditionOp = 'is' | 'is_not' | 'above' | 'below' | 'on' | 'off' | 'unavailable'
+
+/** A test on an entity; no entityId tests the tile's own entity (a component's bound one). */
+export interface Condition {
+  entityId?: string
+  attribute?: string
+  op: ConditionOp
+  value?: string
+}
+
+/** Lights the tile in [color] while [condition] holds. */
+export interface ColorRule {
+  condition: Condition
+  color: string
+}
+
 export interface Tile {
   id: string
   entityId?: string
@@ -34,6 +51,10 @@ export interface Tile {
   tap: TapAction
   hold: TapAction
   options: Record<string, string>
+  /** Drawn only while every condition holds. A hidden tile leaves its cells empty. */
+  showWhen?: Condition[]
+  /** The first rule that holds lights the tile in its colour. */
+  colorWhen?: ColorRule[]
 }
 
 /** What a new tile is made from: an entity, a kind, or both. `full` asks for the whole page. */
@@ -148,6 +169,8 @@ export interface Node {
   hold?: TapAction
   tile?: Tile
   hidden?: boolean
+  /** Drawn only while every condition holds. */
+  showWhen?: Condition[]
 }
 
 export interface ScreenSettings {

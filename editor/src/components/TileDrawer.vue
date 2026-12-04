@@ -13,6 +13,7 @@ import { entityById, state, toast } from '../store'
 import ColorSwatches from './ColorSwatches.vue'
 import IconPicker from './IconPicker.vue'
 import MdiIcon from './MdiIcon.vue'
+import RulesFields from './RulesFields.vue'
 
 const props = defineProps<{ tile: Tile; page: Page; screen: Screen }>()
 const emit = defineEmits<{ close: []; remove: [] }>()
@@ -517,6 +518,8 @@ const pageTitle = (id: string) => props.screen.pages.find(page => page.id === id
         {{ OPTION_LABELS[o] ?? o }}
       </label>
     </div>
+
+    <RulesFields :target="tile" :own-entity-id="tile.entityId" colors />
 
     <div class="row actions">
       <button @click="duplicate">Duplicate</button>

@@ -166,6 +166,8 @@ data class Node(
     val tile: Tile? = null,
     /** Kept in the layout but not drawn. */
     val hidden: Boolean = false,
+    /** Drawn only while every condition holds; empty is always. The `showWhen` prop (on or off) still works. */
+    val showWhen: List<Condition> = emptyList(),
 ) {
     fun walk(): Sequence<Node> = sequence {
         yield(this@Node)
@@ -262,6 +264,10 @@ data class Tile(
     val tap: TapAction = TapAction(),
     val hold: TapAction = TapAction(type = TapType.CARD),
     val options: Map<String, String> = emptyMap(),
+    /** Drawn only while every condition holds; empty is always. A hidden tile leaves its cells empty. */
+    val showWhen: List<Condition> = emptyList(),
+    /** The first rule that holds lights the tile in its colour, in place of [color]. */
+    val colorWhen: List<ColorRule> = emptyList(),
 ) {
     val domain: String? get() = entityId?.substringBefore('.', "")?.ifEmpty { null }
     fun effectiveKind(): String = kind ?: domain ?: "empty"
@@ -312,6 +318,44 @@ data class TapAction(
      * at once.
      */
     val confirm: Boolean = false,
+)
+
+/** How a [Condition] compares an entity with its value. */
+@Serializable
+enum class ConditionOp {
+    /** The state (or attribute) equals the value, ignoring case. */
+    @SerialName("is") IS,
+    @SerialName("is_not") IS_NOT,
+    /** Both are numbers and the state is greater than the value. */
+    @SerialName("above") ABOVE,
+    /** Both are numbers and the state is less than the value. */
+    @SerialName("below") BELOW,
+    /** The entity reads as on, as its tile would light up (open, playing, home, unlocked). */
+    @SerialName("on") ON,
+    /** The entity is available and reads as off. */
+    @SerialName("off") OFF,
+    /** Home Assistant has no state for it, or reports it unavailable or unknown. */
+    @SerialName("unavailable") UNAVAILABLE,
+}
+
+/**
+ * A test on a Home Assistant entity, for showing or colouring a tile or component. [entityId] null tests the
+ * tile's own entity (a component's bound one). [attribute] tests that attribute instead of the state.
+ */
+@Serializable
+data class Condition(
+    val entityId: String? = null,
+    val attribute: String? = null,
+    val op: ConditionOp = ConditionOp.ON,
+    /** What [ConditionOp.IS], [ConditionOp.IS_NOT], [ConditionOp.ABOVE] and [ConditionOp.BELOW] compare with. */
+    val value: String = "",
+)
+
+/** Lights the tile in [color] (a pastel key or `#RRGGBB`) while [condition] holds. */
+@Serializable
+data class ColorRule(
+    val condition: Condition,
+    val color: String,
 )
 
 /**

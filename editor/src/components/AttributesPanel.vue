@@ -12,6 +12,7 @@ import { entityById, state } from '../store'
 import ColorSwatches from './ColorSwatches.vue'
 import IconPicker from './IconPicker.vue'
 import MdiIcon from './MdiIcon.vue'
+import RulesFields from './RulesFields.vue'
 import TypographyFields from './TypographyFields.vue'
 
 const props = defineProps<{ node: Node; screen: Screen; isRoot: boolean; parentType?: string }>()
@@ -1428,6 +1429,23 @@ const typeIcon = computed(() =>
           </option>
         </select>
       </label>
+    </details>
+
+    <details v-if="!isRoot">
+      <summary>{{ tile ? 'Show and colour when' : 'Show when' }}</summary>
+      <RulesFields
+        v-if="tile"
+        :target="tile"
+        :own-entity-id="tile.entityId"
+        noun="card"
+        colors
+      />
+      <RulesFields
+        v-else
+        :target="currentNode"
+        :own-entity-id="currentNode.bind?.entityId"
+        noun="component"
+      />
     </details>
 
     <details
