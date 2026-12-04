@@ -58,6 +58,14 @@ class RemoteScreensClient:
     async def close(self, targets: list[str]) -> None:
         await self._request("POST", "/close", {"targets": targets})
 
+    async def identify(self, targets: list[str]) -> None:
+        """Shows each tablet's name on its screen for a few seconds."""
+        await self._request("POST", "/identify", {"targets": targets})
+
+    async def reload(self, targets: list[str]) -> None:
+        """Sends each tablet its screen again from scratch, as if it had just connected."""
+        await self._request("POST", "/reload", {"targets": targets})
+
     async def _request(self, method: str, path: str, body: dict[str, Any] | None = None) -> Any:
         try:
             async with self._session.request(

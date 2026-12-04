@@ -1,11 +1,17 @@
 package tech.shaffersoftworks.remotescreens.server.routes
 
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.client.plugins.websocket.WebSockets as ClientWebSockets
 import io.ktor.client.request.get
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
 import io.ktor.server.application.install
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
@@ -45,6 +51,7 @@ import tech.shaffersoftworks.remotescreens.shared.PlayerMessage
 import tech.shaffersoftworks.remotescreens.shared.PlayerRecord
 import tech.shaffersoftworks.remotescreens.shared.Protocol
 import tech.shaffersoftworks.remotescreens.shared.ServerMessage
+import tech.shaffersoftworks.remotescreens.shared.Slot
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -59,6 +66,7 @@ private const val POLL_ATTEMPTS = 50
 private const val POLL_DELAY_MS = 20L
 private val EVENT_TIMEOUT = 5.seconds
 private val QUIET_PERIOD = 1.seconds
+private const val IDENTIFY_SECONDS = 5
 
 class IntegrationPlayersRouteTest {
     private val config = ServerConfig(
@@ -264,6 +272,30 @@ class IntegrationPlayersRouteTest {
     }
 
     @Test
+    fun theIntegrationCanIdentifyAndReloadATablet() = withRoutes { client ->
+        dependencies.layoutRepository.update { layout ->
+            layout.copy(screens = listOf(tech.shaffersoftworks.remotescreens.shared.Screen("home", "Home")))
+        }
+
+        client.webSocket("/player") {
+            send(Frame.Text(Protocol.encode(hello(deviceId = "tablet", token = TABLET_TOKEN))))
+            val first = awaitMessage<ServerMessage.Document>()
+
+            val identified = postTargets(client = client, path = "identify", target = "tablet")
+            assertEquals(HttpStatusCode.NoContent, identified.status)
+            assertEquals(IDENTIFY_SECONDS, awaitMessage<ServerMessage.Identify>().seconds)
+
+            // The same screen builds the same bytes, which a layout save would not send again; a reload does.
+            val reloadedResponse = postTargets(client = client, path = "reload", target = "tablet")
+            assertEquals(HttpStatusCode.NoContent, reloadedResponse.status)
+            val reloaded = awaitMessage<ServerMessage.Document>()
+
+            assertEquals(Slot.MAIN, reloaded.slot)
+            assertEquals(first.data, reloaded.data)
+        }
+    }
+
+    @Test
     fun invalidCredentialsDoNotEraseAPairedTablet() = withRoutes { client ->
         client.webSocket("/player") {
             send(Frame.Text(Protocol.encode(hello(deviceId = "tablet", token = "wrong"))))
@@ -329,6 +361,25 @@ class IntegrationPlayersRouteTest {
 
         assertTrue(home.calls.drop(callsBefore).none { it.first == "calendar" })
     }
+
+    private suspend fun postTargets(client: HttpClient, path: String, target: String): HttpResponse =
+        client.post("/integration/$path") {
+            contentType(ContentType.Application.Json)
+            setBody("""{"targets": ["$target"]}""")
+        }
+
+    /** Skips other messages until one of type [T] arrives. */
+    private suspend inline fun <reified T : ServerMessage> DefaultClientWebSocketSession.awaitMessage(): T =
+        withTimeout(EVENT_TIMEOUT) {
+            var received: ServerMessage? = null
+
+            while (received !is T) {
+                val frame = incoming.receive() as? Frame.Text ?: continue
+                received = Protocol.decodeServer(frame.readText())
+            }
+
+            received
+        }
 
     private fun hello(deviceId: String, token: String?): PlayerMessage.Hello = PlayerMessage.Hello(
         deviceId = deviceId,

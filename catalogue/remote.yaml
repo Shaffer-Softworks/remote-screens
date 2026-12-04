@@ -1,0 +1,18 @@
+domain: remote
+name: Remote
+icon: remote-off
+icon_on: remote
+toggle: true
+on_states: [on]
+tap: toggle
+card: toggle
+sizes: [1x1, 2x1]
+actions:
+  toggle: {service: remote.toggle}
+  turn_on: {service: remote.turn_on}
+  turn_off: {service: remote.turn_off}
+  command: {service: remote.send_command, data: {command: $arg}}
+predict:
+  toggle: {state: "!"}
+  turn_on: {state: "on"}
+  turn_off: {state: "off"}

@@ -4,6 +4,7 @@
   "ui.run": "Uitvoeren",
   "ui.tap_again_unlock": "Tik nogmaals om te ontgrendelen",
   "ui.tap_again_open": "Tik nogmaals om te openen",
+  "ui.tap_again": "Tik nogmaals om te bevestigen",
   "ui.unlock": "Ontgrendelen",
   "ui.lock": "Vergrendelen",
   "ui.open_door": "Deur openen",

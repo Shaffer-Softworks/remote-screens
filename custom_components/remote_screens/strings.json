@@ -29,6 +29,10 @@
     }
   },
   "entity": {
+    "button": {
+      "identify": { "name": "Identify" },
+      "reload": { "name": "Reload screen" }
+    },
     "binary_sensor": {
       "connected": { "name": "Connected" },
       "online": { "name": "Online" },

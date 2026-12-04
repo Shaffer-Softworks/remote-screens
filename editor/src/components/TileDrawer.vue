@@ -175,6 +175,8 @@ const TAPS: { type: TapType; label: string }[] = [
   { type: 'card', label: 'Open its card' },
   { type: 'action', label: 'Run an action' },
   { type: 'page', label: 'Go to a page' },
+  { type: 'url', label: 'Open a URL' },
+  { type: 'event', label: 'Fire an event' },
   { type: 'none', label: 'Nothing' },
 ]
 const defaultTap = computed(
@@ -183,12 +185,33 @@ const defaultTap = computed(
 const taps = computed(() => TAPS.filter(tap => tap.type !== 'toggle' || spec.value?.toggle))
 
 function setTap(which: 'tap' | 'hold', type: TapType): void {
+  const previous = props.tile[which]
   const action: TapAction = { type }
-  if (type === 'action') action.service = props.tile[which].service ?? defaultService()
+  if (type === 'action') action.service = previous.service ?? defaultService()
   if (type === 'page')
-    action.page =
-      props.tile[which].page ?? props.screen.pages.find(page => page.id !== props.page.id)?.id
+    action.page = previous.page ?? props.screen.pages.find(page => page.id !== props.page.id)?.id
+  if (type === 'url') action.url = previous.url ?? 'https://'
+  if (type === 'event') action.event = previous.event ?? 'remote_screens_custom'
+  if (previous.confirm && isConfirmable(which, type)) action.confirm = true
   props.tile[which] = action
+}
+
+// The add-on holds back what reaches Home Assistant; a page, a URL or a card opens at once.
+const CONFIRMABLE: TapType[] = ['toggle', 'action', 'event']
+
+function isConfirmable(which: 'tap' | 'hold', type: TapType): boolean {
+  if (CONFIRMABLE.includes(type)) return true
+  const defaultRuns = spec.value?.tap === 'toggle' || spec.value?.tap === 'action'
+  return which === 'tap' && type === 'default' && defaultRuns
+}
+
+function canConfirm(which: 'tap' | 'hold'): boolean {
+  return isConfirmable(which, props.tile[which].type)
+}
+
+function setConfirm(which: 'tap' | 'hold', on: boolean): void {
+  if (on) props.tile[which].confirm = true
+  else delete props.tile[which].confirm
 }
 
 function defaultService(): string {
@@ -365,6 +388,22 @@ const pageTitle = (id: string) => props.screen.pages.find(page => page.id === id
         <option v-for="p in screen.pages" :key="p.id" :value="p.id">{{ p.title }}</option>
       </select>
     </label>
+    <label v-if="tile.tap.type === 'url'" class="field">
+      URL
+      <input v-model="tile.tap.url" type="url" placeholder="https://" />
+    </label>
+    <label v-if="tile.tap.type === 'event'" class="field">
+      Event
+      <input v-model="tile.tap.event" type="text" placeholder="my_event" />
+    </label>
+    <label v-if="canConfirm('tap')" class="check">
+      <input
+        type="checkbox"
+        :checked="tile.tap.confirm === true"
+        @change="setConfirm('tap', ($event.target as HTMLInputElement).checked)"
+      />
+      Ask to tap again first
+    </label>
 
     <label class="field">
       Long press
@@ -374,6 +413,8 @@ const pageTitle = (id: string) => props.screen.pages.find(page => page.id === id
       >
         <option value="card">Open its card</option>
         <option value="page">Go to a page</option>
+        <option value="url">Open a URL</option>
+        <option value="event">Fire an event</option>
         <option value="none">Nothing</option>
       </select>
     </label>
@@ -382,6 +423,22 @@ const pageTitle = (id: string) => props.screen.pages.find(page => page.id === id
       <select v-model="tile.hold.page">
         <option v-for="p in screen.pages" :key="p.id" :value="p.id">{{ p.title }}</option>
       </select>
+    </label>
+    <label v-if="tile.hold.type === 'url'" class="field">
+      URL
+      <input v-model="tile.hold.url" type="url" placeholder="https://" />
+    </label>
+    <label v-if="tile.hold.type === 'event'" class="field">
+      Event
+      <input v-model="tile.hold.event" type="text" placeholder="my_event" />
+    </label>
+    <label v-if="canConfirm('hold')" class="check">
+      <input
+        type="checkbox"
+        :checked="tile.hold.confirm === true"
+        @change="setConfirm('hold', ($event.target as HTMLInputElement).checked)"
+      />
+      Ask to tap again first
     </label>
 
     <div v-if="isAlarmPage" class="field">

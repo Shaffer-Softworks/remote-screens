@@ -306,6 +306,12 @@ data class TapAction(
     val url: String? = null,
     /** Home Assistant event type for [TapType.EVENT]. */
     val event: String? = null,
+    /**
+     * Asks for a second tap within a few seconds before it runs. The add-on applies it to what reaches Home
+     * Assistant: a toggle, an action, an event, or a default that runs a service. A page, a URL or a card opens
+     * at once.
+     */
+    val confirm: Boolean = false,
 )
 
 /**

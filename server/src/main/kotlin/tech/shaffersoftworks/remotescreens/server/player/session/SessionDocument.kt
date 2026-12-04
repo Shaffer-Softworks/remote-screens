@@ -70,11 +70,14 @@ internal class SessionDocument(
             initialPage = values.page,
         )
 
-    /** Builds [screen] and publishes it in the main slot. */
-    suspend fun showMain(screen: Screen) {
+    /**
+     * Builds [screen] and publishes it in the main slot. With [force], the document and its pictures are sent even
+     * when the same bytes are already showing.
+     */
+    suspend fun showMain(screen: Screen, force: Boolean = false) {
         val builder: suspend () -> RenderedDoc? = { shownScreen.screen()?.let { renderScreen(it) } }
         val renderedDoc = slots.build { renderScreen(screen) }
-        publishDocument(slot = Slot.MAIN, renderedDoc = renderedDoc, builder = builder)
+        publishDocument(slot = Slot.MAIN, renderedDoc = renderedDoc, builder = builder, force = force)
     }
 
     /**

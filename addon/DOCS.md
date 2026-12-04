@@ -169,12 +169,16 @@ honor the lock.
 Every tile follows its entity live. A tap does the obvious thing for its type (toggle a light, open a cover's
 card); a long press opens the card with everything else (brightness and colour, modes, the media library,
 history). The editor lets you change the tap and the long press to: toggle, open the card, run a service, go to a
-page, open a URL on the tablet, fire a Home Assistant event, or nothing.
+page, open a URL on the tablet, fire a Home Assistant event, or nothing. **Ask to tap again first** holds back a
+toggle, an action or an event until a second tap within four seconds; the tile reads "Tap again to confirm" in
+between. Use it on garage doors, locks and alarm tiles.
 
 Tiles that are not an entity: clock, bedside clock, page navigation, history graph, energy flow, map, and a
 favourite (a playlist on a player). Dedicated domain tiles cover the usual Home Assistant domains (lights,
-covers, climate, media, cameras, calendars, timers, humidifiers, and more); entities without a dedicated tile
-still appear in the library as a generic on/off tile (`homeassistant.toggle`).
+covers, climate, media, cameras, calendars, timers, humidifiers, and more). An **update** tile shows the version
+on offer and installs it after a second tap; **event** tiles (doorbells, remote buttons) show the last event type;
+**sun**, **remote**, **text**, **date**, **time** and **date and time** entities have tiles of their own too.
+Entities without a dedicated tile still appear in the library as a generic on/off tile (`homeassistant.toggle`).
 
 The **map card** (person, device tracker, or the map tile's detail) is an interactive OpenStreetMap on current
 players: pinch to zoom and drag to pan. Older players still get a still image drawn by the add-on. Grid map tiles
@@ -315,6 +319,9 @@ them, and only for the hardware it has:
   charger, battery cycles, BSSID, IP address, link speed, frequency, uptime and security patch are there too,
   disabled until you enable them.
 - **Location:** a `device_tracker` for each tablet, only when **Share tablet location** is on.
+- **Buttons:** **Identify** shows the tablet's name on its screen for a few seconds. **Reload screen** sends the
+  tablet its screen again from scratch (document, pictures, theme and settings), which clears a screen that drew
+  wrong without restarting the app. Only tablets that show a screen get them.
 
 Two switches per screen control this: **Report tablet sensors** (on by default) and **Share tablet location**
 (off by default). The editor has the same checkboxes under **Tablet sensors**. Tablets report every minute, and at

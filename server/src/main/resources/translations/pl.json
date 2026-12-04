@@ -4,6 +4,7 @@
   "ui.run": "Uruchom",
   "ui.tap_again_unlock": "Dotknij ponownie, aby odblokować",
   "ui.tap_again_open": "Dotknij ponownie, aby otworzyć",
+  "ui.tap_again": "Dotknij ponownie, aby potwierdzić",
   "ui.unlock": "Odblokuj",
   "ui.lock": "Zablokuj",
   "ui.open_door": "Otwórz drzwi",

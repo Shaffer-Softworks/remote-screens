@@ -68,4 +68,14 @@ fun Route.integrationRoutes(screenService: ScreenService, playerHub: PlayerHub) 
         playerHub.closeOverlays(call.receive<TargetsRequest>().targets)
         call.respond(HttpStatusCode.NoContent)
     }
+
+    post("/identify") {
+        playerHub.identify(call.receive<TargetsRequest>().targets)
+        call.respond(HttpStatusCode.NoContent)
+    }
+
+    post("/reload") {
+        playerHub.reload(call.receive<TargetsRequest>().targets)
+        call.respond(HttpStatusCode.NoContent)
+    }
 }

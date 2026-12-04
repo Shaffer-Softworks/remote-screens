@@ -172,6 +172,8 @@ private fun DocContext.fullEntityTile(face: TileFace, tone: TileTone) {
                 align = RcTextAlign.Center,
             )
         }
+
+        if (tile.hasConfirm) this@fullEntityTile.lockConfirmBadge(tile)
     }
 }
 
@@ -213,6 +215,8 @@ private fun DocContext.wideEntityTile(face: TileFace, tone: TileTone) {
                 )
             }
         }
+
+        if (tile.hasConfirm) this@wideEntityTile.lockConfirmBadge(tile)
     }
 }
 
@@ -272,7 +276,7 @@ private fun DocContext.stackedEntityTile(face: TileFace, tone: TileTone) {
 
             Spacer(Modifier.horizontalWeight(1f))
 
-            if (tile.domain == "lock") doc.lockConfirmBadge(tile)
+            if (tile.domain == "lock" || tile.hasConfirm) doc.lockConfirmBadge(tile)
         }
 
         Spacer(Modifier.verticalWeight(1f))
@@ -340,7 +344,7 @@ internal fun DocContext.entityTileLevelBar(tile: Tile, entityId: String, entityS
     }
 }
 
-/** "Tap again to unlock" on a lock tile, shown by the add-on between the two taps. */
+/** "Tap again to unlock" on a lock tile, or "Tap again to confirm" on a tile set to confirm, between the two taps. */
 internal fun DocContext.lockConfirmBadge(tile: Tile) {
     val confirmText = text(Vars.tile(tile.id, Vars.KEY_CONFIRM))
     label(text = confirmText, sp = Type.CAPTION, color = role(Role.WARN), weight = Weight.SEMI_BOLD)

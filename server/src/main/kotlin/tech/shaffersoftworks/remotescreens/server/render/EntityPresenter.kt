@@ -43,6 +43,12 @@ object EntityPresenter {
     private const val PERCENT = 100f
     private const val DEFAULT_NUMBER_MAX = 100.0
 
+    /** An `event` entity's last event, such as `pressed`; its state is only the time it fired. */
+    private const val EVENT_TYPE_ATTRIBUTE = "event_type"
+
+    /** The version an `update` entity offers while it is on. */
+    private const val LATEST_VERSION_ATTRIBUTE = "latest_version"
+
     private val SENSOR_ICONS = mapOf(
         "temperature" to "thermometer",
         "humidity" to "water-percent",
@@ -243,6 +249,14 @@ object EntityPresenter {
             Domain.VACUUM, Domain.LAWN_MOWER ->
                 entityState.vacuum.batteryLevel?.let { "$word · ${i18n.percent(it.roundToInt())}" } ?: word
             Domain.INPUT_SELECT, Domain.SELECT, Domain.INPUT_TEXT, Domain.INPUT_DATETIME -> entityState.state
+            Domain.TEXT, Domain.DATE, Domain.DATETIME, Domain.TIME -> entityState.state
+            Domain.EVENT -> entityState.attributeText(EVENT_TYPE_ATTRIBUTE)
+                ?.let { eventType -> i18n.state(domain = entityState.domain.value, state = eventType) }
+                ?: word
+            Domain.UPDATE -> entityState.attributeText(LATEST_VERSION_ATTRIBUTE)
+                ?.takeIf { on }
+                ?.let { latestVersion -> "$word · $latestVersion" }
+                ?: word
             Domain.CALENDAR -> entityState.calendar.message ?: word
             Domain.TODO, Domain.COUNTER -> entityState.state
             Domain.TIMER -> entityState.timer.remaining ?: word

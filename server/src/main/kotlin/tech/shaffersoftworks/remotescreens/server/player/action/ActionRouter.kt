@@ -20,6 +20,7 @@ import tech.shaffersoftworks.remotescreens.server.render.panels.alarm.alarmDotVa
 import tech.shaffersoftworks.remotescreens.server.feature.alarm.isAlarmPage
 import tech.shaffersoftworks.remotescreens.server.render.panels.thermostat.FAN_NEXT
 import tech.shaffersoftworks.remotescreens.server.render.panels.thermostat.nextFanMode
+import tech.shaffersoftworks.remotescreens.server.render.tiles.asksToConfirm
 import tech.shaffersoftworks.remotescreens.shared.VarValue
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Verb
@@ -124,6 +125,21 @@ class ActionRouter(
         memory.clearCaughtUp(states = homeAssistant.states.value, nowMs = nowMs)
 
         val target = resolveTapTarget(ref, screen) ?: return TapOutcome.Ignored
+        val isTileConfirmed = target.tile?.asksToConfirm(ref = ref, spec = target.spec) == true
+
+        // A first tap on a tile set to confirm only shows the prompt.
+        val prompt = if (isTileConfirmed) {
+            secondTapNeeded(
+                key = "${target.tileId}|${ref.verb}",
+                text = i18n().t("ui.tap_again"),
+                target = target,
+                memory = memory,
+                nowMs = nowMs,
+            )
+        } else {
+            null
+        }
+
         val live = target.entityId?.let { homeAssistant.states.value[it] }
         val entity = live?.let(memory::apply)
         val verb = resolveVerb(verb = ref.verb, target = target, entity = entity)
@@ -135,9 +151,10 @@ class ActionRouter(
             entity = entity,
             memory = memory,
             nowMs = nowMs,
+            isConfirmed = isTileConfirmed,
         )
 
-        return try {
+        return prompt ?: try {
             val routed = Verb.fromWire(verb)
             val feature = routed?.let(featureRegistry::handlerFor)
 
@@ -172,6 +189,8 @@ class ActionRouter(
         val entity: EntityState?,
         val memory: TapMemory,
         val nowMs: Long,
+        /** The tile's own setting already asked for the second tap, so a catalogue action does not ask again. */
+        val isConfirmed: Boolean = false,
     )
 
     /** True when a feature or the router itself routes [verb]. */
@@ -325,13 +344,19 @@ class ActionRouter(
             return TapOutcome.Ignored
         }
 
-        return confirmationNeeded(
-            action = action,
-            verb = verb,
-            target = target,
-            memory = memory,
-            nowMs = nowMs,
-        ) ?: run {
+        val prompt = if (tap.isConfirmed) {
+            null
+        } else {
+            confirmationNeeded(
+                action = action,
+                verb = verb,
+                target = target,
+                memory = memory,
+                nowMs = nowMs,
+            )
+        }
+
+        return prompt ?: run {
             val code = memory.codes.remove(entityId)
             val tapArg = resolveActionArg(verb = verb, arg = ref.arg, entity = entity)
 
@@ -378,7 +403,34 @@ class ActionRouter(
     ): TapOutcome.Confirm? {
         if (!action.confirm) return null
 
-        val key = "${target.tileId}|$verb"
+        val text = i18n().t(
+            when (verb) {
+                "open" -> "ui.tap_again_open"
+                "unlock" -> "ui.tap_again_unlock"
+                else -> "ui.tap_again"
+            },
+        )
+
+        return secondTapNeeded(
+            key = "${target.tileId}|$verb",
+            text = text,
+            target = target,
+            memory = memory,
+            nowMs = nowMs,
+        )
+    }
+
+    /**
+     * The [text] prompt on a first tap of [key], or null on a second tap of the same key within [CONFIRM_MS]. A tap
+     * on anything else starts over.
+     */
+    private fun secondTapNeeded(
+        key: String,
+        text: String,
+        target: TapTarget,
+        memory: TapMemory,
+        nowMs: Long,
+    ): TapOutcome.Confirm? {
         val pending = memory.pendingConfirm
         val isSecondTap = pending != null && pending.key == key && nowMs - pending.sinceMs <= CONFIRM_MS
 
@@ -388,17 +440,7 @@ class ActionRouter(
             PendingConfirm(key, nowMs)
         }
 
-        return if (isSecondTap) {
-            null
-        } else {
-            val text = i18n().t(if (verb == "open") {
-                "ui.tap_again_open"
-            } else {
-                "ui.tap_again_unlock"
-            })
-
-            TapOutcome.Confirm("t.${target.tileId}.confirm", text)
-        }
+        return if (isSecondTap) null else TapOutcome.Confirm("t.${target.tileId}.confirm", text)
     }
 
     private suspend fun runTileAction(ref: ActionRef, target: TapTarget): TapOutcome {

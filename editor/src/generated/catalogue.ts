@@ -213,6 +213,42 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     ],
     "needsEntity": true
   },
+  "date": {
+    "name": "Date",
+    "icon": "calendar",
+    "iconOn": null,
+    "toggle": false,
+    "tap": "card",
+    "card": "input_datetime",
+    "controls": [],
+    "sizes": [
+      "1x1",
+      "2x1"
+    ],
+    "options": [],
+    "verbs": [
+      "set"
+    ],
+    "needsEntity": true
+  },
+  "datetime": {
+    "name": "Date and time",
+    "icon": "calendar-clock",
+    "iconOn": null,
+    "toggle": false,
+    "tap": "card",
+    "card": "input_datetime",
+    "controls": [],
+    "sizes": [
+      "1x1",
+      "2x1"
+    ],
+    "options": [],
+    "verbs": [
+      "set"
+    ],
+    "needsEntity": true
+  },
   "device_tracker": {
     "name": "Device tracker",
     "icon": "map-marker",
@@ -225,6 +261,22 @@ export const CATALOGUE: Record<string, TypeSpec> = {
       "1x1",
       "2x1",
       "2x2"
+    ],
+    "options": [],
+    "verbs": [],
+    "needsEntity": true
+  },
+  "event": {
+    "name": "Event",
+    "icon": "bell-ring-outline",
+    "iconOn": null,
+    "toggle": false,
+    "tap": "card",
+    "card": "history",
+    "controls": [],
+    "sizes": [
+      "1x1",
+      "2x1"
     ],
     "options": [],
     "verbs": [],
@@ -563,6 +615,27 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "verbs": [],
     "needsEntity": true
   },
+  "remote": {
+    "name": "Remote",
+    "icon": "remote-off",
+    "iconOn": "remote",
+    "toggle": true,
+    "tap": "toggle",
+    "card": "toggle",
+    "controls": [],
+    "sizes": [
+      "1x1",
+      "2x1"
+    ],
+    "options": [],
+    "verbs": [
+      "toggle",
+      "turn_on",
+      "turn_off",
+      "command"
+    ],
+    "needsEntity": true
+  },
   "scene": {
     "name": "Scene",
     "icon": "palette",
@@ -665,6 +738,22 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     ],
     "needsEntity": true
   },
+  "sun": {
+    "name": "Sun",
+    "icon": "weather-night",
+    "iconOn": "weather-sunny",
+    "toggle": false,
+    "tap": "card",
+    "card": "history",
+    "controls": [],
+    "sizes": [
+      "1x1",
+      "2x1"
+    ],
+    "options": [],
+    "verbs": [],
+    "needsEntity": true
+  },
   "switch": {
     "name": "Switch",
     "icon": "toggle-switch-variant-off",
@@ -685,6 +774,43 @@ export const CATALOGUE: Record<string, TypeSpec> = {
       "toggle",
       "on",
       "off"
+    ],
+    "needsEntity": true
+  },
+  "text": {
+    "name": "Text",
+    "icon": "form-textbox",
+    "iconOn": null,
+    "toggle": false,
+    "tap": "card",
+    "card": "input_text",
+    "controls": [],
+    "sizes": [
+      "1x1",
+      "2x1",
+      "2x2"
+    ],
+    "options": [],
+    "verbs": [
+      "clear"
+    ],
+    "needsEntity": true
+  },
+  "time": {
+    "name": "Time",
+    "icon": "clock-outline",
+    "iconOn": null,
+    "toggle": false,
+    "tap": "card",
+    "card": "input_datetime",
+    "controls": [],
+    "sizes": [
+      "1x1",
+      "2x1"
+    ],
+    "options": [],
+    "verbs": [
+      "set"
     ],
     "needsEntity": true
   },
@@ -726,6 +852,25 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "options": [],
     "verbs": [
       "complete"
+    ],
+    "needsEntity": true
+  },
+  "update": {
+    "name": "Update",
+    "icon": "package-variant-closed-check",
+    "iconOn": "package-up",
+    "toggle": false,
+    "tap": "action",
+    "card": "none",
+    "controls": [],
+    "sizes": [
+      "1x1",
+      "2x1"
+    ],
+    "options": [],
+    "verbs": [
+      "install",
+      "skip"
     ],
     "needsEntity": true
   },

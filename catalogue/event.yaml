@@ -1,0 +1,7 @@
+# Doorbells, remote buttons and other things that fire events. The tile shows the last event type.
+domain: event
+name: Event
+icon: bell-ring-outline
+tap: card
+card: history
+sizes: [1x1, 2x1]

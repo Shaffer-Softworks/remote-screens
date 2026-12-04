@@ -1,0 +1,13 @@
+# Updates for Home Assistant, add-ons and device firmware. On means an update is waiting; a tap installs it.
+domain: update
+name: Update
+icon: package-variant-closed-check
+icon_on: package-up
+on_states: [on]
+tap: action
+card: none
+sizes: [1x1, 2x1]
+actions:
+  install: {service: update.install, confirm: true}
+  skip: {service: update.skip}
+default_verb: install
