@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ALARM_ZONES_OPTION, parseAlarmZones } from '../model/alarmZones'
 import { CAMERAS_OPTION, parseCameraList } from '../model/cameraList'
 import { dragged } from '../model/drag'
@@ -22,6 +22,7 @@ import { accentStyleOf, usePreviewPalette } from '../model/palette'
 import { iconOf, nameOf, stateOf } from '../model/tiles'
 import type { Page, Screen, Tile, TileSource } from '../model/types'
 import { domainOf, kindOf } from '../model/types'
+import { TILE_GROUP } from '../model/tileSelection'
 import { entityById, state } from '../store'
 import HaWeatherIcon from './HaWeatherIcon.vue'
 import MdiIcon from './MdiIcon.vue'
@@ -472,6 +473,15 @@ function start(
   })
 }
 
+/** The editor's group selection; a thumbnail has none. */
+const group = inject(TILE_GROUP, null)
+
+/** A click selects the tile alone; with Shift, Ctrl or ⌘ it adds it to the selection or takes it out. */
+function pick(event: MouseEvent, id: string): void {
+  if (group && (event.shiftKey || event.metaKey || event.ctrlKey)) group.toggle(id)
+  else emit('select', id)
+}
+
 /** A free-form page draws its own components (the default slot) in the content area instead of the grid. */
 const free = computed(() => props.page.root !== undefined)
 
@@ -626,7 +636,7 @@ const highlight = computed(() => {
           'intercom-narrow': isIntercomPanel(placement.tile) && intercomIsNarrow,
           'energy-dashboard-panel': isEnergyDashboardPanel(placement.tile),
           'calendar-panel': isCalendarPanel(placement),
-          selected: placement.tile.id === selectedId,
+          selected: placement.tile.id === selectedId || !!group?.ids.value.has(placement.tile.id),
           moved: moved.has(placement.tile.id),
           dragging: dragged?.type === 'tile' && dragged.id === placement.tile.id,
         }"
@@ -634,7 +644,7 @@ const highlight = computed(() => {
         draggable="true"
         @dragstart="start($event, placement)"
         @dragend="clearDrag"
-        @click.stop="emit('select', placement.tile.id)"
+        @click.stop="pick($event, placement.tile.id)"
       >
         <template v-if="isHomePanel(placement.tile)">
           <div class="home-top">

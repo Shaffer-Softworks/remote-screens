@@ -9,6 +9,7 @@ import { DEFAULT_THEME, activeThemeId } from '../model/palette'
 import { fromGrid, newRoot } from '../model/nodes'
 import { copyPage, newPageId } from '../model/pages'
 import { newTile } from '../model/tiles'
+import { TILE_GROUP, fromClipboard, nudge, placeCopies, toClipboard } from '../model/tileSelection'
 import type { Page, Screen, Tile, TileSource } from '../model/types'
 import { attempt, dirty, editing, playersOf, save, toast } from '../store'
 import EditorToolbar from './EditorToolbar.vue'
@@ -27,6 +28,31 @@ const selected = computed<Tile | undefined>(() =>
 )
 
 const free = computed(() => page.value.root !== undefined)
+
+/** Every selected grid tile; [selectedId] is the last one picked, whose drawer shows when it is alone. */
+const selection = ref<string[]>([])
+watch(selectedId, id => {
+  if (id === null) selection.value = []
+  else if (!selection.value.includes(id)) selection.value = [id]
+})
+const selectedTiles = computed(() =>
+  page.value.tiles.filter(tile => selection.value.includes(tile.id)),
+)
+
+function selectOnly(id: string | null): void {
+  selection.value = id ? [id] : []
+  selectedId.value = id
+}
+
+function toggleTile(id: string): void {
+  const next = selection.value.includes(id)
+    ? selection.value.filter(entry => entry !== id)
+    : [...selection.value, id]
+  selection.value = next
+  selectedId.value = next.at(-1) ?? null
+}
+
+provide(TILE_GROUP, { ids: computed(() => new Set(selection.value)), toggle: toggleTile })
 const design = useDesigner(page, toast)
 provide(DESIGN, design)
 const node = design.selected
@@ -105,7 +131,7 @@ function onKey(e: KeyboardEvent): void {
     selectedId.value = null
     return
   }
-  if (!free.value) return
+  if (!free.value) return onGridKey(e)
   if (mod && key === 'd') {
     e.preventDefault()
     design.duplicateSelected()
@@ -121,9 +147,74 @@ function onKey(e: KeyboardEvent): void {
     design.step(e.key === 'ArrowLeft' ? 'parent' : 'child')
   }
 }
-onMounted(() => window.addEventListener('keydown', onKey))
+
+const ARROWS: Record<string, [number, number]> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+}
+
+/** On a grid page: arrows move the selected tiles a cell, Delete removes them. */
+function onGridKey(e: KeyboardEvent): void {
+  const tiles = selectedTiles.value
+  if (!tiles.length) return
+  const step = ARROWS[e.key]
+  if (step) {
+    e.preventDefault()
+    const others = page.value.tiles.filter(tile => !tiles.includes(tile))
+    nudge(tiles, others, screen.value.grid, step[0], step[1])
+  } else if (e.key === 'Delete' || e.key === 'Backspace') {
+    e.preventDefault()
+    removeTiles(tiles.map(tile => tile.id))
+  }
+}
+
+/** Whether a copy or paste belongs to a field or selected text rather than to the tiles. */
+function isTextClipboard(e: ClipboardEvent): boolean {
+  const target = e.target as HTMLElement | null
+  return (
+    !!target?.closest('input, textarea, select, [contenteditable]') || !!getSelection()?.toString()
+  )
+}
+
+function onCopy(e: ClipboardEvent): void {
+  if (free.value || isTextClipboard(e) || !selectedTiles.value.length) return
+  e.preventDefault()
+  e.clipboardData?.setData('text/plain', toClipboard(selectedTiles.value))
+  const count = selectedTiles.value.length
+  toast(count === 1 ? 'Copied the tile' : `Copied ${count} tiles`)
+}
+
+function onCut(e: ClipboardEvent): void {
+  if (free.value || isTextClipboard(e) || !selectedTiles.value.length) return
+  onCopy(e)
+  removeTiles(selectedTiles.value.map(tile => tile.id))
+}
+
+function onPaste(e: ClipboardEvent): void {
+  if (free.value || isTextClipboard(e)) return
+  const tiles = fromClipboard(e.clipboardData?.getData('text/plain') ?? '')
+  if (!tiles) return
+  e.preventDefault()
+  const copies = placeCopies(tiles, page.value.tiles, screen.value.grid)
+  if (!copies) return toast('No room for these tiles on this page')
+  page.value.tiles.push(...copies)
+  selection.value = copies.map(copy => copy.id)
+  selectedId.value = copies.at(-1)!.id
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', onKey)
+  window.addEventListener('copy', onCopy)
+  window.addEventListener('cut', onCut)
+  window.addEventListener('paste', onPaste)
+})
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey)
+  window.removeEventListener('copy', onCopy)
+  window.removeEventListener('cut', onCut)
+  window.removeEventListener('paste', onPaste)
   clearTimeout(settle)
 })
 
@@ -230,6 +321,11 @@ function add(
 function moveTile(id: string, col: number, row: number): void {
   const tile = page.value.tiles.find(entry => entry.id === id)
   if (tile) Object.assign(tile, { col, row })
+}
+
+function removeTiles(ids: string[]): void {
+  page.value.tiles = page.value.tiles.filter(tile => !ids.includes(tile.id))
+  selectOnly(null)
 }
 
 function removeTile(id: string): void {
@@ -353,7 +449,7 @@ const online = computed(() => playersOf(screen.value.id).filter(player => player
       :moved-ids="moved.ids"
       :moved-dropped="moved.dropped"
       @update:view="view = $event"
-      @update:selected-id="selectedId = $event"
+      @update:selected-id="selectOnly"
       @update:page-id="pageId = $event"
       @update:rail-tool="railTool = $event"
       @move="moveTile"

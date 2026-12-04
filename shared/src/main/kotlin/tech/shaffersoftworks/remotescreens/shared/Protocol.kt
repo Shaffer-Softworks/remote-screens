@@ -470,6 +470,10 @@ sealed interface ServerMessage {
          * so the player keeps the page it already has. An empty list means this screen has none.
          */
         val assistPages: List<Int>? = null,
+        /** The page to show when the tablet wakes from standby or the screensaver; null stays where it was. */
+        val wakePage: Int? = null,
+        /** The home page by time of day, by minute of the day; empty keeps [homePage]. */
+        val homeSchedule: List<ScheduledHome> = emptyList(),
     ) : ServerMessage
 
     @Serializable
@@ -856,3 +860,7 @@ data class MusicSearchRow(
     val uri: String,
     val imagePathOrUrl: String? = null,
 )
+
+/** [page] is the home page from [minute] past midnight until the next entry of the schedule. */
+@Serializable
+data class ScheduledHome(val minute: Int, val page: Int)

@@ -7,9 +7,11 @@ import tech.shaffersoftworks.remotescreens.shared.CalendarDeleteTarget
 import tech.shaffersoftworks.remotescreens.shared.CalendarDialogMode
 import tech.shaffersoftworks.remotescreens.shared.MapMarker
 import tech.shaffersoftworks.remotescreens.shared.MusicSearchRow
+import tech.shaffersoftworks.remotescreens.shared.ScheduledHome
 import tech.shaffersoftworks.remotescreens.shared.ServerMessage
 import tech.shaffersoftworks.remotescreens.shared.Slot
 import tech.shaffersoftworks.remotescreens.shared.VarValue
+import tech.shaffersoftworks.remotescreens.shared.homeAt
 
 /**
  * A document shown in a slot. Compared by identity, so the renderer loads each one into its player exactly once.
@@ -89,6 +91,10 @@ data class RemoteScreenState(
     val localInts: Map<String, Int> = emptyMap(),
     val page: Int = 0,
     val homePage: Int = 0,
+    /** The page to open when the tablet wakes, or null to stay where it was. */
+    val wakePage: Int? = null,
+    /** The home page by time of day, sorted by minute; empty keeps [homePage]. */
+    val homeSchedule: List<ScheduledHome> = emptyList(),
     val pageCount: Int = 1,
     /** The pages a swipe moves through, in order. */
     val swipePages: List<Int> = listOf(0),
@@ -207,6 +213,8 @@ data class RemoteScreenState(
         return updated.copy(
             navigationDrawer = message.navigationDrawer,
             homePage = message.homePage,
+            wakePage = message.wakePage?.takeIf { it in 0 until newPageCount },
+            homeSchedule = message.homeSchedule.filter { it.page in 0 until newPageCount }.sortedBy { it.minute },
             pageCount = newPageCount,
             swipePages = message.swipePages
                 .filter { it in 0 until newPageCount }
@@ -519,3 +527,6 @@ data class CalendarDialogState(
     val error: String? = null,
     val isMutating: Boolean = false,
 )
+
+/** The home page at [minute] past midnight: the schedule's, or [RemoteScreenState.homePage] without one. */
+fun RemoteScreenState.homePageAt(minute: Int): Int = homeSchedule.homeAt(minute = minute, fallback = homePage)
