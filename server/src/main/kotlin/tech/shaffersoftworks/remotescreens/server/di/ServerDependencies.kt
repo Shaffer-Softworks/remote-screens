@@ -33,7 +33,10 @@ import tech.shaffersoftworks.remotescreens.server.service.ThemeService
 import tech.shaffersoftworks.remotescreens.server.intercom.SignalingService
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import tech.shaffersoftworks.remotescreens.server.render.freeform.liveTemplates
 import tech.shaffersoftworks.remotescreens.server.service.AdbService
 import tech.shaffersoftworks.remotescreens.server.service.SentryMappingService
 
@@ -145,6 +148,13 @@ class ServerDependencies(
         sentryMappings.start(scope)
         playerHub.start()
         signaling.start()
+
+        scope.launch {
+            layoutRepository.layout
+                .map { layout -> layout.liveTemplates() }
+                .distinctUntilChanged()
+                .collect { templates -> homeAssistant.followTemplates(templates) }
+        }
 
         scope.launch {
             homeAssistant.isConnected.collect { isConnected ->

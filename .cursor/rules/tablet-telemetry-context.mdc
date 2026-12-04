@@ -44,7 +44,7 @@ Each tablet is its own HA device with environment sensors, RPI-style diagnostics
 
 ## Gotchas
 
-- Motion relies on the 60 s latch because telemetry reaches HA only on the 30 s poll; `remote_screens_players_changed` does not fire for telemetry.
+- Since Dec 2026 `PlayerSession.applyTelemetry` fires `remote_screens_players_changed` when motion (`isMoving`, `lastMotionAt`) or proximity (`isNear`) changes, so those reach HA within the 500 ms debounce. Other telemetry (light, battery, Wi-Fi) still waits for the 30 s poll. The 60 s moving latch stays.
 - `BatteryManager.BATTERY_PLUGGED_DOCK` is API 33; `DiagnosticsReader` uses its value (8) as a constant. Cycle count reads `android.os.extra.CYCLE_COUNT` on API 34+.
 - `TelemetryReporter` restarts only when the effective location sharing changes, so repeated `Settings` messages do not reset the schedule. The share flag is still recomputed on every report.
 - A null `location` group with a visible Wi-Fi SSID means permission is granted and sharing may be on, but Android has not returned a fix. Check Location accuracy before changing `LocationMonitor`.

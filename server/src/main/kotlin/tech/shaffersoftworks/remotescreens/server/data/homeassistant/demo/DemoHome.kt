@@ -15,6 +15,8 @@ import tech.shaffersoftworks.remotescreens.server.feature.calendar.calendarEntit
 import tech.shaffersoftworks.remotescreens.server.feature.calendar.isCalendarListPath
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistantConfig
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistantEvent
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.isTemplateEntityId
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.templateState
 import io.ktor.http.HttpStatusCode
 import io.ktor.utils.io.ByteReadChannel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -68,6 +70,15 @@ class DemoHome : HomeAssistant {
         _states.update { all ->
             val old = all[entityId] ?: EntityState(entityId, state)
             all + (entityId to old.with(state, attrs))
+        }
+    }
+
+    /** The demo cannot run Jinja, so each template shows as its own text. */
+    override fun followTemplates(templates: Set<String>) {
+        val renderings = templates.map { template -> templateState(template = template, text = template) }
+
+        _states.update { all ->
+            all.filterKeys { !isTemplateEntityId(it) } + renderings.associateBy { it.entityId }
         }
     }
 

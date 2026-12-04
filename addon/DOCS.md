@@ -346,9 +346,10 @@ Two switches per screen control this: **Report tablet sensors** (on by default) 
 (off by default). The editor has the same checkboxes under **Tablet sensors**. Tablets report every minute, and at
 once when the light changes a lot, something comes near, the tablet moves, or its location changes. Home Assistant
 polls every 30 seconds. The add-on also fires `remote_screens_players_changed` when a tablet connects, is paired,
-renamed or forgotten, or changes awake, page, kiosk or charging, and the integration refreshes then. A disconnect
-waits about 5 seconds and is skipped if the tablet is already back, so an app update does not flash offline.
-Battery level, Wi-Fi and the sensor readings still wait for the poll. An integration that does not listen for the
+renamed or forgotten, or changes awake, page, kiosk or charging, or when the tablet starts moving or something comes
+near or goes away, and the integration refreshes then. A disconnect waits about 5 seconds and is skipped if the
+tablet is already back, so an app update does not flash offline. Battery level, Wi-Fi and the other sensor readings
+still wait for the poll. An integration that does not listen for the
 event still updates on the poll.
 
 Location needs Android's location permission. The tablet asks for it when sharing is turned on, or from its

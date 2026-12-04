@@ -7,7 +7,13 @@ import type { Page, Screen } from '../model/types'
 import GridMockup from './GridMockup.vue'
 import NodeView from './NodeView.vue'
 
-defineProps<{ screen: Screen; page: Page; device: { w: number; h: number } }>()
+defineProps<{
+  screen: Screen
+  page: Page
+  device: { w: number; h: number }
+  /** A fixed scale, or unset to fit the device in the canvas. */
+  zoom?: number | null
+}>()
 const ctx = inject(DESIGN)!
 const NONE = new Set<string>()
 </script>
@@ -19,6 +25,7 @@ const NONE = new Set<string>()
     :device="device"
     :selected-id="null"
     :moved="NONE"
+    :zoom="zoom"
     class="design"
     @select="ctx.select(null)"
   >

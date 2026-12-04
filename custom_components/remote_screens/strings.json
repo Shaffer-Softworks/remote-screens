@@ -31,7 +31,8 @@
   "entity": {
     "button": {
       "identify": { "name": "Identify" },
-      "reload": { "name": "Reload screen" }
+      "reload": { "name": "Reload screen" },
+      "restart_app": { "name": "Restart app" }
     },
     "binary_sensor": {
       "connected": { "name": "Connected" },

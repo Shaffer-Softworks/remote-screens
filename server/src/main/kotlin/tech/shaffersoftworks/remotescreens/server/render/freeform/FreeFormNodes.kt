@@ -54,6 +54,7 @@ import tech.shaffersoftworks.remotescreens.shared.VarValue
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityId
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.templateEntityId
 import tech.shaffersoftworks.remotescreens.shared.NodeBinding
 
 private fun DocContext.boundCopy(binding: NodeBinding, entityState: EntityState?): String {
@@ -71,7 +72,9 @@ private fun DocContext.boundCopy(binding: NodeBinding, entityState: EntityState?
 
 /**
  * A `text` component: its `text` prop, or, when bound, the entity's state, value, name or an attribute, sent as a
- * variable so it updates without a rebuild. Reads `fontSize`, `weight`, `color`, `lines`, `marquee` and `align`.
+ * variable so it updates without a rebuild. Unbound, a `template` prop is rendered by Home Assistant instead of
+ * `text` and updates the same way (see [liveTemplates]). Reads `fontSize`, `weight`, `color`, `lines`, `marquee`
+ * and `align`.
  */
 internal fun DocContext.textNode(node: Node, axis: Axis, pages: Pages) {
     val sp = node.props["fontSize"]?.toFloatOrNull() ?: Type.TITLE
@@ -99,8 +102,15 @@ internal fun DocContext.textNode(node: Node, axis: Axis, pages: Pages) {
     }
 
     val binding = node.bind
+    val template = node.props[TEMPLATE_PROP]?.takeIf { it.isNotBlank() }
 
-    if (binding == null) {
+    val liveText: ((Map<String, EntityState>) -> String)? = when {
+        binding != null -> { states -> boundCopy(binding, states[binding.entityId]) }
+        template != null -> { states -> states[templateEntityId(template)]?.state.orEmpty() }
+        else -> null
+    }
+
+    if (liveText == null) {
         rcScope.Box(
             modifier,
         ) { this@textNode.label(
@@ -115,8 +125,8 @@ internal fun DocContext.textNode(node: Node, axis: Axis, pages: Pages) {
         return
     }
 
-    bindValues(binding.entityId) { states ->
-        listOf(VarValue.string(nodeVar(node.id), boundCopy(binding, states[binding.entityId])))
+    bindValues(binding?.entityId ?: template?.let(::templateEntityId)) { states ->
+        listOf(VarValue.string(nodeVar(node.id), liveText(states)))
     }
 
     rcScope.Box(

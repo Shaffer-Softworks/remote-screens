@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { DENSITIES } from '../model/devices'
 import { MAX_CELLS, MIN_CELLS } from '../model/grid'
+import { PREVIEW_STATES } from '../model/previewStates'
+import { previewStates } from '../store'
 import type { Screen } from '../model/types'
 import MdiIcon from './MdiIcon.vue'
 
@@ -70,6 +72,17 @@ const CUSTOM = 'custom'
         <MdiIcon name="weather-night" :size="16" /> Dark
       </button>
     </div>
+    <label
+      class="row muted"
+      title="Show every entity on the canvas as it is, or all on, off or unavailable"
+    >
+      <MdiIcon name="eye-outline" :size="18" />
+      <select v-model="previewStates" aria-label="Preview states">
+        <option v-for="option in PREVIEW_STATES" :key="option.value" :value="option.value">
+          {{ option.label }}
+        </option>
+      </select>
+    </label>
     <button
       v-if="sameTheme"
       class="icon muted"

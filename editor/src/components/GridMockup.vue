@@ -22,7 +22,7 @@ import { accentStyleOf, usePreviewPalette } from '../model/palette'
 import { iconOf, nameOf, stateOf } from '../model/tiles'
 import type { Page, Screen, Tile, TileSource } from '../model/types'
 import { domainOf, kindOf } from '../model/types'
-import { entityById, state } from '../store'
+import { canvasEntities, entityById, state } from '../store'
 import HaWeatherIcon from './HaWeatherIcon.vue'
 import MdiIcon from './MdiIcon.vue'
 
@@ -33,6 +33,8 @@ const props = defineProps<{
   selectedId: string | null
   moved: Set<string>
   thumbnail?: boolean
+  /** A fixed scale, where 1 is one dp to a pixel; unset fits the device in the room. */
+  zoom?: number | null
 }>()
 const emit = defineEmits<{
   select: [id: string | null]
@@ -72,6 +74,7 @@ const gridLayout = computed(() =>
 )
 // Dashboard thumbnails use the whole available area; the designer keeps its device frame.
 const scale = computed(() => {
+  if (props.zoom) return props.zoom
   const inset = props.thumbnail ? 0 : 24
   return Math.max(
     props.thumbnail ? 0.01 : 0.1,
@@ -209,21 +212,21 @@ const isVacuumPanel = (tile: Tile) => kindOf(tile) === 'vacuum' && tile.full ===
 const isSecurityPanel = (tile: Tile) => kindOf(tile) === 'security' && tile.full === true
 const isEnergyPanel = (tile: Tile) => kindOf(tile) === 'energy' && tile.full === true
 const vacuumEntities = computed(() =>
-  state.entities.filter(entity => entity.domain === 'vacuum'),
+  canvasEntities.value.filter(entity => entity.domain === 'vacuum'),
 )
 const securityLocks = computed(() =>
-  state.entities.filter(entity => entity.domain === 'lock'),
+  canvasEntities.value.filter(entity => entity.domain === 'lock'),
 )
 /** Editor entities lack device_class; match common door/window entity ids for the mockup. */
 const securityOpenings = computed(() =>
-  state.entities.filter(entity => {
+  canvasEntities.value.filter(entity => {
     if (entity.domain !== 'binary_sensor') return false
     const id = entity.entityId.toLowerCase()
     return id.includes('door') || id.includes('window') || id.includes('garage')
   }),
 )
-const lightsRooms = computed(() => lightsRoomRows(state.areas, state.entities))
-const blindsRooms = computed(() => blindsRoomRows(state.areas, state.entities))
+const lightsRooms = computed(() => lightsRoomRows(state.areas, canvasEntities.value))
+const blindsRooms = computed(() => blindsRoomRows(state.areas, canvasEntities.value))
 /** RPI's cameras page (CamerasPanel.kt): the tile's cameras in a list on the left, the chosen one's video on the right. */
 const isCamerasPanel = (tile: Tile) => kindOf(tile) === 'cameras' && tile.full === true
 const isIntercomPanel = (tile: Tile) => kindOf(tile) === 'intercom' && tile.full === true
@@ -388,8 +391,8 @@ const drawerPanel = computed(() => ({
   background: colorOf(drawer.value.background),
   active: colorOf(drawer.value.active),
 }))
-const people = computed(() => state.entities.filter(entity => entity.domain === 'person'))
-const weather = computed(() => state.entities.find(entity => entity.domain === 'weather'))
+const people = computed(() => canvasEntities.value.filter(entity => entity.domain === 'person'))
+const weather = computed(() => canvasEntities.value.find(entity => entity.domain === 'weather'))
 const headerWeather = computed(() => {
   const entityId = props.screen.topBar.temperatureEntity
   const entity = entityId ? entityById.value.get(entityId) : undefined
@@ -487,7 +490,13 @@ const highlight = computed(() => {
 </script>
 
 <template>
-  <div ref="box" class="room" @click.self="emit('select', null)">
+  <div ref="box" class="room" :class="{ zoomed: zoom }" @click.self="emit('select', null)">
+    <div
+      v-if="zoom"
+      class="sizer"
+      :style="{ width: `${device.w * scale + 40}px`, height: `${device.h * scale + 40}px` }"
+      @click.self="emit('select', null)"
+    />
     <div
       class="device"
       :class="{ dropping: dragged !== null }"
@@ -1221,6 +1230,14 @@ const highlight = computed(() => {
   min-height: 0;
   position: relative;
   overflow: hidden;
+}
+
+.room.zoomed {
+  overflow: auto;
+}
+
+.sizer {
+  pointer-events: none;
 }
 
 .device {

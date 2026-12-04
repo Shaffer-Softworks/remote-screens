@@ -49,6 +49,7 @@ import tech.shaffersoftworks.remotescreens.shared.EnvironmentTelemetry
 import tech.shaffersoftworks.remotescreens.shared.LocationTelemetry
 import tech.shaffersoftworks.remotescreens.shared.MediaAction
 import tech.shaffersoftworks.remotescreens.shared.MediaState
+import tech.shaffersoftworks.remotescreens.shared.MotionTelemetry
 import tech.shaffersoftworks.remotescreens.shared.PlayerMessage
 import tech.shaffersoftworks.remotescreens.shared.PlayerRecord
 import tech.shaffersoftworks.remotescreens.shared.Protocol
@@ -268,6 +269,49 @@ class IntegrationPlayersRouteTest {
                 assertNull(withTimeoutOrNull(QUIET_PERIOD) { fired.receive() })
 
                 send(Frame.Text(Protocol.encode(locked.copy(kiosk = "off"))))
+                withTimeout(EVENT_TIMEOUT) { fired.receive() }
+            }
+        } finally {
+            listener.cancel()
+        }
+    }
+
+    @Test
+    fun homeAssistantHearsMotionAndProximityButNotALightLevel() = withRoutes { client ->
+        dependencies.layoutRepository.update { layout ->
+            layout.copy(screens = listOf(tech.shaffersoftworks.remotescreens.shared.Screen("home", "Home")))
+        }
+
+        dependencies.playerHub.start()
+        val home = dependencies.homeAssistant as DemoHome
+        val fired = Channel<HomeAssistantEvent>(Channel.UNLIMITED)
+
+        val listener = CoroutineScope(Dispatchers.Default).launch(start = CoroutineStart.UNDISPATCHED) {
+            home.events.filter { event -> event.type == PLAYERS_CHANGED_EVENT }.collect { fired.send(it) }
+        }
+
+        fun report(lux: Float, isNear: Boolean, isMoving: Boolean) = PlayerMessage.Telemetry(
+            DeviceTelemetry(
+                environment = EnvironmentTelemetry(illuminanceLux = lux, isNear = isNear),
+                motion = MotionTelemetry(isMoving = isMoving),
+            ),
+        )
+
+        try {
+            client.webSocket("/player") {
+                send(Frame.Text(Protocol.encode(hello(deviceId = "tablet", token = TABLET_TOKEN))))
+                withTimeout(EVENT_TIMEOUT) { fired.receive() }
+
+                send(Frame.Text(Protocol.encode(report(lux = 100f, isNear = false, isMoving = false))))
+                withTimeout(EVENT_TIMEOUT) { fired.receive() }
+
+                send(Frame.Text(Protocol.encode(report(lux = 300f, isNear = false, isMoving = false))))
+                assertNull(withTimeoutOrNull(QUIET_PERIOD) { fired.receive() })
+
+                send(Frame.Text(Protocol.encode(report(lux = 300f, isNear = true, isMoving = false))))
+                withTimeout(EVENT_TIMEOUT) { fired.receive() }
+
+                send(Frame.Text(Protocol.encode(report(lux = 300f, isNear = true, isMoving = true))))
                 withTimeout(EVENT_TIMEOUT) { fired.receive() }
             }
         } finally {

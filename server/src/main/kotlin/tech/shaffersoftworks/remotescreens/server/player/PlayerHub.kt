@@ -5,6 +5,7 @@ import tech.shaffersoftworks.remotescreens.server.data.layout.LayoutRepository
 import tech.shaffersoftworks.remotescreens.server.render.Alert
 import tech.shaffersoftworks.remotescreens.shared.NotificationRequest
 import tech.shaffersoftworks.remotescreens.shared.NotificationResult
+import tech.shaffersoftworks.remotescreens.shared.PlayerCapabilities
 import tech.shaffersoftworks.remotescreens.shared.PlayerMessage
 import tech.shaffersoftworks.remotescreens.shared.Protocol
 import tech.shaffersoftworks.remotescreens.shared.Screen
@@ -170,6 +171,7 @@ class PlayerHub(
             telemetry = session?.telemetry,
             telemetryAt = session?.telemetryAt,
             media = session?.takeIf { it.capabilities.mediaPlayer }?.let { it.speaker ?: TabletMedia() },
+            canRestart = session?.capabilities?.restart == true,
         )
     }
 
@@ -278,10 +280,17 @@ class PlayerHub(
         }
     }
 
-    /** Sends [command] to the speaker of the adopted players in [targets] that can play media. */
-    suspend fun media(targets: List<String>, command: ServerMessage.Media) {
-        for (session in sessionsFor(targets).filter { it.capabilities.mediaPlayer }) {
-            session.send(command)
+    /**
+     * Sends [message] to the adopted players in [targets] whose capabilities [canTake] it, such as a
+     * [ServerMessage.Media] to those that can play media or a [ServerMessage.Restart] to those that can restart.
+     */
+    suspend fun sendTo(
+        targets: List<String>,
+        message: ServerMessage,
+        canTake: (PlayerCapabilities) -> Boolean = { true },
+    ) {
+        for (session in sessionsFor(targets).filter { canTake(it.capabilities) }) {
+            session.send(message)
         }
     }
 
