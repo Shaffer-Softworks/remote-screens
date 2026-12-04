@@ -194,6 +194,8 @@ internal class SessionDocument(
                 } else {
                     null
                 },
+                wakePage = renderedDoc.wakePage,
+                homeSchedule = renderedDoc.homeSchedule,
             ),
         )
     }

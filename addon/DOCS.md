@@ -23,6 +23,9 @@ The full guide (editor, free-form components, architecture, troubleshooting) is 
    On the **Page** panel, **Duplicate** adds a copy of the page after it, background image included. A selected
    tile can go to another grid page with **Move to page…**. The library marks entities the screen already shows,
    with the page they are on.
+   Shift-, Ctrl- or ⌘-click picks several grid tiles. The arrow keys move them together, Delete removes them, and
+   the panel gives them one colour or moves them to another page. Ctrl/⌘ C, X and V copy, cut and paste tiles,
+   also onto another page or screen: the copies keep their layout where it fits, else take the first free cells.
 7. Optional: for screen entities and services in Home Assistant, open **Settings** and choose
    **Install integration** (HACS). Restart Home Assistant, then accept the setup prompt.
 
@@ -157,6 +160,13 @@ both. Choose under the screen’s settings, **Navigation drawer**:
 
 With a drawer on, **Show the bottom bar** can be turned off to give the grid its height. Without a drawer, the
 bottom bar always shows, as it is the only way to the other pages and Settings.
+
+Two page rules sit in the screen's settings. **On waking, open** shows a chosen page when the tablet wakes from
+standby or the screensaver, instead of the page it was on. **Home page by time of day** makes another page the
+home page from a time until the next one, overnight too (a kitchen page from 06:30, the home page again from
+09:00). Back and the return to the home page go to the page for the time. When the time comes, a tablet that is
+asleep, in the screensaver or still on the old home page switches by itself; one someone is using stays put. The
+tablet keeps the times itself, so they work while the add-on is down.
 
 ## Orientation
 
