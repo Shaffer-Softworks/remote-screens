@@ -42,6 +42,7 @@ PLATFORMS = [
     Platform.BINARY_SENSOR,
     Platform.BUTTON,
     Platform.DEVICE_TRACKER,
+    Platform.MEDIA_PLAYER,
     Platform.NUMBER,
     Platform.SELECT,
     Platform.SENSOR,
@@ -116,8 +117,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         for device_id in call.data[ATTR_SCREENS]:
             device = registry.async_get(device_id)
             screen = next((i for d, i in device.identifiers if d == DOMAIN), None) if device else None
-            if screen is not None and screen.startswith("player_"):
-                player_id = screen.removeprefix("player_")
+            if screen is not None and screen.starts with("player_"):
+                player_id = screen.remove prefix("player_")
                 player = client_coordinator().players.get(player_id) or {}
                 screen = player_id if player.get("screenId") else None
             if screen is None:

@@ -66,6 +66,10 @@ class RemoteScreensClient:
         """Sends each tablet its screen again from scratch, as if it had just connected."""
         await self._request("POST", "/reload", {"targets": targets})
 
+    async def media(self, targets: list[str], command: dict[str, Any]) -> None:
+        """Plays, announces, pauses, stops or sets the volume on each tablet's speaker; see `/integration/media`."""
+        await self._request("POST", "/media", {**command, "targets": targets})
+
     async def _request(self, method: str, path: str, body: dict[str, Any] | None = None) -> Any:
         try:
             async with self._session.request(

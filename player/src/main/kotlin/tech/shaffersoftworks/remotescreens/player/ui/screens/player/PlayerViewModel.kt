@@ -18,6 +18,7 @@ import tech.shaffersoftworks.remotescreens.player.data.device.ScreenPowerReposit
 import tech.shaffersoftworks.remotescreens.player.data.device.intercom.IntercomCoordinator
 import tech.shaffersoftworks.remotescreens.player.data.device.intercom.intercomClientId
 import tech.shaffersoftworks.remotescreens.player.data.device.intercom.intercomSignalingUrl
+import tech.shaffersoftworks.remotescreens.player.data.device.media.TabletSpeaker
 import tech.shaffersoftworks.remotescreens.player.data.device.telemetry.LocationAccuracy
 import tech.shaffersoftworks.remotescreens.player.data.device.telemetry.TelemetryReporter
 import tech.shaffersoftworks.remotescreens.player.data.discovery.DiscoveryRepository
@@ -105,6 +106,7 @@ internal val PLAYER_CAPABILITIES =
         Protocol.CAPABILITY_NOTIFICATIONS,
         Protocol.CAPABILITY_SENTRY_TEST,
         Protocol.CAPABILITY_SCREENSAVER,
+        Protocol.CAPABILITY_MEDIA_PLAYER,
     )
 
 /**
@@ -132,6 +134,7 @@ class PlayerViewModel @Inject constructor(
     private val intercomCoordinator: IntercomCoordinator,
     private val assistCoordinator: AssistCoordinator,
     private val lastScreenRepository: LastScreenRepository,
+    private val tabletSpeaker: TabletSpeaker,
     @HaImageLoaderQualifier val haImageLoaderQualifier: ImageLoader,
 ) : ViewModel() {
 
@@ -224,7 +227,17 @@ class PlayerViewModel @Inject constructor(
         observeNightSchedule()
         observeKiosk()
         observeAssist()
+        observeSpeaker()
         onUserInteraction()
+    }
+
+    /** Tells Home Assistant what the speaker is doing, once the tablet is paired. */
+    private fun observeSpeaker() {
+        viewModelScope.launch {
+            tabletSpeaker.status.collect { status ->
+                if (isPaired) send(PlayerMessage.MediaStatus(status))
+            }
+        }
     }
 
     private fun observeAssist() {
@@ -470,6 +483,7 @@ class PlayerViewModel @Inject constructor(
             is ServerMessage.AppLogAck -> Unit // AppLog handles delivery acknowledgements.
             is ServerMessage.ScreensaverPhoto -> onScreensaverPhoto(message)
             is ServerMessage.ScreensaverWeather -> onScreensaverWeather(message)
+            is ServerMessage.Media -> tabletSpeaker.handle(message)
             ServerMessage.Pong -> Unit
         }
     }
@@ -526,6 +540,8 @@ class PlayerViewModel @Inject constructor(
         }
 
         sendDeviceState()
+
+        if (isPaired) send(PlayerMessage.MediaStatus(tabletSpeaker.status.value))
     }
 
     private fun onDocument(document: ServerMessage.Document) {

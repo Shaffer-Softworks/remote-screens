@@ -1,7 +1,7 @@
 {
   "domain": "remote_screens",
   "name": "Remote Screens",
-  "after_dependencies": ["http"],
+  "after_dependencies": ["http", "media_source"],
   "codeowners": ["@sickkick"],
   "config_flow": true,
   "dependencies": [],

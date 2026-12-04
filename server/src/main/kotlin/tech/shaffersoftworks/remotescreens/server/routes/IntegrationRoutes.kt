@@ -3,6 +3,7 @@ package tech.shaffersoftworks.remotescreens.server.routes
 import tech.shaffersoftworks.remotescreens.server.player.PlayerHub
 import tech.shaffersoftworks.remotescreens.server.render.Alert
 import tech.shaffersoftworks.remotescreens.server.routes.model.IntegrationScreenResponse
+import tech.shaffersoftworks.remotescreens.server.routes.model.MediaRequest
 import tech.shaffersoftworks.remotescreens.server.routes.model.OpenPageRequest
 import tech.shaffersoftworks.remotescreens.server.routes.model.TargetsRequest
 import tech.shaffersoftworks.remotescreens.server.service.ScreenService
@@ -18,6 +19,7 @@ import kotlinx.serialization.json.JsonObject
 /** The API the Home Assistant integration polls and calls, under `/integration` and its key. */
 fun Route.integrationRoutes(screenService: ScreenService, playerHub: PlayerHub) {
     notificationRoutes(playerHub)
+    mediaRoutes(playerHub)
 
     get("/screens") {
         val players = playerHub.playerStatuses()
@@ -77,5 +79,20 @@ fun Route.integrationRoutes(screenService: ScreenService, playerHub: PlayerHub) 
     post("/reload") {
         playerHub.reload(call.receive<TargetsRequest>().targets)
         call.respond(HttpStatusCode.NoContent)
+    }
+}
+
+/** The tablets' speakers, which the integration's media players drive. See [MediaRequest]. */
+private fun Route.mediaRoutes(playerHub: PlayerHub) {
+    post("/media") {
+        val request = call.receive<MediaRequest>()
+        val command = request.command()
+
+        if (command == null) {
+            call.respond(HttpStatusCode.BadRequest, "play and announce need an http or https url")
+        } else {
+            playerHub.media(request.targets, command)
+            call.respond(HttpStatusCode.NoContent)
+        }
     }
 }

@@ -336,6 +336,11 @@ them, and only for the hardware it has:
 - **Buttons:** **Identify** shows the tablet's name on its screen for a few seconds. **Reload screen** sends the
   tablet its screen again from scratch (document, pictures, theme and settings), which clears a screen that drew
   wrong without restarting the app. Only tablets that show a screen get them.
+- **Speaker:** a media player for the tablet's speaker, so `tts.speak`, `media_player.play_media` and
+  announcements (Assist satellites, `announce: true`) play on the tablet. An announcement plays over any music
+  and turns it down until it ends. Volume and mute are the tablet's media volume, the same as its side keys. The
+  tablet fetches the audio from Home Assistant itself, so it must reach Home Assistant's internal URL (**Settings →
+  System → Network**). Only tablets that show a screen, with a player app from December 2026 or later, get it.
 
 Two switches per screen control this: **Report tablet sensors** (on by default) and **Share tablet location**
 (off by default). The editor has the same checkboxes under **Tablet sensors**. Tablets report every minute, and at

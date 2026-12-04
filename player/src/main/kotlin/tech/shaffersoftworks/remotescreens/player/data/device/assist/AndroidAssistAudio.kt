@@ -274,7 +274,7 @@ private fun cueLength(byteCount: Int) =
  * Finishes when the audio stops. ExoPlayer keeps a short Home Assistant clip in BUFFERING
  * and reports a duration much longer than the sound, so the reply bar used to wait that out.
  */
-private class PlaybackEnd(
+internal class PlaybackEnd(
     private val done: CompletableDeferred<Unit>,
     private val scope: CoroutineScope,
 ) : Player.Listener {
