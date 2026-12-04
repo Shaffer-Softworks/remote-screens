@@ -313,6 +313,22 @@ export interface Screen {
   drawer?: Drawer
   /** The size the editor draws the screen at until a tablet shows it. */
   designSize?: DeviceSize
+  /** Pages the tablet opens by itself. */
+  pageRules?: PageRules
+}
+
+/** Pages the tablet opens by itself (Layout.kt `PageRules`). */
+export interface PageRules {
+  /** The page shown on waking from standby or the screensaver; absent stays where it was. */
+  wakePage?: string
+  /** The home page by time of day: each is home from its time until the next. */
+  homeSchedule?: HomeAt[]
+}
+
+/** [page] is home from [at], `HH:MM`. */
+export interface HomeAt {
+  at: string
+  page: string
 }
 
 export interface DeviceSize {

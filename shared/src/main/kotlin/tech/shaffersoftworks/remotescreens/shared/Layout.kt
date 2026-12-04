@@ -74,7 +74,22 @@ data class Screen(
     val drawer: Drawer = Drawer(),
     /** The size the editor draws the screen at until a tablet shows it; a tablet renders at its own size. */
     val designSize: DeviceSize? = null,
+    /** Where the tablet goes by itself: a page on wake, and the home page by time of day. */
+    val pageRules: PageRules = PageRules(),
 )
+
+/** Pages the tablet opens by itself. Page ids that are no longer on the screen are ignored. */
+@Serializable
+data class PageRules(
+    /** The page shown when the tablet wakes from standby or the screensaver; null stays on the page it was on. */
+    val wakePage: String? = null,
+    /** The home page by time of day: each one is home from its time until the next. Empty keeps the home page. */
+    val homeSchedule: List<HomeAt> = emptyList(),
+)
+
+/** [page] is the home page from [at], `HH:MM`, until the next entry of the schedule. */
+@Serializable
+data class HomeAt(val at: String, val page: String)
 
 @Serializable
 data class GridSize(val cols: Int, val rows: Int) {

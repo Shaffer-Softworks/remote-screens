@@ -2,6 +2,7 @@ package tech.shaffersoftworks.remotescreens.player.ui.screens.player
 
 import android.graphics.Bitmap
 import androidx.annotation.StringRes
+import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -33,6 +34,7 @@ import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.Remot
 import tech.shaffersoftworks.remotescreens.player.data.device.assist.AssistCoordinator
 import tech.shaffersoftworks.remotescreens.player.data.device.assist.AssistSessionConfig
 import tech.shaffersoftworks.remotescreens.player.data.device.assist.AssistUiState
+import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.homePageAt
 import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.SlotAssistPage
 import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.SlotEnergyDashboard
 import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.SlotMap
@@ -40,6 +42,7 @@ import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.SlotS
 import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.SlotVideo
 import tech.shaffersoftworks.remotescreens.player.utils.decodeBase64OrNull
 import tech.shaffersoftworks.remotescreens.shared.isNightAt
+import tech.shaffersoftworks.remotescreens.shared.minuteOfDay
 import tech.shaffersoftworks.remotescreens.player.utils.normalizeServerAddress
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.AssistPhases
@@ -213,6 +216,13 @@ class PlayerViewModel @Inject constructor(
     private var bannerTimeoutJob: Job? = null
     private var identifyJob: Job? = null
     private var screenStateSaveJob: Job? = null
+
+    /** The scheduled home page when the clock last looked, so a change of home is seen once. */
+    private var scheduledHome: Int? = null
+
+    /** The time of day the home schedule follows; tests set their own. */
+    @VisibleForTesting
+    internal var timeOfDay: () -> LocalTime = LocalTime::now
 
     private val imageJobs = mutableMapOf<String, Job>()
 
@@ -543,6 +553,7 @@ class PlayerViewModel @Inject constructor(
             Slot.MAIN -> {
                 _viewState.update { it.copy(infoPanel = null) }
                 showPage(_viewState.value.remoteScreen.pageAfterNewDocument)
+                scheduledHome = currentHome().takeIf { _viewState.value.remoteScreen.homeSchedule.isNotEmpty() }
                 viewModelScope.launch { lastScreenRepository.saveDocument(document) }
                 saveScreenState(after = NEW_SCREEN_SAVE_DELAY, isReplacing = true)
             }
@@ -825,7 +836,7 @@ class PlayerViewModel @Inject constructor(
             "page" -> actionRef.arg.toIntOrNull()?.let(::showPage)
             "next" -> remoteScreen.nextSwipePage?.let(::showPage)
             "prev" -> remoteScreen.previousSwipePage?.let(::showPage)
-            "back" -> showPage(actionRef.arg.toIntOrNull() ?: remoteScreen.homePage)
+            "back" -> showPage(actionRef.arg.toIntOrNull() ?: currentHome())
             "close" -> closeSlot(slot)
             "settings" -> {
                 updateRemoteScreen { it.withDrawerClosed() }
@@ -855,7 +866,7 @@ class PlayerViewModel @Inject constructor(
             closeTopOverlay() -> Unit
             remoteScreen.isDrawerOpen -> updateRemoteScreen { it.withDrawerClosed() }
             _viewState.value.notificationBanner != null -> dismissNotificationBanner()
-            remoteScreen.page != remoteScreen.homePage -> showPage(remoteScreen.homePage)
+            remoteScreen.page != currentHome() -> showPage(currentHome())
         }
     }
 
@@ -961,7 +972,10 @@ class PlayerViewModel @Inject constructor(
 
     /** Any touch: wake up, and start the standby and back-to-home clocks again. */
     fun onUserInteraction() {
+        val isWaking = !_viewState.value.isAwake || _viewState.value.isScreensaver
         hideScreensaver()
+
+        if (isWaking) openWakePage()
 
         if (!_viewState.value.isAwake) {
             setAwake(true)
@@ -1003,9 +1017,38 @@ class PlayerViewModel @Inject constructor(
                 if (_viewState.value.remoteScreen.topOverlay == Slot.ALERT) return@launch
 
                 closeTopOverlay()
-                showPage(_viewState.value.remoteScreen.homePage)
+                showPage(currentHome())
             }
         }
+    }
+
+    /** The screen's page on wake, if it has one: shown under any open card or alert. */
+    private fun openWakePage() {
+        val remoteScreen = _viewState.value.remoteScreen
+        val wakePage = remoteScreen.wakePage ?: return
+
+        if (remoteScreen.hasMainDocument && wakePage != remoteScreen.page) showPage(wakePage)
+    }
+
+    /** The home page now: the screen's schedule by time of day, or its one home page. */
+    private fun currentHome(): Int = _viewState.value.remoteScreen.homePageAt(minuteOfDay(timeOfDay()))
+
+    /**
+     * When the schedule's home page changes, a tablet that is asleep, in the screensaver, or still on the old home
+     * page goes to the new one. One that someone is using stays put; back to home takes it there later.
+     */
+    private fun followHomeSchedule() {
+        val state = _viewState.value
+        val remoteScreen = state.remoteScreen
+        val home = currentHome().takeIf { remoteScreen.hasMainDocument && remoteScreen.homeSchedule.isNotEmpty() }
+        val previous = scheduledHome
+        scheduledHome = home
+
+        if (home == null || previous == null || previous == home) return
+
+        val isIdle = !state.isAwake || state.isScreensaver || remoteScreen.page == previous
+
+        if (isIdle && remoteScreen.topOverlay == null) showPage(home)
     }
 
     private fun wake(isAwake: Boolean) {
@@ -1427,6 +1470,7 @@ class PlayerViewModel @Inject constructor(
                     isNight = it.screenSettings.isNightAt(LocalTime.now()),
                 ) }
 
+                followHomeSchedule()
                 delay(NIGHT_CHECK_INTERVAL_MS.milliseconds)
             }
         }

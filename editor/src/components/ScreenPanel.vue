@@ -6,6 +6,7 @@ import { BACKGROUND_SWATCHES, DEFAULT_THEME, INK_SWATCHES, themes } from '../mod
 import type { Drawer, DrawerSide, DrawerStyle, NavBar, Screen, ScreensaverSettings } from '../model/types'
 import { state } from '../store'
 import ColorSwatches from './ColorSwatches.vue'
+import PageRulesFields from './PageRulesFields.vue'
 
 const props = defineProps<{ screen: Screen; deviceWidth?: number }>()
 
@@ -378,6 +379,7 @@ function pin(e: Event): string | null {
         @change="screen.settings.backToHomeSeconds = num($event, 0, 3600)"
       />
     </label>
+    <PageRulesFields :screen="screen" />
 
     <h3>Standby</h3>
     <label class="field">
