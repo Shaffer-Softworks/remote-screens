@@ -3,6 +3,8 @@
 package tech.shaffersoftworks.remotescreens.server.render.freeform
 
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
+import tech.shaffersoftworks.remotescreens.server.render.KEY_SHOWN
+import tech.shaffersoftworks.remotescreens.server.render.shownWhen
 import tech.shaffersoftworks.remotescreens.shared.Tile
 import tech.shaffersoftworks.remotescreens.shared.TileKind
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Icons
@@ -362,7 +364,16 @@ internal fun DocContext.tileNode(node: Node, self: Dims, axis: Axis, pages: Page
         tile
     }
 
-    rcScope.Box(modifier) {
+    // A card hidden by its `showWhen` also gives its room back to the row or column around it.
+    val shown = if (tile.showWhen.isEmpty()) {
+        modifier
+    } else {
+        modifier.visibility(
+            shownWhen(name = Vars.tile(tile.id, KEY_SHOWN), conditions = tile.showWhen, ownEntityId = tile.entityId),
+        )
+    }
+
+    rcScope.Box(shown) {
         this@tileNode.tile(
             tile = named,
             box = TileBox(x = 0f, y = 0f, w = self.w, h = self.h, cols = 1, rows = 1, full = false),

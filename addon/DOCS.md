@@ -179,6 +179,14 @@ page, open a URL on the tablet, fire a Home Assistant event, or nothing. **Ask t
 toggle, an action or an event until a second tap within four seconds; the tile reads "Tap again to confirm" in
 between. Use it on garage doors, locks and alarm tiles.
 
+**Show when** and **Colour when**, at the bottom of the tile drawer, change a tile with Home Assistant. Show when
+draws the tile only while all its conditions hold, such as "binary_sensor.front_door is on" or "person.sam is
+home"; a hidden tile leaves its cells empty. Colour when lights the tile in a colour while a condition holds, such
+as red above 30 and orange above 25: the first rule that holds wins. A condition tests the tile's own entity unless
+you name another, and can test an attribute instead of the state (`hvac_action is heating`). Both switch at once on
+the tablet, without redrawing the page. Free-form components take Show when too, and give their room back while
+hidden.
+
 Tiles that are not an entity: clock, bedside clock, page navigation, history graph, energy flow, map, and a
 favourite (a playlist on a player). Dedicated domain tiles cover the usual Home Assistant domains (lights,
 covers, climate, media, cameras, calendars, timers, humidifiers, and more). An **update** tile shows the version

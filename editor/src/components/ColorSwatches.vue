@@ -6,8 +6,16 @@ import ColorInput from './ColorInput.vue'
 // A row of theme colours (role or pastel keys) to pick one from; the first button clears the choice and the last
 // picks any colour, stored as `#RRGGBB` or `#AARRGGBB`.
 const props = withDefaults(
-  defineProps<{ keys: string[]; clear?: string; clearTitle?: string; clearColor?: string }>(),
+  defineProps<{
+    keys: string[]
+    clear?: string
+    clearTitle?: string
+    clearColor?: string
+    /** False leaves out the clear button, for a colour that must be set. */
+    clearable?: boolean
+  }>(),
   {
+    clearable: true,
     clear: 'A',
     clearTitle: 'Default',
     clearColor: undefined,
@@ -27,6 +35,7 @@ const custom = computed({
 <template>
   <div class="swatches">
     <button
+      v-if="clearable"
       type="button"
       class="swatch clear"
       :class="{ on: !model }"
