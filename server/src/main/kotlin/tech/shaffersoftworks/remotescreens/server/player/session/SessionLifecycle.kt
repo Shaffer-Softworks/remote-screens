@@ -178,6 +178,20 @@ internal class SessionLifecycle(
     /** Stops the preview timer and clears the preview screen. */
     fun cancelPreview() = screenState.cancelPreview()
 
+    /**
+     * Sends the tablet its own screen again from scratch: drops an editor preview, then sends the theme, settings,
+     * and the main document with its pictures, even when the same bytes are showing. The card, alert and banner
+     * stay. Does nothing while the tablet has no screen.
+     */
+    suspend fun reload() {
+        cancelPreview()
+        val screen = screenState.screen() ?: return
+
+        applyTheme(screen.settings)
+        sendScreenSettings(screen)
+        documents.showMain(screen = screen, force = true)
+    }
+
     private suspend fun sendScreenSettings(screen: Screen) {
         link.send(ServerMessage.Settings(
             settings = screen.settings.forPlayer(),

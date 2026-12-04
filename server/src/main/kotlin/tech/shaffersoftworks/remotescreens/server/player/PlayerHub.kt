@@ -224,6 +224,20 @@ class PlayerHub(
         sessions[deviceId]?.send(ServerMessage.Identify(IDENTIFY_SECONDS))
     }
 
+    /** Asks the adopted players in [targets] to identify themselves on screen for a few seconds. */
+    suspend fun identify(targets: List<String>) {
+        for (session in sessionsFor(targets)) {
+            session.send(ServerMessage.Identify(IDENTIFY_SECONDS))
+        }
+    }
+
+    /** Sends the adopted players in [targets] their screen again from scratch. See [PlayerSession.reload]. */
+    suspend fun reload(targets: List<String>) {
+        for (session in sessionsFor(targets)) {
+            session.reload()
+        }
+    }
+
     /** Shows [screen] (not saved) on one player, until its own layout is sent again. */
     suspend fun preview(deviceId: String, screen: Screen): Boolean {
         val session = sessions[deviceId] ?: return false

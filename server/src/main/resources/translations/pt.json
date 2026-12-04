@@ -4,6 +4,7 @@
   "ui.run": "Executar",
   "ui.tap_again_unlock": "Toque novamente para destrancar",
   "ui.tap_again_open": "Toque novamente para abrir",
+  "ui.tap_again": "Toque novamente para confirmar",
   "ui.unlock": "Destrancar",
   "ui.lock": "Trancar",
   "ui.open_door": "Abrir porta",

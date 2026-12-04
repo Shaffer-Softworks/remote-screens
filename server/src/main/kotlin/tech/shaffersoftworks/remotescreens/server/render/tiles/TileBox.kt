@@ -42,6 +42,23 @@ fun tapRef(tile: Tile, action: TapAction, spec: TypeSpec?, pageIndex: (String) -
         ) { openCard(tile, spec) }
     }
 
+/**
+ * Whether [ref] is what this tile's tap or long press sends and that action asks for a second tap first. Opening a
+ * card is never held back.
+ */
+fun Tile.asksToConfirm(ref: ActionRef, spec: TypeSpec?): Boolean {
+    if (ref.verb == Verb.CARD.wire) return false
+
+    return listOf(tap to false, hold to true).any { (action, isHold) ->
+        val sent = tapRef(tile = this, action = action, spec = spec, pageIndex = { null }, hold = isHold)
+
+        action.confirm && sent == ref
+    }
+}
+
+/** Whether the tile's tap or long press asks for a second tap, so the tile shows the "tap again" line. */
+val Tile.hasConfirm: Boolean get() = tap.confirm || hold.confirm
+
 private fun openCard(tile: Tile, spec: TypeSpec?): ActionRef? {
     val hasEntity = tile.entityId != null || spec?.needsEntity == false
 

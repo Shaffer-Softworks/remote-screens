@@ -332,6 +332,9 @@ class PlayerSession(
     /** Shows [screen] for a few minutes, then returns to the tablet's own screen. */
     suspend fun showPreview(screen: Screen) = lifecycle.showPreview(screen)
 
+    /** Sends the tablet its own screen again, document and pictures included, as if it had just connected. */
+    suspend fun reload() = lifecycle.reload()
+
     /** Exhaustive protocol dispatch, split so each branch stays under the complexity budget. */
     suspend fun handlePlayerMessage(message: PlayerMessage) {
         when (message) {

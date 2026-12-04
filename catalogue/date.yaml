@@ -1,0 +1,10 @@
+domain: date
+name: Date
+icon: calendar
+tap: card
+card: input_datetime
+sizes: [1x1, 2x1]
+actions:
+  set: {service: date.set_value, data: {date: $arg}}
+predict:
+  set: {state: $arg}

@@ -4,12 +4,15 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock
 
+import pytest
+
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
-from custom_components.remote_screens.api import RemoteScreensNotFoundError
+from custom_components.remote_screens.api import RemoteScreensError, RemoteScreensNotFoundError
 from custom_components.remote_screens.const import DOMAIN, EVENT_PLAYERS_CHANGED, SCAN_INTERVAL
 from homeassistant.util import dt as dt_util
 
@@ -173,3 +176,29 @@ async def test_an_older_add_on_still_lists_its_tablets(hass: HomeAssistant, clie
     assert hass.states.get("binary_sensor.pixel_tablet_online").state == "on"
     assert hass.states.get("sensor.pixel_tablet_battery").state == "90"
     assert hass.states.get("sensor.pixel_tablet_illuminance") is None
+
+
+async def test_the_tablet_buttons_reach_only_that_tablet(hass: HomeAssistant, client: AsyncMock, entry) -> None:
+    await setup(hass, entry)
+
+    await hass.services.async_call("button", "press", {"entity_id": "button.pixel_tablet_identify"}, blocking=True)
+    client.identify.assert_awaited_with(["tablet-1"])
+
+    await hass.services.async_call("button", "press", {"entity_id": "button.pixel_tablet_reload_screen"}, blocking=True)
+    client.reload.assert_awaited_with(["tablet-1"])
+
+
+async def test_a_tablet_without_a_screen_has_no_buttons(hass: HomeAssistant, client: AsyncMock, entry) -> None:
+    await setup(hass, entry)
+
+    assert not [e for e in hass.states.async_entity_ids("button") if "spare" in e]
+
+
+async def test_a_button_the_add_on_cannot_reach_raises(hass: HomeAssistant, client: AsyncMock, entry) -> None:
+    await setup(hass, entry)
+    client.reload.side_effect = RemoteScreensError("Cannot reach the add-on")
+
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call(
+            "button", "press", {"entity_id": "button.pixel_tablet_reload_screen"}, blocking=True
+        )

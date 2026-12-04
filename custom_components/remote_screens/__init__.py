@@ -40,6 +40,7 @@ from .intercom import async_setup_intercom
 
 PLATFORMS = [
     Platform.BINARY_SENSOR,
+    Platform.BUTTON,
     Platform.DEVICE_TRACKER,
     Platform.NUMBER,
     Platform.SELECT,

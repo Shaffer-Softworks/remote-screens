@@ -51,6 +51,7 @@
   "ui.run": "Run",
   "ui.tap_again_unlock": "Tap again to unlock",
   "ui.tap_again_open": "Tap again to open",
+  "ui.tap_again": "Tap again to confirm",
   "ui.unlock": "Unlock",
   "ui.lock": "Lock",
   "ui.open_door": "Open door",

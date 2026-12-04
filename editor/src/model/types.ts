@@ -14,6 +14,8 @@ export interface TapAction {
   page?: string
   url?: string
   event?: string
+  /** Ask for a second tap before a toggle, an action or an event runs. */
+  confirm?: boolean
 }
 
 export interface Tile {

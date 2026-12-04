@@ -211,7 +211,7 @@ private fun DocContext.vacuumRow(
                     color = doc.role(Role.INK_DIM),
                 )
 
-                Spacer(Modifier.height(doc.units.px(layout.dp(M.ITEM_SUB_GAP_DP))))
+                Spacer(Modifier.width(doc.units.px(layout.dp(M.ITEM_SUB_GAP_DP))))
 
                 doc.label(
                     text = doc.text(Vars.entity(batteryId, Vars.KEY_STATE)),
@@ -269,7 +269,7 @@ private fun DocContext.vacuumDetail(
                 color = doc.role(Role.INK_DIM),
             )
 
-            Spacer(Modifier.height(doc.units.px(layout.dp(M.ITEM_SUB_GAP_DP))))
+            Spacer(Modifier.width(doc.units.px(layout.dp(M.ITEM_SUB_GAP_DP))))
 
             doc.label(
                 text = doc.text(Vars.entity(batteryId, Vars.KEY_STATE)),

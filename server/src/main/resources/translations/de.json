@@ -4,6 +4,7 @@
   "ui.run": "Ausführen",
   "ui.tap_again_unlock": "Zum Entsperren erneut tippen",
   "ui.tap_again_open": "Zum Öffnen erneut tippen",
+  "ui.tap_again": "Zum Bestätigen erneut tippen",
   "ui.unlock": "Entsperren",
   "ui.lock": "Sperren",
   "ui.open_door": "Tür öffnen",

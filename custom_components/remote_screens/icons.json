@@ -1,5 +1,8 @@
 {
   "entity": {
+    "button": {
+      "reload": { "default": "mdi:refresh" }
+    },
     "number": {
       "brightness": { "default": "mdi:brightness-6" },
       "standby_minutes": { "default": "mdi:timer-sand" },

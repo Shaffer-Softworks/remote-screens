@@ -1,0 +1,8 @@
+domain: sun
+name: Sun
+icon: weather-night
+icon_on: weather-sunny
+on_states: [above_horizon]
+tap: card
+card: history
+sizes: [1x1, 2x1]

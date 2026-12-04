@@ -4,6 +4,7 @@
   "ui.run": "Lancer",
   "ui.tap_again_unlock": "Touchez à nouveau pour déverrouiller",
   "ui.tap_again_open": "Touchez à nouveau pour ouvrir",
+  "ui.tap_again": "Touchez à nouveau pour confirmer",
   "ui.unlock": "Déverrouiller",
   "ui.lock": "Verrouiller",
   "ui.open_door": "Ouvrir la porte",
