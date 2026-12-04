@@ -118,7 +118,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             device = registry.async_get(device_id)
             screen = next((i for d, i in device.identifiers if d == DOMAIN), None) if device else None
             if screen is not None and screen.startswith("player_"):
-                player_id = screen.remov.prefix("player_")
+                player_id = screen.removeprefix("player_")
                 player = client_coordinator().players.get(player_id) or {}
                 screen = player_id if player.get("screenId") else None
             if screen is None:
