@@ -59,6 +59,7 @@ import tech.shaffersoftworks.remotescreens.shared.TabletMedia
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -379,6 +380,40 @@ class IntegrationPlayersRouteTest {
             }
 
             assertEquals(playing, reported.media)
+        }
+    }
+
+    @Test
+    fun onlyATabletThatCanRestartIsOfferedAndSentARestart() = withRoutes { client ->
+        dependencies.layoutRepository.update { layout ->
+            layout.copy(screens = listOf(tech.shaffersoftworks.remotescreens.shared.Screen("home", "Home")))
+        }
+
+        client.webSocket("/player") {
+            val hello = hello(deviceId = "tablet", token = TABLET_TOKEN)
+                .copy(capabilities = listOf(Protocol.CAPABILITY_RESTART))
+
+            send(Frame.Text(Protocol.encode(hello)))
+            awaitMessage<ServerMessage.Document>()
+            assertTrue(players(client).first { it.deviceId == "tablet" }.canRestart)
+
+            val restarted = postTargets(client = client, path = "restart", target = "tablet")
+            assertEquals(HttpStatusCode.NoContent, restarted.status)
+            assertEquals(ServerMessage.Restart, awaitMessage<ServerMessage.Restart>())
+        }
+    }
+
+    @Test
+    fun anOlderTabletCannotRestart() = withRoutes { client ->
+        dependencies.layoutRepository.update { layout ->
+            layout.copy(screens = listOf(tech.shaffersoftworks.remotescreens.shared.Screen("home", "Home")))
+        }
+
+        client.webSocket("/player") {
+            send(Frame.Text(Protocol.encode(hello(deviceId = "tablet", token = TABLET_TOKEN))))
+            awaitMessage<ServerMessage.Document>()
+
+            assertFalse(players(client).first { it.deviceId == "tablet" }.canRestart)
         }
     }
 

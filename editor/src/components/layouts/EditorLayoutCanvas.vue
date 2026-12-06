@@ -2,6 +2,7 @@
 import { computed, inject } from 'vue'
 import { DESIGN } from '../../model/design'
 import { componentOf, parentOf } from '../../model/nodes'
+import { TILE_GROUP } from '../../model/tileSelection'
 import type { Node, Page, Screen, Tile, TileSource } from '../../model/types'
 import AttributesPanel from '../AttributesPanel.vue'
 import ComponentPalette from '../ComponentPalette.vue'
@@ -11,6 +12,7 @@ import MdiIcon from '../MdiIcon.vue'
 import PagePanel from '../PagePanel.vue'
 import ScreenPanel from '../ScreenPanel.vue'
 import TileDrawer from '../TileDrawer.vue'
+import GroupDrawer from '../GroupDrawer.vue'
 import EditorCanvasSection from './EditorCanvasSection.vue'
 
 type RailTool = 'insert' | 'layers' | 'page' | 'screen'
@@ -44,6 +46,14 @@ const emit = defineEmits<{
 }>()
 
 const design = inject(DESIGN)
+
+const group = inject(TILE_GROUP, null)
+/** The grid tiles selected together, when there are two or more. */
+const groupTiles = computed(() => {
+  const ids = group?.ids.value
+  if (props.free || !ids || ids.size < 2) return []
+  return props.page.tiles.filter(tile => ids.has(tile.id))
+})
 
 const hasSelection = computed(() => !!(props.node || props.selected))
 
@@ -83,6 +93,7 @@ const flyoutBlurb = computed(() => {
 
 const selectionTitle = computed(() => {
   if (props.node) return componentOf(props.node.type)?.label ?? props.node.type
+  if (groupTiles.value.length) return `${groupTiles.value.length} tiles`
   if (props.selected) return props.selected.kind || 'Tile'
   return 'Selection'
 })
@@ -265,6 +276,13 @@ function onLibraryAdd(source: TileSource): void {
               :screen="screen"
               :is-root="node.id === page.root?.id"
               :parent-type="page.root ? parentOf(page.root, node.id)?.parent.type : undefined"
+            />
+            <GroupDrawer
+              v-else-if="groupTiles.length"
+              :tiles="groupTiles"
+              :page="page"
+              :screen="screen"
+              @close="clearSelection"
             />
             <TileDrawer
               v-else-if="selected"

@@ -45,6 +45,8 @@ import tech.shaffersoftworks.remotescreens.shared.GridSpec
 import tech.shaffersoftworks.remotescreens.shared.Page
 import tech.shaffersoftworks.remotescreens.shared.Reflow
 import tech.shaffersoftworks.remotescreens.shared.Screen
+import tech.shaffersoftworks.remotescreens.shared.ScheduledHome
+import tech.shaffersoftworks.remotescreens.shared.scheduleFor
 import tech.shaffersoftworks.remotescreens.shared.VarValue
 import tech.shaffersoftworks.remotescreens.shared.NavigationDrawer
 import tech.shaffersoftworks.remotescreens.shared.Tile
@@ -69,6 +71,10 @@ class RenderedDoc(
     val swipePages: List<Int> = emptyList(),
     val builtAt: Long = System.currentTimeMillis(),
     val navigationDrawer: NavigationDrawer? = null,
+    /** The page the tablet opens when it wakes, or null to stay. */
+    val wakePage: Int? = null,
+    /** The home page by time of day; empty keeps [homePage]. */
+    val homeSchedule: List<ScheduledHome> = emptyList(),
 ) {
     /** Every entity the document shows, as a live value or drawn into it. */
     val entities: Set<String> =
@@ -115,7 +121,8 @@ class RenderedDoc(
 
     /** Native metadata participates in document identity even when remote drawing bytes are unchanged. */
     fun hasSameContent(other: RenderedDoc): Boolean =
-        bytes.contentEquals(other.bytes) && navigationDrawer == other.navigationDrawer
+        bytes.contentEquals(other.bytes) && navigationDrawer == other.navigationDrawer &&
+            wakePage == other.wakePage && homeSchedule == other.homeSchedule
 
     /**
      * Whether something drawn into the bytes (an icon, a list of modes) changed, so the document must be built again.
@@ -221,6 +228,8 @@ object ScreenRenderer {
             homePage = home,
             swipePages = visible,
             navigationDrawer = docContext.navigationDrawer(screen = screen, pages = pages, home = home),
+            wakePage = screen.pageRules.wakePage?.let(pageIndex),
+            homeSchedule = screen.pageRules.scheduleFor(pageIndex),
         )
     }
 

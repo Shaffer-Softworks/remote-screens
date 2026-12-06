@@ -23,6 +23,9 @@ The full guide (editor, free-form components, architecture, troubleshooting) is 
    On the **Page** panel, **Duplicate** adds a copy of the page after it, background image included. A selected
    tile can go to another grid page with **Move to page…**. The library marks entities the screen already shows,
    with the page they are on.
+   Shift-, Ctrl- or ⌘-click picks several grid tiles. The arrow keys move them together, Delete removes them, and
+   the panel gives them one colour or moves them to another page. Ctrl/⌘ C, X and V copy, cut and paste tiles,
+   also onto another page or screen: the copies keep their layout where it fits, else take the first free cells.
 7. Optional: for screen entities and services in Home Assistant, open **Settings** and choose
    **Install integration** (HACS). Restart Home Assistant, then accept the setup prompt.
 
@@ -158,6 +161,13 @@ both. Choose under the screen’s settings, **Navigation drawer**:
 With a drawer on, **Show the bottom bar** can be turned off to give the grid its height. Without a drawer, the
 bottom bar always shows, as it is the only way to the other pages and Settings.
 
+Two page rules sit in the screen's settings. **On waking, open** shows a chosen page when the tablet wakes from
+standby or the screensaver, instead of the page it was on. **Home page by time of day** makes another page the
+home page from a time until the next one, overnight too (a kitchen page from 06:30, the home page again from
+09:00). Back and the return to the home page go to the page for the time. When the time comes, a tablet that is
+asleep, in the screensaver or still on the old home page switches by itself; one someone is using stays put. The
+tablet keeps the times itself, so they work while the add-on is down.
+
 ## Orientation
 
 Each screen has **Orientation** in its settings: follow the tablet, portrait, or landscape. The player asks
@@ -275,6 +285,17 @@ palette (columns, rows, dials, tabs, markdown, QR codes, thermostat, weather, an
 can use `showWhen` and `animate`. The wiki’s **Free-form components** page lists every type and its props. The
 demo screen includes a Compose page that shows several of them.
 
+A free-form **Text** that is not bound to an entity can show a **Home Assistant template** instead of fixed text,
+such as `{{ states('sensor.outdoor_temperature') }}°` or `{{ now().strftime('%H:%M') }}`. The add-on asks Home
+Assistant to render it and updates the text on the tablet whenever the result changes, without redrawing the page.
+A template that does not render yet, or has an error, shows nothing; the error is in the add-on log. The editor shows
+the template in angle brackets, and the demo mode shows the template itself.
+
+The editor's toolbar has a preview select (the eye icon): live states, or every entity on the canvas on, off or
+unavailable, to check show-when and colour-when rules without touching the real devices. The entity library keeps
+live states, and opening a screen goes back to live. Free-form pages also have a zoom select: **Fit** (the default)
+or 50% to 200%, with scrolling.
+
 A page can be hidden: it has no page dot and is only reached from a navigation tile, with a Back key.
 
 A page can have a JPEG or PNG behind its tiles. Exporting or duplicating a screen embeds those images in the screen file and restores them on import.
@@ -335,7 +356,9 @@ them, and only for the hardware it has:
 - **Location:** a `device_tracker` for each tablet, only when **Share tablet location** is on.
 - **Buttons:** **Identify** shows the tablet's name on its screen for a few seconds. **Reload screen** sends the
   tablet its screen again from scratch (document, pictures, theme and settings), which clears a screen that drew
-  wrong without restarting the app. Only tablets that show a screen get them.
+  wrong without restarting the app. **Restart app** closes the app and opens it again in a fresh process, for a
+  tablet that is stuck; it is offered only while an app that can do it (December 2026 or later) is connected, and
+  the kiosk lock comes back when the app reopens. Only tablets that show a screen get them.
 - **Speaker:** a media player for the tablet's speaker, so `tts.speak`, `media_player.play_media` and
   announcements (Assist satellites, `announce: true`) play on the tablet. An announcement plays over any music
   and turns it down until it ends. Volume and mute are the tablet's media volume, the same as its side keys. The

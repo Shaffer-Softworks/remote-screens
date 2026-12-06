@@ -8,7 +8,9 @@ import tech.shaffersoftworks.remotescreens.shared.MAX_TILES_PER_SCREEN
 import tech.shaffersoftworks.remotescreens.shared.Node
 import tech.shaffersoftworks.remotescreens.shared.NodeTypes
 import tech.shaffersoftworks.remotescreens.shared.Page
+import tech.shaffersoftworks.remotescreens.shared.PageRules
 import tech.shaffersoftworks.remotescreens.shared.Screen
+import tech.shaffersoftworks.remotescreens.shared.minuteOfDay
 import io.ktor.server.plugins.BadRequestException
 
 /** What a screen may hold. The editor keeps to it; this is for anything else that writes. */
@@ -18,6 +20,9 @@ object ScreenValidator {
     private const val MAX_PAGE_TITLE_LENGTH = 40
     private const val MAX_BACKGROUND_TOKEN_LENGTH = 20
     private val BACKGROUND_TOKEN = Regex("^[0-9]{1,$MAX_BACKGROUND_TOKEN_LENGTH}$")
+
+    /** The most home pages a day can switch between. */
+    const val MAX_HOME_SCHEDULE = 24
 
     /** Values of [tech.shaffersoftworks.remotescreens.shared.ScreenSettings.orientation]. */
     const val ORIENTATION_FOLLOW_DEVICE = 0
@@ -32,7 +37,7 @@ object ScreenValidator {
      * free-form page passing [validateTree]. Then returns it tidied: the name normalized, a missing home page set to
      * the first page, settings and bars made valid, the bottom bar shown when the drawer is off, the design size
      * clamped, page titles cut to 40 characters, a background image id that is not 1 to 20 digits dropped, and grid
-     * tiles moved and sized to fit the grid.
+     * tiles moved and sized to fit the grid, and page rules that name a missing page or a bad time left out.
      */
     fun validate(screen: Screen): Screen {
         val pages = screen.pages
@@ -61,8 +66,17 @@ object ScreenValidator {
             drawer = drawer,
             designSize = screen.designSize?.let(::coerceDesignSize),
             pages = pages.map { page -> clampPage(page = page, cols = grid.cols, rows = grid.rows) },
+            pageRules = validRules(rules = screen.pageRules, pageIds = pages.map { it.id }.toSet()),
         )
     }
+
+    /** [rules] without pages the screen does not have or bad times, and at most [MAX_HOME_SCHEDULE] home times. */
+    private fun validRules(rules: PageRules, pageIds: Set<String>): PageRules = PageRules(
+        wakePage = rules.wakePage?.takeIf { it in pageIds },
+        homeSchedule = rules.homeSchedule
+            .filter { entry -> entry.page in pageIds && minuteOfDay(entry.at) != null }
+            .take(MAX_HOME_SCHEDULE),
+    )
 
     /** What a free-form page may hold: known components, ids that differ, a bounded size and depth. */
     fun validateTree(root: Node, pageTitle: String) {

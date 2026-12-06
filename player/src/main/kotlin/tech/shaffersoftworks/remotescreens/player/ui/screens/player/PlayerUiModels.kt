@@ -63,4 +63,7 @@ sealed interface PlayerEvent {
 
     /** Put screen pinning back after an update was cancelled or failed to download. */
     data object ReapplyKiosk : PlayerEvent
+
+    /** Home Assistant's Restart app button: start the app again in a fresh process. */
+    data object RestartApp : PlayerEvent
 }
