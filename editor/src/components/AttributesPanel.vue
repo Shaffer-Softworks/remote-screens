@@ -617,13 +617,29 @@ const typeIcon = computed(() =>
     <details v-if="!container && currentNode.type !== 'spacer'" open>
       <summary>Content</summary>
       <template v-if="currentNode.type === 'text'">
-        <label v-if="!currentNode.bind" class="field"
+        <label v-if="!currentNode.bind && !currentProps.template" class="field"
           >Text<textarea
             :value="currentProps.text ?? ''"
             rows="2"
             @input="setProp('text', ($event.target as HTMLTextAreaElement).value)"
           />
         </label>
+        <template v-if="!currentNode.bind">
+          <label class="field"
+            >Home Assistant template<textarea
+              class="code"
+              :value="currentProps.template ?? ''"
+              rows="3"
+              spellcheck="false"
+              placeholder="{{ states('sensor.outside') }} °C"
+              @input="setProp('template', ($event.target as HTMLTextAreaElement).value)"
+            />
+          </label>
+          <p class="muted note">
+            Shown instead of the text, and updated whenever anything it reads changes. The tablet
+            shows nothing until Home Assistant has rendered it.
+          </p>
+        </template>
         <TypographyFields
           :font-size="currentProps.fontSize"
           :weight="currentProps.weight"
@@ -1526,6 +1542,10 @@ const typeIcon = computed(() =>
 </template>
 
 <style scoped>
+textarea.code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
 .attrs {
   display: flex;
   flex-direction: column;

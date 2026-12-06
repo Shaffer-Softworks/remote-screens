@@ -23,6 +23,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import tech.shaffersoftworks.remotescreens.player.R
 import tech.shaffersoftworks.remotescreens.player.receiver.ScreenOffAdminReceiver
+import tech.shaffersoftworks.remotescreens.player.ui.screens.restart.RestartActivity
 import tech.shaffersoftworks.remotescreens.player.utils.applyScreenOrientation
 import tech.shaffersoftworks.remotescreens.player.utils.hideSystemBars
 import tech.shaffersoftworks.remotescreens.player.utils.setWindowBrightness
@@ -159,6 +160,7 @@ private fun handleEvent(context: Context, activity: Activity?, event: PlayerEven
         PlayerEvent.ReapplyKiosk -> activity?.let { foregroundActivity ->
             runCatching { foregroundActivity.startLockTask() }
         }
+        PlayerEvent.RestartApp -> activity?.let(RestartActivity::restart)
     }
 }
 

@@ -378,10 +378,7 @@ class PlayerSession(
         when (message) {
             is PlayerMessage.PageShown -> page = message.index
             is PlayerMessage.DeviceState -> applyDeviceState(message)
-            is PlayerMessage.Telemetry -> {
-                telemetry = message.telemetry
-                telemetryAt = System.currentTimeMillis()
-            }
+            is PlayerMessage.Telemetry -> applyTelemetry(message.telemetry)
             is PlayerMessage.SettingsChanged -> applySettings(message)
             is PlayerMessage.Screensaver -> screensaverFeed.setShowing(message.showing)
             is PlayerMessage.MediaStatus -> {
@@ -419,6 +416,19 @@ class PlayerSession(
         if (hasStatusChanged) onStatusChanged()
 
         sendVars(deviceStatusVars())
+    }
+
+    /** Keeps the report. Motion and proximity reach Home Assistant at once, not on its next 30-second poll. */
+    private fun applyTelemetry(report: DeviceTelemetry) {
+        val previous = telemetry
+        telemetry = report
+        telemetryAt = System.currentTimeMillis()
+
+        val hasPresenceChanged = previous?.motion?.isMoving != report.motion?.isMoving ||
+            previous?.motion?.lastMotionAt != report.motion?.lastMotionAt ||
+            previous?.environment?.isNear != report.environment?.isNear
+
+        if (hasPresenceChanged) onStatusChanged()
     }
 
     private fun applySettings(message: PlayerMessage.SettingsChanged) {

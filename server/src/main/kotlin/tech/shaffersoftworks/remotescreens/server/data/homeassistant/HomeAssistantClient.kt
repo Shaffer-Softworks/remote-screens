@@ -69,7 +69,12 @@ private const val AUTH = "auth"
  *
  * Subscriptions belong to one socket, so they are not carried over: each new connection subscribes again and
  * reloads every state. [states] keeps the last known states while disconnected, and they are replaced in full on
- * reconnect. REST calls ([fetch], [stream]) use the same token over plain HTTP and do not need the socket.
+ * reconnect, except the renderings of the templates still followed, which stay until each renders again. REST calls
+ * ([fetch], [stream]) use the same token over plain HTTP and do not need the socket.
+ *
+ * Templates: [followTemplates] keeps one `render_template` subscription per template on the socket, started and
+ * ended as the set changes and started again on each new connection. Their events carry no event type, so they are
+ * told apart by command id and go to [states] as [templateState]s, not to [events].
  */
 class HomeAssistantClient(
     private val webSocketUrl: String,
@@ -101,6 +106,11 @@ class HomeAssistantClient(
     @Volatile
     private var session: DefaultClientWebSocketSession? = null
 
+    private val followedTemplates = MutableStateFlow<Set<String>>(emptySet())
+
+    /** The template each `render_template` subscription on this socket renders, by subscription (command) id. */
+    private val templateSubscriptions = ConcurrentHashMap<Int, String>()
+
     /** Connects in [scope], and reconnects with backoff whenever the connection ends. Call once. */
     // Any failure must end in a reconnect rather than ending the loop; only cancelling the scope stops it.
     @Suppress("TooGenericExceptionCaught")
@@ -128,6 +138,7 @@ class HomeAssistantClient(
                 }
 
                 pendingCommands.clear()
+                templateSubscriptions.clear()
                 delay(backoffMs.milliseconds)
                 backoffMs = (backoffMs * 2).coerceAtMost(MAX_BACKOFF_MS)
             }
@@ -160,7 +171,9 @@ class HomeAssistantClient(
 
             loadInitialState()
             _isConnected.value = true
+            val templates = launch { followedTemplates.collect { wanted -> syncTemplates(wanted) } }
             reader.join()
+            templates.cancel()
         }
     }
 
@@ -171,7 +184,9 @@ class HomeAssistantClient(
     private suspend fun loadInitialState() {
         send(SubscribeEvents(COMPONENT_LOADED_EVENT))
         _config.value = send(GetConfig).toConfig(REMOTE_SCREENS_DOMAIN)
-        _states.value = send(GetStates).map(EntityStateDto::toEntityState).associateBy { it.entityId }
+        val followed = followedTemplates.value.mapTo(HashSet(), ::templateEntityId)
+        val renderings = _states.value.filterKeys { it in followed }
+        _states.value = send(GetStates).map(EntityStateDto::toEntityState).associateBy { it.entityId } + renderings
         send(SubscribeEvents(STATE_CHANGED_EVENT))
 
         for (eventType in FollowedEvent.TYPES) send(SubscribeEvents(eventType))
@@ -181,7 +196,11 @@ class HomeAssistantClient(
     private fun handleMessage(message: HaInbound) {
         when (message) {
             is HaInbound.Result -> pendingCommands.remove(message.id)?.complete(message)
-            is HaInbound.Event -> handleEvent(message.event)
+            is HaInbound.Event -> {
+                val template = message.id?.let(templateSubscriptions::get)
+
+                if (template != null) applyTemplate(template, message.event) else handleEvent(message.event)
+            }
             else -> Unit
         }
     }
@@ -215,9 +234,12 @@ class HomeAssistantClient(
             .onFailure { logger.debug("Unreadable {} event: {}", event.eventType, it.message) }
             .getOrNull()
 
-    override suspend fun <R> send(request: HaRequest<R>): R {
+    override suspend fun <R> send(request: HaRequest<R>): R =
+        send(request = request, id = nextCommandId.getAndIncrement())
+
+    /** [request] under command [id], which a subscription's events will carry. */
+    private suspend fun <R> send(request: HaRequest<R>, id: Int): R {
         val activeSession = checkNotNull(session) { "not connected to Home Assistant" }
-        val id = nextCommandId.getAndIncrement()
         val response = CompletableDeferred<HaInbound.Result>()
         pendingCommands[id] = response
 
@@ -233,6 +255,46 @@ class HomeAssistantClient(
         }
 
         return HA_JSON.decodeFromJsonElement(request.resultSerializer, result.result ?: JsonNull)
+    }
+
+    override fun followTemplates(templates: Set<String>) {
+        followedTemplates.value = templates
+    }
+
+    /** Subscribes the [wanted] templates not yet rendering on this socket and ends the ones no longer wanted. */
+    private suspend fun syncTemplates(wanted: Set<String>) {
+        for ((subscription, template) in templateSubscriptions.toMap()) {
+            if (template in wanted) continue
+
+            templateSubscriptions.remove(subscription)
+            _states.update { states -> states - templateEntityId(template) }
+            runCatching { send(UnsubscribeEvents(subscription)) }
+        }
+
+        val rendering = templateSubscriptions.values.toSet()
+
+        for (template in wanted - rendering) {
+            val id = nextCommandId.getAndIncrement()
+            templateSubscriptions[id] = template
+
+            runCatching { send(request = RenderTemplate(template = template, reportErrors = true), id = id) }
+                .onFailure { error ->
+                    templateSubscriptions.remove(id)
+                    logger.warn("Home Assistant refused template {}: {}", template, error.message)
+                }
+        }
+    }
+
+    /** Keeps a rendering of [template] in [states]. A failed rendering is logged and keeps the last text. */
+    private fun applyTemplate(template: String, event: HaEventEnvelope) {
+        if (event.error != null) {
+            logger.warn("Template {} failed: {}", template, event.error)
+
+            return
+        }
+
+        val rendered = templateState(template = template, text = templateText(event.result))
+        _states.update { states -> states + (rendered.entityId to rendered) }
     }
 
     override suspend fun callService(

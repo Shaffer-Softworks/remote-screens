@@ -49,6 +49,7 @@ import tech.shaffersoftworks.remotescreens.shared.EnvironmentTelemetry
 import tech.shaffersoftworks.remotescreens.shared.LocationTelemetry
 import tech.shaffersoftworks.remotescreens.shared.MediaAction
 import tech.shaffersoftworks.remotescreens.shared.MediaState
+import tech.shaffersoftworks.remotescreens.shared.MotionTelemetry
 import tech.shaffersoftworks.remotescreens.shared.PlayerMessage
 import tech.shaffersoftworks.remotescreens.shared.PlayerRecord
 import tech.shaffersoftworks.remotescreens.shared.Protocol
@@ -58,6 +59,7 @@ import tech.shaffersoftworks.remotescreens.shared.TabletMedia
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -276,6 +278,49 @@ class IntegrationPlayersRouteTest {
     }
 
     @Test
+    fun homeAssistantHearsMotionAndProximityButNotALightLevel() = withRoutes { client ->
+        dependencies.layoutRepository.update { layout ->
+            layout.copy(screens = listOf(tech.shaffersoftworks.remotescreens.shared.Screen("home", "Home")))
+        }
+
+        dependencies.playerHub.start()
+        val home = dependencies.homeAssistant as DemoHome
+        val fired = Channel<HomeAssistantEvent>(Channel.UNLIMITED)
+
+        val listener = CoroutineScope(Dispatchers.Default).launch(start = CoroutineStart.UNDISPATCHED) {
+            home.events.filter { event -> event.type == PLAYERS_CHANGED_EVENT }.collect { fired.send(it) }
+        }
+
+        fun report(lux: Float, isNear: Boolean, isMoving: Boolean) = PlayerMessage.Telemetry(
+            DeviceTelemetry(
+                environment = EnvironmentTelemetry(illuminanceLux = lux, isNear = isNear),
+                motion = MotionTelemetry(isMoving = isMoving),
+            ),
+        )
+
+        try {
+            client.webSocket("/player") {
+                send(Frame.Text(Protocol.encode(hello(deviceId = "tablet", token = TABLET_TOKEN))))
+                withTimeout(EVENT_TIMEOUT) { fired.receive() }
+
+                send(Frame.Text(Protocol.encode(report(lux = 100f, isNear = false, isMoving = false))))
+                withTimeout(EVENT_TIMEOUT) { fired.receive() }
+
+                send(Frame.Text(Protocol.encode(report(lux = 300f, isNear = false, isMoving = false))))
+                assertNull(withTimeoutOrNull(QUIET_PERIOD) { fired.receive() })
+
+                send(Frame.Text(Protocol.encode(report(lux = 300f, isNear = true, isMoving = false))))
+                withTimeout(EVENT_TIMEOUT) { fired.receive() }
+
+                send(Frame.Text(Protocol.encode(report(lux = 300f, isNear = true, isMoving = true))))
+                withTimeout(EVENT_TIMEOUT) { fired.receive() }
+            }
+        } finally {
+            listener.cancel()
+        }
+    }
+
+    @Test
     fun theIntegrationCanIdentifyAndReloadATablet() = withRoutes { client ->
         dependencies.layoutRepository.update { layout ->
             layout.copy(screens = listOf(tech.shaffersoftworks.remotescreens.shared.Screen("home", "Home")))
@@ -335,6 +380,40 @@ class IntegrationPlayersRouteTest {
             }
 
             assertEquals(playing, reported.media)
+        }
+    }
+
+    @Test
+    fun onlyATabletThatCanRestartIsOfferedAndSentARestart() = withRoutes { client ->
+        dependencies.layoutRepository.update { layout ->
+            layout.copy(screens = listOf(tech.shaffersoftworks.remotescreens.shared.Screen("home", "Home")))
+        }
+
+        client.webSocket("/player") {
+            val hello = hello(deviceId = "tablet", token = TABLET_TOKEN)
+                .copy(capabilities = listOf(Protocol.CAPABILITY_RESTART))
+
+            send(Frame.Text(Protocol.encode(hello)))
+            awaitMessage<ServerMessage.Document>()
+            assertTrue(players(client).first { it.deviceId == "tablet" }.canRestart)
+
+            val restarted = postTargets(client = client, path = "restart", target = "tablet")
+            assertEquals(HttpStatusCode.NoContent, restarted.status)
+            assertEquals(ServerMessage.Restart, awaitMessage<ServerMessage.Restart>())
+        }
+    }
+
+    @Test
+    fun anOlderTabletCannotRestart() = withRoutes { client ->
+        dependencies.layoutRepository.update { layout ->
+            layout.copy(screens = listOf(tech.shaffersoftworks.remotescreens.shared.Screen("home", "Home")))
+        }
+
+        client.webSocket("/player") {
+            send(Frame.Text(Protocol.encode(hello(deviceId = "tablet", token = TABLET_TOKEN))))
+            awaitMessage<ServerMessage.Document>()
+
+            assertFalse(players(client).first { it.deviceId == "tablet" }.canRestart)
         }
     }
 

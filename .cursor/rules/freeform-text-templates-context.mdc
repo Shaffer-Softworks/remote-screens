@@ -1,0 +1,26 @@
+---
+description: Home Assistant templates in free-form text — render_template subscriptions as made-up template.<hash> states (Dec 2026)
+globs: server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/data/homeassistant/Templates.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/data/homeassistant/HomeAssistantClient.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/render/freeform/FreeFormTemplates.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/render/freeform/FreeFormNodes.kt,editor/src/components/AttributesPanel.vue
+alwaysApply: false
+---
+
+# Free-form text templates
+
+- An unbound free-form `text` node may carry prop `template` (Jinja). A bound text ignores it.
+- `LayoutData.liveTemplates()` collects every such template on every screen and page. `ServerDependencies.start()` passes the set to `HomeAssistant.followTemplates` whenever the layout changes.
+- `HomeAssistantClient` subscribes each template with `render_template` (`report_errors`), unsubscribes removed ones with `unsubscribe_events`, and resubscribes all on every new connection. Template events have no `event_type`; they are told apart by subscription id (`templateSubscriptions`).
+- Each rendering is stored in the normal states map as a made-up `EntityState` with id `templateEntityId(template)` = `template.` + 16 hex of SHA-256. So `bindValues` and `sendChangedVars` update the text with no rebuild, like any entity.
+- `HomeAssistantCatalogService` filters `isTemplateEntityId` out of the entity list. `loadInitialState` keeps template states when it reloads `get_states`.
+- No rendering yet, or an error, shows "" (the error goes to the add-on log). `DemoHome` cannot run Jinja and shows the template text itself.
+
+## Gotchas
+
+- `isTemplateEntityId` filters by the `template.` prefix alone. Home Assistant has no `template` entity domain (template helpers create `sensor.*`, `binary_sensor.*` and so on), so nothing real is hidden; keep it that way if a domain is ever added.
+- Templates that use `now()` update once a minute at most (Home Assistant's rate limit).
+- A template's id is its text: editing one character makes a new subscription and drops the old one.
+
+## Verify
+
+```bash
+./gradlew :server:test --tests '*TemplatesTest' --tests '*TemplateTextTest' :server:detekt
+```

@@ -7,6 +7,7 @@ import tech.shaffersoftworks.remotescreens.server.routes.model.MediaRequest
 import tech.shaffersoftworks.remotescreens.server.routes.model.OpenPageRequest
 import tech.shaffersoftworks.remotescreens.server.routes.model.TargetsRequest
 import tech.shaffersoftworks.remotescreens.server.service.ScreenService
+import tech.shaffersoftworks.remotescreens.shared.ServerMessage
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
@@ -80,6 +81,11 @@ fun Route.integrationRoutes(screenService: ScreenService, playerHub: PlayerHub) 
         playerHub.reload(call.receive<TargetsRequest>().targets)
         call.respond(HttpStatusCode.NoContent)
     }
+
+    post("/restart") {
+        playerHub.sendTo(call.receive<TargetsRequest>().targets, ServerMessage.Restart) { it.restart }
+        call.respond(HttpStatusCode.NoContent)
+    }
 }
 
 /** The tablets' speakers, which the integration's media players drive. See [MediaRequest]. */
@@ -91,8 +97,9 @@ private fun Route.mediaRoutes(playerHub: PlayerHub) {
         if (command == null) {
             call.respond(HttpStatusCode.BadRequest, "play and announce need an http or https url")
         } else {
-            playerHub.media(request.targets, command)
+            playerHub.sendTo(request.targets, command) { it.mediaPlayer }
             call.respond(HttpStatusCode.NoContent)
         }
     }
 }
+

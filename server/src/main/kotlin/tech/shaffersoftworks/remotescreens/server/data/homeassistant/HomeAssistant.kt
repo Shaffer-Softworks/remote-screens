@@ -37,4 +37,10 @@ interface HomeAssistant {
      * for a camera's video. [onBody] is only called on success. Returns the HTTP status.
      */
     suspend fun stream(path: String, onBody: suspend (contentType: String?, body: ByteReadChannel) -> Unit): Int
+
+    /**
+     * Has Home Assistant render each of [templates] and keeps the text in [states] under [templateEntityId], updated
+     * whenever what the template reads changes. Replaces the last set: a template left out is dropped.
+     */
+    fun followTemplates(templates: Set<String>) = Unit
 }

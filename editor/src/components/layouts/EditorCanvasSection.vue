@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import type { Page, Screen, TileSource } from '../../model/types'
 import CodeView from '../CodeView.vue'
 import DesignCanvas from '../DesignCanvas.vue'
@@ -32,6 +33,10 @@ const emit = defineEmits<{
   move: [id: string, col: number, row: number]
   add: [source: TileSource, at?: { col: number; row: number }]
 }>()
+
+/** The free-form canvas's scale: fit to the canvas, or a fixed size to check small text or a big tablet. */
+const ZOOMS = [0.5, 0.75, 1, 1.5, 2]
+const zoom = ref<number | null>(null)
 
 function onMove(id: string, col: number, row: number): void {
   emit('move', id, col, row)
@@ -71,6 +76,22 @@ function onAdd(
           <MdiIcon name="code-json" :size="16" /> Code
         </button>
       </div>
+      <label class="row muted" title="Zoom the canvas">
+        <MdiIcon name="magnify" :size="16" />
+        <select
+          :value="zoom ?? 'fit'"
+          aria-label="Zoom"
+          @change="
+            zoom =
+              ($event.target as HTMLSelectElement).value === 'fit'
+                ? null
+                : Number(($event.target as HTMLSelectElement).value)
+          "
+        >
+          <option value="fit">Fit</option>
+          <option v-for="level in ZOOMS" :key="level" :value="level">{{ level * 100 }}%</option>
+        </select>
+      </label>
       <span class="grow" />
       <span v-if="showShortcutHint" class="muted keys"
         >Arrows move the selection · Alt+arrows reorder · Ctrl+D duplicates · Delete removes</span
@@ -78,7 +99,13 @@ function onAdd(
     </div>
     <template v-if="free">
       <div class="views" :class="view">
-        <DesignCanvas v-if="view !== 'code'" :screen="screen" :page="page" :device="device" />
+        <DesignCanvas
+          v-if="view !== 'code'"
+          :screen="screen"
+          :page="page"
+          :device="device"
+          :zoom="zoom"
+        />
         <CodeView v-if="view !== 'design'" :page="page" />
       </div>
       <p v-if="showNote" class="muted note">

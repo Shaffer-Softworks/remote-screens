@@ -64,6 +64,9 @@ object Protocol {
      */
     const val CAPABILITY_MEDIA_PLAYER = "media_player"
 
+    /** A player that restarts its own app on [ServerMessage.Restart], so the integration gives it a restart button. */
+    const val CAPABILITY_RESTART = "restart"
+
     /** The most entries in one [PlayerMessage.AppLog]; the add-on rejects a larger batch. */
     const val MAX_APP_LOG_BATCH = 20
 
@@ -720,6 +723,11 @@ sealed interface ServerMessage {
         val volume: Float? = null,
         @SerialName("muted") val isMuted: Boolean? = null,
     ) : ServerMessage
+
+    /** Restart the player app (it reconnects on its own). Only for players with [Protocol.CAPABILITY_RESTART]. */
+    @Serializable
+    @SerialName("restart")
+    data object Restart : ServerMessage
 }
 
 /**

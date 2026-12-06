@@ -31,4 +31,6 @@ data class PlayerStatus(
     val telemetryAt: Long? = null,
     /** The tablet's speaker while it is online and can play media for Home Assistant; null otherwise. */
     val media: TabletMedia? = null,
+    /** Whether the app is online and can restart itself, so Home Assistant offers a restart button. */
+    val canRestart: Boolean = false,
 )

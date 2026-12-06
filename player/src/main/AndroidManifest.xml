@@ -102,6 +102,15 @@
             </intent-filter>
         </activity>
 
+        <!-- Home Assistant's Restart app button: its own process outlives the one it replaces. -->
+        <activity
+            android:name=".ui.screens.restart.RestartActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:process=":restart"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <!-- QR enrollment on Android 10 and later asks these two before the player becomes the device owner. -->
         <activity
             android:name=".ui.screens.provisioning.ProvisioningModeActivity"

@@ -5,6 +5,7 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.DeviceRegis
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.DisplayEntityRegistry
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityRegistryListForDisplay
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistant
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.isTemplateEntityId
 import tech.shaffersoftworks.remotescreens.server.routes.model.AreaResponse
 import tech.shaffersoftworks.remotescreens.server.routes.model.EntityResponse
 
@@ -30,7 +31,7 @@ class HomeAssistantCatalogService(private val homeAssistant: HomeAssistant) {
         val hiddenEntities = registry.entities.filter { it.isHidden }.mapTo(HashSet()) { it.entityId }
 
         return homeAssistant.states.value.values
-            .filter { entity -> entity.entityId !in hiddenEntities }
+            .filter { entity -> entity.entityId !in hiddenEntities && !isTemplateEntityId(entity.entityId) }
             .map { entity ->
                 EntityResponse(
                     entityId = entity.entityId,

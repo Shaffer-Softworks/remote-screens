@@ -91,11 +91,16 @@ sealed interface HaInbound {
 @Serializable
 data class HaError(val code: String = "error", val message: String = "failed")
 
-/** One event Home Assistant fired. Its [data] depends on [eventType]; [StateChangedData] reads `state_changed`. */
+/**
+ * One event Home Assistant fired. Its [data] depends on [eventType]; [StateChangedData] reads `state_changed`.
+ * An event of a `render_template` subscription has no type: it carries the [result], or an [error].
+ */
 @Serializable
 data class HaEventEnvelope(
-    @SerialName("event_type") val eventType: String,
+    @SerialName("event_type") val eventType: String = "",
     val data: JsonObject = JsonObject(emptyMap()),
+    val result: JsonElement? = null,
+    val error: String? = null,
 )
 
 @Serializable

@@ -4,6 +4,7 @@
 import { computed, reactive, ref } from 'vue'
 import { api } from './api'
 import { setThemes } from './model/palette'
+import { previewEntity, type PreviewStates } from './model/previewStates'
 import type { AreaInfo, EntityInfo, Info, LayoutData, PlayerStatus, Screen } from './model/types'
 
 export const state = reactive({
@@ -27,7 +28,16 @@ export const dirty = computed(
   () => editing.value !== null && JSON.stringify(editing.value) !== saved.value,
 )
 
-export const entityById = computed(() => new Map(state.entities.map(e => [e.entityId, e])))
+/** How the canvas shows entities: as they are, or all on, off or unavailable. Back to live for each screen. */
+export const previewStates = ref<PreviewStates>('live')
+
+/** Every entity as the canvas shows it, see [previewStates]. */
+export const canvasEntities = computed(() =>
+  state.entities.map(entity => previewEntity(entity, previewStates.value)),
+)
+
+/** [canvasEntities] by id. */
+export const entityById = computed(() => new Map(canvasEntities.value.map(e => [e.entityId, e])))
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined
 export function toast(message: string): void {
@@ -84,6 +94,7 @@ export function pollPlayers(): void {
 }
 
 export function open(screen: Screen | null): void {
+  previewStates.value = 'live'
   editing.value = screen ? (JSON.parse(JSON.stringify(screen)) as Screen) : null
   if (editing.value) {
     editing.value.navBar ??= {}

@@ -285,6 +285,17 @@ palette (columns, rows, dials, tabs, markdown, QR codes, thermostat, weather, an
 can use `showWhen` and `animate`. The wiki’s **Free-form components** page lists every type and its props. The
 demo screen includes a Compose page that shows several of them.
 
+A free-form **Text** that is not bound to an entity can show a **Home Assistant template** instead of fixed text,
+such as `{{ states('sensor.outdoor_temperature') }}°` or `{{ now().strftime('%H:%M') }}`. The add-on asks Home
+Assistant to render it and updates the text on the tablet whenever the result changes, without redrawing the page.
+A template that does not render yet, or has an error, shows nothing; the error is in the add-on log. The editor shows
+the template in angle brackets, and the demo mode shows the template itself.
+
+The editor's toolbar has a preview select (the eye icon): live states, or every entity on the canvas on, off or
+unavailable, to check show-when and colour-when rules without touching the real devices. The entity library keeps
+live states, and opening a screen goes back to live. Free-form pages also have a zoom select: **Fit** (the default)
+or 50% to 200%, with scrolling.
+
 A page can be hidden: it has no page dot and is only reached from a navigation tile, with a Back key.
 
 A page can have a JPEG or PNG behind its tiles. Exporting or duplicating a screen embeds those images in the screen file and restores them on import.
@@ -345,7 +356,9 @@ them, and only for the hardware it has:
 - **Location:** a `device_tracker` for each tablet, only when **Share tablet location** is on.
 - **Buttons:** **Identify** shows the tablet's name on its screen for a few seconds. **Reload screen** sends the
   tablet its screen again from scratch (document, pictures, theme and settings), which clears a screen that drew
-  wrong without restarting the app. Only tablets that show a screen get them.
+  wrong without restarting the app. **Restart app** closes the app and opens it again in a fresh process, for a
+  tablet that is stuck; it is offered only while an app that can do it (December 2026 or later) is connected, and
+  the kiosk lock comes back when the app reopens. Only tablets that show a screen get them.
 - **Speaker:** a media player for the tablet's speaker, so `tts.speak`, `media_player.play_media` and
   announcements (Assist satellites, `announce: true`) play on the tablet. An announcement plays over any music
   and turns it down until it ends. Volume and mute are the tablet's media volume, the same as its side keys. The
@@ -356,9 +369,10 @@ Two switches per screen control this: **Report tablet sensors** (on by default) 
 (off by default). The editor has the same checkboxes under **Tablet sensors**. Tablets report every minute, and at
 once when the light changes a lot, something comes near, the tablet moves, or its location changes. Home Assistant
 polls every 30 seconds. The add-on also fires `remote_screens_players_changed` when a tablet connects, is paired,
-renamed or forgotten, or changes awake, page, kiosk or charging, and the integration refreshes then. A disconnect
-waits about 5 seconds and is skipped if the tablet is already back, so an app update does not flash offline.
-Battery level, Wi-Fi and the sensor readings still wait for the poll. An integration that does not listen for the
+renamed or forgotten, or changes awake, page, kiosk or charging, or when the tablet starts moving or something comes
+near or goes away, and the integration refreshes then. A disconnect waits about 5 seconds and is skipped if the
+tablet is already back, so an app update does not flash offline. Battery level, Wi-Fi and the other sensor readings
+still wait for the poll. An integration that does not listen for the
 event still updates on the poll.
 
 Location needs Android's location permission. The tablet asks for it when sharing is turned on, or from its

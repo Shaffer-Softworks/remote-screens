@@ -62,6 +62,9 @@ data class PlayerCapabilities(
      * the tablet has no media player entity.
      */
     val mediaPlayer: Boolean = false,
+
+    /** [Protocol.CAPABILITY_RESTART], since Dec 2026: restarts its app on request. Without it, no restart button. */
+    val restart: Boolean = false,
 ) {
     companion object {
         /** A player that sent no capabilities. */
@@ -81,6 +84,7 @@ data class PlayerCapabilities(
             screensaver = Protocol.CAPABILITY_SCREENSAVER in capabilities,
             sentryTest = Protocol.CAPABILITY_SENTRY_TEST in capabilities,
             mediaPlayer = Protocol.CAPABILITY_MEDIA_PLAYER in capabilities,
+            restart = Protocol.CAPABILITY_RESTART in capabilities,
         )
     }
 }

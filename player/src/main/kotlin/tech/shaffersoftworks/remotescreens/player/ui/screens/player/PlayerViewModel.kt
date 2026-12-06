@@ -110,6 +110,7 @@ internal val PLAYER_CAPABILITIES =
         Protocol.CAPABILITY_SENTRY_TEST,
         Protocol.CAPABILITY_SCREENSAVER,
         Protocol.CAPABILITY_MEDIA_PLAYER,
+        Protocol.CAPABILITY_RESTART,
     )
 
 /**
@@ -494,6 +495,7 @@ class PlayerViewModel @Inject constructor(
             is ServerMessage.ScreensaverPhoto -> onScreensaverPhoto(message)
             is ServerMessage.ScreensaverWeather -> onScreensaverWeather(message)
             is ServerMessage.Media -> tabletSpeaker.handle(message)
+            ServerMessage.Restart -> _events.send(PlayerEvent.RestartApp)
             ServerMessage.Pong -> Unit
         }
     }

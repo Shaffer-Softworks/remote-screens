@@ -29,6 +29,30 @@ data class SubscribeEvents(@SerialName("event_type") val eventType: String) : Ha
     override fun payload(): JsonObject = encodePayload(serializer(), this)
 }
 
+/**
+ * Renders [template] now and again whenever what it reads changes. The renderings arrive as events with this
+ * command's id until [UnsubscribeEvents] ends them.
+ */
+@Serializable
+data class RenderTemplate(
+    val template: String,
+    @SerialName("report_errors") val reportErrors: Boolean,
+) : HaRequest<Unit> {
+    override val type: String get() = "render_template"
+    override val resultSerializer: KSerializer<Unit> get() = NoResult
+
+    override fun payload(): JsonObject = encodePayload(serializer(), this)
+}
+
+/** Ends the subscription that command [subscription] started, such as a [RenderTemplate]. */
+@Serializable
+data class UnsubscribeEvents(val subscription: Int) : HaRequest<Unit> {
+    override val type: String get() = "unsubscribe_events"
+    override val resultSerializer: KSerializer<Unit> get() = NoResult
+
+    override fun payload(): JsonObject = encodePayload(serializer(), this)
+}
+
 /** Fires [eventType] on Home Assistant's event bus, with [eventData] for automations to read. */
 @Serializable
 data class FireEvent(

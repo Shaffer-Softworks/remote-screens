@@ -188,6 +188,20 @@ async def test_the_tablet_buttons_reach_only_that_tablet(hass: HomeAssistant, cl
     client.reload.assert_awaited_with(["tablet-1"])
 
 
+async def test_only_an_app_that_can_restart_gets_a_restart_button(
+    hass: HomeAssistant, client: AsyncMock, entry
+) -> None:
+    await setup(hass, entry)
+    assert hass.states.get("button.pixel_tablet_restart_app") is None
+
+    client.players_data[0]["canRestart"] = True
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+
+    await hass.services.async_call("button", "press", {"entity_id": "button.pixel_tablet_restart_app"}, blocking=True)
+    client.restart.assert_awaited_with(["tablet-1"])
+
+
 async def test_a_tablet_without_a_screen_has_no_buttons(hass: HomeAssistant, client: AsyncMock, entry) -> None:
     await setup(hass, entry)
 

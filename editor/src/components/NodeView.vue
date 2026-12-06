@@ -12,7 +12,7 @@ import { accentStyleOf, usePreviewPalette } from '../model/palette'
 import { iconOf, nameOf, stateOf } from '../model/tiles'
 import type { EntityInfo, Node } from '../model/types'
 import { domainOf, kindOf } from '../model/types'
-import { entityById, state } from '../store'
+import { canvasEntities, entityById } from '../store'
 import HaWeatherIcon from './HaWeatherIcon.vue'
 import MdiIcon from './MdiIcon.vue'
 
@@ -506,7 +506,10 @@ const chosenWord = computed(() => {
 
 const text = computed(() => {
   const bind = viewNode.value.bind
-  if (!bind) return viewNode.value.props.text ?? ''
+  if (!bind) {
+    const template = viewNode.value.props.template
+    return template ? `‹${template}›` : (viewNode.value.props.text ?? '')
+  }
   const ent = entity.value
   let shown: string
   if (!ent) shown = `‹${bind.entityId}›`
@@ -593,7 +596,7 @@ function listedEntities(prop: string, domain: string): EntityInfo[] {
       ? [entity]
       : [{ entityId: bound, name: bound.split('.')[1] ?? bound, state: 'unknown', domain }]
   }
-  return state.entities.filter(entity => entity.domain === domain)
+  return canvasEntities.value.filter(entity => entity.domain === domain)
 }
 
 const presencePeople = computed(() => listedEntities('people', 'person'))

@@ -5,6 +5,7 @@ import tech.shaffersoftworks.remotescreens.player.data.diagnostics.CrashReporter
 import dagger.hilt.android.HiltAndroidApp
 import tech.shaffersoftworks.remotescreens.player.data.diagnostics.AppLog
 import tech.shaffersoftworks.remotescreens.player.data.kiosk.KioskManager
+import tech.shaffersoftworks.remotescreens.player.ui.screens.restart.RestartActivity
 import tech.shaffersoftworks.remotescreens.player.utils.UnCaughtExceptionHandler
 import timber.log.Timber
 import javax.inject.Inject
@@ -22,6 +23,10 @@ class PlayerApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+
+        // The restart process only opens the player again; it must not grant, relaunch or report anything.
+        if (RestartActivity.isRestartProcess(this)) return
+
         initializeLogging()
         appLog.start()
         initializeUncaughtExceptionHandler()
