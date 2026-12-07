@@ -11,6 +11,7 @@ import androidx.compose.remote.core.operations.layout.modifiers.ScrollModifierOp
 import androidx.compose.remote.creation.JvmRcPlatformServices
 import androidx.compose.remote.creation.RemoteComposeWriter
 import androidx.compose.remote.creation.dsl.Modifier
+import androidx.compose.remote.creation.dsl.RcComponentId
 import androidx.compose.remote.creation.dsl.RcHeaderTag
 import androidx.compose.remote.creation.dsl.RcProfile
 import androidx.compose.remote.creation.dsl.componentId
@@ -95,7 +96,7 @@ class DocumentScrollTest {
         RcHeaderTag.contentDescription("scroll"),
         RcHeaderTag.raw(tag = Header.DOC_PROFILES, value = PROFILES),
     ) {
-        Column(Modifier.size(LIST_SIZE, LIST_SIZE).componentId(LIST_ID).verticalScroll()) {
+        Column(Modifier.size(LIST_SIZE, LIST_SIZE).componentId(RcComponentId.of(LIST_ID)).verticalScroll()) {
             Box(Modifier.size(LIST_SIZE, LIST_SIZE * TALL))
         }
     }

@@ -4,6 +4,7 @@ package tech.shaffersoftworks.remotescreens.server.render.panels.energydashboard
 
 import tech.shaffersoftworks.remotescreens.server.render.overlaysOf
 import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveEnergyDashboard
+import androidx.compose.remote.creation.dsl.RcComponentId
 import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcHorizontalPositioning
 import androidx.compose.remote.creation.dsl.RcVerticalPositioning
@@ -36,7 +37,7 @@ fun DocContext.energyDashboardPanel(tile: Tile, box: TileBox) {
     rcScope.Box(
         modifier = Modifier
             .fillMaxSize()
-            .componentId(componentId)
+            .componentId(RcComponentId.of(componentId))
             .background(surfaceColor(Role.PAGE))
             .padding(units.px(EnergyDashboardMetrics.STUB_PAD_DP)),
         horizontal = RcHorizontalPositioning.Center,

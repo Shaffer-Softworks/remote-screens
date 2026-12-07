@@ -16,6 +16,7 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Tile
 
+import androidx.compose.remote.creation.dsl.RcComponentId
 import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcContentScale
 import androidx.compose.remote.creation.dsl.RcHorizontalPositioning
@@ -239,7 +240,10 @@ private fun DocContext.liveVideoBox(entityId: String, layout: CamerasLayout) {
     val still = int(Vars.entity(entityId, Vars.KEY_CAM_STILL), Vars.GONE)
 
     rcScope.Box(
-        modifier = Modifier.fillMaxWidth().verticalWeight(1f).background(role(Role.TRACK)).componentId(video),
+        modifier = Modifier.fillMaxWidth()
+            .verticalWeight(1f)
+            .background(role(Role.TRACK))
+            .componentId(RcComponentId.of(video)),
         horizontal = RcHorizontalPositioning.Center,
         vertical = RcVerticalPositioning.Center,
     ) {

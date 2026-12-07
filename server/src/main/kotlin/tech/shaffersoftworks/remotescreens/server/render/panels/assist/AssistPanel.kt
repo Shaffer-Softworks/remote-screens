@@ -4,6 +4,7 @@ package tech.shaffersoftworks.remotescreens.server.render.panels.assist
 
 import tech.shaffersoftworks.remotescreens.server.render.overlaysOf
 import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveAssist
+import androidx.compose.remote.creation.dsl.RcComponentId
 import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcHorizontalPositioning
 import androidx.compose.remote.creation.dsl.RcVerticalPositioning
@@ -38,7 +39,7 @@ fun DocContext.assistPanel(tile: Tile, box: TileBox) {
     rcScope.Box(
         modifier = Modifier
             .fillMaxSize()
-            .componentId(componentId)
+            .componentId(RcComponentId.of(componentId))
             .background(surfaceColor(Role.PAGE))
             .padding(units.px(STUB_PAD_DP)),
         horizontal = RcHorizontalPositioning.Center,

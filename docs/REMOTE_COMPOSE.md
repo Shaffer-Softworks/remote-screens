@@ -1,12 +1,14 @@
 # Remote Compose: what this project leans on
 
-Remote Screens builds its screens with `androidx.compose.remote` **1.0.0-alpha24**. The library is alpha, so this
+Remote Screens builds its screens with `androidx.compose.remote` **1.0.0-alpha25**. The library is alpha, so this
 page records the parts of its API we depend on, what the phase 0 spike proved, and the workarounds. When the
 library is upgraded, check each item here. Documents are written with the creation DSL (`Rc.document`) and played
 with `remote-player-view`.
 
 `CoreDocument.DOCUMENT_API_LEVEL` is still 8, the same value as alpha23. Server and player still move together:
-the creation DSL and the player internals changed in this release.
+the creation DSL and the player internals changed in this release. Alpha25 made component ids a typed
+`RcComponentId` (`RcComponentId.of(id)`), moved `abs`, `max`, `sin` and the other math helpers from `RcScope` to
+top-level functions, and moved `remoteNamedBitmap(name, BufferedImage)` to an extension in `remote-creation`.
 
 All creation calls go through `server/.../render/Rc.kt` and the tile renderers; all player calls go through
 `player/.../remote/RemoteDocumentController.kt`.
@@ -24,7 +26,7 @@ All creation calls go through `server/.../render/Rc.kt` and the tile renderers; 
 - Texts for canvas operations (`drawTextAnchored` takes an `RcText`, not a string) are declared through
   `DocContext.literal`, so they are hoisted like every other declaration.
 - **Declarations inside a layout component are still lost.** `NestingProbeTest` writes a named string inside a
-  `Box` and reads back an empty name list on alpha24. `DocContext.build` therefore still builds every document
+  `Box` and reads back an empty name list on alpha25. `DocContext.build` therefore still builds every document
   twice: a dry run records what the content declares, and the real build declares all of it at the top before the
   layout. That test fails the day the library keeps the name.
 - **Paths.** `Rc.path` builds an `RcPathData` from absolute `M L C Z`, and `remotePathData` writes it. Alpha24
@@ -77,6 +79,22 @@ Android Studio's **Split** or **Design** view. See [the preview guide](../previe
 - So the add-on builds documents uncompressed and the session (`SessionDocument`) deflates each with `Rc.compress`
   (`Header.compressDocument`) only for a player whose hello lists the `deflate` capability. Documents shrink to
   well under half.
+- Alpha25 writes a `Header.COMPRESSED_STREAM_MARKER` byte (`0x77`) between the header and the zlib stream. An
+  alpha24 player inflates straight after the header and fails on it; an alpha25 player reads streams with or
+  without it. `Rc.compress` drops the marker so tablets still on an alpha24 player keep working
+  (`aCompressedDocumentInflatesRightAfterItsHeader`). Keep dropping it while any tablet may run an alpha24 player.
+
+## Text style (since alpha25)
+
+- `Text` now writes `fontStyle`, `underline` and `strikethrough` (alpha24's DSL dropped them). `label` takes
+  `isItalic` and `isStruckThrough`; free-form markdown uses them for `*italic*` and `~~struck~~` lines. The text
+  component is the same operation as before, so the bytes of every other label are unchanged.
+
+## New operations not used yet (alpha25)
+
+- `MODIFIER_CLIP_PATH` (`RcShape.path` with `Modifier.clip`) and `LAYOUT_TEXT_INPUT` (`TextInputLayout`) are new
+  operations. An alpha24 player stops on an unknown operation, so a document may only use them for a player whose
+  hello says it was built on alpha25 or later. Add a capability for that before using either.
 
 ## Show and hide animations (since alpha21)
 
@@ -88,7 +106,7 @@ Android Studio's **Split** or **Design** view. See [the preview guide](../previe
 - `Modifier.onClick { hostAction(id, metadataText) }` reaches the player's `addIdActionListener { id, metadata -> }`.
 - The metadata is a static text `tile|verb|arg` (`ActionRef` in `shared`). A slider is a row of steps, each its
   own action with its value, rather than a drag with a dynamic value. Free-form dials use the same stepped taps;
-  continuous drag value reporting is still unavailable on alpha24.
+  continuous drag value reporting is still unavailable on alpha25.
 - `addIdActionListener` can only be added after a document is set, so the player adds it on every new document.
 - **`Image` taps stay on a `Box`.** `imageOnClickIsWrittenOnTheImage` reads a click back on `ImageLayout`, and
   the same document already had that click on alpha23. The image writer is unchanged through alpha24. A tablet

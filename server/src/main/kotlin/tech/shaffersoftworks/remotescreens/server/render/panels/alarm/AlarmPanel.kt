@@ -12,6 +12,7 @@ import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.theme.Rpi
 import tech.shaffersoftworks.remotescreens.server.render.tiles.TileBox
 
+import androidx.compose.remote.creation.dsl.abs
 import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcColor
 import androidx.compose.remote.creation.dsl.RcFloat
@@ -265,7 +266,7 @@ private fun DocContext.armingLabel(word: String, sizeSp: Float) {
 private fun DocContext.armingFade(): RcFloat {
     val phase = rcScope.continuousSeconds() % M.ARMING_CYCLE_SEC / M.ARMING_CYCLE_SEC
 
-    return rcScope.abs(phase * M.ARMING_WAVE_SPAN - 1f)
+    return abs(phase * M.ARMING_WAVE_SPAN - 1f)
 }
 
 /** RPI reads Alarmo's `arm_mode`: secure in any armed mode, blank while arming, otherwise not secure. */

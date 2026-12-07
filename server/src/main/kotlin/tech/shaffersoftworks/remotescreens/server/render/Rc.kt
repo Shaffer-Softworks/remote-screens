@@ -13,6 +13,7 @@ import androidx.compose.remote.creation.dsl.RcProfile
 import androidx.compose.remote.creation.dsl.RcScope
 import androidx.compose.remote.creation.dsl.createRcBuffer
 import androidx.compose.remote.creation.profile.Profile
+import java.io.ByteArrayInputStream
 
 /**
  * The only door to the Remote Compose creation library (still alpha). Everything else builds through [document],
@@ -48,8 +49,29 @@ object Rc {
             RcHeaderTag.raw(tag = Header.DOC_PROFILES, value = PROFILES),
         ) { content() }
 
-    /** [document] with everything after its header deflated, for players that send `deflate`. */
-    fun compress(document: ByteArray): ByteArray = Header.compressDocument(document, document.size)
+    /**
+     * [document] with everything after its header deflated, for players that send `deflate`.
+     *
+     * From alpha25 the library puts a [Header.COMPRESSED_STREAM_MARKER] byte before the zlib stream. Players built
+     * on alpha24 inflate straight after the header and fail on that byte, and alpha25 players still read a stream
+     * without it, so the marker is dropped until no tablet runs an alpha24 player.
+     */
+    fun compress(document: ByteArray): ByteArray {
+        val compressed = Header.compressDocument(document, document.size)
+        val stream = ByteArrayInputStream(compressed)
+
+        Header.readDirect(stream)
+        val headerSize = compressed.size - stream.available()
+
+        val hasMarker = headerSize < compressed.size &&
+            compressed[headerSize].toInt() == Header.COMPRESSED_STREAM_MARKER
+
+        return if (hasMarker) {
+            compressed.copyOfRange(0, headerSize) + compressed.copyOfRange(headerSize + 1, compressed.size)
+        } else {
+            compressed
+        }
+    }
 
     /**
      * A path from `M`, `L`, `C` and `Z` with absolute coordinates, as `tools/generate_icons.py` writes them.

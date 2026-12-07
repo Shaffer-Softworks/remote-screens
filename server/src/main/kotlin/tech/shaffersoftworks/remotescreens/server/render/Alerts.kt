@@ -4,6 +4,7 @@ package tech.shaffersoftworks.remotescreens.server.render
 
 import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
+import androidx.compose.remote.creation.dsl.RcComponentId
 import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcContentScale
 import androidx.compose.remote.creation.dsl.RcHorizontalPositioning
@@ -207,7 +208,7 @@ object AlertRenderer {
             modifier = Modifier.size(
                 units.px(widthDp),
                 units.px(heightDp),
-            ).clip(rounded(CAMERA_CORNER_DP)).componentId(video),
+            ).clip(rounded(CAMERA_CORNER_DP)).componentId(RcComponentId.of(video)),
             contentScale = RcContentScale.Crop,
         )
     }

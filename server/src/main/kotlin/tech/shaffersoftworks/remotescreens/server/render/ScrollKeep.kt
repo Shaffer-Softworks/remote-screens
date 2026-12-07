@@ -2,6 +2,7 @@
 
 package tech.shaffersoftworks.remotescreens.server.render
 
+import androidx.compose.remote.creation.dsl.RcComponentId
 import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.componentId
 import androidx.compose.remote.creation.dsl.horizontalScroll
@@ -20,7 +21,7 @@ internal fun scrollComponentId(name: String): Int =
     SCROLL_COMPONENT_BASE + (name.hashCode() and SCROLL_COMPONENT_MASK)
 
 internal fun Modifier.keptVerticalScroll(name: String): Modifier =
-    componentId(scrollComponentId(name)).verticalScroll()
+    componentId(RcComponentId.of(scrollComponentId(name))).verticalScroll()
 
 internal fun Modifier.keptHorizontalScroll(name: String): Modifier =
-    componentId(scrollComponentId(name)).horizontalScroll()
+    componentId(RcComponentId.of(scrollComponentId(name))).horizontalScroll()

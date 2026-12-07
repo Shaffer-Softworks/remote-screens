@@ -830,7 +830,7 @@ internal fun DocContext.qrNode(node: Node, axis: Axis, pages: Pages) {
     }
 }
 
-/** Constrained markdown: one Text line per source line, with whole-line bold or italic. */
+/** Constrained markdown: one Text line per source line, with whole-line bold, italic or strikethrough. */
 internal fun DocContext.markdownNode(node: Node, axis: Axis, pages: Pages) {
     val lines = MarkdownLines.parse(node.props["text"].orEmpty())
     val ink = node.props["color"]?.let { colorForKey(it) } ?: role(Role.INK)
@@ -841,13 +841,15 @@ internal fun DocContext.markdownNode(node: Node, axis: Axis, pages: Pages) {
         val doc = this@markdownNode
 
         for (line in lines) {
-            val weight = when {
-                line.bold -> Weight.BOLD
-                line.italic -> Weight.NORMAL
-                else -> Weight.NORMAL
-            }
-
-            doc.label(text = line.text.ifEmpty { " " }, sp = sp, color = ink, weight = weight, align = textAlign)
+            doc.label(
+                text = line.text.ifEmpty { " " },
+                sp = sp,
+                color = ink,
+                weight = if (line.bold) Weight.BOLD else Weight.NORMAL,
+                align = textAlign,
+                isItalic = line.italic,
+                isStruckThrough = line.isStruckThrough,
+            )
         }
     }
 }

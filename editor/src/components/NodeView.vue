@@ -631,10 +631,12 @@ const markdownLines = computed(() =>
     .split('\n')
     .map(raw => {
       if (raw.startsWith('**') && raw.endsWith('**') && raw.length >= 4)
-        return { text: raw.slice(2, -2), bold: true, italic: false }
+        return { text: raw.slice(2, -2), bold: true, italic: false, isStruckThrough: false }
       if (raw.startsWith('*') && raw.endsWith('*') && raw.length >= 2 && !raw.startsWith('**'))
-        return { text: raw.slice(1, -1), bold: false, italic: true }
-      return { text: raw, bold: false, italic: false }
+        return { text: raw.slice(1, -1), bold: false, italic: true, isStruckThrough: false }
+      if (raw.startsWith('~~') && raw.endsWith('~~') && raw.length >= 4)
+        return { text: raw.slice(2, -2), bold: false, italic: false, isStruckThrough: true }
+      return { text: raw, bold: false, italic: false, isStruckThrough: false }
     }),
 )
 
@@ -1247,7 +1249,11 @@ function end(): void {
       <span
         v-for="(line, index) in markdownLines"
         :key="index"
-        :style="{ fontWeight: line.bold ? 700 : 400, fontStyle: line.italic ? 'italic' : 'normal' }"
+        :style="{
+          fontWeight: line.bold ? 700 : 400,
+          fontStyle: line.italic ? 'italic' : 'normal',
+          textDecoration: line.isStruckThrough ? 'line-through' : 'none',
+        }"
         >{{ line.text || ' ' }}</span
       >
     </div>

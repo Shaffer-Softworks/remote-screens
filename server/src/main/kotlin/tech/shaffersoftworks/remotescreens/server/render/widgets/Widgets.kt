@@ -4,6 +4,7 @@ package tech.shaffersoftworks.remotescreens.server.render.widgets
 
 import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcColor
+import androidx.compose.remote.creation.dsl.RcFontStyle
 import androidx.compose.remote.creation.dsl.RcFontWeight
 import androidx.compose.remote.creation.dsl.RcHorizontalPositioning
 import androidx.compose.remote.creation.dsl.RcInteger
@@ -243,16 +244,20 @@ fun DocContext.label(
     lines: Int = 1,
     align: RcTextAlign = RcTextAlign.Start,
     modifier: Modifier = Modifier,
+    isItalic: Boolean = false,
+    isStruckThrough: Boolean = false,
 ) {
     rcScope.Text(
         text = text,
         modifier = modifier,
         color = color,
         fontSize = units.sp(sp).rsp,
+        fontStyle = if (isItalic) RcFontStyle.Italic else RcFontStyle.Normal,
         fontWeight = RcFontWeight(weight),
         textAlign = align,
         overflow = RcTextOverflow.Ellipsis,
         maxLines = lines,
+        strikethrough = isStruckThrough,
     )
 }
 
@@ -264,16 +269,20 @@ fun DocContext.label(
     lines: Int = 1,
     align: RcTextAlign = RcTextAlign.Start,
     modifier: Modifier = Modifier,
+    isItalic: Boolean = false,
+    isStruckThrough: Boolean = false,
 ) {
     rcScope.Text(
         text = text,
         modifier = modifier,
         color = color,
         fontSize = units.sp(sp).rsp,
+        fontStyle = if (isItalic) RcFontStyle.Italic else RcFontStyle.Normal,
         fontWeight = RcFontWeight(weight),
         textAlign = align,
         overflow = RcTextOverflow.Ellipsis,
         maxLines = lines,
+        strikethrough = isStruckThrough,
     )
 }
 

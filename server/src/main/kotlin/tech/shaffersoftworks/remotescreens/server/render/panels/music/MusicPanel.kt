@@ -11,6 +11,7 @@ import tech.shaffersoftworks.remotescreens.server.render.surfaceColor
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.tiles.TileBox
+import androidx.compose.remote.creation.dsl.RcComponentId
 import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcColor
 import androidx.compose.remote.creation.dsl.RcContentScale
@@ -576,7 +577,7 @@ private fun DocContext.searchHost(
 
     rcScope.Box(
         modifier = Modifier.size(units.px(slot.widthDp), units.px(slot.heightDp))
-            .componentId(componentId),
+            .componentId(RcComponentId.of(componentId)),
         horizontal = RcHorizontalPositioning.Center,
         vertical = RcVerticalPositioning.Center,
     ) {

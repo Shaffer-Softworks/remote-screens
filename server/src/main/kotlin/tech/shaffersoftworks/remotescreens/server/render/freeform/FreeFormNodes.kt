@@ -30,6 +30,8 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.toggleIcon
 
 import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
+import androidx.compose.remote.creation.dsl.RcMarqueeAnimationMode
+import androidx.compose.remote.creation.dsl.RcComponentId
 import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcColor
 import androidx.compose.remote.creation.dsl.RcContentScale
@@ -90,7 +92,7 @@ internal fun DocContext.textNode(node: Node, axis: Axis, pages: Pages) {
         if (marquee) {
             it.marquee(
                 iterations = Int.MAX_VALUE,
-                animationMode = 0,
+                animationMode = RcMarqueeAnimationMode.Immediately,
                 repeatDelayMillis = Metrics.MARQUEE_REPEAT_DELAY_MS,
                 initialDelayMillis = Metrics.MARQUEE_INITIAL_DELAY_MS,
                 spacing = 0f,
@@ -314,7 +316,7 @@ internal fun DocContext.imageNode(node: Node, self: Dims, axis: Axis, pages: Pag
         val still = int(Vars.entity(id, Vars.KEY_CAM_STILL), Vars.GONE)
 
         rcScope.Box(
-            modifier = modifier.background(role(Role.TRACK)).componentId(video),
+            modifier = modifier.background(role(Role.TRACK)).componentId(RcComponentId.of(video)),
             horizontal = RcHorizontalPositioning.Center,
             vertical = RcVerticalPositioning.Center,
         ) {

@@ -2,6 +2,7 @@
 
 package tech.shaffersoftworks.remotescreens.server.render.cards.camera
 
+import androidx.compose.remote.creation.dsl.RcComponentId
 import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcContentScale
 import androidx.compose.remote.creation.dsl.RcHorizontalPositioning
@@ -104,7 +105,7 @@ private fun DocContext.cameraStreamTile(
         modifier = Modifier
             .fillMaxSize()
             .background(role(Role.TRACK))
-            .componentId(video),
+            .componentId(RcComponentId.of(video)),
         horizontal = RcHorizontalPositioning.Center,
         vertical = RcVerticalPositioning.Center,
     ) {

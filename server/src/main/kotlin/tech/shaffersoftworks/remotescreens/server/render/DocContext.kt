@@ -2,6 +2,7 @@
 
 package tech.shaffersoftworks.remotescreens.server.render
 
+import androidx.compose.remote.creation.dsl.remoteNamedBitmap
 import androidx.compose.remote.creation.dsl.RcColor
 import androidx.compose.remote.creation.dsl.RcFloat
 import androidx.compose.remote.creation.dsl.RcImage
@@ -340,7 +341,7 @@ class DocContext(
     companion object {
         /**
          * Builds a document twice. Variables, colours, paths and texts declared inside a layout component are lost
-         * when the player reads the document (still true on alpha24; see `NestingProbeTest`). A first pass finds
+         * when the player reads the document (still true on alpha25; see `NestingProbeTest`). A first pass finds
          * what [content] declares and the second declares all of it at the top before laying anything out.
          */
         fun build(

@@ -11,6 +11,7 @@ import androidx.compose.remote.core.operations.layout.MultiClickModifier
 import androidx.compose.remote.core.operations.layout.managers.CoreText
 import androidx.compose.remote.core.operations.layout.managers.ImageLayout
 import androidx.compose.remote.creation.dsl.Modifier
+import androidx.compose.remote.creation.dsl.remoteNamedBitmap
 import androidx.compose.remote.creation.dsl.onClick
 import androidx.compose.remote.creation.dsl.size
 import java.awt.image.BufferedImage

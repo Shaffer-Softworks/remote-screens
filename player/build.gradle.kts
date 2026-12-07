@@ -247,6 +247,9 @@ dependencies {
     implementation(libs.hilt.android)
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
     ksp(libs.hilt.android.compiler)
+    // Remote Compose alpha25 is built with Kotlin 2.5. Hilt brings kotlin-metadata-jvm 2.3, which reads metadata
+    // only up to 2.4, so its javac step fails on those classes without the reader that matches our Kotlin.
+    ksp(libs.kotlin.metadata.jvm)
 
     // Kotlin Coroutines
     implementation(libs.coroutines.android)

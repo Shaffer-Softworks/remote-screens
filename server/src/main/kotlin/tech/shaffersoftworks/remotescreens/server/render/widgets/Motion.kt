@@ -2,6 +2,7 @@
 
 package tech.shaffersoftworks.remotescreens.server.render.widgets
 
+import androidx.compose.remote.creation.dsl.sin
 import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcAnimationCurve
 import androidx.compose.remote.creation.dsl.RcColor

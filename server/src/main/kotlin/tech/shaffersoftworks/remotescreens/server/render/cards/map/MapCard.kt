@@ -4,6 +4,7 @@ package tech.shaffersoftworks.remotescreens.server.render.cards.map
 
 import tech.shaffersoftworks.remotescreens.server.render.overlaysOf
 import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveMap
+import androidx.compose.remote.creation.dsl.RcComponentId
 import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcContentScale
 import androidx.compose.remote.creation.dsl.background
@@ -73,7 +74,7 @@ internal fun DocContext.mapCard(entityId: String, width: Float, height: Float) {
     val frame = Modifier.size(units.px(width), units.px(height))
         .clip(rounded(CardChrome.CARD_GAP_DP))
         .background(role(Role.TRACK))
-        .componentId(mapComponent)
+        .componentId(RcComponentId.of(mapComponent))
 
     rcScope.Box(frame) {
         val doc = this@mapCard

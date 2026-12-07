@@ -4,6 +4,7 @@ package tech.shaffersoftworks.remotescreens.server.render.cards.camera
 
 import tech.shaffersoftworks.remotescreens.server.render.overlaysOf
 import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveVideo
+import androidx.compose.remote.creation.dsl.RcComponentId
 import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcContentScale
 import androidx.compose.remote.creation.dsl.RcHorizontalPositioning
@@ -57,7 +58,7 @@ internal fun DocContext.cameraCard(
         .size(units.px(width), units.px(height))
         .clip(rounded(CardChrome.CARD_GAP_DP))
         .background(role(Role.TRACK))
-        .componentId(video)
+        .componentId(RcComponentId.of(video))
 
     rcScope.Box(
         modifier = frame,

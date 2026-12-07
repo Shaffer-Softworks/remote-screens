@@ -11,7 +11,9 @@ import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveMap
 
 import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.core.RemoteComposeBuffer
+import androidx.compose.remote.core.operations.Header
 import androidx.compose.remote.core.operations.NamedVariable
+import java.util.zip.Inflater
 import tech.shaffersoftworks.remotescreens.server.feature.alarm.AlarmNotice
 import tech.shaffersoftworks.remotescreens.server.feature.alarm.AlarmUiState
 import tech.shaffersoftworks.remotescreens.server.feature.blinds.BlindsUiState
@@ -56,6 +58,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+
+/** Bytes inflated per step when a test reads a compressed document the way an alpha24 player does. */
+private const val INFLATE_CHUNK_BYTES = 8192
 
 open class RenderFixture {
     protected val ha = DemoHome()
@@ -187,6 +192,39 @@ class RenderTest : RenderFixture() {
         ).getNamedVariables(NamedVariable.STRING_TYPE).toSet() }
 
         assertEquals(names(doc.bytes), names(small))
+    }
+
+    /** Alpha24 players inflate from the first byte after the header, so no alpha25 marker byte may sit there. */
+    @Test
+    fun aCompressedDocumentInflatesRightAfterItsHeader() {
+        val screen = DemoLayout.screen()
+
+        val doc = ScreenRenderer.render(
+            screen,
+            tablet,
+            input(runBlocking { RenderDataRepository(ha).loadForScreen(screen) }),
+        )
+
+        val small = Rc.compress(doc.bytes)
+        val stream = ByteArrayInputStream(small)
+
+        Header.readDirect(stream)
+        val headerSize = small.size - stream.available()
+        val inflater = Inflater()
+        val chunk = ByteArray(INFLATE_CHUNK_BYTES)
+        var inflatedBytes = 0
+
+        inflater.setInput(small, headerSize, small.size - headerSize)
+
+        while (!inflater.finished()) {
+            val count = inflater.inflate(chunk)
+
+            assertTrue(count > 0 || inflater.finished(), "stream stalled after $inflatedBytes bytes")
+            inflatedBytes += count
+        }
+
+        assertEquals(0, inflater.remaining)
+        inflater.end()
     }
 
     @Test
