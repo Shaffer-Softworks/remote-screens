@@ -98,11 +98,52 @@ the same key. The workflow reads it from these repository secrets:
 | `PLAYER_KEY_ALIAS` | The key's alias |
 | `PLAYER_KEY_PASSWORD` | The key's password |
 
+## A dev add-on beside the store one
+
+`tools/deploy_ha_dev.sh` packages this checkout and uploads it to the Samba share `local_apps/remote_screens` as
+**Remote Screens dev** (slug `local_remote_screens`). It is meant to run while the store add-on is still running.
+Both use the host network, so the dev build does not take the store ports.
+
+Set `HA_SAMBA_PASSWORD` (from the Samba add-on's options; do not commit it). Optionally set `HA_SAMBA_HOST`,
+`HA_SAMBA_USER`, `HA_SAMBA_WORKGROUP`, and `HA_URL` plus `HA_TOKEN` so the script can ask the Supervisor to rebuild.
+`--upload-only` skips packaging. `--no-rebuild` never rebuilds. `--env FILE` sources that file first (the script
+also sources `/tmp/ha-samba.env` when it is there). The upload needs `ha_samba.py`, either `HA_SAMBA_CLI` or
+`~/.cursor/skills/ha-samba-files/scripts/ha_samba.py`.
+
+The uploaded `config.yaml` drops the container `image:` line and sets:
+
+| | Store add-on | Dev add-on |
+| --- | --- | --- |
+| Player port | 8100 | 8200 (`DEV_PLAYER_PORT`) |
+| Intercom port | 8766 | 8866 (`DEV_INTERCOM_PORT`) |
+| mDNS name | Remote Screens | Remote Screens dev |
+| Discovery | on | `REMOTE_SCREENS_DISCOVERY=0` |
+
+Discovery stays off because the integration keeps a single config entry. A second add-on that announced itself
+would take that entry over (`ServerConfig.isDiscoveryEnabled`).
+
+Point a test tablet at the dev add-on:
+
+```sh
+adb shell am start -n tech.shaffersoftworks.remotescreens.player/.MainActivity \
+  --es server <home-assistant-ip>:8200
+```
+
+A current player reads the intercom port from `ServerMessage.IntercomConfig`, so signaling on this build is 8866.
+An older player ignores that field and still opens 8766.
+
+The script deploys the server, the editor and the APK. It does not update `custom_components/remote_screens/`.
+Copy that tree into Home Assistant's `custom_components` and restart for an integration change. The same
+`addon/VERSION` is a rebuild; bump `addon/VERSION` and `addon/config.yaml` when you want a store-style update.
+With no APK path, the script reuses `player/build/outputs/apk/release/player-release.apk` or an APK already in
+`addon/dist`. After a player change, assemble the release first and pass that APK, or the add-on will keep serving
+the previous one.
+
 ## Docs
 
 - User guide in-repo: [`addon/DOCS.md`](addon/DOCS.md) (also shown in the Supervisor add-on panel)
 - Deep guide: [GitHub Wiki](https://github.com/Shaffer-Softworks/remote-screens/wiki)
-- Server flows, document model and glossary: [`docs/SERVER.md`](docs/SERVER.md)
+- Server flows, document model, tile rules, templates, page rules and glossary: [`docs/SERVER.md`](docs/SERVER.md)
 - Remote Compose notes: [`docs/REMOTE_COMPOSE.md`](docs/REMOTE_COMPOSE.md)
 - Notifications: [`docs/NOTIFICATIONS.md`](docs/NOTIFICATIONS.md)
 - Intercom: [`docs/INTERCOM.md`](docs/INTERCOM.md)

@@ -123,6 +123,110 @@ Once a second `ScreenTicker` calls `PlayerSession.advanceTimedContent`, which al
   `server/src/test/resources/golden/render-digests.txt`. A refactor leaves it unchanged; a meant change updates it with
   `UPDATE_GOLDEN=1`.
 
+## Show when and colour when
+
+A tile or free-form component can carry `showWhen` (every condition must hold) and a tile can carry `colorWhen` (the
+first rule that holds wins). Both are ordinary bindings. A state change recomputes them and `SessionDocument` sends
+only the vars that differ, so the page is not rebuilt.
+
+`Condition` (`shared/.../Layout.kt`) tests an entity's state, or one attribute. A blank `entityId` uses the tile's
+entity, or the component's bound entity. With neither, the condition fails. Operators:
+
+| `op` | Holds when |
+| ---- | ---------- |
+| `on` / `off` | The entity is available and reads as on or off, the way its tile would light up |
+| `unavailable` | No state, or unavailable or unknown |
+| `is` / `is_not` | The state or attribute equals `value`, ignoring case |
+| `above` / `below` | Both sides are numbers and the reading is greater or less than `value`. Anything else fails |
+
+`render/Rules.kt` `shownWhen` binds `<id>.shown` to visible or gone. A grid tile uses that on its box
+(`Tiles.shownTile`), so the cells stay empty. A free-form component uses the same var (`FreeForm.shownNode`); a tile
+nested in the tree does too, and a hidden one gives its room back to the row or column around it. An older free-form
+`showWhen` prop of `on` or `off` still follows the bound entity's on/off var. `animate` only plays on a free-form
+component: empty fades, `left` / `right` / `up` / `down` slide, and `none` shows it at once.
+
+`colorWhen` is applied inside `bindTileColors`. A holding rule tints the tile in its colour (a pastel key or
+`#RRGGBB` / `#AARRGGBB`) and, while the entity is available, lights it as if it were on, even when the state is off.
+A colour that is neither a pastel nor hex is ignored, and that rule still consumes the "first match".
+
+The binding for `shown` has no entity id, so a tap prediction does not hide or show the tile before Home Assistant
+answers. A colour rule on the tile's own entity is part of that tile's colour binding, so a predicted tap on it
+includes the new tint. A rule on a different entity updates on the next state push.
+
+```sh
+./gradlew :server:test --tests '*Rules*' --tests '*RenderTest'
+```
+
+## Free-form text templates
+
+An unbound free-form `text` may set prop `template` to a Home Assistant Jinja template. A bound text ignores it.
+`LayoutData.liveTemplates` collects every such template on every screen. `ServerDependencies.start` passes that set
+to `HomeAssistant.followTemplates` whenever the layout changes.
+
+`HomeAssistantClient` keeps one `render_template` subscription per template (`report_errors` on), drops the ones
+that left the layout with `unsubscribe_events`, and subscribes again on every new socket. Those events have no
+`event_type`; the client tells them apart by command id (`templateSubscriptions`).
+
+Each rendering is stored in the normal states map as a made-up `EntityState`. `templateEntityId` is `template.` plus
+the first 16 hex characters of the SHA-256 of the template text, so the same text always maps to the same id.
+`textNode` binds the component's text to that state's `state`, and a change goes out as vars with no rebuild. A
+number is stored as text; a list or mapping is stored as JSON.
+
+Until a rendering exists the text is blank. A later error is logged (`Template … failed`) and the previous text
+stays. `HomeAssistantCatalogService` filters `isTemplateEntityId` out of the entity list, by the `template.` prefix
+alone. Home Assistant has no `template` domain (template helpers are `sensor.*` and the like), so nothing real is
+hidden; keep it that way if a domain is ever added. `loadInitialState` keeps the renderings it already has when it
+reloads `get_states`.
+
+Constraints:
+
+- The id is the template text. Editing one character starts a new subscription and drops the old state.
+- Home Assistant decides how often a template re-renders. One that calls `now()` typically updates about once a minute.
+- `DemoHome` cannot run Jinja, so it shows the template text itself. The editor canvas shows it in angle brackets.
+
+```sh
+./gradlew :server:test --tests '*TemplatesTest' --tests '*TemplateTextTest' :server:detekt
+```
+
+## Page rules
+
+`Screen.pageRules` is a page to open on wake (`wakePage`) and a home page by time of day (`homeSchedule`: `HH:MM`
+plus a page id). `ScreenValidator` drops unknown pages and times that are not `HH:MM`, and keeps at most 24 home
+times. `PageRules.scheduleFor` turns that into minute-of-day plus page index, one entry per minute.
+
+`ScreenRenderer` puts both on the main `ServerMessage.Document`. `RenderedDoc.hasSameContent` includes them, so
+changing a rule sends a new document. The tablet applies them itself (`PlayerViewModel`), which is why they still
+run while the add-on is down, as long as the tablet already has the document:
+
+- Waking from standby or the screensaver opens `wakePage` when it is set and is not the page already showing.
+- About once a minute (the same loop as the night theme) the player reads its own clock. Before the day's first
+  time, the last entry is home, so a night page continues past midnight. When that home page changes, a tablet that
+  is asleep, in the screensaver, or still on the previous home page switches, unless a card or alert is open. A
+  tablet someone is using stays put; back-to-home and Back go to the page for the time.
+
+```sh
+./gradlew :server:test --tests '*PageRulesTest' \
+  :player:testDebugUnitTest --tests '*PlayerViewModelPageRulesTest'
+```
+
+## The last main screen
+
+`LastScreenRepository` (`player/.../data/screen/`) writes the last main document under the app's `last-screen`
+directory so a restart while the add-on is out of reach shows that screen, with the disconnected notice, instead of
+the Connecting panel. Overlay and alert documents are not saved.
+
+- The document is written when a main document arrives. Ten seconds later the current vars and page are written; after
+  that, at most every five minutes.
+- Pictures are cleared on the first document of a launch, then each name is written once. A picture over about 2 MB,
+  or past 64 pictures, is skipped. A camera still that refreshes is not written again until the next launch.
+- On startup the player shows the saved screen only when it has no main document yet and it is not on the pairing
+  panel. A document from the add-on that arrives first wins, and the next one replaces the saved screen.
+- Forgetting the pairing deletes the directory, and so does a Welcome that is still asking the tablet to pair.
+
+```sh
+./gradlew :player:testDebugUnitTest --tests '*PlayerViewModelLastScreenTest' :player:detekt
+```
+
 ## Glossary
 
 | Term | Meaning |
@@ -140,6 +244,8 @@ Once a second `ScreenTicker` calls `PlayerSession.advanceTimedContent`, which al
 | role | A colour by purpose (`Role.PAGE`, `Role.CARD`, ...). The screen's theme gives each role its value |
 | pastel | The accent a tile lights up in when it is on (`Pastel`). Stored in layouts by key |
 | prediction | The vars a tap is expected to lead to, shown before Home Assistant confirms |
+| template entity | A made-up `template.<16 hex>` id in the states map: Home Assistant's rendering of one free-form text template. Not one of Home Assistant's entities. The editor's entity list hides them |
+| page rules | `Screen.pageRules`: the page opened on wake, and the home page by time of day. The document carries them and the tablet applies them |
 
 ## Run and check
 

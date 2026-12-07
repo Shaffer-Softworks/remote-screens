@@ -103,6 +103,8 @@ APK file instead, which also works.
 ## Development
 
 You need JDK 21, the Android SDK (for the player), the Android CLI, Node 24 and Python 3.13. See [CONTRIBUTING.md](CONTRIBUTING.md).
+To run a second add-on beside the store one, see
+[A dev add-on beside the store one](CONTRIBUTING.md#a-dev-add-on-beside-the-store-one).
 
 ```sh
 ./gradlew :shared:test :server:test        # server and shared tests

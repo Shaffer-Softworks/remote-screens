@@ -195,7 +195,15 @@ home"; a hidden tile leaves its cells empty. Colour when lights the tile in a co
 as red above 30 and orange above 25: the first rule that holds wins. A condition tests the tile's own entity unless
 you name another, and can test an attribute instead of the state (`hvac_action is heating`). Both switch at once on
 the tablet, without redrawing the page. Free-form components take Show when too, and give their room back while
-hidden.
+hidden. A colour rule also lights the tile, the way it looks when it is on, even if its entity is off.
+
+On a grid page, Shift, Ctrl or ⌘ click adds a tile to the selection or takes it out. Arrow keys move that selection
+together, and move nothing if one tile would leave the grid or overlap another. Delete removes it. Copy and paste
+keep the tiles' arrangement when the page has room for the whole group; otherwise each copy takes the first free
+cell of its size, and nothing is pasted when one of them still would not fit. A full-page tile pastes only by
+itself onto an empty page. The tile drawer's **Duplicate** copies that one tile into the first free cell, and refuses a full-page tile. In the
+page settings, **Duplicate** adds a copy of this page after it, with new tile and component ids, the title ending
+in "copy", and the same background. The copy is not the home page.
 
 Tiles that are not an entity: clock, bedside clock, page navigation, history graph, energy flow, map, and a
 favourite (a playlist on a player). Dedicated domain tiles cover the usual Home Assistant domains (lights,
@@ -288,8 +296,10 @@ demo screen includes a Compose page that shows several of them.
 A free-form **Text** that is not bound to an entity can show a **Home Assistant template** instead of fixed text,
 such as `{{ states('sensor.outdoor_temperature') }}°` or `{{ now().strftime('%H:%M') }}`. The add-on asks Home
 Assistant to render it and updates the text on the tablet whenever the result changes, without redrawing the page.
-A template that does not render yet, or has an error, shows nothing; the error is in the add-on log. The editor shows
-the template in angle brackets, and the demo mode shows the template itself.
+Until Home Assistant has rendered it, the text is blank. A later error is written to the add-on log and the tablet
+keeps the last text. Changing the template is a new subscription. One that calls `now()` usually updates about once
+a minute, which is Home Assistant's own limit. The editor shows the template in angle brackets, and the demo mode
+shows the template itself, because the demo cannot run Jinja.
 
 The editor's toolbar has a preview select (the eye icon): live states, or every entity on the canvas on, off or
 unavailable, to check show-when and colour-when rules without touching the real devices. The entity library keeps

@@ -36,7 +36,7 @@ alwaysApply: false
 ## Local HA deploy
 
 - Script: [`tools/deploy_ha_dev.sh`](tools/deploy_ha_dev.sh) — package → Samba `local_apps/remote_screens` → optional Supervisor rebuild.
-- Dev slug: `local_remote_screens` (**Remote Screens dev**). Keep store add-on stopped — both want host port 8100.
+- Dev slug: `local_remote_screens` (**Remote Screens dev**). It runs beside the store add-on: player port 8200, intercom 8866, discovery off. See `CONTRIBUTING.md`.
 - Credentials: Samba via `ha_get_app(slug=core_samba)` options (never commit passwords). Rebuild with `ha_manage_app(slug=local_remote_screens, action=rebuild)` when `HA_TOKEN` is unset.
 - Same `addon/VERSION` → rebuild; bump version for store-style update.
 
