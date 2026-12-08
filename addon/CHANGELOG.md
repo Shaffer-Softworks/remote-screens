@@ -2,27 +2,26 @@
 
 ## 0.5.74
 
+### Highlights
+* **Notification center.** The add-on now keeps a notification log with each tablet's delivery status and timeline. Tablets get a pull tab on the top right (unread count, red dot while an alert waits) and a pull-down shade listing alerts that need someone, today's notifications and earlier ones. The editor has a new Notifications tab with filters, per-tablet columns, a detail panel, and actions to send again, clear or copy as a service call. Retention (1 to 90 days), announcement logging and which tablets show the shade are set in Settings.
+* **Home Assistant templates in free-form text.** Free-form text can take a template that Home Assistant renders, and it updates live without a rebuild. The editor shows it on the canvas in angle brackets.
+* **Restart app button.** Tablets that support it get a Restart app button in Home Assistant while they are online.
+* **Editor canvas.** A "Preview as" option (live, all on, all off, all unavailable) and a zoom select (fit, 50% to 200%) for the free-form canvas.
+* **Strikethrough markdown.** `~~text~~` now renders struck through.
+
+### Other changes
+* Motion and proximity changes reach Home Assistant at once instead of waiting for the 30 s poll.
+* Upgraded to Remote Compose 1.0.0-alpha25 (with Kotlin 2.5.0 and Hilt 2.61). Tablets still on the previous player build keep loading screens.
+* Editor dependency bumps: minimatch 11.0.10, cross-spawn 7.1.2.
+
 ### What's Changed
-* Feat/templates and small adds by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/268
-* Bump minimatch from 11.0.9 to 11.0.10 in /editor by @dependabot[bot] in https://github.com/Shaffer-Softworks/remote-screens/pull/269
-* Bump cross-spawn from 7.0.6 to 7.1.2 in /editor by @dependabot[bot] in https://github.com/Shaffer-Softworks/remote-screens/pull/271
+* Feat/templates and small adds by @sickkick in #268
+* Upgrade to Remote Compose 1.0.0-alpha25 with API updates and strikethrough markdown by @sickkick in 5af95d1f
+* Add notification center: per-tablet log, pull tab, and shade by @sickkick in 165bb6f0
+* Bump minimatch from 11.0.9 to 11.0.10 in /editor by @dependabot[bot] in #269
+* Bump cross-spawn from 7.0.6 to 7.1.2 in /editor by @dependabot[bot] in #271
 
-
-**Full Changelog**: https://github.com/Shaffer-Softworks/remote-screens/compare/0.2.51...v0.5.74
-
-## 0.4.74
-
-### What's Changed
-* chore(release): sync 0.3.74 on main by @github-actions[bot] in https://github.com/Shaffer-Softworks/remote-screens/pull/259
-* Add tablet identify/reload buttons and tap-again confirm by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/260
-* Keep the last main screen on the tablet, add page duplication and mov… by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/261
-* Add show-when and colour-when rules for tiles and components by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/262
-* Add show-when and colour-when rules for tiles by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/263
-* Add page rules and multi-tile selection to the editor by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/264
-* Add tablet speaker as a Home Assistant media player by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/265
-
-
-**Full Changelog**: https://github.com/Shaffer-Softworks/remote-screens/compare/v0.3.74...v0.4.74
+**Full Changelog**: v0.4.74...v0.5.74
 
 ## 0.3.74
 
