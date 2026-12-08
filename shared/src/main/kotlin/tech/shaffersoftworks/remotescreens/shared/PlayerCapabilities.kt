@@ -65,6 +65,12 @@ data class PlayerCapabilities(
 
     /** [Protocol.CAPABILITY_RESTART], since Dec 2026: restarts its app on request. Without it, no restart button. */
     val restart: Boolean = false,
+
+    /**
+     * [Protocol.CAPABILITY_NOTIFICATION_SHADE], since Dec 2026: the notification pull tab. Without it, no tab and no
+     * shade; notifications are still logged for the editor.
+     */
+    val notificationShade: Boolean = false,
 ) {
     companion object {
         /** A player that sent no capabilities. */
@@ -85,6 +91,7 @@ data class PlayerCapabilities(
             sentryTest = Protocol.CAPABILITY_SENTRY_TEST in capabilities,
             mediaPlayer = Protocol.CAPABILITY_MEDIA_PLAYER in capabilities,
             restart = Protocol.CAPABILITY_RESTART in capabilities,
+            notificationShade = Protocol.CAPABILITY_NOTIFICATION_SHADE in capabilities,
         )
     }
 }

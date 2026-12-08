@@ -8,7 +8,6 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.MediaPlayer
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.ServiceData
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.ServiceRef
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.call
-import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderDataRepository
 import tech.shaffersoftworks.remotescreens.server.i18n.I18n
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardRenderer
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardType
@@ -60,7 +59,8 @@ private const val ENTITY_TILE_PREFIX = "e:"
  *    - `card` opens the entity's card; `run` runs the tile's own action; `favourite` and `event`
  *    - `code_digit`, `code_back`, `code_clear` edit the typed code in [TapMemory.codes], and light an alarm page's
  *      pin dots; `AlarmActions` reads and clears that code when it arms
- *    - `dismiss` and `button` on the alert, which `PlayerSession` answers first, are ignored here
+ *    - `dismiss` and `button` on the alert, and the `shade_*` verbs, which `PlayerSession` answers first, are
+ *      ignored here
  *    `FeatureVerbTest` fails when a [Verb] has neither a route here nor a registered feature, or has both.
  *    A string that is not a [Verb] is looked up in the domain's catalogue actions (`toggle`, `brightness`,
  *    `position`, `preset`, ...). It calls that service, asking for a second tap first when the action wants
@@ -75,7 +75,6 @@ private const val ENTITY_TILE_PREFIX = "e:"
 class ActionRouter(
     private val homeAssistant: HomeAssistant,
     private val i18n: () -> I18n,
-    private val renderData: RenderDataRepository? = null,
     /** The features that own their verbs; see [FeatureActions]. `ServerFeatures.actions` lists the add-on's. */
     features: List<FeatureActions> = emptyList(),
 ) {
@@ -215,8 +214,8 @@ class ActionRouter(
             Route.FAVOURITE -> playFavourite(target)
             Route.EVENT -> fireEvent(ref.arg, target)
             Route.CODE -> typeCode(verb = verb, arg = ref.arg, target = target, memory = memory)
-            // PlayerSession answers taps on the alert before they reach the router.
-            Route.ALERT -> TapOutcome.Ignored
+            // PlayerSession answers taps on the alert and the notification shade before they reach the router.
+            Route.ALERT, Route.SHADE -> TapOutcome.Ignored
             null -> {
                 logger.warn("No feature registered for verb {} on {}, ignored", verb.wire, target.tileId)
                 TapOutcome.Ignored
@@ -488,7 +487,7 @@ class ActionRouter(
     }
 
     /** How the router itself handles one of its own verbs. */
-    internal enum class Route { CARD, RUN, FAVOURITE, EVENT, CODE, ALERT }
+    internal enum class Route { CARD, RUN, FAVOURITE, EVENT, CODE, ALERT, SHADE }
 
     companion object {
         const val CONFIRM_MS = 4000L
@@ -501,6 +500,13 @@ class ActionRouter(
             Verb.EVENT -> Route.EVENT
             Verb.CODE_DIGIT, Verb.CODE_BACK, Verb.CODE_CLEAR -> Route.CODE
             Verb.ALERT_DISMISS, Verb.ALERT_BUTTON -> Route.ALERT
+            Verb.SHADE_EXPAND,
+            Verb.SHADE_DISMISS,
+            Verb.SHADE_BUTTON,
+            Verb.SHADE_CLEAR_ALL,
+            Verb.SHADE_MARK_READ,
+            Verb.SHADE_OLDER,
+            -> Route.SHADE
             else -> null
         }
     }

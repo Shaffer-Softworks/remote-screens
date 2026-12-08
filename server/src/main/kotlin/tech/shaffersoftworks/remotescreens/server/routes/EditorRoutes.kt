@@ -3,6 +3,7 @@ package tech.shaffersoftworks.remotescreens.server.routes
 import tech.shaffersoftworks.remotescreens.server.data.apk.PlayerApkRepository
 import tech.shaffersoftworks.remotescreens.server.data.pictures.BackgroundStore
 import tech.shaffersoftworks.remotescreens.server.di.ServerDependencies
+import tech.shaffersoftworks.remotescreens.server.notifications.NotificationSource
 import tech.shaffersoftworks.remotescreens.server.player.PlayerHub
 import tech.shaffersoftworks.remotescreens.server.render.Alert
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Icons
@@ -53,7 +54,7 @@ fun Route.editorRoutes(dependencies: ServerDependencies) {
     route("/api") {
         sentryMappingRoutes(dependencies.sentryMappings)
         adbRoutes(dependencies.adbService)
-        notificationRoutes(dependencies.playerHub)
+        notificationRoutes(dependencies.playerHub, NotificationSource.EDITOR)
         infoRoutes(dependencies)
         screenRoutes(dependencies.screenService, dependencies.backgroundStore)
         themeRoutes(dependencies.themeService)
@@ -62,7 +63,7 @@ fun Route.editorRoutes(dependencies: ServerDependencies) {
         homeAssistantRoutes(dependencies.homeAssistantCatalogService)
 
         post("/alert") {
-            dependencies.playerHub.showAlert(call.receive<Alert>())
+            dependencies.playerHub.showAlert(call.receive<Alert>(), NotificationSource.EDITOR)
             call.respond(HttpStatusCode.NoContent)
         }
 

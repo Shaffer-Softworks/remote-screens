@@ -23,7 +23,6 @@ class FeatureVerbTest {
     private val router = ActionRouter(
         homeAssistant = ha,
         i18n = { i18n },
-        renderData = renderData,
         features = features,
     )
 
@@ -50,7 +49,7 @@ class FeatureVerbTest {
 
     @Test
     fun aFeatureVerbWithoutItsFeatureIsIgnored() {
-        val bare = ActionRouter(ha, { I18n("en", I18n.load("en"), emptyMap(), true) }, renderData)
+        val bare = ActionRouter(ha, { I18n("en", I18n.load("en"), emptyMap(), true) })
         val ref = checkNotNull(ActionRef.decode("ma1|browse_type|album"))
         val memory = TapMemory()
         val outcome = runBlocking { bare.dispatch(ref, DemoLayout.screen(), memory, 0) }

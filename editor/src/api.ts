@@ -16,6 +16,13 @@ import type {
 } from './model/types'
 import type { ScreenFile } from './model/screenFile'
 import type { NotificationRequest, NotificationResult } from './model/notifications'
+import {
+  logQueryString,
+  type LoggedNotification,
+  type NotificationLogQuery,
+  type NotificationLogResponse,
+  type NotificationLogSettings,
+} from './model/notificationLog'
 
 export class ApiError extends Error {}
 
@@ -62,6 +69,18 @@ export const api = {
   clearSentryMappings: () => call<MappingUploadStatus>('DELETE', 'sentry/mappings'),
   sendNotification: (request: NotificationRequest) =>
     call<NotificationResult>('POST', 'notifications', request),
+  notificationLog: (query: NotificationLogQuery = {}) =>
+    call<NotificationLogResponse>('GET', `notifications/log${logQueryString(query)}`),
+  clearLoggedNotification: (id: string) =>
+    call<void>('DELETE', `notifications/log/${encodeURIComponent(id)}`),
+  clearNotificationLog: () => call<void>('DELETE', 'notifications/log'),
+  resendLoggedNotification: (id: string) =>
+    call<NotificationResult>('POST', `notifications/log/${encodeURIComponent(id)}/resend`),
+  notificationSettings: () => call<NotificationLogSettings>('GET', 'notifications/settings'),
+  saveNotificationSettings: (settings: NotificationLogSettings) =>
+    call<NotificationLogSettings>('PUT', 'notifications/settings', settings),
+  unreadNotifications: (tablet: string) =>
+    call<LoggedNotification[]>('GET', `notifications/unread?tablet=${encodeURIComponent(tablet)}`),
   info: () => call<Info>('GET', 'info'),
   layout: () => call<LayoutData>('GET', 'layout'),
   preferences: (prefs: Preferences) => call<Preferences>('PUT', 'preferences', prefs),

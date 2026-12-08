@@ -1,5 +1,6 @@
 package tech.shaffersoftworks.remotescreens.server.player.session
 
+import tech.shaffersoftworks.remotescreens.server.notifications.TabletStatus
 import tech.shaffersoftworks.remotescreens.server.player.toAlert
 import tech.shaffersoftworks.remotescreens.server.render.Alert
 import tech.shaffersoftworks.remotescreens.server.render.AlertButton
@@ -26,6 +27,10 @@ internal class SessionBanner(
     private val pressAlertButton: suspend (Alert, AlertButton) -> Unit,
     /** How many sends have failed on this socket so far. */
     private val sendFailures: () -> Long,
+    /** Records what this tablet did with a logged notification: its log id, the status, and a detail. */
+    private val record: (String, TabletStatus, String?) -> Unit = { _, _, _ -> },
+    /** Opens [Alert] in the alert slot under its notification log id. */
+    private val showLoggedAlert: suspend (Alert, String?) -> Unit = { alert, _ -> showAlert(alert) },
 ) {
     private val mutex = Mutex()
 
@@ -33,7 +38,7 @@ internal class SessionBanner(
      * Shows [request] as an alert or a banner. [DeliveryStatus.UNSUPPORTED] when this tablet cannot show it,
      * otherwise [DeliveryStatus.SENT]. Throws when sending fails.
      */
-    suspend fun deliver(request: NotificationRequest): DeliveryStatus {
+    suspend fun deliver(request: NotificationRequest, logId: String? = null): DeliveryStatus {
         if (!link.capabilities.notifications && (!request.isAlert || !request.wake)) {
             return DeliveryStatus.UNSUPPORTED
         }
@@ -44,9 +49,9 @@ internal class SessionBanner(
             val failuresBefore = sendFailures()
 
             if (request.isAlert) {
-                showAlert(alert)
+                showLoggedAlert(alert, logId)
             } else {
-                sendBanner(alert = alert, wake = request.wake, durationSeconds = request.duration)
+                sendBanner(alert = alert, wake = request.wake, durationSeconds = request.duration, logId = logId)
             }
 
             check(sendFailures() == failuresBefore) { "Notification dispatch failed" }
@@ -62,8 +67,19 @@ internal class SessionBanner(
             val isValidButton = message.button == null || message.button in (alert?.buttons?.indices ?: IntRange.EMPTY)
 
             if (alert != null && isValidButton) {
+                val logId = alerts.bannerLogId
                 alerts.clearBanner()
-                message.button?.let { pressAlertButton(alert, alert.buttons[it]) }
+                val button = message.button?.let { alert.buttons[it] }
+
+                logId?.let { id ->
+                    if (button == null) {
+                        record(id, TabletStatus.CLOSED, null)
+                    } else {
+                        record(id, TabletStatus.PRESSED, button.title)
+                    }
+                }
+
+                button?.let { pressAlertButton(alert, it) }
             }
         }
     }
@@ -83,8 +99,9 @@ internal class SessionBanner(
         alert: Alert,
         wake: Boolean,
         durationSeconds: Int,
+        logId: String?,
     ) {
-        val id = alerts.showBanner(shown = alert, durationSeconds = durationSeconds)
+        val id = alerts.showBanner(shown = alert, durationSeconds = durationSeconds, logId = logId)
 
         if (wake) link.send(ServerMessage.Wake(true))
 

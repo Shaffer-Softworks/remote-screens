@@ -395,9 +395,12 @@ internal class SessionDocument(
         )
     }
 
-    /** Opens [alert] in the alert slot, waking the tablet when the alert asks for it. */
-    suspend fun showAlert(alert: Alert) {
-        alerts.openAlert(alert)
+    /**
+     * Opens [alert] in the alert slot, waking the tablet when the alert asks for it. [logId] is its notification log
+     * entry.
+     */
+    suspend fun showAlert(alert: Alert, logId: String? = null) {
+        alerts.openAlert(alert, logId)
         media.warmCameraStream(camera = alert.camera)
 
         val build: suspend () -> RenderedDoc? = {
@@ -424,7 +427,7 @@ internal class SessionDocument(
 }
 
 private fun calendarStructureChanged(rendered: RenderedDoc, states: Map<String, EntityState>): Boolean =
-    rendered.docContext.drawnDependencies.any { (entityId, what, was) ->
+    rendered.docContext.drawnDependencies.any { [entityId, what, was] ->
         Domain.CALENDAR.owns(entityId) && what(states[entityId]) != was
     }
 

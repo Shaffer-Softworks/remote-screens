@@ -46,11 +46,11 @@ class GoldenRenderTest {
     private val i18n = I18n("en", I18n.load("en"), emptyMap(), true)
     private val tablet = Device(widthDp = 1280, heightDp = 800, density = 1.5f)
     private val renderData = RenderDataRepository(home)
-    private val router = ActionRouter(homeAssistant = home, i18n = { i18n }, renderData = renderData)
+    private val router = ActionRouter(homeAssistant = home, i18n = { i18n })
 
     @Test
     fun everyDemoDocumentMatchesItsGoldenDigest() {
-        val actual = cases().mapValues { (_, doc) -> digest(doc.second, doc.first) }
+        val actual = cases().mapValues { [_, doc] -> digest(doc.second, doc.first) }
         val text = actual.entries.joinToString(separator = "\n", postfix = "\n") { "${it.key} ${it.value}" }
 
         if (System.getProperty("updateGolden") == "true" || System.getenv("UPDATE_GOLDEN") == "1") {
@@ -69,7 +69,7 @@ class GoldenRenderTest {
         val demo = DemoLayout.screen()
         val everyPage = demo.copy(pages = demo.pages + DemoLayout.docsCapturePages() + DemoLayout.alarmPage())
 
-        for ((name, screen, capabilities) in listOf(
+        for ([name, screen, capabilities] in listOf(
             Triple("screen.demo", demo, PlayerCapabilities.NONE),
             Triple("screen.every-page", everyPage, PlayerCapabilities.NONE),
             Triple("screen.every-page.capable", everyPage, ALL),
@@ -78,7 +78,7 @@ class GoldenRenderTest {
             cases[name] = screen to ScreenRenderer.render(screen = screen, device = tablet, input = input)
         }
 
-        for ((card, entityId, kind) in cardCases()) {
+        for ([card, entityId, kind] in cardCases()) {
             val input = input(data = renderData.loadForCard(entityId, kind), capabilities = ALL)
 
             cases["card.${card.wire}"] = null to CardRenderer.render(
@@ -103,7 +103,7 @@ class GoldenRenderTest {
 
         val sensor = home.states.value.keys.sorted().first { it.startsWith("sensor.") }
 
-        return byType.map { (type, entityId) -> Triple(type, entityId, null) } +
+        return byType.map { [type, entityId] -> Triple(type, entityId, null) } +
             Triple(CardType.HISTORY, sensor, CardType.HISTORY.wire) +
             Triple(CardType.ENERGY, null, CardType.ENERGY.wire)
     }
@@ -119,8 +119,8 @@ class GoldenRenderTest {
 
     /** The demo states with every date moved to [FIXED_DAY], so an event is never today or past. */
     private val states: Map<String, EntityState> by lazy {
-        home.states.value.mapValues { (_, state) ->
-            val attributes = state.attributes.mapValues { (_, value) ->
+        home.states.value.mapValues { [_, state] ->
+            val attributes = state.attributes.mapValues { [_, value] ->
                 val text = (value as? JsonPrimitive)?.takeIf { it.isString }?.content
 
                 if (text != null && DATE.containsMatchIn(text)) JsonPrimitive(DATE.replace(text, FIXED_DAY)) else value
@@ -132,11 +132,11 @@ class GoldenRenderTest {
 
     /** [data] with its history ending, and its forecast starting, at fixed times. */
     private fun fixed(data: RenderData): RenderData = data.copy(
-        history = data.history.mapValues { (_, points) ->
+        history = data.history.mapValues { [_, points] ->
             val last = points.lastOrNull()?.first ?: 0L
-            points.map { (time, value) -> FIXED_EPOCH_MS - (last - time) to value }
+            points.map { [time, value] -> FIXED_EPOCH_MS - (last - time) to value }
         },
-        forecasts = data.forecasts.mapValues { (_, forecasts) ->
+        forecasts = data.forecasts.mapValues { [_, forecasts] ->
             val first = forecasts.firstOrNull()?.time?.toLocalDate()
 
             forecasts.map { forecast ->
@@ -160,7 +160,7 @@ class GoldenRenderTest {
                 "${binding.entityId}:" + runCatching { binding.compute(states) }.getOrDefault(emptyList())
                     .joinToString(",") { "${it.name}=$it" }
             },
-            "predictions" to predictions.entries.joinToString(";") { (meta, values) -> "$meta=$values" },
+            "predictions" to predictions.entries.joinToString(";") { [meta, values] -> "$meta=$values" },
             "pictures" to docContext.pictures.joinToString(";"),
             "overlays" to overlays(docContext).joinToString(";"),
             "drawn" to docContext.drawnDependencies.joinToString(";") { "${it.first}=${it.third}" },
@@ -169,7 +169,7 @@ class GoldenRenderTest {
             "pages" to "${doc.pageIds} ${doc.homePage} ${doc.swipePages} ${doc.navigationDrawer}",
         )
 
-        return parts.joinToString(" ") { (name, value) -> "$name=${sha(value.toByteArray()).take(DIGEST_CHARS)}" }
+        return parts.joinToString(" ") { [name, value] -> "$name=${sha(value.toByteArray()).take(DIGEST_CHARS)}" }
     }
 
     /** The live overlays, in the order the session sends them. */

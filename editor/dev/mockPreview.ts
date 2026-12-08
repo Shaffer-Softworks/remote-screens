@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import type { Plugin } from 'vite'
 import type { Info, LayoutData } from '../src/model/types'
-import { dashboardEntities, dashboardPlayers, dashboardScreens, dashboardThemes, pendingTablets } from './dashboardFixtures'
+import { dashboardEntities, dashboardPlayers, dashboardScreens, dashboardThemes, notificationLogFixture, pendingTablets } from './dashboardFixtures'
 
 // Loaded by Vite's development server only. No backend or physical device is contacted.
 export function mockPreview(): Plugin {
@@ -38,6 +38,8 @@ export function mockPreview(): Plugin {
           case '/api/entities': return send(dashboardEntities)
           case '/api/areas': return send([{ id: 'living', name: 'Living room' }])
           case '/api/themes': return send(dashboardThemes)
+          case '/api/notifications/log': return send(notificationLogFixture())
+          case '/api/notifications/settings': return send(notificationLogFixture().settings)
           case '/api/adb': return send({
             devices: [{ serial: '192.0.2.10:41001', state: 'device', description: 'Sample tablet · preview only' }],
             associations: { 'preview-kitchen': '192.0.2.10:41001' },

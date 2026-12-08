@@ -67,6 +67,12 @@ object Protocol {
     /** A player that restarts its own app on [ServerMessage.Restart], so the integration gives it a restart button. */
     const val CAPABILITY_RESTART = "restart"
 
+    /**
+     * A player that draws the notification pull tab ([ServerMessage.NotificationTab]) and asks for the shade with
+     * [PlayerMessage.NotificationShade]. The shade itself is an add-on document in [Slot.OVERLAY].
+     */
+    const val CAPABILITY_NOTIFICATION_SHADE = "notification_shade"
+
     /** The most entries in one [PlayerMessage.AppLog]; the add-on rejects a larger batch. */
     const val MAX_APP_LOG_BATCH = 20
 
@@ -248,6 +254,24 @@ enum class Verb(val wire: String) {
 
     /** On tile `alert`: the alert's button at index arg. The session handles it before the action router. */
     ALERT_BUTTON("button"),
+
+    /** On tile `shade`: opens or closes the notification with id arg. The session handles every shade verb. */
+    SHADE_EXPAND("shade_expand"),
+
+    /** On tile `shade`: takes the notification with id arg out of this tablet's shade. */
+    SHADE_DISMISS("shade_dismiss"),
+
+    /** On tile `shade`: arg is `<id>:<index>`, that notification's button. */
+    SHADE_BUTTON("shade_button"),
+
+    /** On tile `shade`: takes every notification out of this tablet's shade. */
+    SHADE_CLEAR_ALL("shade_clear_all"),
+
+    /** On tile `shade`: marks everything in this tablet's shade read. */
+    SHADE_MARK_READ("shade_mark_read"),
+
+    /** On tile `shade`: shows or hides the notifications from before today. */
+    SHADE_OLDER("shade_older"),
     ;
 
     companion object {
@@ -385,6 +409,14 @@ sealed interface PlayerMessage {
     @Serializable
     @SerialName("notification_action")
     data class NotificationAction(val id: String, val button: Int? = null) : PlayerMessage
+
+    /**
+     * The pull tab was tapped or dragged down, so the add-on opens the notification shade in [Slot.OVERLAY]. Only from
+     * [Protocol.CAPABILITY_NOTIFICATION_SHADE].
+     */
+    @Serializable
+    @SerialName("notification_shade")
+    data object NotificationShade : PlayerMessage
 
     @Serializable
     @SerialName("sentry_test_result")
@@ -601,6 +633,19 @@ sealed interface ServerMessage {
     @Serializable
     @SerialName("notification_clear")
     data object NotificationClear : ServerMessage
+
+    /**
+     * The notification pull tab at the top edge. [unread] notifications are unread on this tablet; [needsYou] is
+     * true while an alert here still waits to be acknowledged (a red dot). [visible] false hides the tab and the
+     * swipe. Only for players with [Protocol.CAPABILITY_NOTIFICATION_SHADE].
+     */
+    @Serializable
+    @SerialName("notification_tab")
+    data class NotificationTab(
+        val visible: Boolean,
+        val unread: Int = 0,
+        val needsYou: Boolean = false,
+    ) : ServerMessage
 
     @Serializable
     @SerialName("pong")

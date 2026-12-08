@@ -16,6 +16,9 @@ import tech.shaffersoftworks.remotescreens.server.player.session.SessionDocument
 import tech.shaffersoftworks.remotescreens.server.player.session.SessionLifecycle
 import tech.shaffersoftworks.remotescreens.server.player.session.SessionMedia
 import tech.shaffersoftworks.remotescreens.server.player.session.SessionScreen
+import tech.shaffersoftworks.remotescreens.server.player.session.SessionShade
+import tech.shaffersoftworks.remotescreens.server.notifications.TabletStatus
+import tech.shaffersoftworks.remotescreens.server.render.notifications.NotificationShadeRenderer
 import tech.shaffersoftworks.remotescreens.server.player.session.SlotDocuments
 import tech.shaffersoftworks.remotescreens.server.player.session.TabletLink
 import tech.shaffersoftworks.remotescreens.server.render.Alert
@@ -168,13 +171,27 @@ class PlayerSession(
         documents = documents,
         services = LifecycleServices.from(context),
     )
+    private val notificationLog = context.notificationLog
     private val banner = SessionBanner(
         link = link,
         shownScreen = screenState,
         alerts = alerts,
-        showAlert = documents::showAlert,
+        showAlert = { alert -> documents.showAlert(alert) },
         pressAlertButton = ::pressAlertButton,
         sendFailures = sendFailures::get,
+        record = { logId, status, detail -> notificationLog.update(logId, hello.deviceId, status, detail) },
+        showLoggedAlert = { alert, logId -> documents.showAlert(alert, logId) },
+    )
+    private val shade = SessionShade(
+        link = link,
+        shownScreen = screenState,
+        slots = slots,
+        alerts = alerts,
+        documents = documents,
+        services = DocumentServices.from(context),
+        log = notificationLog,
+        pressButton = ::pressAlertButton,
+        clearBanner = { banner.clear {} },
     )
     private val diagnostics = SessionDiagnostics(::send)
     private val screensaverFeed = ScreensaverFeed(
@@ -229,13 +246,25 @@ class PlayerSession(
     }
 
     /** Greets the tablet: its screen when the stored token matches, otherwise a pairing code. */
-    suspend fun greetPlayer() = lifecycle.greetPlayer()
+    suspend fun greetPlayer() {
+        lifecycle.greetPlayer()
+        shade.sendTab()
+    }
 
     /**
      * Sends a Welcome for the screen just assigned to this tablet, including [token] when a new one
      * was issued.
      */
-    suspend fun completePairing(token: String?) = lifecycle.completePairing(token)
+    suspend fun completePairing(token: String?) {
+        lifecycle.completePairing(token)
+        shade.sendTab()
+    }
+
+    /** The notification log changed: the pull tab follows, and an open shade is built again. */
+    suspend fun notificationsChanged() = shade.refresh()
+
+    /** Closes the alert or banner on screen when it shows the logged notification [logId]. */
+    suspend fun closeLoggedNotification(logId: String) = shade.closeOnTablet(logId)
 
     private fun connectionVar(): VarValue =
         VarValue.int(Vars.CONNECTED, if (homeAssistant.isConnected.value) 1 else 0)
@@ -361,6 +390,7 @@ class PlayerSession(
             is PlayerMessage.CalendarDelete,
             is PlayerMessage.IntercomReport,
             is PlayerMessage.NotificationAction,
+            is PlayerMessage.NotificationShade,
             -> receiveInteraction(message)
         }
     }
@@ -382,7 +412,13 @@ class PlayerSession(
             is PlayerMessage.SettingsChanged -> applySettings(message)
             is PlayerMessage.Screensaver -> screensaverFeed.setShowing(message.showing)
             is PlayerMessage.MediaStatus -> {
+                val wasAnnouncing = speaker?.isAnnouncing == true
                 speaker = message.status
+
+                if (message.status.isAnnouncing && !wasAnnouncing) {
+                    notificationLog.markAnnouncementPlayed(hello.deviceId)
+                }
+
                 onStatusChanged()
             }
             else -> error("Unexpected status message: ${message::class.simpleName}")
@@ -398,6 +434,7 @@ class PlayerSession(
             is PlayerMessage.CalendarDelete -> deleteCalendarEvent(message)
             is PlayerMessage.IntercomReport -> applyIntercom(message)
             is PlayerMessage.NotificationAction -> banner.handleAction(message)
+            is PlayerMessage.NotificationShade -> shade.open()
             else -> error("Unexpected interaction message: ${message::class.simpleName}")
         }
     }
@@ -459,11 +496,8 @@ class PlayerSession(
 
         when {
             ref.tile == "alert" -> handleAlertAction(ref)
-            ref.local -> if (ref.verb == "close" && message.slot != Slot.MAIN) {
-                slots.remove(message.slot)
-
-                if (message.slot == Slot.ALERT) alerts.closeAlert()
-            }
+            ref.tile == NotificationShadeRenderer.TILE -> shade.handleAction(ref)
+            ref.local -> if (ref.verb == "close") closeLocally(message.slot)
             else -> {
                 val outcome = context.actionRouter.dispatch(ref = ref, screen = screen(), memory = tapMemory)
 
@@ -475,6 +509,18 @@ class PlayerSession(
                 applyTapOutcome(outcome)
                 rebuildTappedOverlay(outcome = outcome, slot = message.slot)
             }
+        }
+    }
+
+    /** The tablet already closed [slot] by itself (`_|close`); an alert closed that way is logged. */
+    private fun closeLocally(slot: Slot) {
+        if (slot == Slot.MAIN) return
+
+        slots.remove(slot)
+
+        if (slot == Slot.ALERT) {
+            alerts.alertLogId?.let { recordOnThisTablet(it, TabletStatus.CLOSED) }
+            alerts.closeAlert()
         }
     }
 
@@ -578,14 +624,22 @@ class PlayerSession(
         }
     }
 
-    /** Opens [alert] in the alert slot and wakes the tablet when the alert asks for it. */
-    suspend fun showAlert(alert: Alert) = documents.showAlert(alert)
+    /**
+     * Opens [alert] in the alert slot and wakes the tablet when the alert asks for it. [logId] is its notification
+     * log entry.
+     */
+    suspend fun showAlert(alert: Alert, logId: String? = null) = documents.showAlert(alert, logId)
 
     /**
      * Shows [request] as an alert or a banner. [DeliveryStatus.UNSUPPORTED] when this tablet cannot show it,
      * otherwise [DeliveryStatus.SENT]. Throws when sending fails.
      */
-    override suspend fun deliverNotification(request: NotificationRequest): DeliveryStatus = banner.deliver(request)
+    override suspend fun deliverNotification(request: NotificationRequest, logId: String?): DeliveryStatus =
+        banner.deliver(request, logId)
+
+    private fun recordOnThisTablet(logId: String, status: TabletStatus, detail: String? = null) {
+        notificationLog.update(id = logId, deviceId = hello.deviceId, status = status, detail = detail)
+    }
 
     private fun calendarDialog(outcome: TapOutcome.OpenCalendar): ServerMessage.CalendarDialog {
         val event = outcome.event
@@ -674,17 +728,26 @@ class PlayerSession(
 
     /** Closes the alert; for one of its buttons, also calls the button's service and tells Home Assistant. */
     private suspend fun handleAlertAction(ref: ActionRef) {
+        val logId = alerts.alertLogId
         val alert = alerts.closeAlert() ?: return
         slots.remove(Slot.ALERT)
         send(ServerMessage.Close(Slot.ALERT))
 
-        if (ref.routedVerb == Verb.ALERT_BUTTON) {
-            alert.buttons.getOrNull(
-                ref.arg.toIntOrNull() ?: -1,
-            )?.let { button ->
-                pressAlertButton(alert, button)
+        val button = if (ref.routedVerb == Verb.ALERT_BUTTON) {
+            alert.buttons.getOrNull(ref.arg.toIntOrNull() ?: -1)
+        } else {
+            null
+        }
+
+        logId?.let { id ->
+            when {
+                button == null -> recordOnThisTablet(id, TabletStatus.CLOSED)
+                button.action == ACKNOWLEDGE_ACTION -> recordOnThisTablet(id, TabletStatus.ACKNOWLEDGED)
+                else -> recordOnThisTablet(id, TabletStatus.PRESSED, button.title)
             }
         }
+
+        button?.let { pressAlertButton(alert, it) }
     }
 
     private suspend fun pressAlertButton(alert: Alert, button: AlertButton) {
@@ -733,5 +796,8 @@ class PlayerSession(
         /** Past the player's sticky stale-guard so a failed-tap resync is not ignored forever. */
         const val FAIL_RESYNC_MS = 2_000L
         const val AGENDA_NOTICE_MS = 4_000L
+
+        /** The action of the Acknowledge button an alert that waits for one is given. */
+        private const val ACKNOWLEDGE_ACTION = "acknowledge"
     }
 }

@@ -55,4 +55,6 @@
     <string name="update_current">Remote Screens is up to date.</string>
     <string name="update_check_failed">Could not check for updates. Check the server connection and try again.</string>
     <string name="dismiss_notification">Dismiss notification</string>
+    <string name="open_notifications">Notifications, %1$d unread. Open</string>
+    <string name="open_notifications_needs_you">Notifications, %1$d unread, an alert needs you. Open</string>
 </resources>

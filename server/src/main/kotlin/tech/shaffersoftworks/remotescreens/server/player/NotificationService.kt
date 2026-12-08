@@ -1,5 +1,10 @@
 package tech.shaffersoftworks.remotescreens.server.player
 
+import tech.shaffersoftworks.remotescreens.server.notifications.NotificationLog
+import tech.shaffersoftworks.remotescreens.server.notifications.NotificationSource
+import tech.shaffersoftworks.remotescreens.server.notifications.Recipient
+import tech.shaffersoftworks.remotescreens.server.notifications.TabletStatus
+import tech.shaffersoftworks.remotescreens.server.notifications.toLogEntry
 import tech.shaffersoftworks.remotescreens.server.render.Alert
 import tech.shaffersoftworks.remotescreens.server.render.AlertButton
 import tech.shaffersoftworks.remotescreens.shared.DeliveryStatus
@@ -17,28 +22,37 @@ interface NotificationTarget {
     /** The screen this tablet shows, or null while it is not paired. */
     val screenId: String?
 
-    /** Shows [request] as an alert or a banner. See [PlayerSession.deliverNotification]. */
-    suspend fun deliverNotification(request: NotificationRequest): DeliveryStatus
+    /**
+     * Shows [request] as an alert or a banner. [logId] is its [NotificationLog] entry, so what the tablet does with it
+     * is logged. See [PlayerSession.deliverNotification].
+     */
+    suspend fun deliverNotification(request: NotificationRequest, logId: String? = null): DeliveryStatus
 }
 
 /**
  * Where a notification goes: which paired tablets it targets, delivery to those connected, and the offline
  * [NotificationQueue] for the rest, delivered when they reconnect. How one tablet shows it (alert or banner)
- * is the session's.
+ * is the session's. Each notification and what every tablet did with it goes in the [log].
  *
  * See docs/SERVER.md.
  */
 class NotificationService(
     private val layout: () -> LayoutData,
     private val queue: NotificationQueue = NotificationQueue(),
+    val log: NotificationLog = NotificationLog(),
 ) {
     private val logger = LoggerFactory.getLogger(NotificationService::class.java)
 
     /**
      * Sends [request] to every paired tablet it targets. A tablet that is connected ([connected] finds it) gets it
-     * now; any other is queued. Throws when [request] is invalid or names an unknown screen or tablet.
+     * now; any other is queued. Throws when [request] is invalid or names an unknown screen or tablet. [source] is
+     * who sent it, for the log.
      */
-    suspend fun notify(request: NotificationRequest, connected: (String) -> NotificationTarget?): NotificationResult {
+    suspend fun notify(
+        request: NotificationRequest,
+        source: NotificationSource = NotificationSource.AUTOMATION,
+        connected: (String) -> NotificationTarget?,
+    ): NotificationResult {
         request.validate()
         val current = layout()
         val paired = current.players.filter { it.screenId != null }
@@ -49,14 +63,19 @@ class NotificationService(
             request.all || player.deviceId in request.targets || player.screenId in request.targets
         }
 
+        val logId = log.record(
+            entry = request.toLogEntry(source),
+            recipients = recipients.map { Recipient(deviceId = it.deviceId, name = it.name) },
+        )
+
         val deliveries = recipients.map { player ->
             val target = connected(player.deviceId)?.takeIf { it.screenId == player.screenId }
 
             val status = if (target == null) {
-                queue.enqueue(player.deviceId, request)
+                queue.enqueue(deviceId = player.deviceId, request = request, logId = logId)
                 DeliveryStatus.QUEUED
             } else {
-                runCatching { target.deliverNotification(request) }.getOrElse { exception ->
+                runCatching { target.deliverNotification(request, logId) }.getOrElse { exception ->
                     if (exception is CancellationException) throw exception
 
                     logger.warn("Notification to {} failed: {}", player.deviceId, exception.message)
@@ -64,6 +83,7 @@ class NotificationService(
                 }
             }
 
+            log.update(id = logId, deviceId = player.deviceId, status = status.toTabletStatus(), name = player.name)
             NotificationDelivery(deviceId = player.deviceId, name = player.name, status = status)
         }
 
@@ -79,9 +99,17 @@ class NotificationService(
 
         val items = queue.drain(target.deviceId)
 
-        for ((index, item) in items.withIndex()) {
-            val failure = runCatching { target.deliverNotification(queue.deliveryRequest(item)) }.exceptionOrNull()
-                ?: continue
+        for ([index, item] in items.withIndex()) {
+            val failure = runCatching { target.deliverNotification(queue.deliveryRequest(item), item.logId) }
+                .exceptionOrNull()
+
+            if (failure == null) {
+                item.logId?.let { id ->
+                    log.update(id = id, deviceId = target.deviceId, status = TabletStatus.SENT, detail = "reconnected")
+                }
+
+                continue
+            }
 
             val undelivered = items.drop(index)
             queue.restore(target.deviceId, undelivered)
@@ -98,6 +126,13 @@ class NotificationService(
             return
         }
     }
+}
+
+private fun DeliveryStatus.toTabletStatus(): TabletStatus = when (this) {
+    DeliveryStatus.SENT -> TabletStatus.SENT
+    DeliveryStatus.QUEUED -> TabletStatus.QUEUED
+    DeliveryStatus.UNSUPPORTED -> TabletStatus.UNSUPPORTED
+    DeliveryStatus.FAILED -> TabletStatus.FAILED
 }
 
 /** The [Alert] that shows this notification, in the alert slot or as a banner. */

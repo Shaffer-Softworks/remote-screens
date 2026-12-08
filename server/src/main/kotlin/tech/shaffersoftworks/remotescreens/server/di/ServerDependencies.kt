@@ -18,6 +18,7 @@ import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderDataRepo
 import tech.shaffersoftworks.remotescreens.server.data.security.ApiKeyRepository
 import tech.shaffersoftworks.remotescreens.server.i18n.LanguageRepository
 import tech.shaffersoftworks.remotescreens.server.network.siteLocalAddress
+import tech.shaffersoftworks.remotescreens.server.notifications.NotificationLog
 import tech.shaffersoftworks.remotescreens.server.player.NotificationService
 import tech.shaffersoftworks.remotescreens.server.player.PlayerHub
 import tech.shaffersoftworks.remotescreens.server.player.PlayerRegistry
@@ -86,7 +87,6 @@ class ServerDependencies(
     private val actionRouter = ActionRouter(
         homeAssistant = homeAssistant,
         i18n = { languageRepository.current() },
-        renderData = renderDataRepository,
         features = ServerFeatures.actions(
             homeAssistant = homeAssistant,
             renderData = renderDataRepository,
@@ -113,6 +113,7 @@ class ServerDependencies(
 
     private val screenClock = ScreenClock(homeAssistant, languageRepository)
     private val playerRegistry = PlayerRegistry(layoutRepository)
+    private val notificationLog = NotificationLog(config.dataDir)
 
     val playerHub = PlayerHub(
         sessionContext = PlayerSessionContext(
@@ -133,8 +134,9 @@ class ServerDependencies(
             assistRuns = assistRuns,
             screensaverPhotos = ScreensaverPhotos(homeAssistant = homeAssistant, httpClient = httpClient),
             playerRegistry = playerRegistry,
+            notificationLog = notificationLog,
         ),
-        notificationService = NotificationService(layout = { layoutRepository.layout.value }),
+        notificationService = NotificationService(layout = { layoutRepository.layout.value }, log = notificationLog),
         screenTicker = ScreenTicker(screenClock = screenClock, states = { homeAssistant.states.value }),
     )
 

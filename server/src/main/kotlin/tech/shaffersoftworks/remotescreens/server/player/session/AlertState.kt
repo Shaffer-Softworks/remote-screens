@@ -17,23 +17,36 @@ internal class AlertState(private val nanoTime: () -> Long = System::nanoTime) {
     var alert: Alert? = null
         private set
 
+    /** The notification log entry of [alert], or null for one that is not logged. */
+    var alertLogId: String? = null
+        private set
+
     private var bannerId: String? = null
     private var bannerAlert: Alert? = null
     private var bannerExpiresAtNanos = 0L
 
-    /** Opens [opened] in the alert slot, replacing any other. */
-    fun openAlert(opened: Alert) {
+    /** The notification log entry of the banner shown now, or null. */
+    var bannerLogId: String? = null
+        private set
+
+    /** Opens [opened] in the alert slot, replacing any other. [logId] is its notification log entry. */
+    fun openAlert(opened: Alert, logId: String? = null) {
         alert = opened
+        alertLogId = logId
     }
 
     /** Closes the alert; returns the one that was open. */
-    fun closeAlert(): Alert? = alert.also { alert = null }
+    fun closeAlert(): Alert? = alert.also {
+        alert = null
+        alertLogId = null
+    }
 
     /** Shows [shown] as the banner for [durationSeconds]; returns the new banner's id. */
-    fun showBanner(shown: Alert, durationSeconds: Int): String {
+    fun showBanner(shown: Alert, durationSeconds: Int, logId: String? = null): String {
         val id = UUID.randomUUID().toString()
         bannerId = id
         bannerAlert = shown
+        bannerLogId = logId
         bannerExpiresAtNanos = nanoTime() + durationSeconds.seconds.inWholeNanoseconds
 
         return id
@@ -46,5 +59,6 @@ internal class AlertState(private val nanoTime: () -> Long = System::nanoTime) {
     fun clearBanner() {
         bannerId = null
         bannerAlert = null
+        bannerLogId = null
     }
 }

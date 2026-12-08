@@ -28,6 +28,8 @@ import tech.shaffersoftworks.remotescreens.player.ui.screens.player.assist.Assis
 import tech.shaffersoftworks.remotescreens.player.ui.theme.Page
 import tech.shaffersoftworks.remotescreens.player.ui.views.IdentifyBadge
 import tech.shaffersoftworks.remotescreens.player.ui.views.InfoPanel
+import tech.shaffersoftworks.remotescreens.player.ui.views.NotificationPullTab
+import tech.shaffersoftworks.remotescreens.player.ui.views.shadePull
 import tech.shaffersoftworks.remotescreens.shared.AssistPhases
 import tech.shaffersoftworks.remotescreens.shared.ScreenSettings
 import tech.shaffersoftworks.remotescreens.shared.Slot
@@ -59,6 +61,7 @@ fun PlayerScreen(viewModel: PlayerViewModel = hiltViewModel()) {
         onReconnect = viewModel::onReconnectRequested,
         imageLoader = viewModel.haImageLoaderQualifier,
         onNotificationAction = viewModel::dismissNotificationBanner,
+        onOpenNotificationShade = viewModel::openNotificationShade,
     )
 
     PlayerDialogs(
@@ -108,11 +111,15 @@ internal fun PlayerScreenContent(
     onReconnect: () -> Unit = {},
     imageLoader: ImageLoader,
     onNotificationAction: (Int?) -> Unit = {},
+    onOpenNotificationShade: () -> Unit = {},
 ) {
+    val canOpenShade = viewState.canOpenNotificationShade
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Page)
+            .shadePull(isEnabled = canOpenShade, onPull = onOpenNotificationShade)
             .pointerInput(Unit) {
                 // Any touch anywhere wakes the screen. Seen before the document, and never consumed.
                 awaitPointerEventScope {
@@ -169,9 +176,17 @@ internal fun PlayerScreenContent(
             onAllowUnrestrictedBattery = onAllowUnrestrictedBattery,
             onReconnect = onReconnect,
             onNotificationAction = onNotificationAction,
+            onOpenNotificationShade = onOpenNotificationShade,
         )
     }
 }
+
+/**
+ * The shade opens over a screen in use: a main document with nothing over it, awake, no dialog, alert or screensaver.
+ */
+private val PlayerViewModel.ViewState.canOpenNotificationShade: Boolean
+    get() = notificationTab?.visible == true && remoteScreen.hasMainDocument && !remoteScreen.isOverlayShown &&
+        Slot.ALERT !in remoteScreen.documents && !isAnyDialogVisible && isAwake && !isScreensaver && !isBlackout
 
 @Composable
 private fun PlayerChromeOverlays(
@@ -180,7 +195,14 @@ private fun PlayerChromeOverlays(
     onAllowUnrestrictedBattery: () -> Unit,
     onReconnect: () -> Unit,
     onNotificationAction: (Int?) -> Unit,
+    onOpenNotificationShade: () -> Unit = {},
 ) {
+    val notificationTab = viewState.notificationTab
+
+    if (notificationTab != null && viewState.canOpenNotificationShade) {
+        NotificationPullTab(tab = notificationTab, onOpen = onOpenNotificationShade)
+    }
+
     if (Slot.ALERT !in viewState.remoteScreen.documents && !viewState.isAnyDialogVisible) {
         viewState.notificationBanner?.let { banner ->
             tech.shaffersoftworks.remotescreens.player.ui.views.NotificationBanner(

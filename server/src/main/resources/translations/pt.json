@@ -152,5 +152,21 @@
   "ui.security_openings": "Portas e janelas",
   "ui.security_openings_sub": "{count} abertos",
   "ui.security_open": "Aberto",
-  "ui.security_closed": "Fechado"
+  "ui.security_closed": "Fechado",
+  "ui.shade.title": "Notificações",
+  "ui.shade.new": "{count} novas",
+  "ui.shade.mark_read": "Marcar como lidas",
+  "ui.shade.clear_all": "Limpar tudo",
+  "ui.shade.needs_you": "Precisa de você",
+  "ui.shade.today": "Hoje",
+  "ui.shade.earlier": "Anteriores ({count})",
+  "ui.shade.hide_earlier": "Ocultar anteriores",
+  "ui.shade.acknowledge": "Confirmar",
+  "ui.shade.acknowledged": "Confirmado",
+  "ui.shade.dismiss": "Remover",
+  "ui.shade.empty": "Está tudo em dia",
+  "ui.shade.empty_hint": "As novas notificações aparecem aqui.",
+  "ui.shade.banner": "Banner",
+  "ui.shade.alert": "Alerta",
+  "ui.shade.spoken": "Anúncio falado"
 }

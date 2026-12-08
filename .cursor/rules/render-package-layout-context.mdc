@@ -16,6 +16,7 @@ alwaysApply: false
 | `render.theme` | `Color` (`Rpi`, `Light`, `Oled`, `Contrast`), `ThemeModel` (`Role`, `Pastel`, `Palette`, `Units`), `Themes` |
 | `render.widgets` | Shared building blocks: `Widgets` (`Type`, `Weight`, `label`, `key`, `icon`, `gap`, ...), `Controls`, `Icons`, `HaWeatherIcons`, `QrBitmaps`, `MarkdownLines` |
 | `render.panels.<feature>` | Full-page tiles (`alarm`, `blinds`, `calendar`, `cameras`, `energy`, `energydashboard`, `home`, `intercom`, `lights`, `music`, `security`, `thermostat`, `vacuum`, `weather`). Each keeps its `*Panel`, `*Bind`, `*Metrics` together. A card or diagram the page draws (`vacuumCard`, `energyFlow`) lives in that panel package |
+| `render.notifications` | `NotificationShadeRenderer`: the tablet's notification shade, drawn into the overlay slot from a `notifications.ShadeView` |
 | `render.freeform` | Free-form renderer: `FreeForm`, `FreeFormBlocks`, `FreeFormNodes`, `FreeFormLayout`, `FreeFormMedia`, ... |
 | `render.cards` | Shared card shell only: `CardRenderer` (dispatch) and `CardChrome` (padding, keys, bars). One entity card is `render.cards.<type>` (`light`, `climate`, `media`, `camera`, …), and that package also holds the matching grid tile |
 | `render.tiles` | Shared tile chrome and dispatch: `Tiles`, `EntityTile`, `TileChrome`, `TileBox`. A tile with no card is `render.tiles.<type>` (`clock`, `bedside`, `nav`, `person`, `favourite`). There is no grab-bag tile file |

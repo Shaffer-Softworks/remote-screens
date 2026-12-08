@@ -1,4 +1,5 @@
 import type { EntityInfo, Node, PlayerStatus, ResolvedTheme, Screen, Tile } from '../src/model/types'
+import type { NotificationLogResponse, TabletDelivery } from '../src/model/notificationLog'
 
 const tile = (id: string, kind: string, name: string, col: number, row: number): Tile => ({
   id, kind, name, col, row, w: 1, h: 1,
@@ -94,3 +95,49 @@ export const dashboardThemes: ResolvedTheme[] = [
     roles: { ...roles, page: '#2B2423', card: '#40322E', accent: '#D89C78' },
     pastels, overrides: { roles: {}, pastels: {} } },
 ]
+
+/** A sample notification log for the UI preview: an open leak alert, a doorbell with buttons, speech and a banner. */
+export function notificationLogFixture(now: number = Date.now()): NotificationLogResponse {
+  const minutes = (count: number) => now - count * 60_000
+  const [kitchen, living, bedroom] = dashboardPlayers
+  const delivery = (player: PlayerStatus, status: TabletDelivery['status'], events: TabletDelivery['events'] = []) =>
+    ({ deviceId: player.deviceId, name: player.name, status, events })
+  return {
+    settings: { retentionDays: 7, logAnnouncements: true, showPullTab: true, allTablets: true, shadeTablets: [] },
+    entries: [
+      {
+        id: 'door', at: minutes(2), kind: 'alert', source: 'automation', title: 'Someone is at the front door',
+        message: 'Front doorbell pressed', level: 'info', camera: 'camera.front_door', timeout: 30, tag: 'doorbell',
+        buttons: [{ title: 'Unlock', service: 'lock.unlock' }, { title: 'Talk' }],
+        deliveries: [
+          delivery(kitchen, 'pressed', [{ at: minutes(2), status: 'sent' }, { at: minutes(1), status: 'pressed', detail: 'Unlock' }]),
+          delivery(living, 'sent', [{ at: minutes(2), status: 'sent' }]),
+          delivery(bedroom, 'unsupported', [{ at: minutes(2), status: 'unsupported' }]),
+        ],
+      },
+      {
+        id: 'leak', at: minutes(9), kind: 'alert', source: 'automation', title: 'Leak under the kitchen sink',
+        message: 'Water sensor wet. Shut off the main valve?', level: 'danger', timeout: 0, wake: true, tag: 'leak_kitchen',
+        buttons: [{ title: 'Shut off water', service: 'valve.close' }],
+        deliveries: [
+          delivery(kitchen, 'sent', [{ at: minutes(9), status: 'sent' }]),
+          delivery(living, 'acknowledged', [{ at: minutes(9), status: 'sent' }, { at: minutes(7), status: 'acknowledged', detail: 'shade' }]),
+          delivery(bedroom, 'queued', [{ at: minutes(9), status: 'queued' }]),
+        ],
+      },
+      {
+        id: 'dinner', at: minutes(20), kind: 'announcement', source: 'announcement', title: 'Dinner is ready in ten minutes',
+        mediaUrl: 'http://example.invalid/tts.mp3',
+        deliveries: [delivery(kitchen, 'played', [{ at: minutes(20), status: 'sent' }, { at: minutes(20), status: 'played' }])],
+      },
+      {
+        id: 'garage', at: minutes(48), kind: 'banner', source: 'editor', title: 'Garage door open for 20 minutes',
+        level: 'warning', timeout: 10,
+        deliveries: [
+          delivery(kitchen, 'closed', [{ at: minutes(48), status: 'sent' }, { at: minutes(47), status: 'closed' }]),
+          delivery(living, 'sent', [{ at: minutes(48), status: 'sent' }]),
+        ],
+      },
+    ],
+  }
+}

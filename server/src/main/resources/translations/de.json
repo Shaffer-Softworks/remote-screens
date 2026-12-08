@@ -152,5 +152,21 @@
   "ui.security_openings": "Türen & Fenster",
   "ui.security_openings_sub": "{count} offen",
   "ui.security_open": "Offen",
-  "ui.security_closed": "Geschlossen"
+  "ui.security_closed": "Geschlossen",
+  "ui.shade.title": "Benachrichtigungen",
+  "ui.shade.new": "{count} neu",
+  "ui.shade.mark_read": "Als gelesen markieren",
+  "ui.shade.clear_all": "Alle löschen",
+  "ui.shade.needs_you": "Braucht dich",
+  "ui.shade.today": "Heute",
+  "ui.shade.earlier": "Früher ({count})",
+  "ui.shade.hide_earlier": "Frühere ausblenden",
+  "ui.shade.acknowledge": "Bestätigen",
+  "ui.shade.acknowledged": "Bestätigt",
+  "ui.shade.dismiss": "Entfernen",
+  "ui.shade.empty": "Alles erledigt",
+  "ui.shade.empty_hint": "Neue Benachrichtigungen erscheinen hier.",
+  "ui.shade.banner": "Banner",
+  "ui.shade.alert": "Alarm",
+  "ui.shade.spoken": "Gesprochen"
 }

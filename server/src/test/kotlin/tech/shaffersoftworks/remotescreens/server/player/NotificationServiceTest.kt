@@ -23,9 +23,12 @@ class NotificationServiceTest {
     ) : NotificationTarget {
         val received = mutableListOf<NotificationRequest>()
 
-        override suspend fun deliverNotification(request: NotificationRequest): DeliveryStatus {
+        val logIds = mutableListOf<String?>()
+
+        override suspend fun deliverNotification(request: NotificationRequest, logId: String?): DeliveryStatus {
             check(!fails && request.title !in failsOn) { "socket closed" }
             received += request
+            logIds += logId
 
             return status
         }
@@ -110,7 +113,7 @@ class NotificationServiceTest {
         val desk = FakeTablet("desk", "office", status = DeliveryStatus.UNSUPPORTED)
         val online = mapOf("hall" to hall, "desk" to desk)
 
-        val result = service.notify(NotificationRequest("Doorbell", all = true), online::get)
+        val result = service.notify(NotificationRequest("Doorbell", all = true), connected = online::get)
 
         assertEquals(
             listOf(DeliveryStatus.SENT.wire, DeliveryStatus.UNSUPPORTED.wire),

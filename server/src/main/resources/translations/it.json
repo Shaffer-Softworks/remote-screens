@@ -152,5 +152,21 @@
   "ui.security_openings": "Porte e finestre",
   "ui.security_openings_sub": "{count} aperte",
   "ui.security_open": "Aperto",
-  "ui.security_closed": "Chiuso"
+  "ui.security_closed": "Chiuso",
+  "ui.shade.title": "Notifiche",
+  "ui.shade.new": "{count} nuove",
+  "ui.shade.mark_read": "Segna come lette",
+  "ui.shade.clear_all": "Cancella tutto",
+  "ui.shade.needs_you": "Richiede te",
+  "ui.shade.today": "Oggi",
+  "ui.shade.earlier": "Precedenti ({count})",
+  "ui.shade.hide_earlier": "Nascondi precedenti",
+  "ui.shade.acknowledge": "Conferma",
+  "ui.shade.acknowledged": "Confermato",
+  "ui.shade.dismiss": "Rimuovi",
+  "ui.shade.empty": "Sei in pari",
+  "ui.shade.empty_hint": "Le nuove notifiche compaiono qui.",
+  "ui.shade.banner": "Banner",
+  "ui.shade.alert": "Avviso",
+  "ui.shade.spoken": "Annuncio vocale"
 }

@@ -2,7 +2,6 @@ package tech.shaffersoftworks.remotescreens.server.player.action
 
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoHome
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoLayout
-import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderDataRepository
 import tech.shaffersoftworks.remotescreens.server.i18n.I18n
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import kotlinx.coroutines.runBlocking
@@ -12,7 +11,7 @@ import kotlin.test.assertTrue
 
 class UnknownVerbTest {
     private val ha = DemoHome()
-    private val router = ActionRouter(ha, { I18n("en", I18n.load("en"), emptyMap(), true) }, RenderDataRepository(ha))
+    private val router = ActionRouter(ha, { I18n("en", I18n.load("en"), emptyMap(), true) })
 
     private fun tap(metadata: String): TapOutcome = runBlocking {
         router.dispatch(checkNotNull(ActionRef.decode(metadata)), DemoLayout.screen(), TapMemory(), 0)

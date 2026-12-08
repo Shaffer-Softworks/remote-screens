@@ -2,6 +2,8 @@ package tech.shaffersoftworks.remotescreens.server.player
 
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistant
 import tech.shaffersoftworks.remotescreens.server.data.layout.LayoutRepository
+import tech.shaffersoftworks.remotescreens.server.notifications.NotificationLog
+import tech.shaffersoftworks.remotescreens.server.notifications.NotificationSource
 import tech.shaffersoftworks.remotescreens.server.render.Alert
 import tech.shaffersoftworks.remotescreens.shared.NotificationRequest
 import tech.shaffersoftworks.remotescreens.shared.NotificationResult
@@ -47,6 +49,7 @@ class PlayerHub(
     private val playerTokens: PlayerTokens = PlayerTokens(),
     private val notificationService: NotificationService = NotificationService(
         layout = { sessionContext.layoutRepository.layout.value },
+        log = sessionContext.notificationLog,
     ),
     private val screenTicker: ScreenTicker = ScreenTicker(
         screenClock = sessionContext.screenClock,
@@ -60,6 +63,18 @@ class PlayerHub(
     private val scope: CoroutineScope = sessionContext.scope
     private val sessions = ConcurrentHashMap<String, PlayerSession>()
     private val playersChanged = PlayersChangedEvent(homeAssistant, scope)
+
+    /** The notification log, announcements, and sending or clearing a logged notification. */
+    val notifications = NotificationCenter(
+        log = sessionContext.notificationLog,
+        layout = { layoutRepository.layout.value },
+        adoptedSessions = ::sessionsFor,
+        allSessions = { sessions.values },
+        notify = ::notify,
+    )
+
+    /** Every notification sent and what each tablet did with it. */
+    val notificationLog: NotificationLog get() = sessionContext.notificationLog
 
     /**
      * Starts the hub's loops: Home Assistant states, layout changes and the connection indicator go to every
@@ -100,6 +115,14 @@ class PlayerHub(
 
         scope.launch {
             homeAssistant.events.collect { event -> FollowedEvent.of(event)?.let { onFollowedEvent(it) } }
+        }
+
+        scope.launch {
+            notificationLog.revision.collect {
+                for (session in sessions.values) {
+                    session.notificationsChanged()
+                }
+            }
         }
     }
 
@@ -256,13 +279,21 @@ class PlayerHub(
      * Sends [request] to the paired players it targets, now to those connected and later to the rest. See
      * [NotificationService.notify].
      */
-    suspend fun notify(request: NotificationRequest): NotificationResult =
-        notificationService.notify(request) { deviceId -> sessions[deviceId] }
+    suspend fun notify(
+        request: NotificationRequest,
+        source: NotificationSource = NotificationSource.AUTOMATION,
+    ): NotificationResult = notificationService.notify(request, source) { deviceId -> sessions[deviceId] }
 
-    /** Shows [alert] on every adopted player it targets. */
-    suspend fun showAlert(alert: Alert) {
-        for (session in sessionsFor(alert.targets)) {
-            session.showAlert(alert)
+    /**
+     * Shows [alert] on every adopted player it targets, and logs it: shown on those connected, not sent to the
+     * paired ones that are away (an alert from `show_alert` does not wait for them).
+     */
+    suspend fun showAlert(alert: Alert, source: NotificationSource = NotificationSource.AUTOMATION) {
+        val shownOn = sessionsFor(alert.targets)
+        val logId = notifications.logAlert(alert = alert, source = source, shownOn = shownOn)
+
+        for (session in shownOn) {
+            session.showAlert(alert, logId)
         }
     }
 

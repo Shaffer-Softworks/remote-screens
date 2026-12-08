@@ -11,6 +11,7 @@ import tech.shaffersoftworks.remotescreens.server.data.screensaver.ScreensaverPh
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderDataRepository
 import tech.shaffersoftworks.remotescreens.server.data.ui.PanelUiRegistry
 import tech.shaffersoftworks.remotescreens.server.i18n.LanguageRepository
+import tech.shaffersoftworks.remotescreens.server.notifications.NotificationLog
 import tech.shaffersoftworks.remotescreens.server.player.action.ActionRouter
 import tech.shaffersoftworks.remotescreens.server.service.CameraStreamService
 import tech.shaffersoftworks.remotescreens.server.service.ScreenService
@@ -42,4 +43,6 @@ class PlayerSessionContext(
     val playerRegistry: PlayerRegistry = PlayerRegistry(layoutRepository),
     /** Each tablet's page choices, by device and screen, so they outlive a reconnect but never reach another tablet. */
     val panelUi: PanelUiRegistry = PanelUiRegistry(),
+    /** Every notification sent and what each tablet did with it; each tablet's shade reads its own copies. */
+    val notificationLog: NotificationLog = NotificationLog(),
 )

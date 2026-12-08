@@ -1,5 +1,6 @@
 package tech.shaffersoftworks.remotescreens.server.routes
 
+import tech.shaffersoftworks.remotescreens.server.notifications.NotificationSource
 import tech.shaffersoftworks.remotescreens.server.player.PlayerHub
 import tech.shaffersoftworks.remotescreens.server.render.Alert
 import tech.shaffersoftworks.remotescreens.server.routes.model.IntegrationScreenResponse
@@ -19,7 +20,7 @@ import kotlinx.serialization.json.JsonObject
 
 /** The API the Home Assistant integration polls and calls, under `/integration` and its key. */
 fun Route.integrationRoutes(screenService: ScreenService, playerHub: PlayerHub) {
-    notificationRoutes(playerHub)
+    notificationRoutes(playerHub, NotificationSource.AUTOMATION)
     mediaRoutes(playerHub)
 
     get("/screens") {
@@ -97,7 +98,7 @@ private fun Route.mediaRoutes(playerHub: PlayerHub) {
         if (command == null) {
             call.respond(HttpStatusCode.BadRequest, "play and announce need an http or https url")
         } else {
-            playerHub.sendTo(request.targets, command) { it.mediaPlayer }
+            playerHub.notifications.sendMedia(request.targets, command)
             call.respond(HttpStatusCode.NoContent)
         }
     }

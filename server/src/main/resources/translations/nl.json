@@ -152,5 +152,21 @@
   "ui.security_openings": "Deuren & ramen",
   "ui.security_openings_sub": "{count} open",
   "ui.security_open": "Open",
-  "ui.security_closed": "Dicht"
+  "ui.security_closed": "Dicht",
+  "ui.shade.title": "Meldingen",
+  "ui.shade.new": "{count} nieuw",
+  "ui.shade.mark_read": "Markeer gelezen",
+  "ui.shade.clear_all": "Alles wissen",
+  "ui.shade.needs_you": "Wacht op jou",
+  "ui.shade.today": "Vandaag",
+  "ui.shade.earlier": "Eerder ({count})",
+  "ui.shade.hide_earlier": "Eerdere verbergen",
+  "ui.shade.acknowledge": "Bevestigen",
+  "ui.shade.acknowledged": "Bevestigd",
+  "ui.shade.dismiss": "Wegdoen",
+  "ui.shade.empty": "Je bent helemaal bij",
+  "ui.shade.empty_hint": "Nieuwe meldingen verschijnen hier.",
+  "ui.shade.banner": "Banner",
+  "ui.shade.alert": "Waarschuwing",
+  "ui.shade.spoken": "Gesproken"
 }

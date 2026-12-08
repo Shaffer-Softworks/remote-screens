@@ -152,5 +152,21 @@
   "ui.security_openings": "Portes et fenêtres",
   "ui.security_openings_sub": "{count} ouvertes",
   "ui.security_open": "Ouvert",
-  "ui.security_closed": "Fermé"
+  "ui.security_closed": "Fermé",
+  "ui.shade.title": "Notifications",
+  "ui.shade.new": "{count} nouvelles",
+  "ui.shade.mark_read": "Marquer comme lu",
+  "ui.shade.clear_all": "Tout effacer",
+  "ui.shade.needs_you": "Attend votre réponse",
+  "ui.shade.today": "Aujourd'hui",
+  "ui.shade.earlier": "Plus tôt ({count})",
+  "ui.shade.hide_earlier": "Masquer les anciennes",
+  "ui.shade.acknowledge": "Confirmer",
+  "ui.shade.acknowledged": "Confirmé",
+  "ui.shade.dismiss": "Retirer",
+  "ui.shade.empty": "Vous êtes à jour",
+  "ui.shade.empty_hint": "Les nouvelles notifications apparaissent ici.",
+  "ui.shade.banner": "Bannière",
+  "ui.shade.alert": "Alerte",
+  "ui.shade.spoken": "Annonce vocale"
 }

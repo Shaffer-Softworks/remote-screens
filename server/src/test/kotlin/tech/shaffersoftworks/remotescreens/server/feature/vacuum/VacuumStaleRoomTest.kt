@@ -22,7 +22,6 @@ class VacuumStaleRoomTest {
     private val router = ActionRouter(
         homeAssistant = ha,
         i18n = { i18n },
-        renderData = renderData,
         features = ServerFeatures.actions(homeAssistant = ha, renderData = renderData, i18n = { i18n }),
     )
     private val screen = DemoLayout.screen().let { it.copy(pages = it.pages + DemoLayout.vacuumPage()) }

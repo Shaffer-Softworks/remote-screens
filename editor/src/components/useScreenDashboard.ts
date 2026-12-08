@@ -24,7 +24,7 @@ export function useScreenDashboard(
   themesView: { value: { isDirty: boolean } | null },
   fileInput: { value: HTMLInputElement | null },
 ) {
-  type MainTab = 'screens' | 'themes'
+  type MainTab = 'screens' | 'themes' | 'notifications'
   const mainTab = ref<MainTab>('screens')
   /** Mount Themes once opened so draft/selection survive tab switches without SSR cost on the Screens home. */
   const themesOpened = ref(false)
@@ -43,6 +43,12 @@ export function useScreenDashboard(
   function showThemes(): void {
     themesOpened.value = true
     mainTab.value = 'themes'
+  }
+
+  function showNotifications(): void {
+    if (mainTab.value === 'notifications') return
+    if (mainTab.value === 'themes' && !confirmLeaveThemes()) return
+    mainTab.value = 'notifications'
   }
 
   const screens = computed(() => state.layout?.screens ?? [])
@@ -275,6 +281,7 @@ export function useScreenDashboard(
     confirmLeaveThemes,
     showScreens,
     showThemes,
+    showNotifications,
     screens,
     waiting,
     adopted,

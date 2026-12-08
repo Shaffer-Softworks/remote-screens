@@ -14,6 +14,8 @@ private const val WAKE_WINDOW_MS = 5L * 60L * MS_PER_SECOND
 data class QueuedNotification(
     val request: NotificationRequest,
     val enqueuedAtMs: Long,
+    /** Its notification log entry, so the delivery on reconnect is logged. */
+    val logId: String? = null,
 )
 
 /**
@@ -28,6 +30,7 @@ class NotificationQueue {
         deviceId: String,
         request: NotificationRequest,
         nowMs: Long = System.currentTimeMillis(),
+        logId: String? = null,
     ) {
         val queue = byDevice.getOrPut(deviceId) { ArrayDeque() }
 
@@ -45,7 +48,7 @@ class NotificationQueue {
                 queue.removeFirst()
             }
 
-            queue.addLast(QueuedNotification(request = request, enqueuedAtMs = nowMs))
+            queue.addLast(QueuedNotification(request = request, enqueuedAtMs = nowMs, logId = logId))
         }
     }
 

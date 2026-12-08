@@ -18,6 +18,7 @@ class PlayerCapabilitiesTest {
         Protocol.CAPABILITY_SENTRY_TEST,
         Protocol.CAPABILITY_SCREENSAVER,
         Protocol.CAPABILITY_MEDIA_PLAYER,
+        Protocol.CAPABILITY_NOTIFICATION_SHADE,
     )
 
     @Test
@@ -35,6 +36,7 @@ class PlayerCapabilitiesTest {
             screensaver = true,
             sentryTest = true,
             mediaPlayer = true,
+            notificationShade = true,
         )
 
         assertEquals(all, PlayerCapabilities.from(everything))

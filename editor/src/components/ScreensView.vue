@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import type { Screen } from '../model/types'
 import { playersOf, state } from '../store'
 import AdbPanel from './AdbPanel.vue'
@@ -10,9 +10,11 @@ import IntegrationReminderDialog from './IntegrationReminderDialog.vue'
 import IntercomDesk from './IntercomDesk.vue'
 import MdiIcon from './MdiIcon.vue'
 import NotificationComposer from './NotificationComposer.vue'
+import NotificationsView from './NotificationsView.vue'
 import ScreenPreview from './ScreenPreview.vue'
 import SettingsDialog from './SettingsDialog.vue'
 import ThemesView from './ThemesView.vue'
+import { useNotificationLog } from './useNotificationLog'
 import { useScreenDashboard } from './useScreenDashboard'
 import brandIcon from '../../../addon/icon.png'
 import './dashboard.css'
@@ -31,6 +33,7 @@ const {
   confirmLeaveThemes,
   showScreens,
   showThemes,
+  showNotifications,
   screens,
   waiting,
   adopted,
@@ -70,11 +73,22 @@ const {
   status,
   DENSITIES,
 } = useScreenDashboard(screen => emit('edit', screen), themesView, fileInput)
+
+const { entries: notificationEntries, unseen: unseenNotifications, markAllSeen, refreshLog } = useNotificationLog()
+// While the tab is open, whatever arrives counts as seen.
+watch([mainTab, notificationEntries], () => {
+  if (mainTab.value === 'notifications') markAllSeen()
+})
+
+function closeComposer(): void {
+  notificationTargets.value = null
+  void refreshLog()
+}
 </script>
 
 <template>
   <div class="dashboard">
-    <NotificationComposer v-if="notificationTargets !== null" :initial-targets="notificationTargets" @close="notificationTargets = null" />
+    <NotificationComposer v-if="notificationTargets !== null" :initial-targets="notificationTargets" @close="closeComposer" />
     <SettingsDialog v-if="settingsOpen" @close="settingsOpen = false" />
     <IntegrationReminderDialog v-if="reminderOpen" @close="closeIntegrationReminder" />
     <DeviceInfoDialog v-if="infoDeviceId" :device-id="infoDeviceId" @close="infoDeviceId = null" />
@@ -98,6 +112,15 @@ const {
           @click="showThemes"
         >
           <MdiIcon name="palette-outline" :size="22" /> Themes
+        </button>
+        <button
+          class="nav-tab"
+          :class="{ selected: mainTab === 'notifications' }"
+          :aria-current="mainTab === 'notifications' ? 'page' : undefined"
+          @click="showNotifications"
+        >
+          <MdiIcon name="bell-outline" :size="22" /> Notifications
+          <span v-if="unseenNotifications && mainTab !== 'notifications'" class="nav-badge" :aria-label="unseenNotifications + ' new'">{{ unseenNotifications }}</span>
         </button>
       </nav>
       <div class="connection" role="status">
@@ -268,6 +291,8 @@ const {
           </div>
         </section>
       </div>
+
+      <NotificationsView v-if="mainTab === 'notifications'" @compose="notificationTargets = []" />
 
       <ThemesView v-if="themesOpened" v-show="mainTab === 'themes'" ref="themesView" />
     </main>

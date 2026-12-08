@@ -111,6 +111,7 @@ internal val PLAYER_CAPABILITIES =
         Protocol.CAPABILITY_SCREENSAVER,
         Protocol.CAPABILITY_MEDIA_PLAYER,
         Protocol.CAPABILITY_RESTART,
+        Protocol.CAPABILITY_NOTIFICATION_SHADE,
     )
 
 /**
@@ -166,6 +167,8 @@ class PlayerViewModel @Inject constructor(
         val isIntercomCall: Boolean = false,
         val assist: AssistUiState = AssistUiState(),
         val notificationBanner: ServerMessage.NotificationBanner? = null,
+        /** The notification pull tab, as the add-on last sent it; null until it does. */
+        val notificationTab: ServerMessage.NotificationTab? = null,
         val isScreensaver: Boolean = false,
         val screensaverPhotoId: String? = null,
         val screensaverPhoto: Bitmap? = null,
@@ -488,6 +491,7 @@ class PlayerViewModel @Inject constructor(
             is ServerMessage.IntercomCommand -> intercomCoordinator.command(message.verb, message.clientId)
             is ServerMessage.NotificationBanner -> showNotificationBanner(message)
             ServerMessage.NotificationClear -> dismissNotificationBanner()
+            is ServerMessage.NotificationTab -> _viewState.update { it.copy(notificationTab = message) }
             is ServerMessage.SentryTest -> viewModelScope.launch {
                 send(PlayerMessage.SentryTestResult(message.requestId, crashReporter.test()))
             }
@@ -510,6 +514,14 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
+    /** The pull tab was tapped or dragged down: the add-on opens the shade as an overlay document. */
+    fun openNotificationShade() {
+        if (_viewState.value.notificationTab?.visible != true) return
+
+        dismissNotificationBanner()
+        send(PlayerMessage.NotificationShade)
+    }
+
     fun dismissNotificationBanner(button: Int? = null) {
         val banner = _viewState.value.notificationBanner ?: return
         bannerTimeoutJob?.cancel()
@@ -521,6 +533,7 @@ class PlayerViewModel @Inject constructor(
         if (welcome.pairingCode != null) crashReporter.configure(SentrySettings())
 
         dismissNotificationBanner()
+        _viewState.update { it.copy(notificationTab = null) }
         closeSlot(Slot.OVERLAY)
         closeSlot(Slot.ALERT)
         welcome.token?.let { token -> preferencesRepository.setPairing(token, welcome.screenName) }

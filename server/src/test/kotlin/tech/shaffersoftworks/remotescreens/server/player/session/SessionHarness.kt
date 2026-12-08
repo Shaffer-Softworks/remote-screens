@@ -155,7 +155,6 @@ class SessionHarness(
             actionRouter = ActionRouter(
                 homeAssistant = home,
                 i18n = { languageRepository.current() },
-                renderData = renderDataRepository,
                 features = ServerFeatures.actions(
                     homeAssistant = home,
                     renderData = renderDataRepository,

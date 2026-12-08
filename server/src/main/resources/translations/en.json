@@ -199,5 +199,21 @@
   "ui.intercom_connecting": "Connecting…",
   "ui.intercom_online": "Online",
   "ui.intercom_in_call": "In Call",
-  "ui.intercom_connected": "Connected"
+  "ui.intercom_connected": "Connected",
+  "ui.shade.title": "Notifications",
+  "ui.shade.new": "{count} new",
+  "ui.shade.mark_read": "Mark read",
+  "ui.shade.clear_all": "Clear all",
+  "ui.shade.needs_you": "Needs you",
+  "ui.shade.today": "Today",
+  "ui.shade.earlier": "Earlier ({count})",
+  "ui.shade.hide_earlier": "Hide earlier",
+  "ui.shade.acknowledge": "Acknowledge",
+  "ui.shade.acknowledged": "Acknowledged",
+  "ui.shade.dismiss": "Dismiss",
+  "ui.shade.empty": "You're all caught up",
+  "ui.shade.empty_hint": "New notifications show up here.",
+  "ui.shade.banner": "Banner",
+  "ui.shade.alert": "Alert",
+  "ui.shade.spoken": "Spoken"
 }
