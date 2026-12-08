@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.74
+
+### What's Changed
+* Feat/templates and small adds by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/268
+* Bump minimatch from 11.0.9 to 11.0.10 in /editor by @dependabot[bot] in https://github.com/Shaffer-Softworks/remote-screens/pull/269
+* Bump cross-spawn from 7.0.6 to 7.1.2 in /editor by @dependabot[bot] in https://github.com/Shaffer-Softworks/remote-screens/pull/271
+
+
+**Full Changelog**: https://github.com/Shaffer-Softworks/remote-screens/compare/0.2.51...v0.5.74
+
 ## 0.4.74
 
 ### What's Changed
