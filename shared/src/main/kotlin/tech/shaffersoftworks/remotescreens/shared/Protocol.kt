@@ -73,6 +73,9 @@ object Protocol {
      */
     const val CAPABILITY_NOTIFICATION_SHADE = "notification_shade"
 
+    /** A player that hides its pull tab when the top bar shows the notification bell. */
+    const val CAPABILITY_NOTIFICATION_BAR = "notification_bar"
+
     /** The most entries in one [PlayerMessage.AppLog]; the add-on rejects a larger batch. */
     const val MAX_APP_LOG_BATCH = 20
 
@@ -272,6 +275,9 @@ enum class Verb(val wire: String) {
 
     /** On tile `shade`: shows or hides the notifications from before today. */
     SHADE_OLDER("shade_older"),
+
+    /** On tile `shade`: opens the shade, from the bell in the top bar. */
+    SHADE_OPEN("shade_open"),
     ;
 
     companion object {
@@ -645,6 +651,8 @@ sealed interface ServerMessage {
         val visible: Boolean,
         val unread: Int = 0,
         val needsYou: Boolean = false,
+        /** False when the top bar shows the bell: the player hides the tab but keeps the swipe. */
+        val showTab: Boolean = true,
     ) : ServerMessage
 
     @Serializable

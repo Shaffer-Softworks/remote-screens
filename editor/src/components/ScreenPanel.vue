@@ -192,6 +192,14 @@ function pin(e: Event): string | null {
         />
         Battery
       </label>
+      <label class="check">
+        <input
+          :checked="screen.topBar.notifications !== false"
+          type="checkbox"
+          @change="screen.topBar.notifications = ($event.target as HTMLInputElement).checked"
+        />
+        Notifications
+        </label>
       <label class="field">
         Temperature
         <select

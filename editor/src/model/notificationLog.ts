@@ -14,6 +14,8 @@ export type TabletStatus =
   | 'closed'
   | 'pressed'
   | 'played'
+  | 'expired'
+  | 'replaced'
 
 export interface TabletEvent {
   /** Epoch milliseconds. */
@@ -139,6 +141,8 @@ const STATUS_LABELS: Record<TabletStatus, string> = {
   closed: 'Closed',
   pressed: 'Pressed',
   played: 'Played',
+  expired: 'Expired',
+  replaced: 'Replaced',
 }
 
 export type StatusTone = 'good' | 'waiting' | 'bad' | 'none'
@@ -162,6 +166,9 @@ function statusTone(status: TabletStatus): StatusTone {
   switch (status) {
     case 'queued':
       return 'waiting'
+    case 'expired':
+    case 'replaced':
+      return 'none'
     case 'unsupported':
     case 'failed':
     case 'offline':
@@ -193,6 +200,8 @@ const EVENT_VERBS: Record<TabletStatus, string> = {
   closed: 'Closed',
   pressed: 'Pressed',
   played: 'Played',
+  expired: 'Expired while queued',
+  replaced: 'Replaced while queued by a newer one',
 }
 
 /** One tablet's timeline, such as "Sent 5:31 PM · Acknowledged 5:33 PM". */

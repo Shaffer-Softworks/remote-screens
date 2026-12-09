@@ -506,6 +506,7 @@ class ActionRouter(
             Verb.SHADE_CLEAR_ALL,
             Verb.SHADE_MARK_READ,
             Verb.SHADE_OLDER,
+            Verb.SHADE_OPEN,
             -> Route.SHADE
             else -> null
         }

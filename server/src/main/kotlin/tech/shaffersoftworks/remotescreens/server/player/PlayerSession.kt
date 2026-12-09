@@ -147,6 +147,7 @@ class PlayerSession(
         currentPage = { page },
         alarmNotices = { tapMemory.alarmNotices },
         panelsFor = tapMemory::panels,
+        notifications = { shade.barVars() },
     )
     private val media = SessionMedia(
         link = link,
@@ -182,7 +183,7 @@ class PlayerSession(
         record = { logId, status, detail -> notificationLog.update(logId, hello.deviceId, status, detail) },
         showLoggedAlert = { alert, logId -> documents.showAlert(alert, logId) },
     )
-    private val shade = SessionShade(
+    private val shade: SessionShade = SessionShade(
         link = link,
         shownScreen = screenState,
         slots = slots,
@@ -360,10 +361,16 @@ class PlayerSession(
     override suspend fun applyNightTheme() = lifecycle.applyNightTheme()
 
     /** Rebuilds the main document after this tablet's saved layout changes. A missing screen returns it to pairing. */
-    suspend fun layoutChanged(screen: Screen?) = lifecycle.layoutChanged(screen)
+    suspend fun layoutChanged(screen: Screen?) {
+        lifecycle.layoutChanged(screen)
+        shade.sendTab()
+    }
 
     /** Shows [screen] for a few minutes, then returns to the tablet's own screen. */
-    suspend fun showPreview(screen: Screen) = lifecycle.showPreview(screen)
+    suspend fun showPreview(screen: Screen) {
+        lifecycle.showPreview(screen)
+        shade.sendTab()
+    }
 
     /** Sends the tablet its own screen again, document and pictures included, as if it had just connected. */
     suspend fun reload() = lifecycle.reload()

@@ -43,6 +43,7 @@ import kotlinx.serialization.json.Json
 import tech.shaffersoftworks.remotescreens.server.player.PlayerTokens
 import tech.shaffersoftworks.remotescreens.server.plugins.configureErrorHandling
 import tech.shaffersoftworks.remotescreens.server.plugins.configureSerialization
+import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.shared.NotificationButton
 import tech.shaffersoftworks.remotescreens.shared.NotificationRequest
 import tech.shaffersoftworks.remotescreens.shared.NotificationResult
@@ -116,11 +117,17 @@ class NotificationRouteTest {
         return Protocol.json.decodeFromString(NotificationResult.serializer(), response.bodyAsText())
     }
 
-    private suspend fun DefaultWebSocketSession.hello(capable: Boolean = true, shade: Boolean = false) {
+    private suspend fun DefaultWebSocketSession.hello(
+        capable: Boolean = true,
+        shade: Boolean = false,
+        bar: Boolean = false,
+    ): ServerMessage.Document {
         val capabilities = buildList {
             if (capable) add(Protocol.CAPABILITY_NOTIFICATIONS)
 
             if (shade) add(Protocol.CAPABILITY_NOTIFICATION_SHADE)
+
+            if (bar) add(Protocol.CAPABILITY_NOTIFICATION_BAR)
         }
 
         send(Frame.Text(Protocol.encode(PlayerMessage.Hello(
@@ -134,7 +141,7 @@ class NotificationRouteTest {
             capabilities = capabilities,
         ))))
 
-        untilMessage { it is ServerMessage.Document && it.slot == Slot.MAIN }
+        return untilMessage { it is ServerMessage.Document && it.slot == Slot.MAIN } as ServerMessage.Document
     }
 
     private suspend fun DefaultWebSocketSession.untilMessage(predicate: (ServerMessage) -> Boolean): ServerMessage =
@@ -440,6 +447,39 @@ class NotificationRouteTest {
 
             val unread = client.get("/api/notifications/unread?tablet=one").bodyAsText()
             assertEquals("[]", unread)
+        }
+    }
+
+    @Test
+    fun theTopBarBellCountsUnreadAndOpensTheShade() = withHub { client, dependencies ->
+        // The hub's loop passes log changes on to the tablets.
+        dependencies.playerHub.start()
+
+        client.webSocket("/player") {
+            val main = hello(shade = true, bar = true)
+
+            val tab = untilMessage { it is ServerMessage.NotificationTab } as ServerMessage.NotificationTab
+
+            assertTrue(tab.visible)
+            assertFalse(tab.showTab)
+
+            client.notify(NotificationRequest("Laundry", targets = listOf("one")))
+
+            val bell = untilMessage { message ->
+                message is ServerMessage.Vars &&
+                    message.vars.any { it.name == Vars.NOTIFICATION_UNREAD && it.value == "1" }
+            } as ServerMessage.Vars
+
+            val values = bell.vars.associate { it.name to it.value }
+
+            assertEquals(Vars.VISIBLE.toString(), values[Vars.NOTIFICATION_BELL])
+            assertEquals(Vars.VISIBLE.toString(), values[Vars.NOTIFICATION_QUIET])
+            assertEquals(Vars.GONE.toString(), values[Vars.NOTIFICATION_NEEDS_YOU])
+
+            val open = ActionRef(tile = "shade", verb = Verb.SHADE_OPEN).encode()
+
+            send(Frame.Text(Protocol.encode(PlayerMessage.Action(Slot.MAIN, main.rev, open))))
+            untilMessage { it is ServerMessage.Document && it.slot == Slot.OVERLAY }
         }
     }
 

@@ -1,5 +1,6 @@
 package tech.shaffersoftworks.remotescreens.server.player
 
+import tech.shaffersoftworks.remotescreens.server.notifications.TabletStatus
 import tech.shaffersoftworks.remotescreens.shared.DeliveryStatus
 import tech.shaffersoftworks.remotescreens.shared.LayoutData
 import tech.shaffersoftworks.remotescreens.shared.NotificationButton
@@ -178,5 +179,16 @@ class NotificationServiceTest {
     @Test
     fun aBannerWithNoButtonsHasNone() {
         assertTrue(NotificationRequest("Laundry", all = true).toAlert().buttons.isEmpty())
+    }
+
+    @Test
+    fun aQueuedCopyANewerOneReplacesIsLoggedAsReplaced() = runBlocking {
+        service.notify(NotificationRequest("Fridge door closed", targets = listOf("hall"))) { null }
+        service.notify(NotificationRequest("Fridge door closed again", targets = listOf("hall"))) { null }
+
+        val statuses = service.log.list().associate { it.title to it.delivery("hall")?.status }
+
+        assertEquals(TabletStatus.REPLACED, statuses["Fridge door closed"])
+        assertEquals(TabletStatus.QUEUED, statuses["Fridge door closed again"])
     }
 }

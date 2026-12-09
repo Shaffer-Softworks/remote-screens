@@ -1,6 +1,6 @@
 ---
-description: Notification center — the add-on's notification log, the tablet's pull tab and shade, the editor's Notifications tab (Dec 2026)
-globs: server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/notifications/*.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/render/notifications/*.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/player/session/SessionShade.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/routes/NotificationRoutes.kt,player/src/main/kotlin/tech/shaffersoftworks/remotescreens/player/ui/views/NotificationPullTab.kt,editor/src/components/NotificationsView.vue,editor/src/components/useNotificationLog.ts,editor/src/model/notificationLog.ts
+description: Notification center — the add-on's notification log, the tablet's pull tab, top-bar bell and shade, the editor's Notifications tab (Dec 2026)
+globs: server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/notifications/*.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/render/notifications/*.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/player/session/SessionShade.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/render/chrome/TopBar.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/routes/NotificationRoutes.kt,player/src/main/kotlin/tech/shaffersoftworks/remotescreens/player/ui/views/NotificationPullTab.kt,editor/src/components/NotificationsView.vue,editor/src/components/useNotificationLog.ts,editor/src/model/notificationLog.ts
 alwaysApply: false
 ---
 
@@ -17,7 +17,8 @@ with the shade show a pull tab and a pull-down shade; the editor has a Notificat
   message, level, icon, camera, buttons, tag, timeout, wake, the `NotificationRequest` to send again (or `mediaUrl`
   for speech), and one `TabletDelivery` per recipient with its status and timeline of `TabletEvent`s.
 - `TabletStatus`: sent, queued, unsupported, failed, offline (not sent and does not wait), then acknowledged,
-  closed, pressed (detail = button title), played. Answer statuses also mark it read.
+  closed, pressed (detail = button title), played, and for a queued copy that was never delivered expired or
+  replaced. Answer statuses also mark it read.
 - `revision` (a `StateFlow`) bumps on every change; `PlayerHub.start()` collects it and calls
   `PlayerSession.notificationsChanged()`, which resends the pull tab and rebuilds an open shade.
 - Settings (`NotificationLogSettings`) live in the same file: retention, `logAnnouncements`, `showPullTab`,
@@ -26,7 +27,14 @@ with the shade show a pull tab and a pull-down shade; the editor has a Notificat
 ## Hooks
 
 - `NotificationService.notify(request, source)` records the entry and passes its `logId` to each tablet (and the
-  offline queue); `deliverQueued` logs sent with detail "reconnected". A queued copy that expires stays "queued".
+  offline queue); `deliverQueued` logs sent with detail "reconnected".
+- Nothing stays "queued" for good. `NotificationQueue(onDropped)` reports every item it lets go without delivering
+  (`QueueDrop.EXPIRED` past its TTL, `REPLACED` by the same tag or presentation or the 5-per-tablet limit, on
+  enqueue, drain and restore), and `NotificationService` calls `NotificationLog.settleQueued`, which changes only a
+  copy still queued. `NotificationLog.prune()` (every `list()`) also marks a copy queued past its TTL expired, with
+  the event at the moment it expired, since the queue only drops it when that tablet reconnects or gets something
+  new. On load, every queued copy becomes expired with detail "add-on restarted" (the queue is in memory). Both use
+  `offlineTtlMs` (duration; an hour for an alert that waits to be acknowledged).
 - `PlayerHub.showAlert(alert, source)` (`show_alert`, editor `/api/alert`) logs sent or offline per paired tablet.
 - `PlayerHub.sendMedia` logs announce actions when `logAnnouncements` is on; a `MediaStatus` that starts announcing
   marks the latest announcement on that tablet played (10-minute window).
@@ -43,21 +51,32 @@ every tablet that shows it), `POST /notifications/log/{id}/resend` (to the origi
 ## Tablet
 
 - Capability `notification_shade` (`PlayerCapabilities.notificationShade`). Old APKs never get the tab or shade.
-- `ServerMessage.NotificationTab(visible, unread, needsYou)` after Welcome/pairing and on every log change.
-  `visible = false` when this tablet has no shade by the settings.
+- Capability `notification_bar` (`PlayerCapabilities.notificationBar`): the top bar draws the bell (`TopBar.notifications`,
+  default true) and the player hides its pull tab. Tablets with only `notification_shade` keep the pull tab.
+- `ServerMessage.NotificationTab(visible, unread, needsYou, showTab)` after Welcome/pairing, `layoutChanged`,
+  `showPreview` and every log change. `visible = false` when this tablet has no shade by the settings. `showTab = false`
+  while the current screen's top bar shows the bell; the swipe still opens the shade.
+- Top bar bell (`render/chrome/TopBar.kt` `topBarNotifications`, after the Assist mic): `bell-outline`, or red
+  `bell-alert` while an alert needs someone, and the unread count. All four are live values from
+  `SessionShade.barVars`: `sys.notification_bell` (GONE without a shade), `sys.notification_unread` (empty at 0),
+  `sys.notification_quiet` and `sys.notification_needs_you`. They go out with every main document
+  (`LiveValues.notificationVars`) and on every log change, so a notification needs no rebuild. A tap is
+  `shade|shade_open`.
 - Player: `NotificationPullTab` (top right, unread count, red dot when an until-acknowledged alert is open there) and
   `Modifier.shadePull` (a drag that starts within 32 dp of the top and goes 56 dp down, seen on the Initial pass).
-  Both only over a main document with no overlay, alert, dialog, screensaver or blackout. Either sends
-  `PlayerMessage.NotificationShade`.
+  Both only over a main document with no overlay, alert, dialog, screensaver or blackout; the tab also only while
+  `showTab`. Either sends `PlayerMessage.NotificationShade`.
 - Server: `SessionShade` renders `NotificationShadeRenderer` into `Slot.OVERLAY` from `ShadeView` (Needs you, Today,
   Earlier folded). Taps are tile `shade` with verbs `shade_expand`, `shade_dismiss`, `shade_button` (`<id>:<index>`
-  or `<id>:ack`), `shade_clear_all`, `shade_mark_read`, `shade_older`. Remote Compose has no swipe-to-dismiss, so rows
-  have a × key. Clear all keeps alerts that still need someone. Strings are `ui.shade.*` in all eight languages.
+  or `<id>:ack`), `shade_clear_all`, `shade_mark_read`, `shade_older`, `shade_open` (the bell). Remote Compose has no
+  swipe-to-dismiss, so rows have a × key. Clear all keeps alerts that still need someone. Strings are `ui.shade.*` in all eight languages.
 
 ## Editor
 
 - `ScreensView` main tab `notifications` with a badge: entries newer than the last visit
   (`localStorage rs.notificationsSeen`) plus alerts still open. `useNotificationLog` polls every 5 s while mounted.
+- Expired and replaced copies show muted (`tone-none`) and are not counted in "Waiting for offline tablets"
+  (`logStats` counts only `queued`).
 - `NotificationsView`: stat cards, filters (server-side), one column per tablet, row detail with button presses and
   per-tablet timeline, Clear everywhere / Send again / Copy as service call, empty state, settings aside.
 - `NotificationComposer` is unchanged and opened from the view.

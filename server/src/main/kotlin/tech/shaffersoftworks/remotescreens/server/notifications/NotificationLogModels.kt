@@ -1,5 +1,6 @@
 package tech.shaffersoftworks.remotescreens.server.notifications
 
+import tech.shaffersoftworks.remotescreens.shared.NOTIFICATION_MAX_DURATION
 import tech.shaffersoftworks.remotescreens.shared.NotificationButton
 import tech.shaffersoftworks.remotescreens.shared.NotificationRequest
 import kotlinx.serialization.SerialName
@@ -47,6 +48,12 @@ enum class TabletStatus(val wire: String) {
 
     /** A spoken announcement started playing. */
     @SerialName("played") PLAYED("played"),
+
+    /** Queued for a tablet that did not come back in time, or the add-on restarted (the queue is in memory). */
+    @SerialName("expired") EXPIRED("expired"),
+
+    /** Queued, then dropped for a newer one: same tag or presentation, or the tablet's queue was full. */
+    @SerialName("replaced") REPLACED("replaced"),
     ;
 
     /** The tablet has it: it was shown or spoken there. */
@@ -57,6 +64,18 @@ enum class TabletStatus(val wire: String) {
 
         fun fromWire(wire: String): TabletStatus? = entries.firstOrNull { it.wire == wire }
     }
+}
+
+private const val MS_PER_SECOND = 1_000L
+
+/**
+ * How long a notification waits for an offline tablet: its duration, or [NOTIFICATION_MAX_DURATION] for an alert that
+ * waits to be acknowledged. The offline queue and the log use the same rule.
+ */
+fun offlineTtlMs(isAlert: Boolean, durationSeconds: Int): Long {
+    val seconds = if (isAlert && durationSeconds == 0) NOTIFICATION_MAX_DURATION else durationSeconds
+
+    return seconds * MS_PER_SECOND
 }
 
 /** One step in a tablet's timeline, such as sent at 5:31 then acknowledged at 5:33. */
@@ -113,6 +132,9 @@ data class LoggedNotification(
     val isUntilAcknowledged: Boolean get() = kind == NotificationKind.ALERT && timeout == 0
 
     fun delivery(deviceId: String): TabletDelivery? = deliveries.firstOrNull { it.deviceId == deviceId }
+
+    /** How long a copy queued for an offline tablet waits, from [at]. */
+    val offlineTtlMs: Long get() = offlineTtlMs(isAlert = kind == NotificationKind.ALERT, durationSeconds = timeout)
 
     /** An alert open on [deviceId] that nobody there has acknowledged yet. */
     fun needsYou(deviceId: String): Boolean {

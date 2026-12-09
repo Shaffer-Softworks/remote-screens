@@ -9,7 +9,7 @@ variables in the document, so a state change never sends the screen again. Taps 
 Home Assistant; the tablets hold no Home Assistant token.
 
 Screens wear a theme (built-in or made in the editor) by day and another in dark mode and at night. Tablets can
-wake from standby via Home Assistant, proximity or face detection; the top bar can show Wi‑Fi and battery.
+wake from standby via Home Assistant, proximity or face detection; the top bar can show Wi‑Fi, battery and a notification bell.
 
 Full guide: [GitHub Wiki](https://github.com/Shaffer-Softworks/remote-screens/wiki). How to pair and lay out a
 screen is also in [addon/DOCS.md](addon/DOCS.md).
@@ -73,6 +73,8 @@ How to pair a tablet and lay out a screen is in [addon/DOCS.md](addon/DOCS.md) a
 ## Notifications
 
 Send banners and alerts from **Tablets → Send notification** or Home Assistant automations.
+Every notification is logged per tablet in the editor's **Notifications** tab, and tablets keep theirs in a
+pull-down shade, opened from the bell in the top bar or a swipe down from the top edge.
 See [Device notifications](docs/NOTIFICATIONS.md) for targeting, actions, and delivery results.
 
 ## Intercom

@@ -193,4 +193,68 @@ class NotificationLogTest {
         assertTrue(log.list().isEmpty())
         assertTrue(dir.resolve("notifications.json.unreadable").exists())
     }
+
+    @Test
+    fun aQueuedCopyPastItsTimeToLiveIsExpiredAtTheMomentItExpired() {
+        val entry = NotificationRequest("Fridge door closed", all = true, timeout = 8)
+            .toLogEntry(NotificationSource.AUTOMATION)
+
+        val sentAt = now
+        val id = log.record(entry, listOf(kitchen, hall))
+        log.update(id, "kitchen", TabletStatus.SENT)
+
+        now += 8_000L
+
+        assertEquals(TabletStatus.QUEUED, log.list().single().delivery("hall")?.status)
+
+        now += 1L
+        val hallCopy = log.list().single().delivery("hall")
+
+        assertEquals(TabletStatus.EXPIRED, hallCopy?.status)
+        assertEquals(sentAt + 8_000L, hallCopy?.events?.last()?.at)
+        assertEquals(TabletStatus.SENT, log.entry(id)?.delivery("kitchen")?.status)
+    }
+
+    @Test
+    fun anAlertThatWaitsForAcknowledgeStaysQueuedForAnHour() {
+        log.record(untilAcknowledged(), listOf(hall))
+
+        now += 59.minutes.inWholeMilliseconds
+
+        assertEquals(TabletStatus.QUEUED, log.list().single().delivery("hall")?.status)
+
+        now += 2.minutes.inWholeMilliseconds
+
+        assertEquals(TabletStatus.EXPIRED, log.list().single().delivery("hall")?.status)
+    }
+
+    @Test
+    fun settlingTouchesOnlyACopyThatIsStillQueued() {
+        val id = log.record(banner(), listOf(kitchen, hall))
+        log.update(id, "kitchen", TabletStatus.SENT)
+
+        log.settleQueued(id, "kitchen", TabletStatus.REPLACED)
+        log.settleQueued(id, "hall", TabletStatus.REPLACED)
+        log.settleQueued(id, "hall", TabletStatus.EXPIRED)
+
+        val entry = log.entry(id)!!
+
+        assertEquals(TabletStatus.SENT, entry.delivery("kitchen")?.status)
+        assertEquals(TabletStatus.REPLACED, entry.delivery("hall")?.status)
+        assertEquals(listOf(TabletStatus.REPLACED), entry.delivery("hall")?.events?.map { it.status })
+        assertFalse(entry.delivery("hall")!!.isUnread)
+    }
+
+    @Test
+    fun copiesQueuedWhenTheAddOnStoppedAreExpiredAfterARestart() {
+        val dir = Files.createTempDirectory("notification-log").toFile()
+        val first = NotificationLog(dataDir = dir, clock = { now })
+        val id = first.record(untilAcknowledged(), listOf(kitchen, hall))
+        first.update(id, "kitchen", TabletStatus.SENT)
+
+        val hallCopy = NotificationLog(dataDir = dir, clock = { now }).entry(id)!!.delivery("hall")!!
+
+        assertEquals(TabletStatus.EXPIRED, hallCopy.status)
+        assertEquals("add-on restarted", hallCopy.events.last().detail)
+    }
 }

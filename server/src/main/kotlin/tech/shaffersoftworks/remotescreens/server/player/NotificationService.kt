@@ -38,10 +38,21 @@ interface NotificationTarget {
  */
 class NotificationService(
     private val layout: () -> LayoutData,
-    private val queue: NotificationQueue = NotificationQueue(),
     val log: NotificationLog = NotificationLog(),
 ) {
     private val logger = LoggerFactory.getLogger(NotificationService::class.java)
+
+    /** A queued copy dropped without being delivered is logged as expired or replaced, never left "queued". */
+    private val queue = NotificationQueue(
+        onDropped = { deviceId, item, reason ->
+            val status = when (reason) {
+                QueueDrop.EXPIRED -> TabletStatus.EXPIRED
+                QueueDrop.REPLACED -> TabletStatus.REPLACED
+            }
+
+            item.logId?.let { id -> log.settleQueued(id = id, deviceId = deviceId, status = status) }
+        },
+    )
 
     /**
      * Sends [request] to every paired tablet it targets. A tablet that is connected ([connected] finds it) gets it
