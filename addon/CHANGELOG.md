@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.75
+
+### What's Changed
+* chore(release): sync 0.5.74 on main by @github-actions[bot] in https://github.com/Shaffer-Softworks/remote-screens/pull/272
+* Update CHANGELOG for version 0.5.74 by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/273
+* Add notification bell to top bar with offline queue tracking by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/274
+
+
+**Full Changelog**: https://github.com/Shaffer-Softworks/remote-screens/compare/v0.5.74...v0.5.75
+
 ## 0.5.74
 
 ### Highlights
