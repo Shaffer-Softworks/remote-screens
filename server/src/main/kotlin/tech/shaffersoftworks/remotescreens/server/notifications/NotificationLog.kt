@@ -47,7 +47,8 @@ class NotificationLog(
     init {
         val stored = load()
         currentSettings = stored.settings.validated()
-        entries = stored.entries
+        // The offline queue lives in memory, so nothing queued before a restart will be delivered.
+        entries = stored.entries.map { entry -> entry.withQueuedSettled(at = clock(), detail = RESTARTED) }
     }
 
     val settings: NotificationLogSettings get() = synchronized(lock) { currentSettings }
@@ -106,6 +107,32 @@ class NotificationLog(
                 )
 
                 entry.copy(deliveries = entry.deliveries.filterNot { it.deviceId == deviceId } + delivery)
+            }
+        }
+    }
+
+    /**
+     * Records [status] (expired or replaced) for [deviceId]'s copy of [id] when that copy is still queued. A copy that
+     * was delivered, or that the log already found expired, keeps what it has.
+     */
+    fun settleQueued(id: String, deviceId: String, status: TabletStatus) {
+        val isQueued = entry(id)?.delivery(deviceId)?.status == TabletStatus.QUEUED
+
+        if (!isQueued) return
+
+        change {
+            entries = entries.map { entry ->
+                if (entry.id != id) return@map entry
+
+                entry.copy(
+                    deliveries = entry.deliveries.map { delivery ->
+                        if (delivery.deviceId != deviceId || delivery.status != TabletStatus.QUEUED) {
+                            delivery
+                        } else {
+                            delivery.settled(status = status, at = clock())
+                        }
+                    },
+                )
             }
         }
     }
@@ -177,11 +204,11 @@ class NotificationLog(
         it.delivery(deviceId)?.isUnread == true
     }
 
-    /** Drops what is older than the retention. */
+    /** Drops what is older than the retention, and marks queued copies past their time to live expired. */
     fun prune() {
-        val isStale = synchronized(lock) { pruned(entries).size != entries.size }
+        val isStale = synchronized(lock) { tidied(entries) != entries }
 
-        if (isStale) change { entries = pruned(entries) }
+        if (isStale) change { entries = tidied(entries) }
     }
 
     private fun changeDeliveries(
@@ -208,6 +235,20 @@ class NotificationLog(
         }
 
         return changed
+    }
+
+    /**
+     * [list] pruned, with every copy still queued past its time to live marked expired at the moment it expired. The
+     * queue drops such a copy only when that tablet reconnects or gets something new, so the log does not wait for it.
+     */
+    private fun tidied(list: List<LoggedNotification>): List<LoggedNotification> {
+        val now = clock()
+
+        return pruned(list).map { entry ->
+            val expiresAt = entry.at + entry.offlineTtlMs
+
+            if (now - entry.at > entry.offlineTtlMs) entry.withQueuedSettled(at = expiresAt) else entry
+        }
     }
 
     private fun pruned(list: List<LoggedNotification>): List<LoggedNotification> {
@@ -265,6 +306,9 @@ class NotificationLog(
     )
 
     private companion object {
+        /** The timeline detail for copies that were queued when the add-on stopped. */
+        const val RESTARTED = "add-on restarted"
+
         val ANSWERS = setOf(TabletStatus.ACKNOWLEDGED, TabletStatus.CLOSED, TabletStatus.PRESSED, TabletStatus.PLAYED)
 
         val JSON = Json {
@@ -273,3 +317,21 @@ class NotificationLog(
         }
     }
 }
+
+/** This entry with every copy still queued marked expired [at], with [detail] in its timeline. */
+private fun LoggedNotification.withQueuedSettled(at: Long, detail: String? = null): LoggedNotification {
+    if (deliveries.none { it.status == TabletStatus.QUEUED }) return this
+
+    return copy(
+        deliveries = deliveries.map { delivery ->
+            if (delivery.status == TabletStatus.QUEUED) {
+                delivery.settled(status = TabletStatus.EXPIRED, at = at, detail = detail)
+            } else {
+                delivery
+            }
+        },
+    )
+}
+
+private fun TabletDelivery.settled(status: TabletStatus, at: Long, detail: String? = null): TabletDelivery =
+    copy(status = status, events = events + TabletEvent(at = at, status = status, detail = detail))

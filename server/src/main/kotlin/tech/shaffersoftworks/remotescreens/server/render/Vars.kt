@@ -66,6 +66,10 @@ object Vars {
     const val BATTERY_IDLE = "sys.battery_idle"
     /** Tablet Wi‑Fi signal level 0–4 as text, or empty when unknown. */
     const val WIFI = "sys.wifi"
+    const val NOTIFICATION_BELL = "sys.notification_bell"        // VISIBLE while this tablet has the shade
+    const val NOTIFICATION_UNREAD = "sys.notification_unread"    // count as text, empty at 0
+    const val NOTIFICATION_QUIET = "sys.notification_quiet"      // plain bell
+    const val NOTIFICATION_NEEDS_YOU = "sys.notification_needs_you" // red bell
 }
 
 /** Binds the values every tile and card of an entity reads. Once per entity per document. */

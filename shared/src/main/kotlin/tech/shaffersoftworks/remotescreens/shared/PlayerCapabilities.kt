@@ -71,6 +71,8 @@ data class PlayerCapabilities(
      * shade; notifications are still logged for the editor.
      */
     val notificationShade: Boolean = false,
+
+    val notificationBar: Boolean = false,
 ) {
     companion object {
         /** A player that sent no capabilities. */
@@ -92,6 +94,7 @@ data class PlayerCapabilities(
             mediaPlayer = Protocol.CAPABILITY_MEDIA_PLAYER in capabilities,
             restart = Protocol.CAPABILITY_RESTART in capabilities,
             notificationShade = Protocol.CAPABILITY_NOTIFICATION_SHADE in capabilities,
+            notificationBar = Protocol.CAPABILITY_NOTIFICATION_BAR in capabilities,
         )
     }
 }

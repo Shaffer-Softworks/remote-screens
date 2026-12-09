@@ -188,6 +188,10 @@ private val PlayerViewModel.ViewState.canOpenNotificationShade: Boolean
     get() = notificationTab?.visible == true && remoteScreen.hasMainDocument && !remoteScreen.isOverlayShown &&
         Slot.ALERT !in remoteScreen.documents && !isAnyDialogVisible && isAwake && !isScreensaver && !isBlackout
 
+/** The pull tab shows only where the add-on wants it: not when the top bar has the bell. The swipe stays either way. */
+private val PlayerViewModel.ViewState.showsPullTab: Boolean
+    get() = notificationTab?.showTab == true && canOpenNotificationShade
+
 @Composable
 private fun PlayerChromeOverlays(
     viewState: PlayerViewModel.ViewState,
@@ -199,7 +203,7 @@ private fun PlayerChromeOverlays(
 ) {
     val notificationTab = viewState.notificationTab
 
-    if (notificationTab != null && viewState.canOpenNotificationShade) {
+    if (notificationTab != null && viewState.showsPullTab) {
         NotificationPullTab(tab = notificationTab, onOpen = onOpenNotificationShade)
     }
 

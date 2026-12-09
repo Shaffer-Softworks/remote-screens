@@ -8,7 +8,9 @@ Choose individual tablets, all tablets showing selected screens, or explicitly *
 Selecting one tablet reaches only that tablet, even when others show the same screen. Overlapping
 recipients are deduplicated. Offline paired tablets are **queued** in the add-on and flushed when
 they reconnect, for as long as the notification's duration (or up to one hour for until-acknowledged
-alerts). The queue is in memory only, so an add-on restart drops pending items.
+alerts). The queue is in memory only, so an add-on restart drops pending items. The notification log
+marks a copy that never reached its tablet **Expired** (it ran out of time, or the add-on restarted) or
+**Replaced** (a newer notification with the same tag or presentation took its place).
 
 ## Update all three components
 
@@ -38,6 +40,23 @@ same presentation. An alert hides a banner; the banner's expiry continues while 
 Reconnection clears any banner that was already on the tablet, then delivers queued offline
 notifications (at most one pending banner and one pending alert per tablet; the same `tag`
 replaces an earlier queued item). Wake is kept only for items queued within the last five minutes.
+
+## Notification center
+
+Every banner, alert and spoken announcement is logged with what each tablet did with it: sent,
+queued, offline, pressed a button, acknowledged, closed or played. The log is kept in the add-on's
+data folder for 7 days by default (1–90 in its settings).
+
+- **Editor:** the **Notifications** tab lists the log with one column per tablet, filters, and
+  per-notification detail (buttons pressed, each tablet's timeline, Clear everywhere, Send again,
+  Copy as service call). Its badge counts what is new since your last visit. **Settings** there
+  sets retention, whether spoken announcements are logged, the pull tab, and which tablets get the shade.
+- **Tablet:** a shade lists that tablet's notifications (Needs you, Today, Earlier) with their buttons,
+  Acknowledge, a × per row, Mark read and Clear all. Swipe down from the top edge to open it, or tap
+  the notification bell in the top bar (with the unread count, red while an alert still needs
+  someone). On a screen without a top bar, or with **Notifications** off in its top bar settings,
+  a pull tab at the top right takes the bell's place. Tablets need a player app with the shade; older
+  apps keep banners and alerts only, and an app with the shade but without the top bar bell keeps the pull tab.
 
 ## Home Assistant
 

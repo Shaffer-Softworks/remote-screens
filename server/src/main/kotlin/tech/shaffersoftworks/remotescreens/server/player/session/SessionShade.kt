@@ -8,10 +8,12 @@ import tech.shaffersoftworks.remotescreens.server.notifications.TabletStatus
 import tech.shaffersoftworks.remotescreens.server.render.Alert
 import tech.shaffersoftworks.remotescreens.server.render.AlertButton
 import tech.shaffersoftworks.remotescreens.server.render.RenderedDoc
+import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.notifications.NotificationShadeRenderer
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.ServerMessage
 import tech.shaffersoftworks.remotescreens.shared.Slot
+import tech.shaffersoftworks.remotescreens.shared.VarValue
 import tech.shaffersoftworks.remotescreens.shared.Verb
 
 private const val ACKNOWLEDGE_ARG = "ack"
@@ -48,12 +50,33 @@ internal class SessionShade(
     /** Whether the shade is the document in the overlay slot now. */
     val isOpen: Boolean get() = shown?.let(slots::isShowing) == true
 
+    /** Whether this tablet's top bar shows the bell, so the pull tab is not needed. */
+    private val isInBar: Boolean
+        get() = link.capabilities.notificationBar &&
+            shownScreen.screen()?.topBar?.let { it.show && it.notifications } == true
+
+    /** The top bar bell's values: hidden without a shade, the unread count (empty at 0), and the red bell. */
+    fun barVars(): List<VarValue> {
+        val entries = if (isAllowed) log.shade(deviceId) else emptyList()
+        val unread = entries.count { it.delivery(deviceId)?.isUnread == true }
+        val needsYou = entries.any { it.needsYou(deviceId) }
+
+        return listOf(
+            VarValue.int(Vars.NOTIFICATION_BELL, if (isAllowed) Vars.VISIBLE else Vars.GONE),
+            VarValue.string(Vars.NOTIFICATION_UNREAD, if (unread > 0) unread.toString() else ""),
+            VarValue.int(Vars.NOTIFICATION_QUIET, if (needsYou) Vars.GONE else Vars.VISIBLE),
+            VarValue.int(Vars.NOTIFICATION_NEEDS_YOU, if (needsYou) Vars.VISIBLE else Vars.GONE),
+        )
+    }
+
     /** Sends the pull tab as it stands: hidden when this tablet has no shade. */
     suspend fun sendTab() {
         if (!link.capabilities.notificationShade) return
 
         if (!isAllowed) {
             link.send(ServerMessage.NotificationTab(visible = false))
+
+            if (isInBar) link.send(ServerMessage.Vars(barVars()))
 
             return
         }
@@ -65,8 +88,11 @@ internal class SessionShade(
                 visible = true,
                 unread = entries.count { it.delivery(deviceId)?.isUnread == true },
                 needsYou = entries.any { it.needsYou(deviceId) },
+                showTab = !isInBar,
             ),
         )
+
+        if (isInBar) link.send(ServerMessage.Vars(barVars()))
     }
 
     /** Opens the shade, folded, in the overlay slot. Ignored when this tablet has no shade. */
@@ -101,6 +127,7 @@ internal class SessionShade(
                 showOlder = !showOlder
                 publish()
             }
+            Verb.SHADE_OPEN -> open()
             else -> Unit
         }
     }

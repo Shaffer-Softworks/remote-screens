@@ -8,7 +8,7 @@ alwaysApply: false
 
 ## Model (`shared/.../Layout.kt`, mirrored in `editor/src/model/types.ts`)
 
-- `TopBar`: `date` (default true), `wifi` and `battery` (default false), `height` (null is 48 dp, clamped 32–120), `clockWidth` (percent of the screen width; null is `min(350, 42%)`, clamped 15–60), `background` / `clockBackground`.
+- `TopBar`: `date` (default true), `wifi` and `battery` (default false), `notifications` (default true; the notification bell, only on tablets with `notification_bar`), `height` (null is 48 dp, clamped 32–120), `clockWidth` (percent of the screen width; null is `min(350, 42%)`, clamped 15–60), `background` / `clockBackground`.
 - `Screen.navBar`: `show` (default true), `height` (null is 102 dp, or 66 dp under 600 dp wide, clamped 48–160), `labels` (`both` | `icons` | `text`), `layout` (`spread` | `center` | `fill`), colours `background`, `line`, `active`.
 - `Screen.drawer`: `style` (`off` | `modal`), `side` (`start` | `end`), `width` (null is `Grid.MODAL_DRAWER` 300 dp, clamped 200–480), colours `background`, `active`. `ScreenValidator` keeps `navBar.show` true while the drawer is `off`, so the pages and Settings stay reachable. Unsupported saved styles fall back to `off`. `store.open()` also normalizes unsupported styles and restores the bottom bar before saving the initial editor snapshot.
 - Colour fields take a theme role, a pastel key, or `#RRGGBB` / `#AARRGGBB`. The server resolves them with `DocContext.colorForKey()` in `FreeForm.kt`.
@@ -25,6 +25,7 @@ alwaysApply: false
 - Top bar scale `k = (spec.topBar / Grid.TOP_BAR).coerceIn(0.7, 2)` multiplies the header text, the icons, the Back key (capped at `topBar - 6`) and the spacers. The date shows only when `date` is on and the screen is at least `Grid.NARROW` wide.
 - A weather temperature entity draws `weatherStateIcon` for its current condition (the weather page’s coloured sun, cloud and rain). The condition is structural, so a change rebuilds the document. A temperature sensor keeps the blue thermometer.
 - When `screen.settings.assist` is on, the first trailing stat is the Assist microphone (`microphone` / `microphone-off`, accent, same 26 dp). `GridMockup.vue` shows it in that place. Change the renderer and the mockup together. The player owns mute visibility; see `assist-panel-context.mdc`.
+- With `notifications` on and a tablet with `notification_bar`, the notification bell follows the mic (`bell-outline`, accent, or red `bell-alert`, same 26 dp, then the unread count). Its values are live; see `notification-center-context.mdc`. `GridMockup.vue` shows it in that place with a sample count.
 - Bottom bar scale is the bar height against that width's default bar, so the defaults draw as before. `navArrangement()` picks the row arrangement. `fill` makes each button `width / count` wide; the other layouts use square buttons.
 - `GridMockup.vue` repeats this sizing. Change the renderer and the mockup together. Sliders need `v-range` (see `editor-sliders-and-theme-preview-context.mdc`).
 - Content that spans the page (free-form root, edge-to-edge panels, page photo, empty-page message) uses `spec.widthDp`, below the top bar and above the bottom bar. Full-screen dialogs (the lights dialog) use the whole screen.

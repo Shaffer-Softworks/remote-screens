@@ -96,4 +96,46 @@ class NotificationQueueTest {
         assertTrue(queue.deliveryRequest(item, nowMs = 1_000L + 60_000L).wake)
         assertFalse(queue.deliveryRequest(item, nowMs = 1_000L + 6 * 60_000L).wake)
     }
+
+    @Test
+    fun everyItemDroppedWithoutDeliveryIsReportedWithItsReason() {
+        val dropped = mutableListOf<Pair<String, QueueDrop>>()
+        val queue = NotificationQueue { _, item, reason -> dropped += item.request.title to reason }
+
+        queue.enqueue("one", NotificationRequest("Short", targets = listOf("one"), timeout = 5), nowMs = 0L)
+
+        queue.enqueue(
+            "one",
+            NotificationRequest("Old alert", targets = listOf("one"), presentation = "alert"),
+            nowMs = 1L,
+        )
+
+        // The banner is past its five seconds; the new alert takes the old one's place.
+        queue.enqueue(
+            "one",
+            NotificationRequest("New alert", targets = listOf("one"), presentation = "alert"),
+            nowMs = 10_000L,
+        )
+
+        assertEquals(listOf("Short" to QueueDrop.EXPIRED, "Old alert" to QueueDrop.REPLACED), dropped)
+
+        dropped.clear()
+        queue.drain("one", nowMs = 10_000L + 31_000L)
+
+        assertEquals(listOf("New alert" to QueueDrop.EXPIRED), dropped)
+    }
+
+    @Test
+    fun aRestoredItemANewerOneReplacedIsReported() {
+        val dropped = mutableListOf<Pair<String, QueueDrop>>()
+        val queue = NotificationQueue { _, item, reason -> dropped += item.request.title to reason }
+
+        queue.enqueue("one", NotificationRequest("First", targets = listOf("one")), nowMs = 0L)
+        val drained = queue.drain("one", nowMs = 1L)
+        queue.enqueue("one", NotificationRequest("Second", targets = listOf("one")), nowMs = 2L)
+        queue.restore("one", drained, nowMs = 3L)
+
+        assertEquals(listOf("First" to QueueDrop.REPLACED), dropped)
+        assertEquals(listOf("Second"), queue.drain("one", nowMs = 4L).map { it.request.title })
+    }
 }

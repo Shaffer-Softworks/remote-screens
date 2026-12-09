@@ -211,11 +211,18 @@ internal class SessionDocument(
             emptyList()
         }
 
+        val notificationVars = if (slot == Slot.MAIN) {
+            values.notificationVars()
+        } else {
+            emptyList()
+        }
+
         return renderedDoc.vars(states).values +
             services.screenClock.clockVars() +
             values.connectionVar() +
             values.deviceStatusVars() +
-            intercomVars
+            intercomVars +
+            notificationVars
     }
 
     private suspend fun sendChangedVars(

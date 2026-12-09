@@ -2,8 +2,6 @@
 
 package tech.shaffersoftworks.remotescreens.server.render.chrome
 
-import tech.shaffersoftworks.remotescreens.server.render.freeform.colorForKey
-import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcColor
 import androidx.compose.remote.creation.dsl.RcRowHorizontalPositioning
@@ -12,14 +10,22 @@ import androidx.compose.remote.creation.dsl.background
 import androidx.compose.remote.creation.dsl.fillMaxHeight
 import androidx.compose.remote.creation.dsl.horizontalWeight
 import androidx.compose.remote.creation.dsl.size
+import androidx.compose.remote.creation.dsl.visibility
 import androidx.compose.remote.creation.dsl.width
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.PresenceState
+import tech.shaffersoftworks.remotescreens.server.render.DocContext
+import tech.shaffersoftworks.remotescreens.server.render.Vars
+import tech.shaffersoftworks.remotescreens.server.render.freeform.colorForKey
+import tech.shaffersoftworks.remotescreens.server.render.notifications.NotificationShadeRenderer
+import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
 import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
 import tech.shaffersoftworks.remotescreens.server.render.widgets.key
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
-import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.server.render.widgets.weatherStateIcon
+import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.AssistLayout
 import tech.shaffersoftworks.remotescreens.shared.Grid
@@ -27,10 +33,7 @@ import tech.shaffersoftworks.remotescreens.shared.GridSpec
 import tech.shaffersoftworks.remotescreens.shared.Page
 import tech.shaffersoftworks.remotescreens.shared.Screen
 import tech.shaffersoftworks.remotescreens.shared.VarValue
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.PresenceState
-import tech.shaffersoftworks.remotescreens.server.render.DocContext
-import tech.shaffersoftworks.remotescreens.server.render.Vars
+import tech.shaffersoftworks.remotescreens.shared.Verb
 
 private const val BACK_KEY_BASE_DP = 34f
 private const val BACK_KEY_INSET_DP = 6f
@@ -134,6 +137,14 @@ private fun DocContext.topBarTrailing(screen: Screen, headerSp: Float, layoutSca
 
     if (screen.settings.assist) topBarAssistMic(layoutScale)
 
+    if (capabilities.notificationBar && bar.notifications) {
+        topBarNotifications(
+            headerSp = headerSp,
+            layoutScale = layoutScale,
+            ink = ink
+        )
+    }
+
     val temperatureEntity = bar.temperatureEntity
 
     if (temperatureEntity != null) {
@@ -211,6 +222,41 @@ private fun DocContext.topBarAssistMic(layoutScale: Float) {
     }
 
     rcScope.Spacer(Modifier.width(units.px(STAT_GAP_DP * layoutScale)))
+}
+
+private fun DocContext.topBarNotifications(headerSp: Float, layoutScale: Float, ink: RcColor) {
+    val sizeDp = STAT_ICON_DP * layoutScale
+    val ref = ActionRef(tile = NotificationShadeRenderer.TILE, verb = Verb.SHADE_OPEN)
+
+    rcScope.Row(
+        withTapAction(
+            modifier = Modifier.visibility(int(name = Vars.NOTIFICATION_BELL, initial = Vars.GONE)),
+            ref = ref,
+        ),
+        vertical = RcVerticalPositioning.Center,
+    ) {
+        val doc = this@topBarNotifications
+
+        Box(Modifier.size(doc.units.px(sizeDp), doc.units.px(sizeDp))) {
+            doc.icon(
+                name = "bell-outline",
+                sizeDp = sizeDp,
+                color = doc.role(Role.ACCENT_SOFT),
+                visible = doc.int(name = Vars.NOTIFICATION_QUIET, initial = Vars.VISIBLE)
+            )
+
+            doc.icon(
+                name = "bell-alert",
+                sizeDp = sizeDp,
+                color = doc.role(Role.DANGER),
+                visible = doc.int(name = Vars.NOTIFICATION_NEEDS_YOU, initial = Vars.GONE)
+            )
+        }
+
+        Spacer(Modifier.width(doc.units.px(STAT_ICON_GAP_DP * layoutScale)))
+        doc.label(text = doc.text(Vars.NOTIFICATION_UNREAD), sp = headerSp, color = ink)
+        Spacer(Modifier.width(doc.units.px(STAT_GAP_DP * layoutScale)))
+    }
 }
 
 /** An icon and a value on the right of the header, with the usual gap after it. */

@@ -128,7 +128,7 @@ function closeComposer(): void {
         <span class="dot" :class="{ on: state.info?.connected }" />
         <span>{{ state.info?.connected ? 'Connected to' : 'Not connected to' }} {{ state.info?.locationName || 'Home Assistant' }}</span>
       </div>
-      <DashboardLayoutSwitch :before-change="confirmLeaveThemes" />
+      <!-- <DashboardLayoutSwitch :before-change="confirmLeaveThemes" /> -->
       <span v-if="state.info?.demo" class="demo-badge">Demo</span>
       <button class="settings-button" aria-label="Settings" title="Settings" @click="settingsOpen = true"><MdiIcon name="cog-outline" :size="24" /></button>
     </header>

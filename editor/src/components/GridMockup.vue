@@ -565,6 +565,9 @@ const highlight = computed(() => {
         <span v-if="screen.settings.assist" class="stat" title="Assist microphone">
           <MdiIcon name="microphone" :size="26 * top.barScale" class="teal" />
         </span>
+        <span v-if="screen.topBar.notifications !== false" class="stat" title="Notifications">
+          <MdiIcon name="bell-outline" :size="26 * top.barScale" class="teal" />2
+        </span>
         <span v-if="screen.topBar.temperatureEntity" class="stat">
           <HaWeatherIcon
             v-if="headerWeather"
@@ -1312,6 +1315,10 @@ const highlight = computed(() => {
 
 .blue {
   color: var(--rc-blue);
+}
+
+.topbar .danger {
+  color: var(--rc-danger);
 }
 
 .teal {

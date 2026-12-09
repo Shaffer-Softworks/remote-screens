@@ -85,6 +85,31 @@ describe('notification log', () => {
     expect(logStats([leak, garage], NOW)).toEqual({ today: 1, openAlerts: 1, queued: 1, queuedFor: ['Office'] })
   })
 
+  it('mutes copies that expired or were replaced while queued, and stops waiting for them', () => {
+    const fridge: LoggedNotification = {
+      id: 'fridge',
+      at: NOW - 30 * MINUTE,
+      kind: 'banner',
+      source: 'automation',
+      title: 'Fridge door closed',
+      timeout: 8,
+      deliveries: [
+        {
+          deviceId: 'office',
+          name: 'Office',
+          status: 'expired',
+          events: [{ at: NOW - 30 * MINUTE, status: 'expired', detail: 'add-on restarted' }],
+        },
+        { deviceId: 'hall', name: 'Hallway', status: 'replaced' },
+      ],
+    }
+
+    expect(statusCell(fridge, 'office')).toEqual({ label: 'Expired', tone: 'none' })
+    expect(statusCell(fridge, 'hall')).toEqual({ label: 'Replaced', tone: 'none' })
+    expect(timeline(fridge.deliveries![0], NOW)).toMatch(/^Expired while queued \(add-on restarted\) /)
+    expect(logStats([fridge], NOW).queued).toBe(0)
+  })
+
   it('lists paired tablets first, then tablets only the log remembers', () => {
     const columns = tabletColumns([{ deviceId: 'hall', name: 'Hallway' }], [leak])
     expect(columns.map(column => column.name)).toEqual(['Hallway', 'Kitchen', 'Office'])

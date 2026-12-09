@@ -1,11 +1,8 @@
 package tech.shaffersoftworks.remotescreens.server.render
 
-import tech.shaffersoftworks.remotescreens.server.render.overlaysOf
-import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveVideo
-import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveSearch
-import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveMap
-import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveEnergyDashboard
-import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveAssist
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityId
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoHome
@@ -16,12 +13,14 @@ import tech.shaffersoftworks.remotescreens.server.i18n.I18n
 import tech.shaffersoftworks.remotescreens.server.player.action.ActionRouter
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardRenderer
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardType
+import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveAssist
+import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveEnergyDashboard
+import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveMap
+import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveSearch
+import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveVideo
 import tech.shaffersoftworks.remotescreens.shared.Catalogue
 import tech.shaffersoftworks.remotescreens.shared.PlayerCapabilities
 import tech.shaffersoftworks.remotescreens.shared.Screen
-import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
 import java.security.MessageDigest
 import java.time.ZoneOffset
@@ -204,6 +203,7 @@ class GoldenRenderTest {
             notifications = true,
             screensaver = true,
             sentryTest = true,
+            notificationBar = true
         )
     }
 }

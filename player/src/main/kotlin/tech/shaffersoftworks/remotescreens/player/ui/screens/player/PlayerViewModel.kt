@@ -112,6 +112,7 @@ internal val PLAYER_CAPABILITIES =
         Protocol.CAPABILITY_MEDIA_PLAYER,
         Protocol.CAPABILITY_RESTART,
         Protocol.CAPABILITY_NOTIFICATION_SHADE,
+        Protocol.CAPABILITY_NOTIFICATION_BAR,
     )
 
 /**

@@ -24,6 +24,8 @@ internal class LiveValues(
     private val alarmNotices: () -> Map<String, AlarmNotice> = { emptyMap() },
     /** This tablet's page choices on a screen, by screen id (`TapMemory.panels`). */
     private val panelsFor: (screenId: String?) -> PanelUi = { PanelUi() },
+    /** The top bar bell's values (`SessionShade.barVars`). */
+    private val notifications: () -> List<VarValue> = { emptyList() },
 ) {
     /** This tablet's page choices on [screenId], which its documents are built from. */
     fun panels(screenId: String?): PanelUi = panelsFor(screenId)
@@ -61,4 +63,7 @@ internal class LiveValues(
 
         return data.copy(alarmUi = alarmUi)
     }
+
+    /** The top bar bell: whether it shows, the unread count and the red bell. */
+    fun notificationVars(): List<VarValue> = notifications()
 }

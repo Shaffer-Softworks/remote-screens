@@ -527,6 +527,8 @@ data class TopBar(
     /** A theme role or pastel key, as [NodeStyle.background]; null is the theme's header colour. */
     val background: String? = null,
     val clockBackground: String? = null,
+    /** The notification bell with its unread count; only on tablets with the shade. */
+    val notifications: Boolean = true,
 ) {
     fun validated(): TopBar = copy(
         height = height?.coerceIn(MIN_HEIGHT, MAX_HEIGHT),

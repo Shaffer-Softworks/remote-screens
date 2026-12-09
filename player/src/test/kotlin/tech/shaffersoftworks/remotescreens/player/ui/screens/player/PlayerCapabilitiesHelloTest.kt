@@ -25,6 +25,7 @@ class PlayerCapabilitiesHelloTest {
             Protocol.CAPABILITY_MEDIA_PLAYER,
             Protocol.CAPABILITY_RESTART,
             Protocol.CAPABILITY_NOTIFICATION_SHADE,
+            Protocol.CAPABILITY_NOTIFICATION_BAR,
         )
 
         assertEquals(expected, PLAYER_CAPABILITIES)
@@ -54,6 +55,7 @@ class PlayerCapabilitiesHelloTest {
             mediaPlayer = true,
             restart = true,
             notificationShade = true,
+            notificationBar = true,
         )
 
         assertEquals(all, PlayerCapabilities.from(PLAYER_CAPABILITIES))

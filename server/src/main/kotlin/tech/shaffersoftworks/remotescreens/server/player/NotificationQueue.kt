@@ -1,13 +1,12 @@
 package tech.shaffersoftworks.remotescreens.server.player
 
-import tech.shaffersoftworks.remotescreens.shared.NOTIFICATION_MAX_DURATION
+import tech.shaffersoftworks.remotescreens.server.notifications.offlineTtlMs
 import tech.shaffersoftworks.remotescreens.shared.NotificationRequest
 import java.util.ArrayDeque
 import java.util.concurrent.ConcurrentHashMap
 
 private const val MAX_ITEMS_PER_DEVICE = 5
 private const val MS_PER_SECOND = 1000L
-private const val UNTIL_ACK_TTL_MS = NOTIFICATION_MAX_DURATION * MS_PER_SECOND
 private const val WAKE_WINDOW_MS = 5L * 60L * MS_PER_SECOND
 
 /** A notification waiting for a paired tablet to reconnect. */
@@ -18,12 +17,24 @@ data class QueuedNotification(
     val logId: String? = null,
 )
 
+/** Why the queue let go of an item without delivering it. */
+enum class QueueDrop {
+    /** Older than its time to live. */
+    EXPIRED,
+
+    /** A newer item took its place: same tag or presentation, or the tablet's queue was full. */
+    REPLACED,
+}
+
 /**
  * In-memory offline queue for [NotificationService.notify]. One banner and one alert per device (newest wins);
  * optional [NotificationRequest.tag] replaces an earlier item with the same tag. Expired items are
- * dropped on enqueue and flush.
+ * dropped on enqueue and flush. Every item dropped without being delivered goes to [onDropped], after the queue's
+ * lock is released, so the log can say what became of it.
  */
-class NotificationQueue {
+class NotificationQueue(
+    private val onDropped: (deviceId: String, item: QueuedNotification, reason: QueueDrop) -> Unit = { _, _, _ -> },
+) {
     private val byDevice = ConcurrentHashMap<String, ArrayDeque<QueuedNotification>>()
 
     fun enqueue(
@@ -33,23 +44,26 @@ class NotificationQueue {
         logId: String? = null,
     ) {
         val queue = byDevice.getOrPut(deviceId) { ArrayDeque() }
+        val dropped = mutableListOf<Pair<QueuedNotification, QueueDrop>>()
 
         synchronized(queue) {
-            dropExpiredLocked(queue, nowMs)
+            dropExpiredLocked(queue, nowMs, dropped)
             val tag = request.tag
 
             if (!tag.isNullOrBlank()) {
-                queue.removeAll { it.request.tag == tag }
+                removeLocked(queue, QueueDrop.REPLACED, dropped) { it.request.tag == tag }
             }
 
-            queue.removeAll { it.request.presentation == request.presentation }
+            removeLocked(queue, QueueDrop.REPLACED, dropped) { it.request.presentation == request.presentation }
 
             while (queue.size >= MAX_ITEMS_PER_DEVICE) {
-                queue.removeFirst()
+                dropped += queue.removeFirst() to QueueDrop.REPLACED
             }
 
             queue.addLast(QueuedNotification(request = request, enqueuedAtMs = nowMs, logId = logId))
         }
+
+        report(deviceId, dropped)
     }
 
     /** Non-expired items for [deviceId], removed from the queue, oldest first. */
@@ -58,14 +72,19 @@ class NotificationQueue {
         nowMs: Long = System.currentTimeMillis(),
     ): List<QueuedNotification> {
         val queue = byDevice[deviceId] ?: return emptyList()
+        val dropped = mutableListOf<Pair<QueuedNotification, QueueDrop>>()
 
-        return synchronized(queue) {
-            dropExpiredLocked(queue, nowMs)
+        val items = synchronized(queue) {
+            dropExpiredLocked(queue, nowMs, dropped)
             val items = queue.toList()
             queue.clear()
             byDevice.remove(deviceId, queue)
             items
         }
+
+        report(deviceId, dropped)
+
+        return items
     }
 
     /**
@@ -81,20 +100,33 @@ class NotificationQueue {
         if (items.isEmpty()) return
 
         val queue = byDevice.getOrPut(deviceId) { ArrayDeque() }
+        val dropped = mutableListOf<Pair<QueuedNotification, QueueDrop>>()
 
         synchronized(queue) {
-            dropExpiredLocked(queue, nowMs)
+            dropExpiredLocked(queue, nowMs, dropped)
             val newer = queue.toList()
 
             val kept = items.filter { item ->
-                val isExpired = nowMs - item.enqueuedAtMs > ttlMs(item.request)
+                val reason = when {
+                    isExpired(item, nowMs) -> QueueDrop.EXPIRED
+                    newer.any { isReplacedBy(older = item.request, newer = it.request) } -> QueueDrop.REPLACED
+                    else -> null
+                }
 
-                !isExpired && newer.none { isReplacedBy(older = item.request, newer = it.request) }
+                reason?.let { dropped += item to it }
+                reason == null
             }
 
+            val all = kept + newer
+            val overLimit = all.size - MAX_ITEMS_PER_DEVICE
+
+            if (overLimit > 0) all.take(overLimit).forEach { dropped += it to QueueDrop.REPLACED }
+
             queue.clear()
-            (kept + newer).takeLast(MAX_ITEMS_PER_DEVICE).forEach(queue::addLast)
+            all.takeLast(MAX_ITEMS_PER_DEVICE).forEach(queue::addLast)
         }
+
+        report(deviceId, dropped)
     }
 
     /** Request to deliver, with wake cleared when the item is older than [WAKE_WINDOW_MS]. */
@@ -104,16 +136,42 @@ class NotificationQueue {
         return if (keepWake == item.request.wake) item.request else item.request.copy(wake = false)
     }
 
-    fun ttlMs(request: NotificationRequest): Long {
-        if (request.isAlert && request.duration == 0) return UNTIL_ACK_TTL_MS
-
-        return request.duration * MS_PER_SECOND
-    }
+    fun ttlMs(request: NotificationRequest): Long =
+        offlineTtlMs(isAlert = request.isAlert, durationSeconds = request.duration)
 
     private fun isReplacedBy(older: NotificationRequest, newer: NotificationRequest): Boolean =
         older.presentation == newer.presentation || (!older.tag.isNullOrBlank() && older.tag == newer.tag)
 
-    private fun dropExpiredLocked(queue: ArrayDeque<QueuedNotification>, nowMs: Long) {
-        queue.removeAll { nowMs - it.enqueuedAtMs > ttlMs(it.request) }
+    private fun isExpired(item: QueuedNotification, nowMs: Long): Boolean =
+        nowMs - item.enqueuedAtMs > ttlMs(item.request)
+
+    private fun dropExpiredLocked(
+        queue: ArrayDeque<QueuedNotification>,
+        nowMs: Long,
+        dropped: MutableList<Pair<QueuedNotification, QueueDrop>>,
+    ) {
+        removeLocked(queue, QueueDrop.EXPIRED, dropped) { isExpired(it, nowMs) }
+    }
+
+    private fun removeLocked(
+        queue: ArrayDeque<QueuedNotification>,
+        reason: QueueDrop,
+        dropped: MutableList<Pair<QueuedNotification, QueueDrop>>,
+        predicate: (QueuedNotification) -> Boolean,
+    ) {
+        val iterator = queue.iterator()
+
+        while (iterator.hasNext()) {
+            val item = iterator.next()
+
+            if (predicate(item)) {
+                iterator.remove()
+                dropped += item to reason
+            }
+        }
+    }
+
+    private fun report(deviceId: String, dropped: List<Pair<QueuedNotification, QueueDrop>>) {
+        dropped.forEach { (item, reason) -> onDropped(deviceId, item, reason) }
     }
 }
