@@ -50,7 +50,7 @@ class PlayerApplication : Application() {
         val defaultHandler = Thread.getDefaultUncaughtExceptionHandler() ?: return
 
         Thread.setDefaultUncaughtExceptionHandler(
-            UnCaughtExceptionHandler(defaultHandler),
+            UnCaughtExceptionHandler(defaultHandler = defaultHandler, appLog = appLog),
         )
     }
 }

@@ -1,6 +1,6 @@
 ---
 description: Tablet warnings and errors forwarded to the add-on log — app_log protocol, Room queue, acknowledgements, dedupe, previous process exits (Nov 2026)
-globs: shared/src/main/kotlin/tech/shaffersoftworks/remotescreens/shared/Protocol.kt,player/src/main/kotlin/tech/shaffersoftworks/remotescreens/player/data/diagnostics/*.kt,player/src/main/kotlin/tech/shaffersoftworks/remotescreens/player/data/connection/ConnectionRepository.kt,player/src/main/kotlin/tech/shaffersoftworks/remotescreens/player/ui/screens/player/PlayerViewModel.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/player/PlayerAppLogs.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/player/PlayerSession.kt,addon/DOCS.md
+globs: shared/src/main/kotlin/tech/shaffersoftworks/remotescreens/shared/Protocol.kt,player/src/main/kotlin/tech/shaffersoftworks/remotescreens/player/utils/UnCaughtExceptionHandler.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/player/TabletStackRetracer.kt,player/src/main/kotlin/tech/shaffersoftworks/remotescreens/player/data/diagnostics/*.kt,player/src/main/kotlin/tech/shaffersoftworks/remotescreens/player/data/connection/ConnectionRepository.kt,player/src/main/kotlin/tech/shaffersoftworks/remotescreens/player/ui/screens/player/PlayerViewModel.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/player/PlayerAppLogs.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/player/PlayerSession.kt,addon/DOCS.md
 alwaysApply: false
 ---
 
@@ -22,6 +22,7 @@ Player `Log.WARN` and above reach the add-on log as `Tablet <deviceId> [<tag>] a
 - `sendLogs` reads `pending(20)`, subscribes to `receivedMessages` **before** `trySend(batch, connectionId)` (UNDISPATCHED), and waits 5 s for an ack on that same connection. Acked IDs are deleted; 1 s between batches, 1–30 s backoff on failure.
 - `ConnectionRepository.logFailure` warns only on the first failed attempt (`Timber.i` after), or an outage would fill the queue with its own retries.
 - Do not log from inside `AppLog`'s storage or send paths through Timber; they use `android.util.Log` so a failure cannot feed itself.
+- Uncaught exceptions: `UnCaughtExceptionHandler` calls `AppLog.persistCrash`, which commits an ERROR row (tag `UncaughtException`) to Room on the crashing thread with `runBlocking`, at most 2 s, then hands off to the platform handler. Going through Timber would only queue it on the channel, and the process dies first.
 
 ## Previous process exits (`CrashReporter`, API 30+)
 
@@ -33,13 +34,22 @@ Player `Log.WARN` and above reach the add-on log as `Tablet <deviceId> [<tag>] a
 
 - `PlayerSession` hands batches to `PlayerSessionContext.appLogs` (`PlayerAppLogs`) only after the tablet has a screen, and acks only a non-empty result.
 - `PlayerAppLogs.write` rejects a batch over 20 (empty ack, the player retries), drops blank IDs or IDs over 100 characters, writes each new `(deviceId, eventId)` once, and remembers the last 4,096 keys in memory. The cache resets on restart, so delivery is at least once, not exactly once.
-- Control characters, including newlines, become spaces; device and tag are cut at 100 characters, the message at 4,000. An ack confirms the logger write, not Home Assistant's retention.
+- Control characters, including newlines, become spaces; device and tag are cut at 100 characters, the message at 4,000 (16,000 after retrace). An ack confirms the dedupe decision, not the logger write or Home Assistant's retention.
+
+## Retrace (`TabletStackRetracer`)
+
+- Release frames read `at kh6.i(r8-map-id-<64 hex>:47)`: R8 puts its `pg_map_id` in place of the file name. Each archived `sentry-mappings/<uuid>.txt` (`SentryMappingArchive`, done every 30 s whether or not Sentry is on) has `# pg_map_id: <id>` in its header.
+- `ServerDependencies` builds `PlayerAppLogs(retracer, scope)`. `write` still dedupes and acks synchronously; new entries go on a 1,024-entry channel that one worker on the IO dispatcher retraces and writes in order. A full channel writes the entry at once, unretraced. `PlayerAppLogs()` without them (tests, demo) writes synchronously as before.
+- First trace from a build: R8's `ProguardMapPartitioner` splits the ~100 MB mapping into per-class partitions, deflated in memory (~12 MB, ~3 s on a Mac, briefly ~400 MB heap). The last 2 builds stay cached; nothing is written to disk, so a restart repeats it on the next trace.
+- Only the exception line (the line before the first `at ` frame) and below go through retrace. Retrace renames any line that is just a mapped class name, so the log text above is left as written.
+- Any failure returns the message unchanged and warns once per map id. A map id with no archived mapping is looked up again on the next trace (headers are cached by file and mtime).
+- Dependency: `com.android.tools:r8` (`libs.r8.retrace`, ~21 MB in the server jar), retrace API only.
 
 ## Verify
 
 ```bash
 ./gradlew :shared:test --tests '*AppLogProtocolTest' \
-  :server:test --tests '*PlayerAppLogsTest' --tests '*IntegrationPlayersRouteTest' \
+  :server:test --tests '*PlayerAppLogsTest' --tests '*TabletStackRetracerTest' --tests '*IntegrationPlayersRouteTest' \
   :player:testDebugUnitTest --tests '*AppLogTest' --tests '*LogDatabaseTest' --tests '*PlayerViewModelLogForwardingTest' --tests '*ExitCheckpointTest' \
   :shared:detekt :server:detekt :player:detekt
 ```

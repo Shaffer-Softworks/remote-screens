@@ -83,6 +83,9 @@ class SentryMappingService(
         tokenConfigured = credentials.token.isNotBlank(),
     )
 
+    /** Where each archived build's `mapping.txt` is kept, for retracing tablet logs. */
+    val mappingDirectory: File get() = archive.directory
+
     /** The last status, without doing anything. */
     fun status(): MappingUploadStatus = current
 
