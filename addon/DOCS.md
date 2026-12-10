@@ -455,7 +455,13 @@ add-on that both support it. While the add-on is unreachable, the tablet keeps u
 including across restarts, and sends them when it reconnects; when that fills, the oldest are dropped,
 except process-exit diagnostics, which are kept.
 An entry can occasionally appear twice after the add-on restarts, and the last few can be lost if the
-app is killed abruptly. Messages and stack traces are cut at 4,000 characters and shown on one line.
+app is killed abruptly. A crash is saved before the app closes and sent after it restarts. Messages and
+stack traces are cut at 4,000 characters and shown on one line.
+
+Stack traces in the log show class names, methods and line numbers from the source code, without
+Sentry. The add-on reads them from the mapping it keeps for each player version it has bundled (see
+below). The first trace from a version can take a few seconds to appear. Traces from a version the
+add-on never bundled stay as R8 wrote them.
 
 Release builds use R8. Under **Readable crash reports**, enter your Sentry Cloud organization slug
 and a Sentry organization upload token with the `org:ci` scope for the project in your saved DSN. Choose **Save and

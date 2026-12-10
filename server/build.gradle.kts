@@ -42,6 +42,7 @@ dependencies {
     implementation(libs.logback)
     implementation(libs.jmdns)
     implementation(libs.zxing.core)
+    implementation(libs.r8.retrace)
 
     testImplementation(libs.junit)
     testImplementation(kotlin("test-junit"))

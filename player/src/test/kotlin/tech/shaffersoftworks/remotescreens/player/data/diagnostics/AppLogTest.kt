@@ -9,6 +9,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argThat
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
@@ -182,5 +183,14 @@ class AppLogTest {
         appLog.forwardOn(2L)
         runCurrent()
         verify(connection).trySend(batch, 2L)
+    }
+
+    @Test
+    fun anUncaughtCrashIsCommittedBeforeTheHandlerReturns() = runTest {
+        AppLog(connection, backgroundScope, logs).persistCrash(Thread.currentThread(), IllegalStateException("boom"))
+
+        verify(logs).enqueue(
+            argThat { level == AppLogLevel.ERROR && message.startsWith("Uncaught exception in thread ") },
+        )
     }
 }

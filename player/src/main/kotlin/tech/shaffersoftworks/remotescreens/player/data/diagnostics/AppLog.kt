@@ -16,6 +16,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import tech.shaffersoftworks.remotescreens.player.BuildConfig
 import tech.shaffersoftworks.remotescreens.player.data.connection.ConnectionRepository
@@ -31,6 +32,8 @@ private const val WRITE_BUFFER_CAPACITY = 128
 private const val MAX_LOG_MESSAGE = 4_000
 private const val MAX_LOG_TAG = 100
 private const val MAX_RETRY_SECONDS = 30L
+private const val CRASH_TAG = "UncaughtException"
+private val CRASH_COMMIT_TIMEOUT = 2.seconds
 
 /** Bounded durable queue. Timber callbacks enqueue writes without blocking the caller. */
 @Singleton
@@ -157,6 +160,24 @@ class AppLog @Inject constructor(
         val entry = entry(Log.WARN, tag, message).copy(eventId = eventId)
         Log.w(entry.tag, entry.message)
         logs.enqueue(entry)
+    }
+
+    /**
+     * For the uncaught-exception handler: the process dies as soon as it returns, before the channel writer would run,
+     * so this commits the crash to Room on the calling thread. Waits at most [CRASH_COMMIT_TIMEOUT].
+     */
+    fun persistCrash(thread: Thread, error: Throwable) {
+        val entry = entry(
+            priority = Log.ERROR,
+            tag = CRASH_TAG,
+            message = "Uncaught exception in thread ${thread.name}\n${Log.getStackTraceString(error)}",
+        )
+
+        // The platform's handler writes the crash to Logcat next, so this only commits it.
+
+        runBlocking {
+            withTimeoutOrNull(CRASH_COMMIT_TIMEOUT) { persist(entry) }
+        }
     }
 
     private fun entry(priority: Int, tag: String, message: String) = StoredLog(

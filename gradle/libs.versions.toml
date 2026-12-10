@@ -9,6 +9,8 @@ media3 = "1.11.1"
 logback = "1.6.8"
 jmdns = "3.6.5"
 zxing = "3.5.4"
+# Retrace only: the add-on turns tablet stack traces back into source names.
+r8 = "9.5.36"
 junit = "4.13.2"
 androidxCore = "1.19.1"
 androidxActivity = "1.13.0"
@@ -73,6 +75,7 @@ coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", ve
 logback = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
 jmdns = { module = "org.jmdns:jmdns", version.ref = "jmdns" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
+r8-retrace = { module = "com.android.tools:r8", version.ref = "r8" }
 junit = { module = "junit:junit", version.ref = "junit" }
 androidx-core = { module = "androidx.core:core-ktx", version.ref = "androidxCore" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidxActivity" }

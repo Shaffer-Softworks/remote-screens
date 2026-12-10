@@ -20,11 +20,13 @@ import tech.shaffersoftworks.remotescreens.server.i18n.LanguageRepository
 import tech.shaffersoftworks.remotescreens.server.network.siteLocalAddress
 import tech.shaffersoftworks.remotescreens.server.notifications.NotificationLog
 import tech.shaffersoftworks.remotescreens.server.player.NotificationService
+import tech.shaffersoftworks.remotescreens.server.player.PlayerAppLogs
 import tech.shaffersoftworks.remotescreens.server.player.PlayerHub
 import tech.shaffersoftworks.remotescreens.server.player.PlayerRegistry
 import tech.shaffersoftworks.remotescreens.server.player.PlayerSessionContext
 import tech.shaffersoftworks.remotescreens.server.player.ScreenClock
 import tech.shaffersoftworks.remotescreens.server.player.ScreenTicker
+import tech.shaffersoftworks.remotescreens.server.player.TabletStackRetracer
 import tech.shaffersoftworks.remotescreens.server.player.action.ActionRouter
 import tech.shaffersoftworks.remotescreens.server.service.CameraStreamService
 import tech.shaffersoftworks.remotescreens.server.service.EnrollmentService
@@ -131,6 +133,7 @@ class ServerDependencies(
             screenClock = screenClock,
             scope = scope,
             mapTileUrl = config.mapTileUrl,
+            appLogs = PlayerAppLogs(retracer = TabletStackRetracer(sentryMappings.mappingDirectory), scope = scope),
             assistRuns = assistRuns,
             screensaverPhotos = ScreensaverPhotos(homeAssistant = homeAssistant, httpClient = httpClient),
             playerRegistry = playerRegistry,
