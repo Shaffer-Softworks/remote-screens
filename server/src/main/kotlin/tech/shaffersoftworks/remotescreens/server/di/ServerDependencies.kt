@@ -16,6 +16,7 @@ import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureRepositor
 import tech.shaffersoftworks.remotescreens.server.data.screensaver.ScreensaverPhotos
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderDataRepository
 import tech.shaffersoftworks.remotescreens.server.data.security.ApiKeyRepository
+import tech.shaffersoftworks.remotescreens.server.data.security.ServerIdRepository
 import tech.shaffersoftworks.remotescreens.server.i18n.LanguageRepository
 import tech.shaffersoftworks.remotescreens.server.network.siteLocalAddress
 import tech.shaffersoftworks.remotescreens.server.notifications.NotificationLog
@@ -76,6 +77,7 @@ class ServerDependencies(
     val backgroundStore = BackgroundStore(config.dataDir)
     val playerApkRepository = PlayerApkRepository(config.apkDir)
     val apiKeyRepository = ApiKeyRepository(config.dataDir)
+    private val serverIdRepository = ServerIdRepository(config.dataDir)
 
     private val renderDataRepository = RenderDataRepository(homeAssistant)
     private val pictureRepository = PictureRepository(
@@ -120,6 +122,7 @@ class ServerDependencies(
     val playerHub = PlayerHub(
         sessionContext = PlayerSessionContext(
             serverVersion = config.version,
+            serverId = serverIdRepository.serverId,
             homeAssistant = homeAssistant,
             intercomPort = config.intercomPort,
             layoutRepository = layoutRepository,

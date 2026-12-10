@@ -144,6 +144,7 @@ class SessionHarness(
 
         context = PlayerSessionContext(
             serverVersion = "test",
+            serverId = SERVER_ID,
             homeAssistant = home,
             layoutRepository = layoutRepository,
             screenService = ScreenService(layoutRepository, BackgroundStore(dataDir)),
@@ -189,6 +190,7 @@ class SessionHarness(
         const val DEVICE_ID = "hall"
         const val TOKEN = "token"
         const val PAIRING_CODE = "123456"
+        const val SERVER_ID = "addon-under-test"
         const val LIGHT = "light.living_room"
         const val SENSOR = "sensor.kitchen_temperature"
 

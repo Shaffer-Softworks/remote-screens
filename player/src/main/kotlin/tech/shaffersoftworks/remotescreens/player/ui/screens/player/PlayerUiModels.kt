@@ -9,8 +9,11 @@ sealed interface InfoPanelState {
     data class Connecting(val server: String) : InfoPanelState
     data object Disconnected : InfoPanelState
 
-    /** An unadopted screen shows the code to enter in Home Assistant, in groups of three. */
-    data class Pairing(val code: String) : InfoPanelState
+    /**
+     * An unadopted screen shows the code to enter in Home Assistant, in groups of three. [isPairedElsewhere] is a
+     * tablet still paired with another add-on: it keeps that pairing and offers to enter that add-on's address.
+     */
+    data class Pairing(val code: String, val isPairedElsewhere: Boolean = false) : InfoPanelState
 }
 
 data class SettingsDialogState(

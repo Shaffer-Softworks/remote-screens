@@ -1,6 +1,7 @@
 package tech.shaffersoftworks.remotescreens.player.data.preferences
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -22,6 +23,12 @@ class PlayerPreferencesRepository @Inject constructor(
     val token: Flow<String?> = dataStore.data.map { preferences -> preferences[TOKEN_KEY] }
 
     val screenName: Flow<String?> = dataStore.data.map { preferences -> preferences[SCREEN_NAME_KEY] }
+
+    /**
+     * The `Welcome.serverId` of the add-on that holds [token]. Only that add-on may unpair this tablet; null when
+     * it was paired by an older add-on and has not been welcomed by a newer one since.
+     */
+    val pairedServerId: Flow<String?> = dataStore.data.map { preferences -> preferences[PAIRED_SERVER_ID_KEY] }
 
     /**
      * The screen's Kiosk lock setting, kept so the lock comes back after a restart before the add-on answers. QR
@@ -50,17 +57,21 @@ class PlayerPreferencesRepository @Inject constructor(
         dataStore.edit { preferences -> preferences[SERVER_KEY] = server }
     }
 
-    suspend fun setPairing(token: String, screenName: String?) {
+    suspend fun setPairing(token: String, screenName: String?, serverId: String?) {
         dataStore.edit { preferences ->
             preferences[TOKEN_KEY] = token
+            preferences.putOrRemove(SCREEN_NAME_KEY, screenName)
+            preferences.putOrRemove(PAIRED_SERVER_ID_KEY, serverId)
+        }
+    }
 
-            if (screenName != null) {
-                preferences[SCREEN_NAME_KEY] = screenName
-            } else {
-                preferences.remove(
-                    SCREEN_NAME_KEY,
-                )
-            }
+    /**
+     * A paired Welcome proves that add-on holds [token], so its id is the one to remember. This also fills in the id
+     * for a tablet paired before add-ons sent one.
+     */
+    suspend fun setPairedServerId(serverId: String) {
+        dataStore.edit { preferences ->
+            if (preferences[TOKEN_KEY] != null) preferences[PAIRED_SERVER_ID_KEY] = serverId
         }
     }
 
@@ -90,9 +101,14 @@ class PlayerPreferencesRepository @Inject constructor(
         dataStore.edit { preferences ->
             preferences.remove(TOKEN_KEY)
             preferences.remove(SCREEN_NAME_KEY)
+            preferences.remove(PAIRED_SERVER_ID_KEY)
 
             if (resetDeviceId) preferences[DEVICE_ID_KEY] = UUID.randomUUID().toString()
         }
+    }
+
+    private fun MutablePreferences.putOrRemove(key: Preferences.Key<String>, value: String?) {
+        if (value != null) this[key] = value else remove(key)
     }
 
     private companion object {
@@ -100,6 +116,7 @@ class PlayerPreferencesRepository @Inject constructor(
         val SERVER_KEY = stringPreferencesKey("server")
         val TOKEN_KEY = stringPreferencesKey("token")
         val SCREEN_NAME_KEY = stringPreferencesKey("screen_name")
+        val PAIRED_SERVER_ID_KEY = stringPreferencesKey("paired_server_id")
         val KIOSK_ENABLED_KEY = booleanPreferencesKey("kiosk_enabled")
         val KIOSK_SUPPRESSED_KEY = booleanPreferencesKey("kiosk_suppressed")
         val BATTERY_PROMPT_PENDING_KEY = booleanPreferencesKey("battery_prompt_pending")

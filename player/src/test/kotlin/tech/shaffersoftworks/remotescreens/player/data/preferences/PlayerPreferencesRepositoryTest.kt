@@ -26,7 +26,7 @@ class PlayerPreferencesRepositoryTest {
 
         val originalId = repository.deviceId()
         repository.setServer("10.0.0.5:8100")
-        repository.setPairing("secret-token", "Kitchen")
+        repository.setPairing(token = "secret-token", screenName = "Kitchen", serverId = "addon-1")
         repository.setKioskEnabled(true)
 
         repository.forget(resetDeviceId = true)
@@ -39,7 +39,7 @@ class PlayerPreferencesRepositoryTest {
         assertEquals("10.0.0.5:8100", repository.server.first())
         assertEquals(true, repository.isKioskEnabled.first())
 
-        repository.setPairing("new-token", "Kitchen")
+        repository.setPairing(token = "new-token", screenName = "Kitchen", serverId = "addon-1")
         assertEquals(newId, repository.deviceId())
         assertEquals("new-token", repository.token.first())
     }
@@ -53,12 +53,34 @@ class PlayerPreferencesRepositoryTest {
         )
 
         val originalId = repository.deviceId()
-        repository.setPairing("secret-token", "Kitchen")
+        repository.setPairing(token = "secret-token", screenName = "Kitchen", serverId = "addon-1")
 
         repository.forget()
 
         assertEquals(originalId, repository.deviceId())
         assertNull(repository.token.first())
         assertNull(repository.screenName.first())
+        assertNull(repository.pairedServerId.first())
+    }
+
+    @Test
+    fun `the paired add-on is remembered only while there is a token`() = runTest {
+        val repository = PlayerPreferencesRepository(
+            PreferenceDataStoreFactory.create(scope = backgroundScope) {
+                temporaryFolder.newFolder().resolve("player.preferences_pb")
+            },
+        )
+
+        repository.setPairedServerId("addon-1")
+        assertNull(repository.pairedServerId.first())
+
+        repository.setPairing(token = "secret-token", screenName = null, serverId = null)
+        assertNull(repository.pairedServerId.first())
+
+        repository.setPairedServerId("addon-1")
+        assertEquals("addon-1", repository.pairedServerId.first())
+
+        repository.setPairing(token = "other-token", screenName = null, serverId = "addon-2")
+        assertEquals("addon-2", repository.pairedServerId.first())
     }
 }

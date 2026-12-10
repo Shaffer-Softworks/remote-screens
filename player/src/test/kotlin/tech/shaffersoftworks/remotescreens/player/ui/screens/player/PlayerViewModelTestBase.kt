@@ -39,6 +39,9 @@ import org.junit.Before
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 
+/** The add-on the test tablet is paired with: its `token` belongs to this server. */
+internal const val PAIRED_SERVER_ID = "addon-1"
+
 /** Mocks and a [PlayerViewModel] shared by the view model test classes. Messages arrive on connection 1. */
 @OptIn(ExperimentalCoroutinesApi::class)
 abstract class PlayerViewModelTestBase {
@@ -60,6 +63,7 @@ abstract class PlayerViewModelTestBase {
         on { server } doReturn flowOf("10.0.0.5:8100")
         on { token } doReturn flowOf("token")
         on { screenName } doReturn flowOf("Kitchen")
+        on { pairedServerId } doReturn flowOf(PAIRED_SERVER_ID)
         on { deviceId() } doReturn "tablet-1"
         on { isKioskEnabled } doReturn isKioskEnabled
         on { isKioskSuppressed } doReturn isKioskSuppressed

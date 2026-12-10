@@ -21,6 +21,8 @@ import kotlinx.coroutines.CoroutineScope
 /** What every [PlayerSession] shares, handed down by the [PlayerHub]. */
 class PlayerSessionContext(
     val serverVersion: String,
+    /** This add-on's id from `ServerIdRepository`, sent in every Welcome. Null only in tests. */
+    val serverId: String? = null,
     val homeAssistant: HomeAssistant,
     /** The port tablets open for intercom signaling. Only a dev add-on beside the store one moves it. */
     val intercomPort: Int = Protocol.INTERCOM_PORT,

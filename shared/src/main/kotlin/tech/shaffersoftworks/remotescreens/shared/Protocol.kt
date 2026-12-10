@@ -479,6 +479,12 @@ sealed interface ServerMessage {
         val serverVersion: String = "",
         /** Home Assistant's time zone id, so analog clocks match the digital time the add-on sends. */
         val timeZone: String? = null,
+        /**
+         * This add-on's own id, kept across restarts, updates and backups. A player remembers the id of the add-on
+         * that paired it and drops its token only when that add-on shows it a [pairingCode]; a pairing code from
+         * any other server, such as a test add-on found over mDNS, leaves the pairing alone. Older add-ons omit it.
+         */
+        val serverId: String? = null,
     ) : ServerMessage
 
     /** A whole Remote Compose document, base64. [predictions] maps an action's metadata to what it will change. */
