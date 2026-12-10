@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.ConnectivityManager
+import android.net.wifi.SupplicantState
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Build
@@ -24,6 +25,9 @@ private const val MICROAMPS_PER_MILLIAMP = 1_000
 private const val MILLISECONDS_PER_SECOND = 1_000L
 private const val UNKNOWN_SSID = "<unknown ssid>"
 private const val HIDDEN_BSSID = "02:00:00:00:00:00"
+
+/** `WifiInfo.INVALID_RSSI`, which is hidden API. */
+private const val INVALID_RSSI_DBM = -127
 private const val CYCLE_COUNT_EXTRA = "android.os.extra.CYCLE_COUNT"
 
 /** `BatteryManager.BATTERY_PLUGGED_DOCK`, which only exists from Android 13. */
@@ -66,9 +70,30 @@ class DiagnosticsReader @Inject constructor(
         )
     }
 
+    /**
+     * The last Wi-Fi name and access point Android showed us. Location permission is "while in use"
+     * (no background location), so from Android 10 the SSID and BSSID come back hidden whenever the
+     * player is not on screen, as when the tablet sleeps. A wall tablet stays on one network, so the
+     * value seen while awake is reported until Wi-Fi drops.
+     */
+    @Volatile
+    private var lastSeenWifi: SeenWifi? = null
+
     fun readNetwork(): NetworkTelemetry? {
+        // Do not filter on networkId: Android hides it together with the SSID, which dropped the
+        // signal, link speed and frequency as well while the tablet slept.
         @Suppress("DEPRECATION")
-        val wifiInfo = wifiManager?.takeIf { it.isWifiEnabled }?.connectionInfo?.takeIf { it.networkId != -1 }
+        val wifiInfo = wifiManager?.takeIf { it.isWifiEnabled }?.connectionInfo
+            ?.takeIf { it.supplicantState == SupplicantState.COMPLETED }
+
+        val seenWifi = wifiInfo?.let { info ->
+            val ssid = info.ssid?.removeSurrounding("\"")?.takeIf { it.isNotBlank() && it != UNKNOWN_SSID }
+            val bssid = info.bssid?.takeIf { it != HIDDEN_BSSID }
+
+            if (ssid == null) lastSeenWifi else SeenWifi(ssid = ssid, bssid = bssid)
+        }
+
+        lastSeenWifi = seenWifi
 
         val ipAddress = runCatching {
             connectivityManager?.getLinkProperties(connectivityManager.activeNetwork)
@@ -81,14 +106,16 @@ class DiagnosticsReader @Inject constructor(
         if (wifiInfo == null && ipAddress == null) return null
 
         return NetworkTelemetry(
-            ssid = wifiInfo?.ssid?.removeSurrounding("\"")?.takeIf { it.isNotBlank() && it != UNKNOWN_SSID },
-            bssid = wifiInfo?.bssid?.takeIf { it != HIDDEN_BSSID },
+            ssid = seenWifi?.ssid,
+            bssid = seenWifi?.bssid,
             ipAddress = ipAddress,
             linkSpeedMbps = wifiInfo?.linkSpeed?.takeIf { it > 0 },
             frequencyMhz = wifiInfo?.frequency?.takeIf { it > 0 },
-            rssiDbm = wifiInfo?.rssi,
+            rssiDbm = wifiInfo?.rssi?.takeIf { it > INVALID_RSSI_DBM },
         )
     }
+
+    private data class SeenWifi(val ssid: String, val bssid: String?)
 
     fun readSystem(): SystemTelemetry {
         val storage = runCatching { StatFs(Environment.getDataDirectory().path) }.getOrNull()
