@@ -537,23 +537,38 @@ class PlayerViewModel @Inject constructor(
         _viewState.update { it.copy(notificationTab = null) }
         closeSlot(Slot.OVERLAY)
         closeSlot(Slot.ALERT)
-        welcome.token?.let { token -> preferencesRepository.setPairing(token, welcome.screenName) }
+
+        welcome.token?.let { token ->
+            preferencesRepository.setPairing(
+                token = token,
+                screenName = welcome.screenName,
+                serverId = welcome.serverId,
+            )
+        }
+
         val pairingCode = welcome.pairingCode
         isPaired = pairingCode == null
         isTelemetryAccepted = isPaired && Protocol.CAPABILITY_TELEMETRY in welcome.features
         updateTelemetry()
 
-        if (pairingCode != null) {
-            if (welcome.token == null && preferencesRepository.token.first() != null) preferencesRepository.forget()
+        if (isPaired) welcome.serverId?.let { serverId -> preferencesRepository.setPairedServerId(serverId) }
 
-            forgetLastScreen()
+        if (pairingCode != null) {
+            val isPairedElsewhere = keepsPairingFrom(welcome)
+
+            if (isPairedElsewhere) {
+                Timber.i("Pairing code from another server (%s); keeping this tablet's token", welcome.serverId)
+            } else {
+                preferencesRepository.forget()
+                forgetLastScreen()
+            }
 
             val groupedCode = pairingCode.chunked(PAIRING_CODE_GROUP_SIZE).joinToString(" ")
 
             _viewState.update {
                 it.copy(
                     remoteScreen = it.remoteScreen.cleared().withTimeZone(welcome.timeZone),
-                    infoPanel = InfoPanelState.Pairing(groupedCode),
+                    infoPanel = InfoPanelState.Pairing(groupedCode, isPairedElsewhere),
                 )
             }
         } else {
@@ -568,6 +583,19 @@ class PlayerViewModel @Inject constructor(
         sendDeviceState()
 
         if (isPaired) send(PlayerMessage.MediaStatus(tabletSpeaker.status.value))
+    }
+
+    /**
+     * A pairing code unpairs this tablet only when it comes from the add-on that holds its token. Any other server,
+     * such as a test add-on found over mDNS, or an add-on too old to send its id, leaves the token and the saved
+     * screen alone, so pointing the tablet back at its own add-on needs no new pairing.
+     */
+    private suspend fun keepsPairingFrom(welcome: ServerMessage.Welcome): Boolean {
+        if (welcome.token != null || preferencesRepository.token.first() == null) return false
+
+        val pairedServerId = preferencesRepository.pairedServerId.first()
+
+        return pairedServerId == null || pairedServerId != welcome.serverId
     }
 
     private fun onDocument(document: ServerMessage.Document) {
