@@ -134,6 +134,8 @@
   "ui.reset": "Reset",
   "ui.tone": "Tone",
   "ui.empty_text": "(empty)",
+  "ui.tap_to_type": "Tap to type",
+  "ui.add_todo": "Add an item",
   "ui.datetime_hint": "Change this helper in Home Assistant",
   "ui.temperature_outside_now": "Temperature outside now",
   "ui.alarm_disarmed": "Disarmed",

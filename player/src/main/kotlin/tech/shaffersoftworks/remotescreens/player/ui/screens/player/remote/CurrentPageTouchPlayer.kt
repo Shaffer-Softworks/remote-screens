@@ -7,6 +7,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
+import android.widget.EditText
 import androidx.compose.remote.core.operations.layout.Component
 import androidx.compose.remote.core.operations.layout.LayoutComponent
 import androidx.compose.remote.core.operations.layout.managers.StateLayout
@@ -22,6 +23,31 @@ import androidx.compose.remote.player.view.RemoteComposePlayer
  */
 internal class CurrentPageTouchPlayer(context: Context) : RemoteComposePlayer(context) {
     private var earlyClick: EarlyClick? = null
+
+    /**
+     * Tells [commits] when the document's keyboard editor opens and closes. Remote Compose adds that editor to its
+     * view as an [EditText] and removes it after writing the typed text into the document, and says nothing else.
+     * Null stops watching.
+     */
+    fun watchTextEditor(commits: TextFieldCommits?) {
+        if (commits == null) {
+            mInner.setOnHierarchyChangeListener(null)
+
+            return
+        }
+
+        mInner.setOnHierarchyChangeListener(
+            object : ViewGroup.OnHierarchyChangeListener {
+                override fun onChildViewAdded(parent: View?, child: View?) {
+                    if (child is EditText) commits.opened()
+                }
+
+                override fun onChildViewRemoved(parent: View?, child: View?) {
+                    if (child is EditText) commits.closed()
+                }
+            },
+        )
+    }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         val action = event.actionMasked

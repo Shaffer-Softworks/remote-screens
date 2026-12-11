@@ -131,6 +131,8 @@ data class InputAttributes(
     val max: Double? = null,
     val step: Double? = null,
     val options: List<String> = emptyList(),
+    /** `input_text` and `text`: `password` hides what is typed; `text` or null shows it. */
+    val mode: String? = null,
 )
 
 @Serializable

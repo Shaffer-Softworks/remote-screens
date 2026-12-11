@@ -6,5 +6,7 @@ card: input_text
 sizes: [1x1, 2x1, 2x2]
 actions:
   clear: {service: text.set_value, data: {value: ""}}
+  value: {service: text.set_value, data: {value: $text}}
 predict:
   clear: {state: ""}
+  value: {state: $text}

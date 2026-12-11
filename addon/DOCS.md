@@ -204,6 +204,14 @@ on offer and installs it after a second tap; **event** tiles (doorbells, remote 
 **sun**, **remote**, **text**, **date**, **time** and **date and time** entities have tiles of their own too.
 Entities without a dedicated tile still appear in the library as a generic on/off tile (`homeassistant.toggle`).
 
+**Typing on the tablet.** On current players, the card of an `input_text` or `text` entity has a field: tap it,
+type, and press Done to send the new value to Home Assistant. The to-do card has an **Add item** field that adds
+what you type to the list. A keyboard closed any other way sends nothing. Older players keep the read-only text and
+its Clear key. Both the add-on and the tablet app need this release.
+
+**Photo shapes.** Free-form images and avatars, and person tiles, have a **Shape**: circle, rounded, squircle or
+hexagon. Squircle and hexagon need a current player app; older ones show rounded corners until they update.
+
 The **map card** (person, device tracker, or the map tile's detail) is an interactive OpenStreetMap on current
 players: pinch to zoom and drag to pan. Older players still get a still image drawn by the add-on. Grid map tiles
 stay as still images.

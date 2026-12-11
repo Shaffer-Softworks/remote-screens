@@ -5,6 +5,7 @@ import { computed, inject, ref, watch } from 'vue'
 import { CATALOGUE } from '../generated/catalogue'
 import { DESIGN } from '../model/design'
 import { componentOf, isContainer } from '../model/nodes'
+import { IMAGE_SHAPES, PERSON_SHAPES, shapeNote } from '../model/photoShapes'
 import { BACKGROUND_SWATCHES, INK_SWATCHES, PASTEL_KEYS, colorOf, pastel } from '../model/palette'
 import { iconOf, specOf } from '../model/tiles'
 import type { BindFormat, Node, PaddingSide, Screen, TapAction, TapType } from '../model/types'
@@ -836,6 +837,22 @@ const typeIcon = computed(() =>
             <option value="whole">Show it whole</option>
           </select>
         </label>
+        <label class="field">
+          Shape
+          <select
+            :value="currentProps.shape ?? ''"
+            @change="setProp('shape', ($event.target as HTMLSelectElement).value || undefined)"
+          >
+            <option
+              v-for="shapeChoice in IMAGE_SHAPES"
+              :key="shapeChoice.label"
+              :value="shapeChoice.value ?? ''"
+            >
+              {{ shapeChoice.label }}
+            </option>
+          </select>
+        </label>
+        <p v-if="shapeNote(currentProps.shape)" class="muted">{{ shapeNote(currentProps.shape) }}</p>
         <label
           v-if="currentNode.bind?.entityId?.startsWith('camera.')"
           class="check"
@@ -913,6 +930,24 @@ const typeIcon = computed(() =>
             :value="currentProps.size ?? 56"
             @input="setProp('size', ($event.target as HTMLInputElement).value)"
         /></label>
+        <label v-if="currentNode.bind" class="field">
+          Photo shape
+          <select
+            :value="currentProps.shape ?? ''"
+            @change="setProp('shape', ($event.target as HTMLSelectElement).value || undefined)"
+          >
+            <option
+              v-for="shapeChoice in PERSON_SHAPES"
+              :key="shapeChoice.label"
+              :value="shapeChoice.value ?? ''"
+            >
+              {{ shapeChoice.label }}
+            </option>
+          </select>
+        </label>
+        <p v-if="currentNode.bind && shapeNote(currentProps.shape)" class="muted">
+          {{ shapeNote(currentProps.shape) }}
+        </p>
         <label v-if="!currentNode.bind" class="field"
           >Name for the initials<input
             :value="currentProps.text ?? ''"

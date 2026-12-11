@@ -1,10 +1,10 @@
 package tech.shaffersoftworks.remotescreens.player.ui.screens.player
 
-import tech.shaffersoftworks.remotescreens.shared.PlayerCapabilities
-import tech.shaffersoftworks.remotescreens.shared.Protocol
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
+import tech.shaffersoftworks.remotescreens.shared.PlayerCapabilities
+import tech.shaffersoftworks.remotescreens.shared.Protocol
 
 /** The hello sends exactly what the add-on reads: nothing it ignores, and nothing it reads left out. */
 class PlayerCapabilitiesHelloTest {
@@ -26,6 +26,7 @@ class PlayerCapabilitiesHelloTest {
             Protocol.CAPABILITY_RESTART,
             Protocol.CAPABILITY_NOTIFICATION_SHADE,
             Protocol.CAPABILITY_NOTIFICATION_BAR,
+            Protocol.CAPABILITY_TEXT_INPUT_CLIP_PATH,
         )
 
         assertEquals(expected, PLAYER_CAPABILITIES)
@@ -56,6 +57,7 @@ class PlayerCapabilitiesHelloTest {
             restart = true,
             notificationShade = true,
             notificationBar = true,
+            textInputClipPath = true,
         )
 
         assertEquals(all, PlayerCapabilities.from(PLAYER_CAPABILITIES))

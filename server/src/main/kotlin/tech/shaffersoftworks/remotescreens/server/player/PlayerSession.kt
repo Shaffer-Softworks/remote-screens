@@ -1,46 +1,5 @@
 package tech.shaffersoftworks.remotescreens.server.player
 
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
-import tech.shaffersoftworks.remotescreens.server.player.action.ActionRouter
-import tech.shaffersoftworks.remotescreens.server.feature.calendar.AgendaMutation
-import tech.shaffersoftworks.remotescreens.server.player.action.TapMemory
-import tech.shaffersoftworks.remotescreens.server.player.action.TapOutcome
-import tech.shaffersoftworks.remotescreens.server.player.session.AlertState
-import tech.shaffersoftworks.remotescreens.server.player.session.DocumentServices
-import tech.shaffersoftworks.remotescreens.server.player.session.LifecycleServices
-import tech.shaffersoftworks.remotescreens.server.player.session.LiveValues
-import tech.shaffersoftworks.remotescreens.server.player.session.SessionJobs
-import tech.shaffersoftworks.remotescreens.server.player.session.MediaServices
-import tech.shaffersoftworks.remotescreens.server.player.session.SessionBanner
-import tech.shaffersoftworks.remotescreens.server.player.session.SessionDocument
-import tech.shaffersoftworks.remotescreens.server.player.session.SessionLifecycle
-import tech.shaffersoftworks.remotescreens.server.player.session.SessionMedia
-import tech.shaffersoftworks.remotescreens.server.player.session.SessionScreen
-import tech.shaffersoftworks.remotescreens.server.player.session.SessionShade
-import tech.shaffersoftworks.remotescreens.server.notifications.TabletStatus
-import tech.shaffersoftworks.remotescreens.server.render.notifications.NotificationShadeRenderer
-import tech.shaffersoftworks.remotescreens.server.player.session.SlotDocuments
-import tech.shaffersoftworks.remotescreens.server.player.session.TabletLink
-import tech.shaffersoftworks.remotescreens.server.render.Alert
-import tech.shaffersoftworks.remotescreens.server.render.AlertButton
-import tech.shaffersoftworks.remotescreens.server.render.panels.intercom.IntercomVars
-import tech.shaffersoftworks.remotescreens.server.render.panels.intercom.IntercomView
-import tech.shaffersoftworks.remotescreens.server.render.Vars
-import tech.shaffersoftworks.remotescreens.shared.ActionRef
-import tech.shaffersoftworks.remotescreens.shared.PlayerCapabilities
-import tech.shaffersoftworks.remotescreens.shared.DeliveryStatus
-import tech.shaffersoftworks.remotescreens.shared.CalendarChoice
-import tech.shaffersoftworks.remotescreens.shared.CalendarDeleteTarget
-import tech.shaffersoftworks.remotescreens.shared.CalendarDialogMode
-import tech.shaffersoftworks.remotescreens.shared.DeviceTelemetry
-import tech.shaffersoftworks.remotescreens.shared.PlayerMessage
-import tech.shaffersoftworks.remotescreens.shared.Protocol
-import tech.shaffersoftworks.remotescreens.shared.NotificationRequest
-import tech.shaffersoftworks.remotescreens.shared.Screen
-import tech.shaffersoftworks.remotescreens.shared.ServerMessage
-import tech.shaffersoftworks.remotescreens.shared.Slot
-import tech.shaffersoftworks.remotescreens.shared.TabletMedia
-import tech.shaffersoftworks.remotescreens.shared.VarValue
 import io.ktor.websocket.Frame
 import io.ktor.websocket.WebSocketSession
 import io.ktor.websocket.close
@@ -56,15 +15,58 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.slf4j.LoggerFactory
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.FireEvent
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.ServiceData
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.ServiceRef
+import tech.shaffersoftworks.remotescreens.server.feature.calendar.AgendaMutation
+import tech.shaffersoftworks.remotescreens.server.notifications.TabletStatus
+import tech.shaffersoftworks.remotescreens.server.player.action.ActionRouter
+import tech.shaffersoftworks.remotescreens.server.player.action.TapMemory
+import tech.shaffersoftworks.remotescreens.server.player.action.TapOutcome
+import tech.shaffersoftworks.remotescreens.server.player.session.AlertState
+import tech.shaffersoftworks.remotescreens.server.player.session.DocumentServices
+import tech.shaffersoftworks.remotescreens.server.player.session.LifecycleServices
+import tech.shaffersoftworks.remotescreens.server.player.session.LiveValues
+import tech.shaffersoftworks.remotescreens.server.player.session.MediaServices
 import tech.shaffersoftworks.remotescreens.server.player.session.ScreensaverFeed
+import tech.shaffersoftworks.remotescreens.server.player.session.SessionBanner
 import tech.shaffersoftworks.remotescreens.server.player.session.SessionDiagnostics
+import tech.shaffersoftworks.remotescreens.server.player.session.SessionDocument
+import tech.shaffersoftworks.remotescreens.server.player.session.SessionJobs
+import tech.shaffersoftworks.remotescreens.server.player.session.SessionLifecycle
+import tech.shaffersoftworks.remotescreens.server.player.session.SessionMedia
+import tech.shaffersoftworks.remotescreens.server.player.session.SessionScreen
+import tech.shaffersoftworks.remotescreens.server.player.session.SessionShade
+import tech.shaffersoftworks.remotescreens.server.player.session.SlotDocuments
+import tech.shaffersoftworks.remotescreens.server.player.session.TabletLink
+import tech.shaffersoftworks.remotescreens.server.player.session.textInputAction
+import tech.shaffersoftworks.remotescreens.server.render.Alert
+import tech.shaffersoftworks.remotescreens.server.render.AlertButton
+import tech.shaffersoftworks.remotescreens.server.render.Vars
+import tech.shaffersoftworks.remotescreens.server.render.notifications.NotificationShadeRenderer
+import tech.shaffersoftworks.remotescreens.server.render.panels.intercom.IntercomVars
+import tech.shaffersoftworks.remotescreens.server.render.panels.intercom.IntercomView
+import tech.shaffersoftworks.remotescreens.shared.ActionRef
+import tech.shaffersoftworks.remotescreens.shared.CalendarChoice
+import tech.shaffersoftworks.remotescreens.shared.CalendarDeleteTarget
+import tech.shaffersoftworks.remotescreens.shared.CalendarDialogMode
+import tech.shaffersoftworks.remotescreens.shared.DeliveryStatus
+import tech.shaffersoftworks.remotescreens.shared.DeviceTelemetry
+import tech.shaffersoftworks.remotescreens.shared.NotificationRequest
+import tech.shaffersoftworks.remotescreens.shared.PlayerCapabilities
+import tech.shaffersoftworks.remotescreens.shared.PlayerMessage
+import tech.shaffersoftworks.remotescreens.shared.Protocol
+import tech.shaffersoftworks.remotescreens.shared.Screen
+import tech.shaffersoftworks.remotescreens.shared.ServerMessage
+import tech.shaffersoftworks.remotescreens.shared.Slot
+import tech.shaffersoftworks.remotescreens.shared.TabletMedia
+import tech.shaffersoftworks.remotescreens.shared.VarValue
+import tech.shaffersoftworks.remotescreens.shared.Verb
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.milliseconds
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.ServiceRef
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.ServiceData
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.FireEvent
-import tech.shaffersoftworks.remotescreens.shared.Verb
+
 /**
  * One connected player: the documents it shows in each [Slot], kept up to date by sending only the values that
  * changed, and its taps turned into actions.
@@ -399,6 +401,7 @@ class PlayerSession(
             is PlayerMessage.NotificationAction,
             is PlayerMessage.NotificationShade,
             -> receiveInteraction(message)
+            is PlayerMessage.TextInput -> slots.textInputAction(message)?.let { handleAction(it) }
         }
     }
 

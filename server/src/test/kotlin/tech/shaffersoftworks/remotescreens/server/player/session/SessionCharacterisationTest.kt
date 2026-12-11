@@ -1,5 +1,8 @@
 package tech.shaffersoftworks.remotescreens.server.player.session
 
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Test
 import tech.shaffersoftworks.remotescreens.server.player.PlayerHub
 import tech.shaffersoftworks.remotescreens.server.player.session.SessionHarness.Companion.DEVICE_ID
 import tech.shaffersoftworks.remotescreens.server.player.session.SessionHarness.Companion.LIGHT
@@ -11,9 +14,6 @@ import tech.shaffersoftworks.remotescreens.shared.NotificationRequest
 import tech.shaffersoftworks.remotescreens.shared.PlayerMessage
 import tech.shaffersoftworks.remotescreens.shared.ServerMessage
 import tech.shaffersoftworks.remotescreens.shared.Slot
-import kotlinx.coroutines.runBlocking
-import org.junit.After
-import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -93,6 +93,23 @@ class SessionCharacterisationTest {
         assertEquals("light", call.first)
         assertEquals("toggle", call.second)
         assertTrue(LIGHT in call.third.toString())
+    }
+
+    @Test
+    fun textForAFieldTheDocumentDoesNotHaveIsIgnored() = runBlocking {
+        harness.session.greetPlayer()
+        val document = mainDocument()
+
+        harness.session.handlePlayerMessage(
+            PlayerMessage.TextInput(
+                slot = Slot.MAIN,
+                rev = document.rev,
+                metadata = ActionRef("lamp", "toggle").encode(),
+                text = "on",
+            ),
+        )
+
+        assertTrue(harness.homeAssistant.calls.isEmpty())
     }
 
     @Test

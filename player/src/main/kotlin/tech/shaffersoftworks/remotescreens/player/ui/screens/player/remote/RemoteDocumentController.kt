@@ -5,13 +5,13 @@ package tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote
 import android.content.Context
 import android.graphics.Bitmap
 import android.view.View
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.remote.core.CalendarSystemClock
 import androidx.compose.remote.core.RemoteClock
 import androidx.compose.remote.player.core.RemoteDocument
 import androidx.compose.remote.player.view.RemoteComposePlayer
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import tech.shaffersoftworks.remotescreens.shared.Slot
 import tech.shaffersoftworks.remotescreens.shared.VarType
 import tech.shaffersoftworks.remotescreens.shared.VarValue
@@ -65,6 +65,9 @@ internal class RemoteDocumentController(
 
     /** A tap in a document: its slot, the revision of the document, and the tap's metadata. */
     var onAction: (slot: Slot, revision: Int, metadata: String) -> Unit = { _, _, _ -> }
+
+    /** The keyboard closed on a document's text field with new text: the field's action metadata and that text. */
+    var onTextInput: (slot: Slot, revision: Int, metadata: String, text: String) -> Unit = { _, _, _, _ -> }
 
     init {
         players.forEach { (slot, player) ->
@@ -410,6 +413,14 @@ internal class RemoteDocumentController(
         target.addIdActionListener { _, metadata ->
             if (metadata != null) onAction(slot, document.revision, metadata)
         }
+
+        (target as? CurrentPageTouchPlayer)?.watchTextEditor(
+            document.textInputs.takeIf { it.isNotEmpty() }?.let { fields ->
+                TextFieldCommits(fields = fields, read = target::getNamedString) { field, text ->
+                    onTextInput(slot, document.revision, field.metadata, text)
+                }
+            },
+        )
 
         for (value in state.values.values) target.applyValue(value)
 

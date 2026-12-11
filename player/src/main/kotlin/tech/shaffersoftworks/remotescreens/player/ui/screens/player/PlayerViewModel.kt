@@ -8,52 +8,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import coil3.ImageLoader
 import dagger.hilt.android.lifecycle.HiltViewModel
-import tech.shaffersoftworks.remotescreens.player.R
-import tech.shaffersoftworks.remotescreens.player.data.connection.ConnectionRepository
-import tech.shaffersoftworks.remotescreens.player.data.connection.ConnectionStatus
-import tech.shaffersoftworks.remotescreens.player.data.device.DeviceRepository
-import tech.shaffersoftworks.remotescreens.player.data.device.DisplayInfo
-import tech.shaffersoftworks.remotescreens.player.data.device.FaceWakeMonitor
-import tech.shaffersoftworks.remotescreens.player.data.device.ProximityWakeMonitor
-import tech.shaffersoftworks.remotescreens.player.data.device.ScreenPowerRepository
-import tech.shaffersoftworks.remotescreens.player.data.device.intercom.IntercomCoordinator
-import tech.shaffersoftworks.remotescreens.player.data.device.intercom.intercomClientId
-import tech.shaffersoftworks.remotescreens.player.data.device.intercom.intercomSignalingUrl
-import tech.shaffersoftworks.remotescreens.player.data.device.media.TabletSpeaker
-import tech.shaffersoftworks.remotescreens.player.data.device.telemetry.LocationAccuracy
-import tech.shaffersoftworks.remotescreens.player.data.device.telemetry.TelemetryReporter
-import tech.shaffersoftworks.remotescreens.player.data.discovery.DiscoveryRepository
-import tech.shaffersoftworks.remotescreens.player.data.image.ImageDecoder
-import tech.shaffersoftworks.remotescreens.player.data.kiosk.KioskManager
-import tech.shaffersoftworks.remotescreens.player.data.kiosk.KioskState
-import tech.shaffersoftworks.remotescreens.player.data.preferences.PlayerPreferencesRepository
-import tech.shaffersoftworks.remotescreens.player.data.screen.LastScreen
-import tech.shaffersoftworks.remotescreens.player.data.screen.LastScreenRepository
-import tech.shaffersoftworks.remotescreens.player.data.update.UpdateRepository
-import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.CalendarCreateForm
-import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.RemoteScreenState
-import tech.shaffersoftworks.remotescreens.player.data.device.assist.AssistCoordinator
-import tech.shaffersoftworks.remotescreens.player.data.device.assist.AssistSessionConfig
-import tech.shaffersoftworks.remotescreens.player.data.device.assist.AssistUiState
-import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.homePageAt
-import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.SlotAssistPage
-import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.SlotEnergyDashboard
-import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.SlotMap
-import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.SlotSearch
-import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.SlotVideo
-import tech.shaffersoftworks.remotescreens.player.utils.decodeBase64OrNull
-import tech.shaffersoftworks.remotescreens.shared.isNightAt
-import tech.shaffersoftworks.remotescreens.shared.minuteOfDay
-import tech.shaffersoftworks.remotescreens.player.utils.normalizeServerAddress
-import tech.shaffersoftworks.remotescreens.shared.ActionRef
-import tech.shaffersoftworks.remotescreens.shared.AssistPhases
-import tech.shaffersoftworks.remotescreens.shared.PlayerMessage
-import tech.shaffersoftworks.remotescreens.shared.NOTIFICATION_MAX_DURATION
-import tech.shaffersoftworks.remotescreens.shared.Protocol
-import tech.shaffersoftworks.remotescreens.shared.ScreenSettings
-import tech.shaffersoftworks.remotescreens.shared.ServerMessage
-import tech.shaffersoftworks.remotescreens.shared.Slot
-import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -70,12 +24,58 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import tech.shaffersoftworks.remotescreens.player.R
+import tech.shaffersoftworks.remotescreens.player.data.connection.ConnectionRepository
+import tech.shaffersoftworks.remotescreens.player.data.connection.ConnectionStatus
+import tech.shaffersoftworks.remotescreens.player.data.device.DeviceRepository
+import tech.shaffersoftworks.remotescreens.player.data.device.DisplayInfo
+import tech.shaffersoftworks.remotescreens.player.data.device.FaceWakeMonitor
+import tech.shaffersoftworks.remotescreens.player.data.device.ProximityWakeMonitor
+import tech.shaffersoftworks.remotescreens.player.data.device.ScreenPowerRepository
+import tech.shaffersoftworks.remotescreens.player.data.device.assist.AssistCoordinator
+import tech.shaffersoftworks.remotescreens.player.data.device.assist.AssistSessionConfig
+import tech.shaffersoftworks.remotescreens.player.data.device.assist.AssistUiState
+import tech.shaffersoftworks.remotescreens.player.data.device.intercom.IntercomCoordinator
+import tech.shaffersoftworks.remotescreens.player.data.device.intercom.intercomClientId
+import tech.shaffersoftworks.remotescreens.player.data.device.intercom.intercomSignalingUrl
+import tech.shaffersoftworks.remotescreens.player.data.device.media.TabletSpeaker
+import tech.shaffersoftworks.remotescreens.player.data.device.telemetry.LocationAccuracy
+import tech.shaffersoftworks.remotescreens.player.data.device.telemetry.TelemetryReporter
 import tech.shaffersoftworks.remotescreens.player.data.diagnostics.AppLog
 import tech.shaffersoftworks.remotescreens.player.data.diagnostics.CrashReporter
+import tech.shaffersoftworks.remotescreens.player.data.discovery.DiscoveryRepository
+import tech.shaffersoftworks.remotescreens.player.data.image.ImageDecoder
+import tech.shaffersoftworks.remotescreens.player.data.kiosk.KioskManager
+import tech.shaffersoftworks.remotescreens.player.data.kiosk.KioskState
+import tech.shaffersoftworks.remotescreens.player.data.preferences.PlayerPreferencesRepository
+import tech.shaffersoftworks.remotescreens.player.data.screen.LastScreen
+import tech.shaffersoftworks.remotescreens.player.data.screen.LastScreenRepository
+import tech.shaffersoftworks.remotescreens.player.data.update.UpdateRepository
 import tech.shaffersoftworks.remotescreens.player.di.HaImageLoaderQualifier
+import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.CalendarCreateForm
+import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.RemoteScreenState
+import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.SlotAssistPage
+import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.SlotEnergyDashboard
+import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.SlotMap
+import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.SlotSearch
+import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.SlotVideo
+import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.homePageAt
+import tech.shaffersoftworks.remotescreens.player.utils.decodeBase64OrNull
+import tech.shaffersoftworks.remotescreens.player.utils.normalizeServerAddress
+import tech.shaffersoftworks.remotescreens.shared.ActionRef
+import tech.shaffersoftworks.remotescreens.shared.AssistPhases
+import tech.shaffersoftworks.remotescreens.shared.NOTIFICATION_MAX_DURATION
+import tech.shaffersoftworks.remotescreens.shared.PlayerMessage
+import tech.shaffersoftworks.remotescreens.shared.Protocol
+import tech.shaffersoftworks.remotescreens.shared.ScreenSettings
 import tech.shaffersoftworks.remotescreens.shared.SentrySettings
+import tech.shaffersoftworks.remotescreens.shared.ServerMessage
+import tech.shaffersoftworks.remotescreens.shared.Slot
+import tech.shaffersoftworks.remotescreens.shared.isNightAt
+import tech.shaffersoftworks.remotescreens.shared.minuteOfDay
 import timber.log.Timber
 import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -113,6 +113,7 @@ internal val PLAYER_CAPABILITIES =
         Protocol.CAPABILITY_RESTART,
         Protocol.CAPABILITY_NOTIFICATION_SHADE,
         Protocol.CAPABILITY_NOTIFICATION_BAR,
+        Protocol.CAPABILITY_TEXT_INPUT_CLIP_PATH,
     )
 
 /**
@@ -859,6 +860,21 @@ class PlayerViewModel @Inject constructor(
         }
 
         sendAction(slot, revision, metadata)
+    }
+
+    /** The keyboard closed on a text field of document [revision] in [slot]: the add-on runs [metadata] with [text]. */
+    fun onDocumentTextInput(slot: Slot, revision: Int, metadata: String, text: String) {
+        onUserInteraction()
+
+        send(
+            PlayerMessage.TextInput(
+                slot = slot,
+                rev = revision,
+                metadata = metadata,
+                text = text,
+                page = _viewState.value.remoteScreen.page,
+            ),
+        )
     }
 
     private fun handleLocalAction(slot: Slot, actionRef: ActionRef) {

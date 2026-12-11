@@ -8,24 +8,28 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.ImageLoader
-import tech.shaffersoftworks.remotescreens.player.ui.screensaver.SCREENSAVER_FADE_MS
-import tech.shaffersoftworks.remotescreens.player.ui.screensaver.ScreensaverOverlay
-import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.RemoteDocumentStack
-import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.SlotVideo
 import tech.shaffersoftworks.remotescreens.player.data.device.assist.AssistUiState
 import tech.shaffersoftworks.remotescreens.player.ui.screens.player.assist.AssistCaption
+import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.RemoteDocumentStack
+import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.RemoteScreenState
+import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.SlotVideo
+import tech.shaffersoftworks.remotescreens.player.ui.screensaver.SCREENSAVER_FADE_MS
+import tech.shaffersoftworks.remotescreens.player.ui.screensaver.ScreensaverOverlay
 import tech.shaffersoftworks.remotescreens.player.ui.theme.Page
+import tech.shaffersoftworks.remotescreens.player.ui.theme.RemoteScreensTheme
 import tech.shaffersoftworks.remotescreens.player.ui.views.IdentifyBadge
 import tech.shaffersoftworks.remotescreens.player.ui.views.InfoPanel
 import tech.shaffersoftworks.remotescreens.player.ui.views.NotificationPullTab
@@ -33,10 +37,6 @@ import tech.shaffersoftworks.remotescreens.player.ui.views.shadePull
 import tech.shaffersoftworks.remotescreens.shared.AssistPhases
 import tech.shaffersoftworks.remotescreens.shared.ScreenSettings
 import tech.shaffersoftworks.remotescreens.shared.Slot
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.tooling.preview.Preview
-import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.RemoteScreenState
-import tech.shaffersoftworks.remotescreens.player.ui.theme.RemoteScreensTheme
 
 @Composable
 fun PlayerScreen(viewModel: PlayerViewModel = hiltViewModel()) {
@@ -50,6 +50,7 @@ fun PlayerScreen(viewModel: PlayerViewModel = hiltViewModel()) {
         viewState = viewState,
         onUserInteraction = viewModel::onUserInteraction,
         onDocumentAction = viewModel::onDocumentAction,
+        onDocumentTextInput = viewModel::onDocumentTextInput,
         onVideoFailed = viewModel::onVideoFailed,
         onSearchQuery = viewModel::onSearchQuery,
         onSearchPlay = viewModel::onSearchPlay,
@@ -100,6 +101,7 @@ internal fun PlayerScreenContent(
     viewState: PlayerViewModel.ViewState,
     onUserInteraction: () -> Unit = {},
     onDocumentAction: (Slot, Int, String) -> Unit = { _, _, _ -> },
+    onDocumentTextInput: (Slot, Int, String, String) -> Unit = { _, _, _, _ -> },
     onVideoFailed: (Slot, SlotVideo, Int?) -> Unit = { _, _, _ -> },
     onSearchQuery: (String, String) -> Unit = { _, _ -> },
     onSearchPlay: (String, String) -> Unit = { _, _ -> },
@@ -145,6 +147,7 @@ internal fun PlayerScreenContent(
                 state = viewState.remoteScreen,
                 isVideoAllowed = viewState.isAwake && !viewState.isIntercomCall && !viewState.isScreensaver,
                 onAction = onDocumentAction,
+                onTextInput = onDocumentTextInput,
                 onVideoFailed = onVideoFailed,
                 onSearchQuery = onSearchQuery,
                 onSearchPlay = onSearchPlay,
