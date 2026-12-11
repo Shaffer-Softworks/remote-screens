@@ -37,6 +37,7 @@ internal fun RemoteDocumentStack(
     state: RemoteScreenState,
     isVideoAllowed: Boolean,
     onAction: (Slot, Int, String) -> Unit,
+    onTextInput: (slot: Slot, revision: Int, metadata: String, text: String) -> Unit = { _, _, _, _ -> },
     onVideoFailed: (Slot, SlotVideo, Int?) -> Unit,
     onSearchQuery: (String, String) -> Unit,
     onSearchPlay: (String, String) -> Unit,
@@ -56,6 +57,7 @@ internal fun RemoteDocumentStack(
 
     SideEffect {
         controller.onAction = onAction
+        controller.onTextInput = onTextInput
         // This composition recorded the new stacking. Hide the old buffer before the frame draws.
         controller.hideReplacedMainPlayer()
     }

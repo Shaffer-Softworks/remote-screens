@@ -18,6 +18,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import tech.shaffersoftworks.remotescreens.player.R
 import tech.shaffersoftworks.remotescreens.player.ui.theme.RemoteScreensTheme
+import tech.shaffersoftworks.remotescreens.player.utils.DialogOverLockScreen
 import tech.shaffersoftworks.remotescreens.shared.ScreenSettings
 
 private const val MAX_KIOSK_PIN_LENGTH = 8
@@ -31,6 +32,8 @@ fun KioskPinDialog(onConfirm: (pin: String) -> Unit, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.kiosk_pin_title)) },
         text = {
+            DialogOverLockScreen()
+
             OutlinedTextField(
                 value = pin,
                 onValueChange = { input -> pin = input.filter(

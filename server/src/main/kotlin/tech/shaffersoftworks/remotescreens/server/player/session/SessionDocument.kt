@@ -1,32 +1,33 @@
 package tech.shaffersoftworks.remotescreens.server.player.session
 
-import tech.shaffersoftworks.remotescreens.server.render.overlaysOf
+import kotlinx.coroutines.CancellationException
+import org.slf4j.LoggerFactory
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderData
 import tech.shaffersoftworks.remotescreens.server.render.Alert
 import tech.shaffersoftworks.remotescreens.server.render.AlertRenderer
-import tech.shaffersoftworks.remotescreens.server.render.cards.CardRenderer
-import tech.shaffersoftworks.remotescreens.server.render.panels.intercom.IntercomVars
-import tech.shaffersoftworks.remotescreens.server.render.panels.intercom.hasIntercomTile
 import tech.shaffersoftworks.remotescreens.server.render.Rc
 import tech.shaffersoftworks.remotescreens.server.render.RenderInput
 import tech.shaffersoftworks.remotescreens.server.render.RenderedDoc
 import tech.shaffersoftworks.remotescreens.server.render.ScreenRenderer
+import tech.shaffersoftworks.remotescreens.server.render.cards.CardRenderer
 import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveAssist
 import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveEnergyDashboard
 import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveMap
 import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveOverlay
 import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveSearch
 import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveVideo
+import tech.shaffersoftworks.remotescreens.server.render.overlaysOf
+import tech.shaffersoftworks.remotescreens.server.render.panels.intercom.IntercomVars
+import tech.shaffersoftworks.remotescreens.server.render.panels.intercom.hasIntercomTile
 import tech.shaffersoftworks.remotescreens.shared.Grid
 import tech.shaffersoftworks.remotescreens.shared.Screen
 import tech.shaffersoftworks.remotescreens.shared.ServerMessage
 import tech.shaffersoftworks.remotescreens.shared.Slot
+import tech.shaffersoftworks.remotescreens.shared.TextInputField
 import tech.shaffersoftworks.remotescreens.shared.VarValue
-import kotlinx.coroutines.CancellationException
-import org.slf4j.LoggerFactory
 import java.util.Base64
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
 
 /**
  * Builds and publishes documents for each [Slot] on one tablet.
@@ -196,6 +197,9 @@ internal class SessionDocument(
                 },
                 wakePage = renderedDoc.wakePage,
                 homeSchedule = renderedDoc.homeSchedule,
+                textInputs = renderedDoc.docContext.outputs.textInputs.map { (name, ref) ->
+                    TextInputField(name = name, metadata = ref.encode())
+                },
             ),
         )
     }

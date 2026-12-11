@@ -1,23 +1,23 @@
 package tech.shaffersoftworks.remotescreens.server.player.action
 
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
-import tech.shaffersoftworks.remotescreens.shared.ActionSpec
-import tech.shaffersoftworks.remotescreens.shared.Tile
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
-import java.util.Locale
-import kotlin.math.abs
-import kotlin.math.roundToInt
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.ControlVerb
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HvacMode
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.ServiceData
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.ServiceRef
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.SwitchState
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HvacMode
+import tech.shaffersoftworks.remotescreens.shared.ActionSpec
+import tech.shaffersoftworks.remotescreens.shared.Tile
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 private const val DEFAULT_CLIMATE_MIN_TEMPERATURE = 5.0
 private const val DEFAULT_CLIMATE_MAX_TEMPERATURE = 35.0
@@ -32,6 +32,9 @@ private const val FAHRENHEIT_SCALE = 1.8
 private const val MINI_SPLIT_FAHRENHEIT_STEP = 2.0
 private const val ARG_PLACEHOLDER = "\$arg"
 private const val CODE_PLACEHOLDER = "\$code"
+
+/** The tap's argument as typed text: always a string, never read as a number or a boolean like `$arg`. */
+private const val TEXT_PLACEHOLDER = "\$text"
 private val ARG_PART = Regex("\\\$arg[0-9]")
 private val CLIMATE_SET_TEMPERATURE = ServiceRef(Domain.CLIMATE, "set_temperature")
 private const val ATTR_TARGET_TEMP_LOW = "target_temp_low"
@@ -245,6 +248,9 @@ object ServiceDataBuilder {
         }
     }
 
+    /** True when [template] is `$text`, the argument kept as typed. */
+    fun isTextPlaceholder(template: String): Boolean = template == TEXT_PLACEHOLDER
+
     /** True when [text] starts with `$arg`, including scaled forms such as `$arg*2.55` and `$arg0`. */
     fun isArgExpression(text: String): Boolean = text.startsWith(ARG_PLACEHOLDER)
 
@@ -299,6 +305,7 @@ object ServiceDataBuilder {
     private fun substitutePlaceholders(template: Any, arg: String, code: String?): JsonElement = when (template) {
         is String -> when {
             template == CODE_PLACEHOLDER -> code?.let { JsonPrimitive(it) } ?: JsonNull
+            isTextPlaceholder(template) -> JsonPrimitive(arg)
             ARG_PART.matches(template) -> argumentPart(template, arg)
             isArgExpression(template) -> argValue(template, arg)
             else -> JsonPrimitive(template)

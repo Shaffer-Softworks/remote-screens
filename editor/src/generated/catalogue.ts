@@ -463,7 +463,8 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     ],
     "options": [],
     "verbs": [
-      "clear"
+      "clear",
+      "value"
     ],
     "needsEntity": true
   },
@@ -792,7 +793,8 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     ],
     "options": [],
     "verbs": [
-      "clear"
+      "clear",
+      "value"
     ],
     "needsEntity": true
   },
@@ -851,7 +853,8 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     ],
     "options": [],
     "verbs": [
-      "complete"
+      "complete",
+      "add"
     ],
     "needsEntity": true
   },

@@ -2,40 +2,12 @@
 
 package tech.shaffersoftworks.remotescreens.server.render.freeform
 
-import tech.shaffersoftworks.remotescreens.server.render.DocContext
-import tech.shaffersoftworks.remotescreens.server.render.KEY_SHOWN
-import tech.shaffersoftworks.remotescreens.server.render.shownWhen
-import tech.shaffersoftworks.remotescreens.shared.Tile
-import tech.shaffersoftworks.remotescreens.shared.TileKind
-import tech.shaffersoftworks.remotescreens.server.render.widgets.Icons
-import tech.shaffersoftworks.remotescreens.server.render.theme.Pastel
-import tech.shaffersoftworks.remotescreens.server.render.EntityPresenter
-import tech.shaffersoftworks.remotescreens.server.render.theme.Role
-import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
-import tech.shaffersoftworks.remotescreens.server.render.Vars
-import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
-import tech.shaffersoftworks.remotescreens.server.render.bindEntity
-import tech.shaffersoftworks.remotescreens.server.render.bindTileColors
-import tech.shaffersoftworks.remotescreens.server.render.cards.camera.CAMERA_SPINNER_DP
-import tech.shaffersoftworks.remotescreens.server.render.cards.camera.hasLiveVideoOnCurrentPage
-import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
-import tech.shaffersoftworks.remotescreens.server.render.widgets.initials
-import tech.shaffersoftworks.remotescreens.server.render.widgets.label
-import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
-import tech.shaffersoftworks.remotescreens.server.render.tiles.TileBox
-import tech.shaffersoftworks.remotescreens.server.render.cards.history.graph
-import tech.shaffersoftworks.remotescreens.server.render.tiles.person.photo
-import tech.shaffersoftworks.remotescreens.server.render.tiles.tile
-import tech.shaffersoftworks.remotescreens.server.render.widgets.toggleIcon
-
-import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
-import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
-import androidx.compose.remote.creation.dsl.RcMarqueeAnimationMode
-import androidx.compose.remote.creation.dsl.RcComponentId
 import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcColor
+import androidx.compose.remote.creation.dsl.RcComponentId
 import androidx.compose.remote.creation.dsl.RcContentScale
 import androidx.compose.remote.creation.dsl.RcHorizontalPositioning
+import androidx.compose.remote.creation.dsl.RcMarqueeAnimationMode
 import androidx.compose.remote.creation.dsl.RcPaintStyle
 import androidx.compose.remote.creation.dsl.RcRowHorizontalPositioning
 import androidx.compose.remote.creation.dsl.RcVerticalPositioning
@@ -49,15 +21,45 @@ import androidx.compose.remote.creation.dsl.padding
 import androidx.compose.remote.creation.dsl.size
 import androidx.compose.remote.creation.dsl.visibility
 import androidx.compose.remote.creation.dsl.width
-import tech.shaffersoftworks.remotescreens.server.render.widgets.spinner
-import tech.shaffersoftworks.remotescreens.shared.Catalogue
-import tech.shaffersoftworks.remotescreens.shared.Node
-import tech.shaffersoftworks.remotescreens.shared.VarValue
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityId
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.templateEntityId
+import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
+import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
+import tech.shaffersoftworks.remotescreens.server.render.DocContext
+import tech.shaffersoftworks.remotescreens.server.render.EntityPresenter
+import tech.shaffersoftworks.remotescreens.server.render.KEY_SHOWN
+import tech.shaffersoftworks.remotescreens.server.render.Vars
+import tech.shaffersoftworks.remotescreens.server.render.bindEntity
+import tech.shaffersoftworks.remotescreens.server.render.bindTileColors
+import tech.shaffersoftworks.remotescreens.server.render.cards.camera.CAMERA_SPINNER_DP
+import tech.shaffersoftworks.remotescreens.server.render.cards.camera.hasLiveVideoOnCurrentPage
+import tech.shaffersoftworks.remotescreens.server.render.cards.history.graph
+import tech.shaffersoftworks.remotescreens.server.render.shownWhen
+import tech.shaffersoftworks.remotescreens.server.render.theme.Pastel
+import tech.shaffersoftworks.remotescreens.server.render.theme.Role
+import tech.shaffersoftworks.remotescreens.server.render.tiles.TileBox
+import tech.shaffersoftworks.remotescreens.server.render.tiles.person.photo
+import tech.shaffersoftworks.remotescreens.server.render.tiles.tile
+import tech.shaffersoftworks.remotescreens.server.render.widgets.Icons
+import tech.shaffersoftworks.remotescreens.server.render.widgets.PhotoShape
+import tech.shaffersoftworks.remotescreens.server.render.widgets.SHAPE_PROP
+import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
+import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
+import tech.shaffersoftworks.remotescreens.server.render.widgets.clipTo
+import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
+import tech.shaffersoftworks.remotescreens.server.render.widgets.initials
+import tech.shaffersoftworks.remotescreens.server.render.widgets.label
+import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
+import tech.shaffersoftworks.remotescreens.server.render.widgets.spinner
+import tech.shaffersoftworks.remotescreens.server.render.widgets.toggleIcon
+import tech.shaffersoftworks.remotescreens.shared.Catalogue
+import tech.shaffersoftworks.remotescreens.shared.Node
 import tech.shaffersoftworks.remotescreens.shared.NodeBinding
+import tech.shaffersoftworks.remotescreens.shared.Tile
+import tech.shaffersoftworks.remotescreens.shared.TileKind
+import tech.shaffersoftworks.remotescreens.shared.VarValue
 
 private fun DocContext.boundCopy(binding: NodeBinding, entityState: EntityState?): String {
     val view = EntityPresenter.entityView(entityState, i18n)
@@ -273,10 +275,19 @@ internal fun DocContext.buttonNode(node: Node, axis: Axis, pages: Pages) {
     }
 }
 
-/** A camera's frames, or the entity's picture (a person, album art), fetched by the add-on. */
+/**
+ * A camera's frames, or the entity's picture (a person, album art), fetched by the add-on. The `shape` prop clips it
+ * to a [PhotoShape].
+ */
 internal fun DocContext.imageNode(node: Node, self: Dims, axis: Axis, pages: Pages) {
     val id = node.bind?.entityId
-    val modifier = styled(node = node, axis = axis, pages = pages)
+    val shape = PhotoShape.fromWire(node.props[SHAPE_PROP])
+
+    val base = shape?.let {
+        clipTo(modifier = sizeModifier(node, axis), shape = it, widthDp = self.w, heightDp = self.h)
+    } ?: sizeModifier(node, axis)
+
+    val modifier = styled(node = node, axis = axis, pages = pages, base = base)
 
     if (id == null) {
         rcScope.Box(modifier.background(role(Role.TRACK)))
@@ -541,7 +552,14 @@ internal fun DocContext.avatarNode(node: Node, axis: Axis, pages: Pages) {
 
         if (id != null) {
             doc.bindEntity(id)
-            doc.photo(entityState = doc.states[id], entityId = id, slot = "pic.${node.id}", sizeDp = sizeDp)
+
+            doc.photo(
+                entityState = doc.states[id],
+                entityId = id,
+                slot = "pic.${node.id}",
+                sizeDp = sizeDp,
+                shape = PhotoShape.fromWire(node.props[SHAPE_PROP]) ?: PhotoShape.CIRCLE,
+            )
         } else {
             doc.initials(
                 name = node.props["text"]?.takeIf { it.isNotBlank() } ?: "?",

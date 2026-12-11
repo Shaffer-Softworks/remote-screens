@@ -76,6 +76,13 @@ object Protocol {
     /** A player that hides its pull tab when the top bar shows the notification bell. */
     const val CAPABILITY_NOTIFICATION_BAR = "notification_bar"
 
+    /**
+     * A player on Remote Compose alpha25 or later that reads its text input layouts (`LAYOUT_TEXT_INPUT`) and path
+     * clips (`MODIFIER_CLIP_PATH`), and sends [PlayerMessage.TextInput] when an editor closes. Older players crash
+     * on either operation, so the add-on writes neither for them.
+     */
+    const val CAPABILITY_TEXT_INPUT_CLIP_PATH = "text_input_clip_path"
+
     /** The most entries in one [PlayerMessage.AppLog]; the add-on rejects a larger batch. */
     const val MAX_APP_LOG_BATCH = 20
 
@@ -322,6 +329,21 @@ sealed interface PlayerMessage {
     @SerialName("page")
     data class PageShown(val index: Int) : PlayerMessage
 
+    /**
+     * The tablet's keyboard closed on a text field of [ServerMessage.Document.textInputs] with new [text]. [metadata]
+     * is that field's action, and the add-on runs it with [text] as its arg. Only from
+     * [Protocol.CAPABILITY_TEXT_INPUT_CLIP_PATH].
+     */
+    @Serializable
+    @SerialName("text_input")
+    data class TextInput(
+        val slot: Slot,
+        val rev: Int,
+        val metadata: String,
+        val text: String,
+        val page: Int? = null,
+    ) : PlayerMessage
+
     /** A setting changed on the device itself, such as brightness from the settings sheet. */
     @Serializable
     @SerialName("settings")
@@ -521,6 +543,8 @@ sealed interface ServerMessage {
         val wakePage: Int? = null,
         /** The home page by time of day, by minute of the day; empty keeps [homePage]. */
         val homeSchedule: List<ScheduledHome> = emptyList(),
+        /** The document's editable text fields; see [TextInputField]. Empty for players without text input. */
+        val textInputs: List<TextInputField> = emptyList(),
     ) : ServerMessage
 
     @Serializable
@@ -931,3 +955,10 @@ data class MusicSearchRow(
 /** [page] is the home page from [minute] past midnight until the next entry of the schedule. */
 @Serializable
 data class ScheduledHome(val minute: Int, val page: Int)
+
+/**
+ * One editable text field of a document: the named string `USER:<name>` the tablet's keyboard writes into, and the
+ * encoded [ActionRef] to send back in [PlayerMessage.TextInput] with the text once the keyboard closes.
+ */
+@Serializable
+data class TextInputField(val name: String, val metadata: String)

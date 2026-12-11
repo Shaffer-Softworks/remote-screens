@@ -73,6 +73,13 @@ data class PlayerCapabilities(
     val notificationShade: Boolean = false,
 
     val notificationBar: Boolean = false,
+
+    /**
+     * [Protocol.CAPABILITY_TEXT_INPUT_CLIP_PATH], since Dec 2026: Remote Compose text fields and path clips. Without
+     * it, text helpers stay read-only with their Clear key, the to-do card has no Add item field, and a squircle or
+     * hexagon photo falls back to rounded corners.
+     */
+    val textInputClipPath: Boolean = false,
 ) {
     companion object {
         /** A player that sent no capabilities. */
@@ -95,6 +102,7 @@ data class PlayerCapabilities(
             restart = Protocol.CAPABILITY_RESTART in capabilities,
             notificationShade = Protocol.CAPABILITY_NOTIFICATION_SHADE in capabilities,
             notificationBar = Protocol.CAPABILITY_NOTIFICATION_BAR in capabilities,
+            textInputClipPath = Protocol.CAPABILITY_TEXT_INPUT_CLIP_PATH in capabilities,
         )
     }
 }

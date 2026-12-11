@@ -6,5 +6,6 @@ card: todo
 sizes: [1x1, 2x1, 2x2]
 actions:
   complete: {service: todo.update_item, data: {item: $arg, status: completed}}
+  add: {service: todo.add_item, data: {item: $text}}
 predict:
   complete: {}

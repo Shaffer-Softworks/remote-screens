@@ -87,6 +87,8 @@
   "ui.reset": "Resetten",
   "ui.tone": "Toon",
   "ui.empty_text": "(leeg)",
+  "ui.tap_to_type": "Tik om te typen",
+  "ui.add_todo": "Item toevoegen",
   "ui.datetime_hint": "Wijzig deze helper in Home Assistant",
   "ui.temperature_outside_now": "Temperatuur buiten nu",
   "ui.alarm_disarmed": "Uitgeschakeld",

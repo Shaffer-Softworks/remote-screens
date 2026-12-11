@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // One component of a free-form page drawn with HTML, as near to the add-on's Remote Compose output as a browser
 // gets (server/.../render/freeform/FreeForm.kt): rows and columns are flexboxes, a box stacks its children in one cell.
+import { shapeClipPath } from '../model/photoShapes'
 import QRCode from 'qrcode'
 import { computed, inject, ref, watchEffect, type CSSProperties } from 'vue'
 import { CATALOGUE } from '../generated/catalogue'
@@ -850,7 +851,11 @@ function end(): void {
       />
       <span v-if="!node.bind" class="hint">Bind an entity</span>
     </div>
-    <div v-else-if="node.type === 'image'" class="picture">
+    <div
+      v-else-if="node.type === 'image'"
+      class="picture"
+      :style="{ clipPath: shapeClipPath(node.props.shape) }"
+    >
       <MdiIcon
         :name="node.bind?.entityId.startsWith('camera.') ? 'cctv' : 'image-outline'"
         :size="36"
@@ -919,6 +924,8 @@ function end(): void {
         width: `${Number(node.props.size ?? 56)}px`,
         height: `${Number(node.props.size ?? 56)}px`,
         fontSize: `${Number(node.props.size ?? 56) * 0.38}px`,
+        clipPath: node.props.shape ? shapeClipPath(node.props.shape) : undefined,
+        borderRadius: node.props.shape ? '0' : undefined,
       }"
       >{{ initials }}</span
     >

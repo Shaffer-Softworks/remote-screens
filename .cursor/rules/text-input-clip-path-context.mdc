@@ -1,0 +1,40 @@
+---
+description: Text fields (input_text, text, to-do Add item) and path-clipped photo shapes, behind capability text_input_clip_path
+globs: shared/src/main/kotlin/**/Protocol.kt,shared/src/main/kotlin/**/PlayerCapabilities.kt,server/src/main/kotlin/**/render/widgets/TextFields.kt,server/src/main/kotlin/**/render/widgets/ClipShapes.kt,server/src/main/kotlin/**/render/cards/input/**,server/src/main/kotlin/**/render/cards/todo/TodoCard.kt,server/src/main/kotlin/**/render/tiles/person/PersonTile.kt,server/src/main/kotlin/**/render/freeform/FreeFormNodes.kt,server/src/main/kotlin/**/player/session/TextInputs.kt,server/src/main/kotlin/**/player/action/ServiceDataBuilder.kt,player/src/main/kotlin/**/ui/screens/player/remote/TextFieldCommits.kt,player/src/main/kotlin/**/ui/screens/player/remote/CurrentPageTouchPlayer.kt,player/src/main/kotlin/**/ui/screens/player/remote/RemoteDocumentController.kt,editor/src/model/photoShapes.ts,catalogue/input_text.yaml,catalogue/text.yaml,catalogue/todo.yaml
+alwaysApply: false
+---
+
+# Text fields and photo shapes
+
+Both use Remote Compose 1.0.0-alpha25 operations that crash an alpha24 player: `LAYOUT_TEXT_INPUT` (op 60) and
+`MODIFIER_CLIP_PATH` (op 109). The add-on writes them only when `capabilities.textInputClipPath`
+(`Protocol.CAPABILITY_TEXT_INPUT_CLIP_PATH`, `text_input_clip_path`). The server stays on `creation.dsl`.
+
+## Text fields
+
+- `DocContext.textInput(name, action, …)` (`render/widgets/TextFields.kt`) writes `TextInputLayout` over the named
+  string `USER:<name>`, single line, `commitOnEveryKeystroke = false`, and records `outputs.textInputs[name] = action`.
+  `Document.textInputs` lists them for the player.
+- Remote Compose never sends typed text anywhere: Done writes it into the named string, then removes its `EditText`
+  from `RemoteComposeView`. `CurrentPageTouchPlayer.watchTextEditor` listens for that `EditText` being added and
+  removed; `TextFieldCommits` notes each field's string on open and, on close, sends `PlayerMessage.TextInput` for
+  each string that changed. A keyboard closed without Done writes nothing, so nothing is sent.
+- The add-on runs a `TextInput` only for a field the document shown in that slot declared
+  (`SlotDocuments.textInputAction`), cuts it to 1024 characters, and handles it as the field's tap with the text as
+  the arg.
+- Catalogue actions take the text as `$text`, which is always a JSON string (`$arg` turns `42` into a number).
+  `input_text` and `text` have `value` (`set_value`, predicts `state: $text`); `todo` has `add` (`todo.add_item`).
+- Cards: `entityTextInput` on the input_text and text card (password mode shows dots); `addTodoField` on the to-do
+  card. Grid tiles open the card instead of holding a field, because the tile's own tap would fight the keyboard.
+  Older players keep the read-only text and the Clear key.
+
+## Photo shapes
+
+- `PhotoShape` (`render/widgets/ClipShapes.kt`): circle, rounded, squircle, hexagon; prop or tile option `shape`.
+- Circle and rounded are `rounded()` corners, which every player draws. Squircle and hexagon are
+  `RcShape.path(...)` built from absolute `M L C Z` pixel commands (`shapeOutline`, `Locale.ROOT`), only for capable
+  players; older ones get rounded corners at 28% of the shorter side.
+- `photo()` keeps the add-on-rounded circle picture (`round = true`). Any other shape asks for a square picture in
+  its own slot `<slot>.<shape>` and clips it on the tablet.
+- Editor: Shape select on free-form images and bound avatars (`AttributesPanel.vue`) and person tiles
+  (`TileDrawer.vue`); the canvas previews it with CSS `clip-path` (`photoShapes.ts`).

@@ -6,6 +6,7 @@ import type { CameraEntry } from '../model/cameraList'
 import { CAMERAS_OPTION, formatCameraList, parseCameraList } from '../model/cameraList'
 import { firstFree, fitsAt } from '../model/grid'
 import { moveTargets, moveTileToPage } from '../model/pages'
+import { PERSON_SHAPES, shapeNote } from '../model/photoShapes'
 import { INK_SWATCHES, PASTEL_KEYS, pastel } from '../model/palette'
 import { iconOf, nameOf, newTileId, sizesOf, specOf } from '../model/tiles'
 import type { Page, Screen, TapAction, TapType, Tile } from '../model/types'
@@ -288,6 +289,12 @@ function moveToPage(event: Event): void {
 }
 
 const entities = computed(() => state.entities.filter(entity => entity.domain === domain.value))
+
+/** Sets the person tile's photo shape; undefined is the usual circle. */
+function setShape(shape: string | undefined): void {
+  if (shape) props.tile.options.shape = shape
+  else delete props.tile.options.shape
+}
 const pageTitle = (id: string) => props.screen.pages.find(page => page.id === id)?.title
 </script>
 
@@ -330,6 +337,25 @@ const pageTitle = (id: string) => props.screen.pages.find(page => page.id === id
         </option>
       </select>
     </label>
+
+    <template v-if="domain === 'person' && !tile.kind">
+      <label class="field">
+        Photo shape
+        <select
+          :value="tile.options.shape ?? ''"
+          @change="setShape(($event.target as HTMLSelectElement).value || undefined)"
+        >
+          <option
+            v-for="shapeChoice in PERSON_SHAPES"
+            :key="shapeChoice.label"
+            :value="shapeChoice.value ?? ''"
+          >
+            {{ shapeChoice.label }}
+          </option>
+        </select>
+      </label>
+      <p v-if="shapeNote(tile.options.shape)" class="muted">{{ shapeNote(tile.options.shape) }}</p>
+    </template>
 
     <label class="field">
       Name

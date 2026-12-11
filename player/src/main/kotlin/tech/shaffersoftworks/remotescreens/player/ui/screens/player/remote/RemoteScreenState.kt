@@ -10,6 +10,7 @@ import tech.shaffersoftworks.remotescreens.shared.MusicSearchRow
 import tech.shaffersoftworks.remotescreens.shared.ScheduledHome
 import tech.shaffersoftworks.remotescreens.shared.ServerMessage
 import tech.shaffersoftworks.remotescreens.shared.Slot
+import tech.shaffersoftworks.remotescreens.shared.TextInputField
 import tech.shaffersoftworks.remotescreens.shared.VarValue
 import tech.shaffersoftworks.remotescreens.shared.homeAt
 
@@ -22,6 +23,8 @@ class SlotDocument(
     val revision: Int,
     val bytes: ByteArray,
     val predictions: MutableMap<String, List<VarValue>>,
+    /** The document's text fields, whose typed text the player sends back. */
+    val textInputs: List<TextInputField> = emptyList(),
 )
 
 /**
@@ -187,7 +190,12 @@ data class RemoteScreenState(
     val previousSwipePage: Int? get() = swipePages.lastOrNull { it < page }
 
     fun withDocument(message: ServerMessage.Document, bytes: ByteArray): RemoteScreenState {
-        val document = SlotDocument(message.rev, bytes, message.predictions.toMutableMap())
+        val document = SlotDocument(
+            revision = message.rev,
+            bytes = bytes,
+            predictions = message.predictions.toMutableMap(),
+            textInputs = message.textInputs,
+        )
 
         val (mergedValues, nextPending) = mergeIncoming(
             current = values,

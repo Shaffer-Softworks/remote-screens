@@ -87,6 +87,8 @@
   "ui.reset": "Resetuj",
   "ui.tone": "Ton",
   "ui.empty_text": "(puste)",
+  "ui.tap_to_type": "Dotknij, aby pisać",
+  "ui.add_todo": "Dodaj element",
   "ui.datetime_hint": "Zmień ten helper w Home Assistant",
   "ui.temperature_outside_now": "Temperatura na zewnątrz teraz",
   "ui.alarm_disarmed": "Rozbrojony",

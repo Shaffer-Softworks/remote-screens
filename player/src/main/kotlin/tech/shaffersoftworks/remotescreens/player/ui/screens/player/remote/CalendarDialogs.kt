@@ -49,6 +49,7 @@ import tech.shaffersoftworks.remotescreens.player.ui.theme.DialogSecondary
 import tech.shaffersoftworks.remotescreens.player.ui.theme.DialogTeal
 import tech.shaffersoftworks.remotescreens.player.ui.theme.DialogWhite
 import tech.shaffersoftworks.remotescreens.player.ui.theme.RemoteScreensTheme
+import tech.shaffersoftworks.remotescreens.player.utils.DialogOverLockScreen
 import tech.shaffersoftworks.remotescreens.shared.CalendarChoice
 import tech.shaffersoftworks.remotescreens.shared.CalendarDeleteTarget
 import tech.shaffersoftworks.remotescreens.shared.CalendarDialogMode
@@ -147,6 +148,8 @@ private fun CreateCalendarEventDialog(
         modifier = Modifier.width(CreateDialogWidth),
         title = { Text(text = "New event", color = DialogWhite, fontSize = TitleSize) },
         text = {
+            DialogOverLockScreen()
+
             CreateCalendarFields(
                 calendars = calendars,
                 selected = selected,

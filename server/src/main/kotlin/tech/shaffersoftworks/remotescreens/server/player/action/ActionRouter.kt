@@ -1,34 +1,5 @@
 package tech.shaffersoftworks.remotescreens.server.player.action
 
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityId
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.FireEvent
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistant
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.MediaPlayerPlayMedia
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.ServiceData
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.ServiceRef
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.call
-import tech.shaffersoftworks.remotescreens.server.i18n.I18n
-import tech.shaffersoftworks.remotescreens.server.render.cards.CardRenderer
-import tech.shaffersoftworks.remotescreens.server.render.cards.CardType
-import tech.shaffersoftworks.remotescreens.shared.TileKind
-import tech.shaffersoftworks.remotescreens.server.feature.alarm.ALARM_PIN_LENGTH
-import tech.shaffersoftworks.remotescreens.server.render.HaRenderFlags
-import tech.shaffersoftworks.remotescreens.server.render.Vars
-import tech.shaffersoftworks.remotescreens.server.render.panels.alarm.alarmDotVar
-import tech.shaffersoftworks.remotescreens.server.feature.alarm.isAlarmPage
-import tech.shaffersoftworks.remotescreens.server.render.panels.thermostat.FAN_NEXT
-import tech.shaffersoftworks.remotescreens.server.render.panels.thermostat.nextFanMode
-import tech.shaffersoftworks.remotescreens.server.render.tiles.asksToConfirm
-import tech.shaffersoftworks.remotescreens.shared.VarValue
-import tech.shaffersoftworks.remotescreens.shared.ActionRef
-import tech.shaffersoftworks.remotescreens.shared.Verb
-import tech.shaffersoftworks.remotescreens.shared.ActionSpec
-import tech.shaffersoftworks.remotescreens.shared.Catalogue
-import tech.shaffersoftworks.remotescreens.shared.PredictSpec
-import tech.shaffersoftworks.remotescreens.shared.Screen
-import tech.shaffersoftworks.remotescreens.shared.TapType
-import tech.shaffersoftworks.remotescreens.shared.TypeSpec
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -36,9 +7,38 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import org.slf4j.LoggerFactory
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityId
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.FireEvent
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistant
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.LockState
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.MediaPlayerPlayMedia
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.MediaPlayerState
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.ServiceData
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.ServiceRef
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.SwitchState
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.call
+import tech.shaffersoftworks.remotescreens.server.feature.alarm.ALARM_PIN_LENGTH
+import tech.shaffersoftworks.remotescreens.server.feature.alarm.isAlarmPage
+import tech.shaffersoftworks.remotescreens.server.i18n.I18n
+import tech.shaffersoftworks.remotescreens.server.render.HaRenderFlags
+import tech.shaffersoftworks.remotescreens.server.render.Vars
+import tech.shaffersoftworks.remotescreens.server.render.cards.CardRenderer
+import tech.shaffersoftworks.remotescreens.server.render.cards.CardType
+import tech.shaffersoftworks.remotescreens.server.render.panels.alarm.alarmDotVar
+import tech.shaffersoftworks.remotescreens.server.render.panels.thermostat.FAN_NEXT
+import tech.shaffersoftworks.remotescreens.server.render.panels.thermostat.nextFanMode
+import tech.shaffersoftworks.remotescreens.server.render.tiles.asksToConfirm
+import tech.shaffersoftworks.remotescreens.shared.ActionRef
+import tech.shaffersoftworks.remotescreens.shared.ActionSpec
+import tech.shaffersoftworks.remotescreens.shared.Catalogue
+import tech.shaffersoftworks.remotescreens.shared.PredictSpec
+import tech.shaffersoftworks.remotescreens.shared.Screen
+import tech.shaffersoftworks.remotescreens.shared.TapType
+import tech.shaffersoftworks.remotescreens.shared.TileKind
+import tech.shaffersoftworks.remotescreens.shared.TypeSpec
+import tech.shaffersoftworks.remotescreens.shared.VarValue
+import tech.shaffersoftworks.remotescreens.shared.Verb
 
 private const val MAX_CODE_LENGTH = 12
 private const val ENTITY_TILE_PREFIX = "e:"
@@ -295,10 +295,11 @@ class ActionRouter(
             } else {
                 MediaPlayerState.PLAYING.wire
             }
-            else -> if (ServiceDataBuilder.isArgExpression(predicted)) {
-                ServiceDataBuilder.argValue(predicted, arg).contentOrNull ?: entity.state
-            } else {
-                predicted
+            else -> when {
+                ServiceDataBuilder.isTextPlaceholder(predicted) -> arg
+                ServiceDataBuilder.isArgExpression(predicted) ->
+                    ServiceDataBuilder.argValue(predicted, arg).contentOrNull ?: entity.state
+                else -> predicted
             }
         }
 

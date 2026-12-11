@@ -25,6 +25,12 @@ class DocOutputs {
      */
     val overlays: List<LiveOverlay> get() = liveOverlays
 
+    /**
+     * The editable text fields, by the name of the string the tablet's keyboard writes into, each with the action to
+     * run with the typed text as its arg. Sent as `Document.textInputs`; see [DocContext.textInput].
+     */
+    val textInputs = LinkedHashMap<String, ActionRef>()
+
     /** Action metadata to the action and the entity it changes. */
     val predicted = LinkedHashMap<String, Pair<ActionRef, String>>()
 
