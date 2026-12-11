@@ -46,6 +46,7 @@ internal class SessionLifecycle(
                 ServerMessage.Welcome(
                     pairingCode = code,
                     serverVersion = services.serverVersion,
+                    serverId = services.serverId,
                     features = FEATURES,
                     timeZone = timeZoneId(),
                 ),
@@ -61,6 +62,7 @@ internal class SessionLifecycle(
                 screenId = screen.id,
                 screenName = screen.name,
                 serverVersion = services.serverVersion,
+                serverId = services.serverId,
                 features = FEATURES,
                 timeZone = timeZoneId(),
             ),
@@ -84,6 +86,7 @@ internal class SessionLifecycle(
                 screenName = screen.name,
                 token = token,
                 serverVersion = services.serverVersion,
+                serverId = services.serverId,
                 features = FEATURES,
                 timeZone = timeZoneId(),
             ),

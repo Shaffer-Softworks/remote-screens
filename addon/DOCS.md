@@ -551,6 +551,11 @@ troubleshooting.
 Layouts and paired tablets are kept in `/data/layouts.json` and included in Home Assistant backups. A tablet's
 token is stored as a hash only. To remove a tablet, use **Forget** in the editor; it must then be paired again.
 
+`/data/server_id` names this add-on to its tablets. A tablet unpairs only when the add-on that paired it says so:
+another Remote Screens server on the network, such as a test add-on, shows its own pairing code but leaves the
+tablet's pairing alone, and the tablet offers **Enter address** to go back. Tablets paired before this version
+learn the id the next time they connect.
+
 ## Options
 
 | Option | What |

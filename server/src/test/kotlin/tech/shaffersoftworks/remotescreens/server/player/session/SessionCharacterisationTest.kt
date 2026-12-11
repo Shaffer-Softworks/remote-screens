@@ -40,6 +40,7 @@ class SessionCharacterisationTest {
 
         val welcome = sent.filterIsInstance<ServerMessage.Welcome>().single()
         assertEquals("home", welcome.screenId)
+        assertEquals(SessionHarness.SERVER_ID, welcome.serverId)
         assertNull(welcome.pairingCode)
 
         val document = sent.filterIsInstance<ServerMessage.Document>().single()
@@ -56,7 +57,9 @@ class SessionCharacterisationTest {
 
         harness.session.greetPlayer()
 
-        assertEquals(PAIRING_CODE, harness.sent<ServerMessage.Welcome>().single().pairingCode)
+        val welcome = harness.sent<ServerMessage.Welcome>().single()
+        assertEquals(PAIRING_CODE, welcome.pairingCode)
+        assertEquals(SessionHarness.SERVER_ID, welcome.serverId)
         assertTrue(harness.sent<ServerMessage.Document>().isEmpty())
         assertNull(harness.session.screenId)
         assertEquals(PAIRING_CODE, harness.session.pairingCode)

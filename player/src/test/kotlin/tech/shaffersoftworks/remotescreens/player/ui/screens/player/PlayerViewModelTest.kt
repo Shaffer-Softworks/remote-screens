@@ -13,6 +13,7 @@ import tech.shaffersoftworks.remotescreens.shared.Slot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlin.time.Duration.Companion.milliseconds
@@ -152,9 +153,58 @@ class PlayerViewModelTest : PlayerViewModelTestBase() {
 
     @Test
     fun `pairing shows the code in groups of three`() {
-        receive(ServerMessage.Welcome(pairingCode = "123456"))
+        receive(ServerMessage.Welcome(pairingCode = "123456", serverId = PAIRED_SERVER_ID))
 
         assertEquals(InfoPanelState.Pairing("123 456"), viewModel.viewState.value.infoPanel)
+    }
+
+    @Test
+    fun `a pairing code from its own add-on forgets the token`() {
+        receive(ServerMessage.Welcome(pairingCode = "123456", serverId = PAIRED_SERVER_ID))
+
+        verifyBlocking(preferencesRepository) { forget(resetDeviceId = false) }
+    }
+
+    @Test
+    fun `a pairing code from another server keeps the token and offers the address`() {
+        receive(ServerMessage.Welcome(pairingCode = "123456", serverId = "test-addon"))
+
+        verifyBlocking(preferencesRepository, never()) { forget(any()) }
+
+        assertEquals(
+            InfoPanelState.Pairing("123 456", isPairedElsewhere = true),
+            viewModel.viewState.value.infoPanel,
+        )
+    }
+
+    @Test
+    fun `a pairing code without a server id keeps the token`() {
+        receive(ServerMessage.Welcome(pairingCode = "123456"))
+
+        verifyBlocking(preferencesRepository, never()) { forget(any()) }
+    }
+
+    @Test
+    fun `a tablet paired before server ids forgets nothing until its add-on is known`() {
+        whenever(preferencesRepository.pairedServerId).thenReturn(flowOf(null))
+
+        receive(ServerMessage.Welcome(pairingCode = "123456", serverId = PAIRED_SERVER_ID))
+
+        verifyBlocking(preferencesRepository, never()) { forget(any()) }
+    }
+
+    @Test
+    fun `a paired welcome remembers its add-on`() {
+        receive(ServerMessage.Welcome(screenId = "home", serverId = "addon-2"))
+
+        verifyBlocking(preferencesRepository) { setPairedServerId("addon-2") }
+    }
+
+    @Test
+    fun `a new token is saved with the add-on that issued it`() {
+        receive(ServerMessage.Welcome(screenId = "home", screenName = "Hall", token = "fresh", serverId = "addon-2"))
+
+        verifyBlocking(preferencesRepository) { setPairing(token = "fresh", screenName = "Hall", serverId = "addon-2") }
     }
 
     @Test

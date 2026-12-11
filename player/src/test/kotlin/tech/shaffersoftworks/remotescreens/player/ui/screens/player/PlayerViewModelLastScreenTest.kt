@@ -79,10 +79,18 @@ class PlayerViewModelLastScreenTest : PlayerViewModelTestBase() {
     }
 
     @Test
-    fun `asking to pair forgets the saved screen`() {
+    fun `its own add-on asking to pair forgets the saved screen`() {
         runCurrent()
-        receive(ServerMessage.Welcome(pairingCode = "123456"))
+        receive(ServerMessage.Welcome(pairingCode = "123456", serverId = PAIRED_SERVER_ID))
 
         verifyBlocking(lastScreenRepository) { clear() }
+    }
+
+    @Test
+    fun `another server asking to pair keeps the saved screen`() {
+        runCurrent()
+        receive(ServerMessage.Welcome(pairingCode = "123456", serverId = "test-addon"))
+
+        verifyBlocking(lastScreenRepository, never()) { clear() }
     }
 }

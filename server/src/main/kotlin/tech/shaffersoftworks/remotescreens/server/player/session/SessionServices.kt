@@ -61,6 +61,7 @@ internal class MediaServices(
 /** The shared services [SessionLifecycle] greets, pairs and previews with. */
 internal class LifecycleServices(
     val serverVersion: String,
+    val serverId: String?,
     val intercomPort: Int,
     val layoutRepository: LayoutRepository,
     /** The only writer of `layout.players`. */
@@ -73,6 +74,7 @@ internal class LifecycleServices(
     companion object {
         fun from(context: PlayerSessionContext) = LifecycleServices(
             serverVersion = context.serverVersion,
+            serverId = context.serverId,
             intercomPort = context.intercomPort,
             layoutRepository = context.layoutRepository,
             playerRegistry = context.playerRegistry,

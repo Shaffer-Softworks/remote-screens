@@ -83,8 +83,14 @@ private fun InfoPanelFullScreen(
         InfoPanelState.Searching -> stringResource(R.string.searching)
         is InfoPanelState.Connecting -> stringResource(R.string.connecting, state.server)
         InfoPanelState.Disconnected -> stringResource(R.string.disconnected)
-        is InfoPanelState.Pairing -> stringResource(R.string.pair_body)
+        is InfoPanelState.Pairing -> if (state.isPairedElsewhere) {
+            stringResource(R.string.pair_body_paired_elsewhere)
+        } else {
+            stringResource(R.string.pair_body)
+        }
     }
+
+    val canEnterAddress = pairingCode == null || (state as? InfoPanelState.Pairing)?.isPairedElsewhere == true
 
     Column(
         modifier = modifier
@@ -117,7 +123,7 @@ private fun InfoPanelFullScreen(
 
         Text(text = body, color = DialogWhite, fontSize = BODY_TEXT_SIZE, textAlign = TextAlign.Center)
 
-        if (pairingCode == null) {
+        if (canEnterAddress) {
             Spacer(Modifier.height(PANEL_PADDING))
             Button(onClick = onEnterAddress) { Text(stringResource(R.string.enter_address)) }
         }
@@ -143,6 +149,14 @@ private fun InfoPanelFullScreen(
 @Composable
 private fun InfoPanelPairingPreview() {
     RemoteScreensTheme { InfoPanel(state = InfoPanelState.Pairing("123 456"), onEnterAddress = {}) }
+}
+
+@Preview(widthDp = 800, heightDp = 480, name = "Pairing, paired with another add-on")
+@Composable
+private fun InfoPanelPairedElsewherePreview() {
+    RemoteScreensTheme {
+        InfoPanel(state = InfoPanelState.Pairing("123 456", isPairedElsewhere = true), onEnterAddress = {})
+    }
 }
 
 @Preview(widthDp = 800, heightDp = 480)
