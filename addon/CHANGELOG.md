@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.5.76
+
+### Highlights
+* **Text fields on the tablet.** `input_text` and `text` cards get a field you can tap and type into. Press Done and the value goes to Home Assistant (`set_value`); closing the keyboard any other way sends nothing. Password-mode entities show dots. The to-do card gets an **Add item** field (`todo.add_item`). A new `$text` catalogue placeholder always sends typed text as a string.
+* **Photo shapes.** Free-form images, avatars and person tiles take a `shape` option: circle, rounded, squircle or hexagon. The editor has a Shape select in the attributes panel and the tile drawer, previewed on the canvas.
+* **Keyboard in dialogs on locked tablets.** On Android 8 tablets in standby (for example the Rockchip PX30 keypads), the keyboard never appeared in the address, kiosk PIN and calendar new-event dialogs. It now opens, and the address field takes focus as soon as its dialog appears.
+* **Tablets keep their pairing when another add-on shows them a code.** The add-on now has a stable id sent in every Welcome. A tablet drops its token only for a pairing code from the add-on that paired it. A code from another server (such as a test add-on found over mDNS) leaves it paired, and the pairing screen says so and offers **Enter address**.
+
+### Other changes
+* Wi-Fi telemetry keeps reporting while the tablet sleeps. Android 10+ hides the SSID and BSSID when the app is off screen, so the last values seen are reported until the connection drops.
+* Tablet stack traces in the add-on log are retraced to source names using the mapping archived for each bundled player build. A crash is queued on the crashing thread, so its trace reaches the add-on after the restart.
+
+### Upgrade note
+Text fields and the squircle and hexagon shapes need this add-on and its bundled player APK together. Tablets on an older APK keep read-only text, and squircle and hexagon fall back to rounded corners.
+
+### What's Changed
+* chore(release): sync 0.5.75 on main by @github-actions[bot] in https://github.com/Shaffer-Softworks/remote-screens/pull/275
+* Fix Wi-Fi telemetry reporting while tablet sleeps by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/276
+* feat: retrace tablet stack traces in the add-on log by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/277
+* Tablets unpair only when their own add-on says so by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/278
+* feat: text fields, photo shapes, and keyboard in dialogs on locked tablets by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/279
+
+**Full Changelog**: https://github.com/Shaffer-Softworks/remote-screens/compare/v0.5.75...v0.5.76
+
 ## 0.5.75
 
 ### What's Changed
