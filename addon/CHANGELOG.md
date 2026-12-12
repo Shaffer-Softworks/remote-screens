@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.76
+
+### What's Changed
+* chore(release): sync 0.5.75 on main by @github-actions[bot] in https://github.com/Shaffer-Softworks/remote-screens/pull/275
+* Fix Wi-Fi telemetry reporting while tablet sleeps by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/276
+* feat: retrace tablet stack traces in the add-on log by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/277
+* Tablets unpair only when their own add-on says so by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/278
+* feat: text fields, photo shapes, and keyboard in dialogs on locked tablets by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/279
+
+
+**Full Changelog**: https://github.com/Shaffer-Softworks/remote-screens/compare/v0.5.75...v0.5.76
+
 ## 0.5.75
 
 ### What's Changed
