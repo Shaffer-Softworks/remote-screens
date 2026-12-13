@@ -46,6 +46,16 @@ internal class ShownDocument(
         return !shouldSkip
     }
 
+    /**
+     * Carries over what [replaced] already sent to the player, so a rebuilt document in the same slot does not send
+     * (and the player does not decode) every picture again. In-flight loads are not carried: they belong to
+     * [replaced] and are dropped when it stops showing.
+     */
+    fun keepSentPicturesOf(replaced: ShownDocument) {
+        pictureKeys.putAll(replaced.pictureKeys)
+        pictureSentAtMs.putAll(replaced.pictureSentAtMs)
+    }
+
     /** Records a successful send, or clears the in-flight mark after a failure / cancel. */
     fun finishPictureFetch(
         name: String,
