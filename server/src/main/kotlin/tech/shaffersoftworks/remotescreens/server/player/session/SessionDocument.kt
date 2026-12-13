@@ -113,6 +113,7 @@ internal class SessionDocument(
             renderedDoc = renderedDoc,
             builder = builder,
             states = states,
+            keepsSentPictures = !force,
         )
 
         sendDocumentMessage(
@@ -143,17 +144,22 @@ internal class SessionDocument(
         sendLiveAttachments(shown = shown, states = states, isForced = false)
     }
 
-    /** Installs a new [ShownDocument] for [slot] with the next revision. */
+    /**
+     * Installs a new [ShownDocument] for [slot] with the next revision. Unless [keepsSentPictures] is false (a forced
+     * send), pictures the replaced document already sent are not sent again.
+     */
     private fun installShownDocument(
         slot: Slot,
         renderedDoc: RenderedDoc,
         builder: suspend () -> RenderedDoc?,
         states: Map<String, EntityState>,
+        keepsSentPictures: Boolean,
     ): ShownDocument = slots.install(
         slot = slot,
         renderedDoc = renderedDoc,
         builder = builder,
         sentVars = renderedDoc.vars(states),
+        keepsSentPictures = keepsSentPictures,
     )
 
     private suspend fun sendDocumentMessage(

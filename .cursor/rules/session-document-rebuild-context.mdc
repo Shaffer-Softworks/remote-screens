@@ -1,5 +1,5 @@
 ---
-description: Document rebuild vs vars — covered swap, and the Nov 24 picture-decode flash (baked icon plus every picture resent)
+description: Document rebuild vs vars — covered swap, the Nov 24 picture-decode flash, and the Dec 13 StateLayout page-0 transition on a new document
 globs: server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/render/**/*.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/player/**/*.kt,player/src/main/kotlin/tech/shaffersoftworks/remotescreens/player/ui/screens/player/remote/**/*.kt,detekt-rules/**/*.kt,config/detekt/detekt.yml
 alwaysApply: false
 ---
@@ -22,7 +22,7 @@ One Remote Compose document holds every page. Live values are USER vars (no redr
 - Prefer vars for live values. Timed `rebuildEvery` on media (etc.) caused home flashes — only use when the document tree itself must change (forecast lists, to-do rows). Calendar agenda still uses `rebuildEvery(60)` + store TTL; a real content change still replaces the document.
 - A two-state icon (binary sensor, cover, person) is `toggleIcon` on `USER` on/off. Do not `rebuildWhenChanged` that glyph: motion, a door, or someone arriving used to rebuild the one document and force-send every picture.
 - A sensor reading, an `update` entity, and the weather temperature are variables. Only a baked drawing (the weather condition icon, a forecast list, a history line, the calendar agenda) is `rebuildWhenChanged` or `rebuildEvery`.
-- `beginPictureFetch` does not fetch a source key the player already has. A replaced document copies those bitmaps onto the hidden buffer. Camera stills still update when `refreshSeconds` elapses or the source key changes. Video and search stay on the forced (new document) path.
+- `beginPictureFetch` does not fetch a source key the player already has. A replaced document copies those bitmaps onto the hidden buffer. `SlotDocuments.install` carries the replaced document's `pictureKeys` and `pictureSentAtMs` into the new `ShownDocument` (`keepSentPicturesOf`); before Dec 13 2026 it started empty, so every rebuild still resent and decoded every picture (see below). Only a forced send (`reload`, an alert) starts empty. Camera stills still update when `refreshSeconds` elapses or the source key changes. Video and search stay on the forced (new document) path.
 - Music playhead: HA `media_position` is a snapshot plus `media_position_updated_at`. RPI's `NowPlayingTrackTime` adds elapsed time while playing. `mediaPosition()` does that math; `sendTimeDrivenVars` sends only the changed `pos` / `progress` vars — no rebuild. `PlayerHub` applies each debounced snapshot (`conflate` + `collect`, so a slow refresh is not cancelled).
 
 ## Energy dashboard across rebuilds
@@ -77,6 +77,14 @@ What caused the bursts on the night of Nov 23–24 (tablet `10.11.0.87`, device 
 Fix on the branch: two-state icons (binary sensor, cover, person) use `toggleIcon`. Weather temperature is a variable; only the condition icon stays structural. `beginPictureFetch` skips a source key already sent. Camera stills still refresh when `refreshSeconds` elapses (default 60). A rebuild can still happen for a forecast, a history line, the calendar agenda, the to-do list, an alarm arm change, or a map when someone moves, and those must not resend pictures the tablet already has.
 
 `DocumentFlash` fails `:server:detekt` if a `rebuildWhenChanged` lambda reads a live value or if picture send takes `isForced`.
+
+## Dec 13 2026 flash (Automations page, still after #221)
+
+Same tablet (SM-T725, `R32R5006XNT`, player 0.5.76). A screen recording caught the visible flash: for about 200 ms after the covered swap, the Home page (its background, clock, next event and people row) showed under the Automations tiles and faded out.
+
+What you see: a Remote Compose `StateLayout` always starts on state 0, whatever its index variable holds. The baked `initialPage` and `USER:page` only set the variable. On the new buffer's first paint the layout sees page ≠ 0 and runs a transition from page 0, painting the old page's components while they animate out. The covered swap waits two frames, so it raised the buffer mid-transition. Fix: `DocumentStates.settle` (player, `remote/DocumentStates.kt`) sets every `StateLayout` of a newly loaded document to its variable's state with no transition (`currentLayoutIndex`, `previousLayoutIndex`, `measuredLayoutIndex`, `inTransition = false`, `hideLayoutsOtherThan`). `loadSlot` calls it through `DocumentStates.open` after PAGE, and `prepareHiddenDraw`, `revealMainSwap` and `revealMainFirst` call it again after they set PAGE. Only new documents are settled: page changes on a loaded document still animate. `DocumentStatesTest` covers it. A forced Reload screen on the tablet with this player showed no change on a 25-second recording.
+
+Why it was also slow: `adb logcat` showed ~55 `W/HWUI Image decoding logging dropped!` lines in 300 ms (00:07:26 local) with no state change on the page. #221 removed `isForced`, but `SlotDocuments.install` made a fresh `ShownDocument` with empty `pictureKeys`, so any MAIN rebuild (calendar agenda `rebuildEvery`, a forecast, a map, a to-do) still resent every camera still and Music Assistant cover in the one document. The player keeps `RemoteScreenState.bitmaps` across a swap and `loadSlot` applies them to the new document, so the resend was never needed. Fix: `install(keepsSentPictures = !force)` copies the sent keys and times. `ShownDocumentPictureTest` covers a rebuild and a forced send.
 
 ## Check
 

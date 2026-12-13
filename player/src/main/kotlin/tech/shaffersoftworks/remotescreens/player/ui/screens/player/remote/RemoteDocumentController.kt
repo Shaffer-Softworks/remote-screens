@@ -261,6 +261,7 @@ internal class RemoteDocumentController(
             // Before this frame draws. The current page still covers it, and the draw keeps page and scroll.
             DocumentScroll.restore(newFront, pendingMainScroll)
             newFront.setUserLocalInt(PAGE_VARIABLE, appliedPage ?: 0)
+            DocumentStates.settle(newFront)
             newFront.invalidate()
 
             newFront.postOnAnimation {
@@ -326,6 +327,7 @@ internal class RemoteDocumentController(
             }
 
             main.setUserLocalInt(PAGE_VARIABLE, appliedPage ?: 0)
+            DocumentStates.settle(main)
             main.invalidate()
 
             main.post {
@@ -357,6 +359,8 @@ internal class RemoteDocumentController(
         player.alpha = if (coverCurrentPage) 1f else 0f
         player.visibility = View.VISIBLE
         player.setUserLocalInt(PAGE_VARIABLE, appliedPage ?: 0)
+        // A new document's page layout starts on page 0 and would animate from home to this page.
+        DocumentStates.settle(player)
         player.invalidate()
     }
 
@@ -427,8 +431,9 @@ internal class RemoteDocumentController(
         for ((name, bitmap) in state.bitmaps) target.setUserLocalBitmap(name, bitmap)
 
         // PAGE after vars: must stick before the buffer is revealed.
+        DocumentStates.open(player = target, page = state.page, setsPage = slot == Slot.MAIN)
+
         if (slot == Slot.MAIN) {
-            target.setUserLocalInt(PAGE_VARIABLE, state.page)
             appliedPage = state.page
 
             if (hadMain) {

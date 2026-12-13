@@ -1,10 +1,10 @@
 package tech.shaffersoftworks.remotescreens.server.player.session
 
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import tech.shaffersoftworks.remotescreens.server.render.RenderedDoc
 import tech.shaffersoftworks.remotescreens.shared.Slot
 import tech.shaffersoftworks.remotescreens.shared.VarValue
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -28,16 +28,28 @@ internal class SlotDocuments {
     /** Whether [document] is still the one in its slot: a rebuild or close replaces it. */
     fun isShowing(document: ShownDocument): Boolean = shown[document.slot] === document
 
-    /** Puts a new document in [slot] with the next revision, and returns it. */
+    /**
+     * Puts a new document in [slot] with the next revision, and returns it. With [keepsSentPictures], the new
+     * document remembers which bitmaps the replaced one already sent: the player keeps every bitmap across a
+     * document swap, so sending them again only makes it decode every picture on the screen at once.
+     */
     fun install(
         slot: Slot,
         renderedDoc: RenderedDoc,
         builder: suspend () -> RenderedDoc?,
         sentVars: Map<String, VarValue>,
+        keepsSentPictures: Boolean = true,
     ): ShownDocument {
         val document = ShownDocument(slot = slot, renderedDoc = renderedDoc, builder = builder)
         document.revision = ++lastRevision
         document.sentVars = sentVars
+
+        val replaced = shown[slot]
+
+        if (keepsSentPictures && replaced != null) {
+            document.keepSentPicturesOf(replaced)
+        }
+
         shown[slot] = document
 
         return document

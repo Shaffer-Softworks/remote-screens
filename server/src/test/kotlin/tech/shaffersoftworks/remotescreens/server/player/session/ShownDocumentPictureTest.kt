@@ -1,11 +1,11 @@
 package tech.shaffersoftworks.remotescreens.server.player.session
 
 import org.junit.Test
-import tech.shaffersoftworks.remotescreens.server.render.DocContext
-import tech.shaffersoftworks.remotescreens.server.render.RenderedDoc
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistantConfig
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderData
 import tech.shaffersoftworks.remotescreens.server.i18n.I18n
+import tech.shaffersoftworks.remotescreens.server.render.DocContext
+import tech.shaffersoftworks.remotescreens.server.render.RenderedDoc
 import tech.shaffersoftworks.remotescreens.server.render.theme.Themes
 import tech.shaffersoftworks.remotescreens.server.render.theme.Units
 import tech.shaffersoftworks.remotescreens.shared.Slot
@@ -15,7 +15,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ShownDocumentPictureTest {
-    private fun shown(): ShownDocument {
+    private fun renderedDoc(): RenderedDoc {
         val docContext = DocContext(
             Units(1f),
             Themes.RPI,
@@ -25,10 +25,83 @@ class ShownDocumentPictureTest {
             RenderData(),
         )
 
-        return ShownDocument(
+        return RenderedDoc(ByteArray(0), docContext)
+    }
+
+    private fun shown(): ShownDocument =
+        ShownDocument(
             slot = Slot.MAIN,
-            renderedDoc = RenderedDoc(ByteArray(0), docContext),
+            renderedDoc = renderedDoc(),
             builder = { null },
+        )
+
+    private fun SlotDocuments.installMain(keepsSentPictures: Boolean = true): ShownDocument =
+        install(
+            slot = Slot.MAIN,
+            renderedDoc = renderedDoc(),
+            builder = { null },
+            sentVars = emptyMap(),
+            keepsSentPictures = keepsSentPictures,
+        )
+
+    private fun ShownDocument.sendPicture(sourceKey: String, nowMs: Long) {
+        assertTrue(
+            beginPictureFetch(
+                name = "ma.art",
+                sourceKey = sourceKey,
+                nowMs = nowMs,
+                refreshSeconds = 0,
+            ),
+        )
+
+        finishPictureFetch(
+            name = "ma.art",
+            sourceKey = sourceKey,
+            nowMs = nowMs,
+            isSuccess = true,
+        )
+    }
+
+    @Test
+    fun aRebuiltDocumentDoesNotSendAPictureThePlayerAlreadyHas() {
+        val slots = SlotDocuments()
+        slots.installMain().sendPicture(sourceKey = "/art/1", nowMs = 1L)
+
+        val rebuilt = slots.installMain()
+
+        assertFalse(
+            rebuilt.beginPictureFetch(
+                name = "ma.art",
+                sourceKey = "/art/1",
+                nowMs = 2L,
+                refreshSeconds = 0,
+            ),
+        )
+
+        assertTrue(
+            rebuilt.beginPictureFetch(
+                name = "ma.art",
+                sourceKey = "/art/2",
+                nowMs = 3L,
+                refreshSeconds = 0,
+            ),
+        )
+    }
+
+    @Test
+    fun aForcedDocumentSendsEveryPictureAgain() {
+        val slots = SlotDocuments()
+        slots.installMain().sendPicture(sourceKey = "/art/1", nowMs = 1L)
+
+        val reloaded = slots.installMain(keepsSentPictures = false)
+
+        assertTrue(
+            reloaded.beginPictureFetch(
+                name = "ma.art",
+                sourceKey = "/art/1",
+                nowMs = 2L,
+                refreshSeconds = 0,
+            ),
         )
     }
 
