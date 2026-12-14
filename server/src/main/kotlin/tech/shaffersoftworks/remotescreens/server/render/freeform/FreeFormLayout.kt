@@ -2,9 +2,6 @@
 
 package tech.shaffersoftworks.remotescreens.server.render.freeform
 
-import tech.shaffersoftworks.remotescreens.server.render.DocContext
-import tech.shaffersoftworks.remotescreens.shared.Tile
-
 import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcColumnVerticalPositioning
 import androidx.compose.remote.creation.dsl.RcHorizontalPositioning
@@ -17,16 +14,18 @@ import androidx.compose.remote.creation.dsl.fillMaxHeight
 import androidx.compose.remote.creation.dsl.fillMaxSize
 import androidx.compose.remote.creation.dsl.fillMaxWidth
 import androidx.compose.remote.creation.dsl.height
-import androidx.compose.remote.creation.dsl.requiredHeightIn
-import androidx.compose.remote.creation.dsl.requiredWidthIn
-import tech.shaffersoftworks.remotescreens.server.render.keptHorizontalScroll
 import androidx.compose.remote.creation.dsl.horizontalWeight
 import androidx.compose.remote.creation.dsl.padding
+import androidx.compose.remote.creation.dsl.requiredHeightIn
+import androidx.compose.remote.creation.dsl.requiredWidthIn
 import androidx.compose.remote.creation.dsl.size
-import tech.shaffersoftworks.remotescreens.server.render.keptVerticalScroll
 import androidx.compose.remote.creation.dsl.verticalWeight
 import androidx.compose.remote.creation.dsl.width
+import tech.shaffersoftworks.remotescreens.server.render.DocContext
+import tech.shaffersoftworks.remotescreens.server.render.keptHorizontalScroll
+import tech.shaffersoftworks.remotescreens.server.render.keptVerticalScroll
 import tech.shaffersoftworks.remotescreens.shared.Node
+import tech.shaffersoftworks.remotescreens.shared.Tile
 
 /**
  * The size in dp that [node] takes in its parent's inner space [avail], laid out along [axis].
@@ -90,12 +89,18 @@ internal fun DocContext.measured(
     return modifier
 }
 
-/** [sizeModifier] for a `spacer`. One that wraps both sides is a square of the default spacer size. */
+/**
+ * [sizeModifier] for a `spacer`. One that wraps both sides is a square of the default spacer size, grown by its
+ * padding as the editor's border-box CSS grows it: a padded size would otherwise eat the padding and stay small.
+ */
 internal fun DocContext.spacerSize(node: Node, axis: Axis): Modifier {
     val modifier = sizeModifier(node, axis)
 
     return if (node.size.width == "wrap" && node.size.height == "wrap") {
-        modifier.size(units.px(Metrics.SPACER_DEFAULT_DP), units.px(Metrics.SPACER_DEFAULT_DP))
+        modifier.size(
+            units.px(maxOf(Metrics.SPACER_DEFAULT_DP, node.style.padX)),
+            units.px(maxOf(Metrics.SPACER_DEFAULT_DP, node.style.padY)),
+        )
     } else {
         modifier
     }
@@ -185,6 +190,12 @@ internal fun DocContext.container(
         gap = gap
     )
 
+    val children = if (node.props["scroll"] == Tile.OPTION_TRUE) {
+        wrap.children.sharedOut(sizes = sizes, axis = mine)
+    } else {
+        wrap.children
+    }
+
     var base = sizeModifier(node, axis)
 
     if (wrap.pinH) base = base.height(units.px(self.h))
@@ -205,7 +216,7 @@ internal fun DocContext.container(
 
     layOut(
         node = node,
-        children = wrap.children,
+        children = children,
         sizes = sizes,
         mine = mine,
         gap = gap,

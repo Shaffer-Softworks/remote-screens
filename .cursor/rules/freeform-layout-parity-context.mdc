@@ -24,6 +24,12 @@ A page that looks right in the editor and wrong on the device means CSS and Comp
 
 `props.scroll == "true"` on a row or column. Remote Compose ignores `verticalWeight` and `fillMaxHeight` on a scroller: the drag never starts, and children paint through the header. The modifier is an exact main-axis size, `requiredHeightIn` / `requiredWidthIn` max of that size, an `RcShape.Rectangle` clip, then `keptVerticalScroll` / `keptHorizontalScroll` (`FreeFormLayout.kt`, same pattern as the lights lists).
 
+Children that `fill` or take a `weight:N` along a scroller's main axis get the exact dp share `childSizes` gives them (`sharedOut`), not a weight. Compose ignores the weight there, so the first filling child took the whole viewport and pushed the rest out (Dec 14 2026: two cards on the master bedroom keypad's page, whose root column scrolls). Test: `FreeFormTest.cardsThatFillAScrollingColumnShareItsHeight`.
+
+## A padded spacer
+
+The editor's CSS is border-box, so a `wrap`×`wrap` spacer (8 dp) with `paddingEnd: 274` is 274 dp wide. In Compose, `size(8).padding(end = 274)` stays 8 dp. `spacerSize` and `natural()` take the larger of the default and the padding on each axis. Test: `FreeFormTest.aPaddedSpacerIsAsWideAsItsPadding`.
+
 ## Other CSS vs Compose gaps
 
 - `fillMaxWidth` / `fillMaxHeight` inside a wrap-content container takes the max, unlike CSS. That is why `pinH` / `pinW` exist.
