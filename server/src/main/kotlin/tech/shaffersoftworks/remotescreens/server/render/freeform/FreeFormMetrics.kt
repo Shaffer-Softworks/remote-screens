@@ -208,7 +208,7 @@ internal fun Node.natural(): Dims = when (type) {
     )
     "icon" -> (props["size"]?.toFloatOrNull() ?: Metrics.ICON_DEFAULT_DP).let { Dims(it, it) }
     "button" -> Dims(Metrics.BUTTON_NATURAL_W, Metrics.BUTTON_NATURAL_H)
-    "spacer" -> Dims(Metrics.SPACER_DEFAULT_DP, Metrics.SPACER_DEFAULT_DP)
+    "spacer" -> Dims(maxOf(Metrics.SPACER_DEFAULT_DP, style.padX), maxOf(Metrics.SPACER_DEFAULT_DP, style.padY))
     "divider" -> Dims(Metrics.DIVIDER_THICKNESS_DP, Metrics.DIVIDER_THICKNESS_DP)
     "slider" -> Dims(Metrics.SLIDER_NATURAL_W, Metrics.SLIDER_NATURAL_H)
     "image", "tile" -> Dims(Metrics.IMAGE_NATURAL_W, Metrics.IMAGE_NATURAL_H)
@@ -310,3 +310,18 @@ internal fun content(node: Node): Dims {
 
 /** True when a size [spec] is `fill` or `weight:N`, the specs that take their room from the parent. */
 internal fun isFillSpec(spec: String) = spec == "fill" || spec.startsWith("weight:")
+
+/**
+ * Children of a scrolling row or column, with a `fill` or `weight:N` side along [axis] set to its dp share in [sizes].
+ * Remote Compose ignores weights inside a scroller, so a filling child took the whole viewport and pushed its siblings
+ * out. The editor's CSS shares the viewport out between them, and so does this.
+ */
+internal fun List<Node>.sharedOut(sizes: List<Dims>, axis: Axis): List<Node> = mapIndexed { i, child ->
+    when {
+        axis == Axis.COLUMN && isFillSpec(child.size.height) ->
+            child.copy(size = child.size.copy(height = "dp:${sizes[i].h}"))
+        axis == Axis.ROW && isFillSpec(child.size.width) ->
+            child.copy(size = child.size.copy(width = "dp:${sizes[i].w}"))
+        else -> child
+    }
+}

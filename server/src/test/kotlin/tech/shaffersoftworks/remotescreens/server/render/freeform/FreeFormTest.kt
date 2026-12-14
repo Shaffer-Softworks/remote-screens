@@ -1,8 +1,6 @@
 package tech.shaffersoftworks.remotescreens.server.render.freeform
 
 
-import tech.shaffersoftworks.remotescreens.server.render.overlaysOf
-import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveVideo
 import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.core.Operation
 import androidx.compose.remote.core.RemoteComposeBuffer
@@ -12,15 +10,15 @@ import androidx.compose.remote.core.operations.layout.Container
 import androidx.compose.remote.core.operations.layout.animation.AnimationSpec
 import androidx.compose.remote.core.operations.layout.managers.BoxLayout
 import io.ktor.server.plugins.BadRequestException
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoHome
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoLayout
 import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderData
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderDataRepository
 import tech.shaffersoftworks.remotescreens.server.i18n.I18n
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoHome
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoLayout
 import tech.shaffersoftworks.remotescreens.server.player.action.ActionRouter
 import tech.shaffersoftworks.remotescreens.server.player.action.TapMemory
 import tech.shaffersoftworks.remotescreens.server.player.action.TapOutcome
@@ -28,10 +26,13 @@ import tech.shaffersoftworks.remotescreens.server.render.Device
 import tech.shaffersoftworks.remotescreens.server.render.RenderInput
 import tech.shaffersoftworks.remotescreens.server.render.ScreenRenderer
 import tech.shaffersoftworks.remotescreens.server.render.Vars
+import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveVideo
+import tech.shaffersoftworks.remotescreens.server.render.overlaysOf
 import tech.shaffersoftworks.remotescreens.server.render.theme.Pastel
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.theme.Themes
 import tech.shaffersoftworks.remotescreens.server.service.validation.ScreenValidator
+import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.MAX_NODE_DEPTH
 import tech.shaffersoftworks.remotescreens.shared.Node
 import tech.shaffersoftworks.remotescreens.shared.NodeBinding
@@ -43,12 +44,10 @@ import tech.shaffersoftworks.remotescreens.shared.Screen
 import tech.shaffersoftworks.remotescreens.shared.TapAction
 import tech.shaffersoftworks.remotescreens.shared.TapType
 import tech.shaffersoftworks.remotescreens.shared.Tile
-import kotlinx.coroutines.runBlocking
 import java.io.ByteArrayInputStream
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
-import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -459,6 +458,50 @@ class FreeFormTest : FreeFormFixture() {
         assertTrue(
             wrapped.contentEquals(
                 ScreenRenderer.render(screen(people("weight:2")), tablet, input()).bytes,
+            ),
+        )
+    }
+
+    @Test
+    fun cardsThatFillAScrollingColumnShareItsHeight() {
+        // Remote Compose ignores a weight inside a scroller, so the first filling card took the whole viewport.
+        fun page(card: String) = Node("root", "column", size = NodeSize("fill", "fill"), children = listOf(
+            Node(
+                "list",
+                "column",
+                size = NodeSize("fill", "dp:400"),
+                props = mapOf("scroll" to "true"),
+                children = listOf(
+                    Node("fan", "column", size = NodeSize("fill", card), children = listOf(
+                        Node("fan.name", "text", props = mapOf("text" to "Ceiling Fan")),
+                    )),
+                    Node("light", "column", size = NodeSize("fill", card), children = listOf(
+                        Node("light.name", "text", props = mapOf("text" to "Ceiling Fan Light")),
+                    )),
+                ),
+            ),
+        ))
+
+        val shared = ScreenRenderer.render(screen(page("fill")), tablet, input()).bytes
+
+        assertTrue(shared.contentEquals(ScreenRenderer.render(screen(page("dp:200.0")), tablet, input()).bytes))
+        assertFalse(shared.contentEquals(ScreenRenderer.render(screen(page("dp:400.0")), tablet, input()).bytes))
+    }
+
+    @Test
+    fun aPaddedSpacerIsAsWideAsItsPadding() {
+        fun page(spacer: Node) = Node("root", "row", size = NodeSize("fill", "wrap"), children = listOf(
+            Node("icon", "icon", props = mapOf("icon" to "ceiling-fan")),
+            spacer,
+            Node("toggle", "switch", bind = NodeBinding("light.table_lamp")),
+        ))
+
+        val padded = Node("gap", "spacer", style = NodeStyle(padding = 0f, paddingEnd = 274f))
+        val sized = Node("gap", "spacer", size = NodeSize("dp:274", "dp:8"), style = padded.style)
+
+        assertTrue(
+            ScreenRenderer.render(screen(page(padded)), tablet, input()).bytes.contentEquals(
+                ScreenRenderer.render(screen(page(sized)), tablet, input()).bytes,
             ),
         )
     }
