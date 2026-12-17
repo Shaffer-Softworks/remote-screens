@@ -526,10 +526,32 @@ add-on can see it. Each command stops after two minutes.
 | Port | What |
 | ---- | ---- |
 | 8100 | Tablets connect here (WebSocket), and the integration's API |
+| 8101 | The same over TLS. Tablets and the integration move here on their own |
 | 8766 | Intercom signaling for Remote Screens tablets. Only paired tablets and the integration can connect. The standalone signaling add-on keeps 8765 |
+| 8767 | Intercom signaling over TLS |
 | (free port) | The editor, through ingress only; the Supervisor picks a free port so it never clashes |
 
 The add-on uses the host network so tablets can find it over mDNS (`_remotescreens._tcp`).
+
+### Encryption
+
+On first start the add-on makes its own key and certificate and keeps them in its data folder, so they
+survive updates and come back with a backup. Nothing needs setting up, and no domain or certificate
+authority is involved.
+
+- A tablet on an app as new as the add-on learns the add-on's key the first time it connects, then reconnects on
+  8101 and 8767 and accepts no other key. Its token, screens, camera video, updates, Assist and intercom
+  all travel encrypted from then on.
+- While a tablet waits to pair, the tablet and the **Tablets** page both show a six-character add-on key
+  under the pairing code. They should match. A shield beside a tablet's name means it is connected
+  over TLS.
+- The integration learns the certificate from the add-on through the Supervisor and accepts only that
+  certificate on 8101 and 8767.
+- Older tablets and integrations keep using 8100 and 8766 until they update.
+- Removing a tablet on the tablet itself forgets the key, so it can pair with another add-on. A paired
+  tablet that meets a different key stops connecting instead of sending its token. This happens if the
+  add-on's data folder is wiped or a different add-on answers at the same address; remove and re-add the
+  tablet to fix it.
 
 ## Intercom
 

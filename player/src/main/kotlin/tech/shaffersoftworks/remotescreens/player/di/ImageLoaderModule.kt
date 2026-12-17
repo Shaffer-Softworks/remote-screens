@@ -18,6 +18,8 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import io.ktor.client.HttpClient
+import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.HttpTimeout
 import okio.Path.Companion.toOkioPath
 import timber.log.Timber
 import javax.inject.Singleton
@@ -32,7 +34,6 @@ object ImageLoaderModule {
     @HaImageLoaderQualifier
     fun provideHaImageLoader(
         @ApplicationContext context: Context,
-        httpClient: HttpClient,
     ): ImageLoader = ImageLoader.Builder(context)
         .memoryCache {
             MemoryCache.Builder()
@@ -46,8 +47,9 @@ object ImageLoaderModule {
                 .build()
         }
         .components {
+            // Its own client: the injected one is for the add-on and trusts only its pinned key.
             add(KtorNetworkFetcherFactory(
-                httpClient = { httpClient },
+                httpClient = { HttpClient(CIO) { install(HttpTimeout) { requestTimeoutMillis = REQUEST_TIMEOUT_MS } } },
                 cacheStrategy = { CacheControlCacheStrategy() },
             ))
         }
@@ -68,6 +70,7 @@ object ImageLoaderModule {
         .also { imageLoader -> SingletonImageLoader.setSafe { imageLoader } }
 
     private const val LOG_TAG = "RPI/IMG"
+    private const val REQUEST_TIMEOUT_MS = 15_000L
     private const val MEMORY_CACHE_MAX_SIZE_PERCENT = 0.12
     private const val DISK_CACHE_DIR = "image_cache"
     private const val DISK_CACHE_MAX_SIZE_BYTES = 64L * 1024L * 1024L

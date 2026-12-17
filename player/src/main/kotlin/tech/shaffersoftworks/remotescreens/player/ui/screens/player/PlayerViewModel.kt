@@ -50,6 +50,9 @@ import tech.shaffersoftworks.remotescreens.player.data.kiosk.KioskState
 import tech.shaffersoftworks.remotescreens.player.data.preferences.PlayerPreferencesRepository
 import tech.shaffersoftworks.remotescreens.player.data.screen.LastScreen
 import tech.shaffersoftworks.remotescreens.player.data.screen.LastScreenRepository
+import tech.shaffersoftworks.remotescreens.player.data.security.AddOnTrust
+import tech.shaffersoftworks.remotescreens.player.data.security.PinnedTrustManager
+import tech.shaffersoftworks.remotescreens.player.data.security.addOnUrl
 import tech.shaffersoftworks.remotescreens.player.data.update.UpdateRepository
 import tech.shaffersoftworks.remotescreens.player.di.HaImageLoaderQualifier
 import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.CalendarCreateForm
@@ -114,6 +117,7 @@ internal val PLAYER_CAPABILITIES =
         Protocol.CAPABILITY_NOTIFICATION_SHADE,
         Protocol.CAPABILITY_NOTIFICATION_BAR,
         Protocol.CAPABILITY_TEXT_INPUT_CLIP_PATH,
+        Protocol.CAPABILITY_TLS,
     )
 
 /**
@@ -142,6 +146,7 @@ class PlayerViewModel @Inject constructor(
     private val assistCoordinator: AssistCoordinator,
     private val lastScreenRepository: LastScreenRepository,
     private val tabletSpeaker: TabletSpeaker,
+    private val addOnTrust: AddOnTrust,
     @HaImageLoaderQualifier val haImageLoaderQualifier: ImageLoader,
 ) : ViewModel() {
 
@@ -569,7 +574,11 @@ class PlayerViewModel @Inject constructor(
             _viewState.update {
                 it.copy(
                     remoteScreen = it.remoteScreen.cleared().withTimeZone(welcome.timeZone),
-                    infoPanel = InfoPanelState.Pairing(groupedCode, isPairedElsewhere),
+                    infoPanel = InfoPanelState.Pairing(
+                        code = groupedCode,
+                        isPairedElsewhere = isPairedElsewhere,
+                        fingerprint = addOnTrust.currentPin?.let(PinnedTrustManager::shortFingerprint),
+                    ),
                 )
             }
         } else {
@@ -584,6 +593,11 @@ class PlayerViewModel @Inject constructor(
         sendDeviceState()
 
         if (isPaired) send(PlayerMessage.MediaStatus(tabletSpeaker.status.value))
+
+        // The first Welcome from an add-on with TLS gives its key; pin it and come back over TLS before pairing.
+        val tls = welcome.tls
+
+        if (tls != null && addOnTrust.learn(tls = tls, serverId = welcome.serverId)) connectionRepository.reconnect()
     }
 
     /**
@@ -655,7 +669,7 @@ class PlayerViewModel @Inject constructor(
         val video = SlotVideo(
             revision = message.rev,
             componentId = message.componentId,
-            url = "http://$server${message.path}",
+            url = addOnUrl(server = server, pinned = addOnTrust.current(), path = message.path, isWebSocket = false),
             token = token,
             crop = message.crop,
             page = message.page,
@@ -1359,7 +1373,7 @@ class PlayerViewModel @Inject constructor(
             token == null -> Unit
             else -> intercomCoordinator.start(
                 scope = viewModelScope,
-                url = intercomSignalingUrl(playerServer = server, port = config.port),
+                url = intercomSignalingUrl(playerServer = server, port = config.port, pinned = addOnTrust.current()),
                 clientId = intercomClientId(preferencesRepository.deviceId()),
                 displayName = config.displayName,
                 token = token,

@@ -1,6 +1,16 @@
 package tech.shaffersoftworks.remotescreens.server.player.session
 
-import tech.shaffersoftworks.remotescreens.server.di.ServerFeatures
+import io.ktor.client.HttpClient
+import io.ktor.websocket.Frame
+import io.ktor.websocket.WebSocketExtension
+import io.ktor.websocket.WebSocketSession
+import io.ktor.websocket.readText
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import tech.shaffersoftworks.remotescreens.server.data.apk.PlayerApkRepository
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistant
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoHome
@@ -9,6 +19,7 @@ import tech.shaffersoftworks.remotescreens.server.data.pictures.BackgroundStore
 import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureRepository
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderDataRepository
 import tech.shaffersoftworks.remotescreens.server.data.screensaver.ScreensaverPhotos
+import tech.shaffersoftworks.remotescreens.server.di.ServerFeatures
 import tech.shaffersoftworks.remotescreens.server.i18n.LanguageRepository
 import tech.shaffersoftworks.remotescreens.server.player.PlayerHub
 import tech.shaffersoftworks.remotescreens.server.player.PlayerSession
@@ -26,17 +37,7 @@ import tech.shaffersoftworks.remotescreens.shared.Protocol
 import tech.shaffersoftworks.remotescreens.shared.Screen
 import tech.shaffersoftworks.remotescreens.shared.ServerMessage
 import tech.shaffersoftworks.remotescreens.shared.Tile
-import io.ktor.client.HttpClient
-import io.ktor.websocket.Frame
-import io.ktor.websocket.WebSocketExtension
-import io.ktor.websocket.WebSocketSession
-import io.ktor.websocket.readText
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.channels.Channel
+import tech.shaffersoftworks.remotescreens.shared.TlsEndpoint
 import java.nio.file.Files
 import kotlin.coroutines.CoroutineContext
 
@@ -145,6 +146,7 @@ class SessionHarness(
         context = PlayerSessionContext(
             serverVersion = "test",
             serverId = SERVER_ID,
+            tls = TLS,
             homeAssistant = home,
             layoutRepository = layoutRepository,
             screenService = ScreenService(layoutRepository, BackgroundStore(dataDir)),
@@ -194,7 +196,10 @@ class SessionHarness(
         const val LIGHT = "light.living_room"
         const val SENSOR = "sensor.kitchen_temperature"
 
+        val TLS = TlsEndpoint(publicKeyPin = "cGlu", shortFingerprint = "A1B2C3")
+
         val ALL_CAPABILITIES = listOf(
+            Protocol.CAPABILITY_TLS,
             Protocol.CAPABILITY_NOTIFICATIONS,
             Protocol.CAPABILITY_VIDEO,
             Protocol.CAPABILITY_MAP,

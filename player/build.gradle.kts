@@ -1,5 +1,3 @@
-import java.util.concurrent.TimeUnit
-
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
@@ -204,6 +202,8 @@ dependencies {
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.exoplayer.hls)
     implementation(libs.media3.ui)
+    // Camera video from the add-on over TLS, through an OkHttp client that trusts only the pinned key.
+    implementation(libs.media3.datasource.okhttp)
 
     // Interactive map cards (osmdroid, same stack as RPI)
     implementation(libs.osm.android)

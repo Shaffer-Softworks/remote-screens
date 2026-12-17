@@ -1,9 +1,5 @@
 package tech.shaffersoftworks.remotescreens.player.data.connection
 
-import tech.shaffersoftworks.remotescreens.player.di.IoScope
-import tech.shaffersoftworks.remotescreens.shared.PlayerMessage
-import tech.shaffersoftworks.remotescreens.shared.Protocol
-import tech.shaffersoftworks.remotescreens.shared.ServerMessage
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.webSocket
@@ -24,6 +20,13 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import tech.shaffersoftworks.remotescreens.player.data.security.AddOnKeyMismatchException
+import tech.shaffersoftworks.remotescreens.player.data.security.AddOnTrust
+import tech.shaffersoftworks.remotescreens.player.data.security.addOnUrl
+import tech.shaffersoftworks.remotescreens.player.di.IoScope
+import tech.shaffersoftworks.remotescreens.shared.PlayerMessage
+import tech.shaffersoftworks.remotescreens.shared.Protocol
+import tech.shaffersoftworks.remotescreens.shared.ServerMessage
 import timber.log.Timber
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicReference
@@ -37,12 +40,18 @@ private const val INITIAL_BACKOFF_MS = 1_000L
 private const val MAX_BACKOFF_MS = 30_000L
 private const val BACKOFF_MULTIPLIER = 2
 private const val MESSAGE_BUFFER_CAPACITY = 64
+private const val PLAYER_PATH = "/player"
+
+/** Whether the TLS handshake failed because the add-on presented another key than the pinned one. */
+private fun Throwable.isKeyMismatch(): Boolean =
+    generateSequence(this) { it.cause }.any { cause -> cause is AddOnKeyMismatchException }
 
 /** The WebSocket to the add-on: says hello, hands each message on, and reconnects with backoff. */
 @Singleton
 class ConnectionRepository @Inject constructor(
     private val httpClient: HttpClient,
     @IoScope private val ioScope: CoroutineScope,
+    private val addOnTrust: AddOnTrust,
 ) {
     /** A lifecycle snapshot whose ID identifies a single socket attempt. */
     data class ConnectionState(val connectionId: Long?, val status: ConnectionStatus)
@@ -198,6 +207,13 @@ class ConnectionRepository @Inject constructor(
         }
     }
 
+    /** Logs the failure; another add-on key than the pinned one also goes to [AddOnTrust]. */
+    private suspend fun onAttemptFailed(server: String, error: Exception) {
+        logFailure(server, error)
+
+        if (error.isKeyMismatch()) addOnTrust.onKeyMismatch(server)
+    }
+
     private suspend fun runConnectionLoop(
         server: String,
         buildHello: suspend () -> PlayerMessage.Hello,
@@ -219,7 +235,14 @@ class ConnectionRepository @Inject constructor(
                     }
 
                     try {
-                        httpClient.webSocket("ws://$server/player") {
+                        val url = addOnUrl(
+                            server = server,
+                            pinned = addOnTrust.current(),
+                            path = PLAYER_PATH,
+                            isWebSocket = true,
+                        )
+
+                        httpClient.webSocket(url) {
                             val activeConnection = ActiveConnection(id, this)
                             send(Frame.Text(Protocol.encode(buildHello())))
 
@@ -245,7 +268,7 @@ class ConnectionRepository @Inject constructor(
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                logFailure(server, error)
+                onAttemptFailed(server, error)
             } finally {
                 synchronized(connectionLock) {
                     if (owner === token) {

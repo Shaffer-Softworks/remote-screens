@@ -17,6 +17,15 @@ object Protocol {
 
     /** Intercom signaling for this add-on. The WebRTC signaling server app is a separate system and keeps 8765. */
     const val INTERCOM_PORT = 8766
+
+    /** [PORT] over TLS, with the add-on's own certificate that a paired player pins. */
+    const val TLS_PORT = 8101
+
+    /** [INTERCOM_PORT] over TLS, same certificate. */
+    const val INTERCOM_TLS_PORT = 8767
+
+    /** The name in the add-on's certificate. A player sends it as the TLS server name whatever address it dials. */
+    const val TLS_SERVER_NAME = "remote-screens.local"
     const val MDNS_TYPE = "_remotescreens._tcp.local."
 
     /** A player that reads documents deflated after their header. Others are sent them as they are. */
@@ -82,6 +91,12 @@ object Protocol {
      * on either operation, so the add-on writes neither for them.
      */
     const val CAPABILITY_TEXT_INPUT_CLIP_PATH = "text_input_clip_path"
+
+    /**
+     * A player that pins the add-on's key and moves to [TLS_PORT] ([ServerMessage.Welcome.tls]). Older players never
+     * get those details and stay on [PORT].
+     */
+    const val CAPABILITY_TLS = "tls"
 
     /** The most entries in one [PlayerMessage.AppLog]; the add-on rejects a larger batch. */
     const val MAX_APP_LOG_BATCH = 20
@@ -507,6 +522,8 @@ sealed interface ServerMessage {
          * any other server, such as a test add-on found over mDNS, leaves the pairing alone. Older add-ons omit it.
          */
         val serverId: String? = null,
+        /** Where and how to reach this add-on over TLS. Only for [Protocol.CAPABILITY_TLS]. */
+        val tls: TlsEndpoint? = null,
     ) : ServerMessage
 
     /** A whole Remote Compose document, base64. [predictions] maps an action's metadata to what it will change. */
@@ -962,3 +979,16 @@ data class ScheduledHome(val minute: Int, val page: Int)
  */
 @Serializable
 data class TextInputField(val name: String, val metadata: String)
+
+/**
+ * The add-on's TLS ports and the SHA-256 of its public key, standard Base64 ([publicKeyPin]). A player that pins it
+ * accepts no other key on [port] or [intercomPort]. [shortFingerprint] is what the editor shows for a person to
+ * compare at pairing.
+ */
+@Serializable
+data class TlsEndpoint(
+    val port: Int = Protocol.TLS_PORT,
+    val intercomPort: Int = Protocol.INTERCOM_TLS_PORT,
+    val publicKeyPin: String,
+    val shortFingerprint: String = "",
+)

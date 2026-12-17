@@ -42,7 +42,8 @@ panel or removing the dashboard card also cleans up its connection.
 
 ## Network and troubleshooting
 
-- Remote Screens tablet signaling uses **8766**. The separate standalone signaling add-on keeps **8765**.
+- Remote Screens tablet signaling uses **8766**, and **8767** over TLS. Tablets and the integration move to
+  8767 by themselves once they know the add-on's key. The separate standalone signaling add-on keeps **8765**.
 - Port 8766 only accepts a paired tablet (its player token) or the Home Assistant integration (the add-on's
   API key), sent as `Authorization: Bearer …`. Anything else gets `401` and a warning in the add-on log with
   its address. A tablet on an app older than the add-on is refused until it updates; the add-on offers the

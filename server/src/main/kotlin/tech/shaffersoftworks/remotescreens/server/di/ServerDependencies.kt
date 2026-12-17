@@ -1,5 +1,10 @@
 package tech.shaffersoftworks.remotescreens.server.di
 
+import io.ktor.client.HttpClient
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import tech.shaffersoftworks.remotescreens.server.assist.AssistRuns
 import tech.shaffersoftworks.remotescreens.server.assist.DemoAssistRuns
 import tech.shaffersoftworks.remotescreens.server.assist.HomeAssistRuns
@@ -13,11 +18,13 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoLa
 import tech.shaffersoftworks.remotescreens.server.data.layout.LayoutRepository
 import tech.shaffersoftworks.remotescreens.server.data.pictures.BackgroundStore
 import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureRepository
-import tech.shaffersoftworks.remotescreens.server.data.screensaver.ScreensaverPhotos
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderDataRepository
+import tech.shaffersoftworks.remotescreens.server.data.screensaver.ScreensaverPhotos
 import tech.shaffersoftworks.remotescreens.server.data.security.ApiKeyRepository
+import tech.shaffersoftworks.remotescreens.server.data.security.ServerCertificate
 import tech.shaffersoftworks.remotescreens.server.data.security.ServerIdRepository
 import tech.shaffersoftworks.remotescreens.server.i18n.LanguageRepository
+import tech.shaffersoftworks.remotescreens.server.intercom.SignalingService
 import tech.shaffersoftworks.remotescreens.server.network.siteLocalAddress
 import tech.shaffersoftworks.remotescreens.server.notifications.NotificationLog
 import tech.shaffersoftworks.remotescreens.server.player.NotificationService
@@ -29,20 +36,15 @@ import tech.shaffersoftworks.remotescreens.server.player.ScreenClock
 import tech.shaffersoftworks.remotescreens.server.player.ScreenTicker
 import tech.shaffersoftworks.remotescreens.server.player.TabletStackRetracer
 import tech.shaffersoftworks.remotescreens.server.player.action.ActionRouter
+import tech.shaffersoftworks.remotescreens.server.render.freeform.liveTemplates
+import tech.shaffersoftworks.remotescreens.server.service.AdbService
 import tech.shaffersoftworks.remotescreens.server.service.CameraStreamService
 import tech.shaffersoftworks.remotescreens.server.service.EnrollmentService
 import tech.shaffersoftworks.remotescreens.server.service.HomeAssistantCatalogService
 import tech.shaffersoftworks.remotescreens.server.service.ScreenService
-import tech.shaffersoftworks.remotescreens.server.service.ThemeService
-import tech.shaffersoftworks.remotescreens.server.intercom.SignalingService
-import io.ktor.client.HttpClient
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
-import tech.shaffersoftworks.remotescreens.server.render.freeform.liveTemplates
-import tech.shaffersoftworks.remotescreens.server.service.AdbService
 import tech.shaffersoftworks.remotescreens.server.service.SentryMappingService
+import tech.shaffersoftworks.remotescreens.server.service.ThemeService
+import tech.shaffersoftworks.remotescreens.shared.TlsEndpoint
 
 /** The composition root: every long-lived object of the server, built once and wired by hand. */
 class ServerDependencies(
@@ -77,6 +79,7 @@ class ServerDependencies(
     val backgroundStore = BackgroundStore(config.dataDir)
     val playerApkRepository = PlayerApkRepository(config.apkDir)
     val apiKeyRepository = ApiKeyRepository(config.dataDir)
+    val serverCertificate = ServerCertificate(config.dataDir)
     private val serverIdRepository = ServerIdRepository(config.dataDir)
 
     private val renderDataRepository = RenderDataRepository(homeAssistant)
@@ -125,6 +128,12 @@ class ServerDependencies(
             serverId = serverIdRepository.serverId,
             homeAssistant = homeAssistant,
             intercomPort = config.intercomPort,
+            tls = TlsEndpoint(
+                port = config.tlsPort,
+                intercomPort = config.intercomTlsPort,
+                publicKeyPin = serverCertificate.publicKeyPin,
+                shortFingerprint = serverCertificate.shortFingerprint,
+            ),
             layoutRepository = layoutRepository,
             screenService = screenService,
             renderDataRepository = renderDataRepository,

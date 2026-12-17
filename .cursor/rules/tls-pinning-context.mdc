@@ -1,0 +1,35 @@
+---
+description: Add-on TLS — self-signed key in /data, Netty TLS ports 8101/8767 beside 8100/8766, tablets pin the key, the integration pins the certificate (Dec 2026)
+globs: server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/data/security/ServerCertificate.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/network/TlsServer.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/Application.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/ServerConfig.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/routes/PlayerRoutes.kt,player/src/main/kotlin/tech/shaffersoftworks/remotescreens/player/data/security/*.kt,player/src/main/kotlin/tech/shaffersoftworks/remotescreens/player/di/NetworkModule.kt,player/src/main/kotlin/tech/shaffersoftworks/remotescreens/player/di/ImageLoaderModule.kt,player/src/main/kotlin/tech/shaffersoftworks/remotescreens/player/data/preferences/PlayerPreferencesRepository.kt,custom_components/remote_screens/tls.py,custom_components/remote_screens/api.py,custom_components/remote_screens/config_flow.py,addon/config.yaml,tools/deploy_ha_dev.sh
+alwaysApply: false
+---
+
+# Add-on TLS (Dec 2026)
+
+## Add-on
+
+- `ServerCertificate` makes an EC P-256 self-signed certificate on first start (`ktor-network-tls-certificates`, 20 years, SAN `remote-screens.local` = `Protocol.TLS_SERVER_NAME`) and keeps it in `/data/tls.p12`, readable by the owner only. Wiping `/data` makes a new key, and every paired tablet then refuses the add-on.
+- Ktor's CIO server has no HTTPS, so the player and intercom servers are Netty (`plainAndTlsServer`): one plain and one TLS connector each, 8100 + 8101 and 8766 + 8767 (`REMOTE_SCREENS_TLS_PORT`, `REMOTE_SCREENS_INTERCOM_TLS_PORT`). Netty's QUIC/HTTP3 modules are excluded in `server/build.gradle.kts` (about 12 MB of natives); the server starts without them.
+- `Welcome.tls` (`TlsEndpoint`: ports, `publicKeyPin` = Base64 SHA-256 of the SPKI, `shortFingerprint`) goes only to players with capability `tls`, even before pairing.
+- Supervisor discovery adds `tls_port`, `intercom_tls_port` and `cert_sha256` (hex SHA-256 of the DER certificate). mDNS TXT `tls_port` is a hint only; nothing trusts it.
+- `/player/update`, `/player/apk` and the camera route take the token as `Authorization: Bearer`; `?token=` stays for older tablets and `?enroll=` for QR enrollment, which stays plain HTTP (Android's provisioning download cannot pin).
+- `PlayerHub` marks sessions that came in on the TLS connector (`origin.scheme`); the editor shows a shield and the pairing row shows `keyFingerprint` from `/api/info`.
+
+## Tablet
+
+- TLS only once a pin is held (`AddOnTrust`, DataStore keys `tls_pin`, `tls_port`, `tls_intercom_port`). Without one, everything is plain as before.
+- The pin is learned from the first Welcome with `tls`, only when nothing is pinned and the tablet is unpaired or paired with that `serverId`. It is saved and `ConnectionRepository.reconnect()` moves the socket to wss before pairing finishes, so the token travels encrypted.
+- Paired with a pin: never falls back to plain. Another key (`AddOnKeyMismatchException`) keeps a paired tablet off that server; an unpaired one forgets the pin. A local reset (`forget(resetDeviceId = true)`) forgets it; an add-on removal keeps it.
+- The injected Ktor `HttpClient` is the add-on client: `PinnedTrustManager` plus `serverName = TLS_SERVER_NAME`, since CIO checks the name against `serverName`. Home Assistant images (`ImageLoaderModule`) use their own plain client, so HTTPS Home Assistant still works.
+- Camera video uses `media3-datasource-okhttp` with the `@AddOnOkHttp` client (same pin, hostname check off because the pin is the check). Assist, update, APK download and intercom (`wss://host:8767`) all go through `addOnUrl` / `intercomSignalingUrl(pinned = …)`.
+
+## Integration
+
+- `tls.py` `tls_from(entry.data)` returns ports and hash only when all three came from discovery. `RemoteScreensClient` then uses `https://host:tls_port` with `aiohttp.Fingerprint`, and `intercom.py` `wss://host:intercom_tls_port`. A hand-made entry stays on plain HTTP.
+
+## Verify
+
+```bash
+./gradlew :server:test --tests '*TlsServerTest' --tests '*ServerCertificateTest' :player:testDebugUnitTest --tests '*security*'
+/tmp/rs-venv/bin/python -m pytest tests -q
+```

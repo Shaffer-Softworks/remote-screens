@@ -31,6 +31,7 @@ import tech.shaffersoftworks.remotescreens.shared.Protocol
 import tech.shaffersoftworks.remotescreens.shared.ScreenSettings
 import tech.shaffersoftworks.remotescreens.shared.ServerMessage
 import tech.shaffersoftworks.remotescreens.shared.Slot
+import tech.shaffersoftworks.remotescreens.shared.TlsEndpoint
 import kotlin.time.Duration.Companion.milliseconds
 
 private fun mainDocument(pageCount: Int = 3, homePage: Int = 0) = ServerMessage.Document(
@@ -156,6 +157,35 @@ class PlayerViewModelTest : PlayerViewModelTestBase() {
         receive(ServerMessage.Welcome(pairingCode = "123456", serverId = PAIRED_SERVER_ID))
 
         assertEquals(InfoPanelState.Pairing("123 456"), viewModel.viewState.value.infoPanel)
+    }
+
+    @Test
+    fun `a pairing code over TLS shows the pinned key fingerprint`() {
+        whenever(addOnTrust.currentPin).thenReturn(PIN)
+
+        receive(ServerMessage.Welcome(pairingCode = "123456", serverId = PAIRED_SERVER_ID))
+
+        assertEquals(InfoPanelState.Pairing("123 456", fingerprint = "A1B2C3"), viewModel.viewState.value.infoPanel)
+    }
+
+    @Test
+    fun `a first Welcome with the add-on key pins it and reconnects over TLS`() {
+        val tls = TlsEndpoint(publicKeyPin = PIN)
+        whenever { addOnTrust.learn(tls = tls, serverId = PAIRED_SERVER_ID) } doReturn true
+
+        receive(ServerMessage.Welcome(pairingCode = "123456", serverId = PAIRED_SERVER_ID, tls = tls))
+
+        verify(connectionRepository).reconnect()
+    }
+
+    @Test
+    fun `a Welcome whose key is already pinned does not reconnect`() {
+        val tls = TlsEndpoint(publicKeyPin = PIN)
+
+        receive(ServerMessage.Welcome(screenId = "home", serverId = PAIRED_SERVER_ID, tls = tls))
+
+        verifyBlocking(addOnTrust) { learn(tls = tls, serverId = PAIRED_SERVER_ID) }
+        verify(connectionRepository, never()).reconnect()
     }
 
     @Test
@@ -787,3 +817,6 @@ class PlayerViewModelTest : PlayerViewModelTestBase() {
         return collected
     }
 }
+
+/** SHA-256 starting a1 b2 c3, standard Base64. */
+private const val PIN = "obLDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="

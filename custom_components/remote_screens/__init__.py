@@ -2,16 +2,14 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 import voluptuous as vol
-
 from homeassistant.const import CONF_HOST, CONF_PORT, Platform
 from homeassistant.core import Event, HomeAssistant, ServiceCall, SupportsResponse, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv, device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
+from typing import Any
 
 from .api import RemoteScreensClient, RemoteScreensError
 from .const import (
@@ -37,6 +35,7 @@ from .const import (
 )
 from .coordinator import RemoteScreensConfigEntry, RemoteScreensCoordinator
 from .intercom import async_setup_intercom
+from .tls import tls_from
 
 PLATFORMS = [
     Platform.BINARY_SENSOR,
@@ -176,7 +175,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: RemoteScreensConfigEntry) -> bool:
     client = RemoteScreensClient(
-        async_get_clientsession(hass), entry.data[CONF_HOST], entry.data[CONF_PORT], entry.data[CONF_API_KEY]
+        async_get_clientsession(hass),
+        entry.data[CONF_HOST],
+        entry.data[CONF_PORT],
+        entry.data[CONF_API_KEY],
+        tls_from(entry.data),
     )
     coordinator = RemoteScreensCoordinator(hass, entry, client)
     await coordinator.async_config_entry_first_refresh()

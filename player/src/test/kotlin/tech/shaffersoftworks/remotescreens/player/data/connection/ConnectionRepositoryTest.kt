@@ -5,6 +5,7 @@ package tech.shaffersoftworks.remotescreens.player.data.connection
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.plugins.websocket.WebSocketCapability
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.request.HttpResponseData
 import io.ktor.http.Headers
@@ -13,16 +14,13 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.util.date.GMTDate
 import io.ktor.websocket.DefaultWebSocketSession
 import io.ktor.websocket.Frame
-import io.ktor.client.plugins.websocket.WebSocketCapability
 import io.ktor.websocket.readText
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.launch
-import tech.shaffersoftworks.remotescreens.shared.ServerMessage
-import org.junit.Assert.assertFalse
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -32,11 +30,13 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.mockito.kotlin.mock
 import tech.shaffersoftworks.remotescreens.shared.PlayerMessage
 import tech.shaffersoftworks.remotescreens.shared.Protocol
+import tech.shaffersoftworks.remotescreens.shared.ServerMessage
 import kotlin.time.Duration.Companion.milliseconds
 
 class ConnectionRepositoryTest {
@@ -98,7 +98,7 @@ class ConnectionRepositoryTest {
         val outgoing = List(2) { Channel<Frame>(Channel.UNLIMITED) }
         val incoming = List(2) { Channel<Frame>(Channel.UNLIMITED) }
         val client = socketClient(incoming) { outgoing[it] }
-        val repository = ConnectionRepository(client, backgroundScope)
+        val repository = ConnectionRepository(client, backgroundScope, mock())
 
         try {
             repository.connect("server") { hello() }
@@ -132,7 +132,7 @@ class ConnectionRepositoryTest {
         val outgoing = List(2) { Channel<Frame>(Channel.UNLIMITED) }
         val incoming = List(2) { Channel<Frame>(Channel.UNLIMITED) }
         val client = socketClient(incoming) { index -> outgoing[index] }
-        val repository = ConnectionRepository(client, backgroundScope)
+        val repository = ConnectionRepository(client, backgroundScope, mock())
         var hasReconnected = false
 
         // Like viewModelScope's Main.immediate on the main thread: the collector runs inside the state update.
@@ -162,7 +162,7 @@ class ConnectionRepositoryTest {
         val outgoing = List(2) { Channel<Frame>(Channel.UNLIMITED) }
         val incoming = List(2) { Channel<Frame>(Channel.UNLIMITED) }
         val client = socketClient(incoming) { index -> outgoing[index] }
-        val repository = ConnectionRepository(client, backgroundScope)
+        val repository = ConnectionRepository(client, backgroundScope, mock())
         val oldScreen = Any()
         val newScreen = Any()
 
@@ -214,7 +214,7 @@ class ConnectionRepositoryTest {
             }
         }
 
-        val repository = ConnectionRepository(client, backgroundScope)
+        val repository = ConnectionRepository(client, backgroundScope, mock())
 
         try {
             repository.connect("server") { hello() }
@@ -274,7 +274,7 @@ class ConnectionRepositoryTest {
             }
         }
 
-        val repository = ConnectionRepository(client, backgroundScope)
+        val repository = ConnectionRepository(client, backgroundScope, mock())
         val received = mutableListOf<ConnectionRepository.ReceivedMessage>()
         backgroundScope.launch { repository.receivedMessages.collect { received += it } }
         var hellos = 0

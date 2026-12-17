@@ -6,19 +6,22 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.os.Build
 import dagger.hilt.android.qualifiers.ApplicationContext
-import tech.shaffersoftworks.remotescreens.player.di.IoDispatcher
-import tech.shaffersoftworks.remotescreens.player.receiver.InstallReceiver
 import io.ktor.client.HttpClient
-import io.ktor.client.statement.bodyAsText
-import kotlinx.serialization.json.Json
+import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
-import tech.shaffersoftworks.remotescreens.shared.ServerMessage
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import tech.shaffersoftworks.remotescreens.player.data.security.AddOnTrust
+import tech.shaffersoftworks.remotescreens.player.data.security.addOnUrl
+import tech.shaffersoftworks.remotescreens.player.di.IoDispatcher
+import tech.shaffersoftworks.remotescreens.player.receiver.InstallReceiver
+import tech.shaffersoftworks.remotescreens.shared.ServerMessage
 import timber.log.Timber
 import java.io.File
 import java.io.IOException
@@ -27,6 +30,7 @@ import javax.inject.Singleton
 
 private const val UPDATE_FILE_PATH = "updates/remote-screens.apk"
 private const val INSTALL_SESSION_NAME = "remote-screens"
+private const val UPDATE_PATH = "/player/update"
 
 /**
  * Installs a newer player app that the add-on offers, from the add-on itself.
@@ -38,10 +42,17 @@ class UpdateRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val httpClient: HttpClient,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+    private val addOnTrust: AddOnTrust,
 ) {
     /** Checks the connected add-on without interrupting the player session. */
     suspend fun check(server: String, token: String): ServerMessage.UpdateAvailable? {
-        val response = httpClient.get("http://$server/player/update") { parameter("token", token) }
+        val pinned = addOnTrust.current()
+        val url = addOnUrl(server = server, pinned = pinned, path = UPDATE_PATH, isWebSocket = false)
+
+        // Over TLS the token goes in a header so it stays out of logs; an older add-on reads only the query.
+        val response = httpClient.get(url) {
+            if (pinned != null) bearerAuth(token) else parameter("token", token)
+        }
 
         if (response.status == HttpStatusCode.NoContent) return null
 
@@ -59,7 +70,17 @@ class UpdateRepository @Inject constructor(
             val apkFile = File(context.cacheDir, UPDATE_FILE_PATH).apply { parentFile?.mkdirs() }
 
             try {
-                val wrote = httpClient.downloadPlayerApk("http://$server$path?token=$token", apkFile)
+                val pinned = addOnTrust.current()
+
+                val wrote = if (pinned != null) {
+                    httpClient.downloadPlayerApk(
+                        url = addOnUrl(server = server, pinned = pinned, path = path, isWebSocket = false),
+                        destination = apkFile,
+                        bearerToken = token,
+                    )
+                } else {
+                    httpClient.downloadPlayerApk("http://$server$path?token=$token", apkFile)
+                }
 
                 if (!wrote) return@withContext false
 

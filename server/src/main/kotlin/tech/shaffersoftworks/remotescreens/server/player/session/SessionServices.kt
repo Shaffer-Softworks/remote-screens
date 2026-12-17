@@ -1,18 +1,19 @@
 package tech.shaffersoftworks.remotescreens.server.player.session
 
+import kotlinx.coroutines.CoroutineScope
 import tech.shaffersoftworks.remotescreens.server.assist.AssistRuns
 import tech.shaffersoftworks.remotescreens.server.data.apk.PlayerApkRepository
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistant
 import tech.shaffersoftworks.remotescreens.server.data.layout.LayoutRepository
-import tech.shaffersoftworks.remotescreens.server.feature.music.MusicAssistantClient
 import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureRepository
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderDataRepository
+import tech.shaffersoftworks.remotescreens.server.feature.music.MusicAssistantClient
 import tech.shaffersoftworks.remotescreens.server.i18n.LanguageRepository
 import tech.shaffersoftworks.remotescreens.server.player.PlayerRegistry
 import tech.shaffersoftworks.remotescreens.server.player.PlayerSessionContext
 import tech.shaffersoftworks.remotescreens.server.player.ScreenClock
 import tech.shaffersoftworks.remotescreens.server.service.CameraStreamService
-import kotlinx.coroutines.CoroutineScope
+import tech.shaffersoftworks.remotescreens.shared.TlsEndpoint
 
 /** The shared services [SessionDocument] builds documents with. */
 internal class DocumentServices(
@@ -63,6 +64,7 @@ internal class LifecycleServices(
     val serverVersion: String,
     val serverId: String?,
     val intercomPort: Int,
+    val tls: TlsEndpoint?,
     val layoutRepository: LayoutRepository,
     /** The only writer of `layout.players`. */
     val playerRegistry: PlayerRegistry,
@@ -76,6 +78,7 @@ internal class LifecycleServices(
             serverVersion = context.serverVersion,
             serverId = context.serverId,
             intercomPort = context.intercomPort,
+            tls = context.tls,
             layoutRepository = context.layoutRepository,
             playerRegistry = context.playerRegistry,
             screenClock = context.screenClock,

@@ -435,6 +435,8 @@ export interface PlayerStatus {
   telemetry?: DeviceTelemetry | null
   /** Epoch milliseconds of the last sensor report. */
   telemetryAt?: number
+  /** Connected over TLS; absent while offline. */
+  encrypted?: boolean | null
 }
 
 /** Asks for a QR enrollment code. The Wi-Fi password only goes into the code. */
@@ -481,6 +483,8 @@ export interface Info {
   playerApp?: string
   /** True when Home Assistant has loaded the Remote Screens integration (always true in demo). */
   integrationInstalled?: boolean
+  /** The start of the add-on key; a tablet pairing over TLS shows the same characters. */
+  keyFingerprint?: string
 }
 
 export function domainOf(tile: Pick<Tile, 'entityId'>): string | undefined {

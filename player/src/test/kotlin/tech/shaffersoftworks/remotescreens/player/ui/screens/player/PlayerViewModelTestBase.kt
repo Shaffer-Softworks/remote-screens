@@ -1,6 +1,19 @@
 package tech.shaffersoftworks.remotescreens.player.ui.screens.player
 
 import androidx.lifecycle.SavedStateHandle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Before
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.mock
 import tech.shaffersoftworks.remotescreens.player.data.connection.ConnectionRepository
 import tech.shaffersoftworks.remotescreens.player.data.connection.ConnectionStatus
 import tech.shaffersoftworks.remotescreens.player.data.device.BatteryStatus
@@ -22,22 +35,10 @@ import tech.shaffersoftworks.remotescreens.player.data.kiosk.KioskManager
 import tech.shaffersoftworks.remotescreens.player.data.kiosk.KioskState
 import tech.shaffersoftworks.remotescreens.player.data.preferences.PlayerPreferencesRepository
 import tech.shaffersoftworks.remotescreens.player.data.screen.LastScreenRepository
+import tech.shaffersoftworks.remotescreens.player.data.security.AddOnTrust
 import tech.shaffersoftworks.remotescreens.player.data.update.UpdateRepository
 import tech.shaffersoftworks.remotescreens.shared.ServerMessage
 import tech.shaffersoftworks.remotescreens.shared.TabletMedia
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Before
-import org.mockito.kotlin.doReturn
-import org.mockito.kotlin.mock
 
 /** The add-on the test tablet is paired with: its `token` belongs to this server. */
 internal const val PAIRED_SERVER_ID = "addon-1"
@@ -105,6 +106,7 @@ abstract class PlayerViewModelTestBase {
     protected val locationAccuracy: LocationAccuracy = mock()
 
     protected val updateRepository: UpdateRepository = mock()
+    protected val addOnTrust: AddOnTrust = mock()
     protected val crashReporter: CrashReporter = mock()
     protected val appLog: AppLog = mock()
 
@@ -137,6 +139,7 @@ abstract class PlayerViewModelTestBase {
             assistCoordinator = assistCoordinator,
             lastScreenRepository = lastScreenRepository,
             tabletSpeaker = tabletSpeaker,
+            addOnTrust = addOnTrust,
             haImageLoaderQualifier = mock(),
         )
     }

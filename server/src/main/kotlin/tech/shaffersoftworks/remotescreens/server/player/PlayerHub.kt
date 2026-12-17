@@ -1,18 +1,5 @@
 package tech.shaffersoftworks.remotescreens.server.player
 
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistant
-import tech.shaffersoftworks.remotescreens.server.data.layout.LayoutRepository
-import tech.shaffersoftworks.remotescreens.server.notifications.NotificationLog
-import tech.shaffersoftworks.remotescreens.server.notifications.NotificationSource
-import tech.shaffersoftworks.remotescreens.server.render.Alert
-import tech.shaffersoftworks.remotescreens.shared.NotificationRequest
-import tech.shaffersoftworks.remotescreens.shared.NotificationResult
-import tech.shaffersoftworks.remotescreens.shared.PlayerCapabilities
-import tech.shaffersoftworks.remotescreens.shared.PlayerMessage
-import tech.shaffersoftworks.remotescreens.shared.Protocol
-import tech.shaffersoftworks.remotescreens.shared.Screen
-import tech.shaffersoftworks.remotescreens.shared.ServerMessage
-import tech.shaffersoftworks.remotescreens.shared.TabletMedia
 import io.ktor.websocket.Frame
 import io.ktor.websocket.WebSocketSession
 import io.ktor.websocket.close
@@ -24,7 +11,20 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import org.slf4j.LoggerFactory
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistant
+import tech.shaffersoftworks.remotescreens.server.data.layout.LayoutRepository
+import tech.shaffersoftworks.remotescreens.server.notifications.NotificationLog
+import tech.shaffersoftworks.remotescreens.server.notifications.NotificationSource
+import tech.shaffersoftworks.remotescreens.server.render.Alert
 import tech.shaffersoftworks.remotescreens.shared.CrashTestResult
+import tech.shaffersoftworks.remotescreens.shared.NotificationRequest
+import tech.shaffersoftworks.remotescreens.shared.NotificationResult
+import tech.shaffersoftworks.remotescreens.shared.PlayerCapabilities
+import tech.shaffersoftworks.remotescreens.shared.PlayerMessage
+import tech.shaffersoftworks.remotescreens.shared.Protocol
+import tech.shaffersoftworks.remotescreens.shared.Screen
+import tech.shaffersoftworks.remotescreens.shared.ServerMessage
+import tech.shaffersoftworks.remotescreens.shared.TabletMedia
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -62,6 +62,9 @@ class PlayerHub(
     private val registry: PlayerRegistry = sessionContext.playerRegistry
     private val scope: CoroutineScope = sessionContext.scope
     private val sessions = ConcurrentHashMap<String, PlayerSession>()
+
+    /** Sessions connected on the TLS port. */
+    private val tlsSessions: MutableSet<PlayerSession> = ConcurrentHashMap.newKeySet()
     private val playersChanged = PlayersChangedEvent(homeAssistant, scope)
 
     /** The notification log, announcements, and sending or clearing a logged notification. */
@@ -127,7 +130,7 @@ class PlayerHub(
     }
 
     /** Serves one player's WebSocket until it closes. The first message must be its [PlayerMessage.Hello]. */
-    suspend fun serve(socket: WebSocketSession, remoteAddress: String) {
+    suspend fun serve(socket: WebSocketSession, remoteAddress: String, isEncrypted: Boolean = false) {
         val hello = socket.receiveHello() ?: return
 
         if (!registry.mayConnect(hello)) {
@@ -147,9 +150,18 @@ class PlayerHub(
             onStatusChanged = playersChanged::notifyChanged,
         )
 
+        if (isEncrypted) tlsSessions.add(session)
+
         sessions.put(hello.deviceId, session)?.close()
         playersChanged.notifyChanged()
-        logger.info("Player {} ({}) connected from {}", hello.deviceName, hello.deviceId, remoteAddress)
+
+        logger.info(
+            "Player {} ({}) connected from {}{}",
+            hello.deviceName,
+            hello.deviceId,
+            remoteAddress,
+            if (isEncrypted) " over TLS" else "",
+        )
 
         try {
             session.greetPlayer()
@@ -162,6 +174,7 @@ class PlayerHub(
             }
         } finally {
             sessions.remove(hello.deviceId, session)
+            tlsSessions.remove(session)
             session.stop()
 
             registry.markSeen(hello.deviceId)
@@ -195,6 +208,7 @@ class PlayerHub(
             telemetryAt = session?.telemetryAt,
             media = session?.takeIf { it.capabilities.mediaPlayer }?.let { it.speaker ?: TabletMedia() },
             canRestart = session?.capabilities?.restart == true,
+            isEncrypted = session?.let { it in tlsSessions },
         )
     }
 

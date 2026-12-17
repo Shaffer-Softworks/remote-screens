@@ -1,11 +1,11 @@
 package tech.shaffersoftworks.remotescreens.server.routes.model
 
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import tech.shaffersoftworks.remotescreens.server.player.PlayerStatus
 import tech.shaffersoftworks.remotescreens.shared.MediaAction
 import tech.shaffersoftworks.remotescreens.shared.ScreenSettings
 import tech.shaffersoftworks.remotescreens.shared.ServerMessage
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
 
 @Serializable
 data class ServerInfoResponse(
@@ -19,6 +19,8 @@ data class ServerInfoResponse(
     val playerApp: String? = null,
     /** True when Home Assistant has loaded the Remote Screens integration (always true in demo). */
     @SerialName("integrationInstalled") val isIntegrationInstalled: Boolean = false,
+    /** The start of the add-on key, as a tablet pairing over TLS shows it, so a person can compare the two. */
+    val keyFingerprint: String? = null,
 )
 
 @Serializable

@@ -224,6 +224,9 @@ function closeComposer(): void {
               <div class="pairing-copy">
                 <h3>{{ waiting.length === 1 ? 'Tablet waiting to pair' : p.name + ' waiting to pair' }}</h3>
                 <p>Check this code matches your tablet.</p>
+                <p v-if="p.encrypted && state.info?.keyFingerprint" class="pairing-key">
+                  <MdiIcon name="shield-lock-outline" :size="16" /> Encrypted. The tablet should show add-on key <strong>{{ state.info.keyFingerprint }}</strong>.
+                </p>
                 <small>{{ p.name }} · {{ p.widthDp }} × {{ p.heightDp }} dp</small>
               </div>
               <div class="pairing-code"><span>Pairing code</span><strong>{{ p.pairingCode ?? '—' }}</strong></div>
@@ -260,6 +263,10 @@ function closeComposer(): void {
                   <span v-if="p.kiosk === 'locked' || p.kiosk === 'pinned'" class="kiosk-status" :title="p.online ? (p.kiosk === 'locked' ? 'Kiosk locked' : 'Kiosk pinned') : 'Last reported: kiosk ' + p.kiosk">
                     <MdiIcon :name="p.kiosk === 'locked' ? 'lock' : 'pin'" :size="15" />
                     <span class="sr-only">{{ p.online ? '' : 'Last reported: ' }}{{ p.kiosk === 'locked' ? 'Kiosk locked' : 'Kiosk pinned' }}</span>
+                  </span>
+                  <span v-if="p.encrypted" class="kiosk-status" title="Connected over TLS">
+                    <MdiIcon name="shield-lock-outline" :size="15" />
+                    <span class="sr-only">Encrypted</span>
                   </span>
                 </small></div>
               </div>

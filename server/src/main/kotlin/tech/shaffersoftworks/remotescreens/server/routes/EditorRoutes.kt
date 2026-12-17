@@ -1,5 +1,25 @@
 package tech.shaffersoftworks.remotescreens.server.routes
 
+import io.ktor.http.ContentType
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.PartData
+import io.ktor.http.content.forEachPart
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.plugins.BadRequestException
+import io.ktor.server.request.receive
+import io.ktor.server.request.receiveMultipart
+import io.ktor.server.response.respond
+import io.ktor.server.response.respondBytes
+import io.ktor.server.routing.Route
+import io.ktor.server.routing.delete
+import io.ktor.server.routing.get
+import io.ktor.server.routing.patch
+import io.ktor.server.routing.post
+import io.ktor.server.routing.put
+import io.ktor.server.routing.route
+import io.ktor.server.util.getOrFail
+import io.ktor.utils.io.readBuffer
+import kotlinx.io.readByteArray
 import tech.shaffersoftworks.remotescreens.server.data.apk.PlayerApkRepository
 import tech.shaffersoftworks.remotescreens.server.data.pictures.BackgroundStore
 import tech.shaffersoftworks.remotescreens.server.di.ServerDependencies
@@ -25,26 +45,6 @@ import tech.shaffersoftworks.remotescreens.shared.Grid
 import tech.shaffersoftworks.remotescreens.shared.Preferences
 import tech.shaffersoftworks.remotescreens.shared.Screen
 import tech.shaffersoftworks.remotescreens.shared.Theme
-import io.ktor.http.ContentType
-import io.ktor.http.HttpStatusCode
-import io.ktor.http.content.PartData
-import io.ktor.http.content.forEachPart
-import io.ktor.server.application.ApplicationCall
-import io.ktor.server.plugins.BadRequestException
-import io.ktor.server.request.receive
-import io.ktor.server.request.receiveMultipart
-import io.ktor.server.response.respond
-import io.ktor.server.response.respondBytes
-import io.ktor.utils.io.readBuffer
-import kotlinx.io.readByteArray
-import io.ktor.server.routing.Route
-import io.ktor.server.routing.delete
-import io.ktor.server.routing.get
-import io.ktor.server.routing.patch
-import io.ktor.server.routing.post
-import io.ktor.server.routing.put
-import io.ktor.server.routing.route
-import io.ktor.server.util.getOrFail
 
 private const val MAX_ICON_PATHS = 400
 private const val MAX_PLAYER_NAME_LENGTH = 60
@@ -100,6 +100,7 @@ private fun Route.infoRoutes(dependencies: ServerDependencies) {
             locationName = homeAssistantConfig.locationName,
             playerApp = dependencies.playerApkRepository.current()?.displayVersion,
             isIntegrationInstalled = config.isDemo || homeAssistantConfig.isIntegrationLoaded,
+            keyFingerprint = dependencies.serverCertificate.shortFingerprint,
         )
 
         call.respond(info)

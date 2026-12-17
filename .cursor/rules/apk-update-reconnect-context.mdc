@@ -17,6 +17,7 @@ After a self-update the tablet can sit on the Connecting panel until a forced re
 ## Ownership (`ConnectionRepository`)
 
 - Each `connect` / `reconnect` owns the loop with a token. Every attempt has a `connectionId`.
+- Each attempt reads the pin first (`AddOnTrust.current()`) and dials `wss://host:8101/player` when one is held. A handshake that fails with `AddOnKeyMismatchException` goes to `AddOnTrust.onKeyMismatch` (`tls-pinning-context.mdc`).
 - A replaced or disconnected attempt must not publish its session, overwrite status, or clear its replacement while closing.
 - `connectionState` and `receivedMessages` are the only status/message streams. `trySend` can be scoped to one `connectionId`.
 - Set owner and job before emitting flows: a `Main.immediate` collector can reenter `connect`/`reconnect` inline.

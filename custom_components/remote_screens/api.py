@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-import asyncio
-from typing import Any
-
 import aiohttp
+import asyncio
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from .tls import AddOnTls
 
 TIMEOUT = aiohttp.ClientTimeout(total=10)
 
@@ -25,9 +27,22 @@ class RemoteScreensNotFoundError(RemoteScreensError):
 class RemoteScreensClient:
     """Talks to one Remote Screens add-on."""
 
-    def __init__(self, session: aiohttp.ClientSession, host: str, port: int, api_key: str) -> None:
+    def __init__(
+        self,
+        session: aiohttp.ClientSession,
+        host: str,
+        port: int,
+        api_key: str,
+        tls: AddOnTls | None = None,
+    ) -> None:
         self._session = session
-        self._base = f"http://{host}:{port}/integration"
+        if tls is None:
+            self._base = f"http://{host}:{port}/integration"
+            self._ssl: aiohttp.Fingerprint | bool = True
+        else:
+            # Pinned to the add-on's own certificate, so the API key only goes to that add-on.
+            self._base = f"https://{host}:{tls.port}/integration"
+            self._ssl = tls.ssl
         self._headers = {"Authorization": f"Bearer {api_key}"}
 
     async def screens(self) -> list[dict[str, Any]]:
@@ -77,7 +92,7 @@ class RemoteScreensClient:
     async def _request(self, method: str, path: str, body: dict[str, Any] | None = None) -> Any:
         try:
             async with self._session.request(
-                method, self._base + path, json=body, headers=self._headers, timeout=TIMEOUT
+                method, self._base + path, json=body, headers=self._headers, timeout=TIMEOUT, ssl=self._ssl
             ) as r:
                 if r.status in (401, 403):
                     raise RemoteScreensAuthError("The add-on refused the API key")

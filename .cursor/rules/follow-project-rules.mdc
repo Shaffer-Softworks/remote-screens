@@ -47,6 +47,7 @@ Read the rule whose files you are changing. These describe behavior that is alre
 - `freeform-text-templates-context.mdc` — Home Assistant templates in free-form text: render_template subscriptions as made-up `template.<hash>` states
 - `tablet-log-forwarding-context.mdc` — tablet warnings and errors in the add-on log: `app_log` batches, acknowledgements, Room queue
 - `apk-update-reconnect-context.mdc` — player WebSocket after APK update: ownership, CONNECTED-before-Welcome, startup watchdog
+- `tls-pinning-context.mdc` — add-on TLS on 8101/8767: self-signed key in `/data`, tablets pin the key from Welcome, the integration pins the certificate from discovery
 - `configurable-bars-context.mdc` — top bar, nav bar and navigation drawer
 - `standby-wake-sources-context.mdc` — wake sources
 - `standby-screen-off-context.mdc` — standby countdown and screen off

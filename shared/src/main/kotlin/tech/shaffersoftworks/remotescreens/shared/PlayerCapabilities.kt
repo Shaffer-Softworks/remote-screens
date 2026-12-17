@@ -80,6 +80,9 @@ data class PlayerCapabilities(
      * hexagon photo falls back to rounded corners.
      */
     val textInputClipPath: Boolean = false,
+
+    /** [Protocol.CAPABILITY_TLS], since Dec 2026: pins the add-on's key and uses TLS. Without it, plain only. */
+    val tls: Boolean = false,
 ) {
     companion object {
         /** A player that sent no capabilities. */
@@ -103,6 +106,7 @@ data class PlayerCapabilities(
             notificationShade = Protocol.CAPABILITY_NOTIFICATION_SHADE in capabilities,
             notificationBar = Protocol.CAPABILITY_NOTIFICATION_BAR in capabilities,
             textInputClipPath = Protocol.CAPABILITY_TEXT_INPUT_CLIP_PATH in capabilities,
+            tls = Protocol.CAPABILITY_TLS in capabilities,
         )
     }
 }

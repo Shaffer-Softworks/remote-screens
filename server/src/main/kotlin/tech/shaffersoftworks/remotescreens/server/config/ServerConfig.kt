@@ -1,9 +1,9 @@
 package tech.shaffersoftworks.remotescreens.server.config
 
-import tech.shaffersoftworks.remotescreens.shared.Protocol
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import tech.shaffersoftworks.remotescreens.shared.Protocol
 import java.io.File
 
 private const val DEFAULT_HOME_ASSISTANT_URL = "http://127.0.0.1:8123"
@@ -35,6 +35,10 @@ data class ServerConfig(
     val ingressPort: Int,
     val playerPort: Int,
     val intercomPort: Int = Protocol.INTERCOM_PORT,
+    /** [playerPort] over TLS. */
+    val tlsPort: Int = Protocol.TLS_PORT,
+    /** [intercomPort] over TLS. */
+    val intercomTlsPort: Int = Protocol.INTERCOM_TLS_PORT,
     val hostname: String,
     val version: String,
     /** The mDNS name tablets see. A second add-on on the same network (a dev build) needs its own. */
@@ -69,9 +73,11 @@ data class ServerConfig(
                 staticDir = existingDirectory(env["REMOTE_SCREENS_STATIC"] ?: "/app/static"),
                 apkDir = existingDirectory(env["REMOTE_SCREENS_APK"] ?: "/app/apk"),
                 ingressHost = if (isSupervisor) ALL_INTERFACES else env["REMOTE_SCREENS_BIND"] ?: LOOPBACK,
-                ingressPort = env.intOrNull("REMOTE_SCREENS_INGRESS_PORT") ?: Protocol.INGRESS_PORT,
-                playerPort = env.intOrNull("REMOTE_SCREENS_PLAYER_PORT") ?: Protocol.PORT,
-                intercomPort = env.intOrNull("REMOTE_SCREENS_INTERCOM_PORT") ?: Protocol.INTERCOM_PORT,
+                ingressPort = env.port("REMOTE_SCREENS_INGRESS_PORT", Protocol.INGRESS_PORT),
+                playerPort = env.port("REMOTE_SCREENS_PLAYER_PORT", Protocol.PORT),
+                intercomPort = env.port("REMOTE_SCREENS_INTERCOM_PORT", Protocol.INTERCOM_PORT),
+                tlsPort = env.port("REMOTE_SCREENS_TLS_PORT", Protocol.TLS_PORT),
+                intercomTlsPort = env.port("REMOTE_SCREENS_INTERCOM_TLS_PORT", Protocol.INTERCOM_TLS_PORT),
                 hostname = env["HOSTNAME"] ?: "localhost",
                 version = implementationVersion(),
                 instanceName = env["REMOTE_SCREENS_INSTANCE_NAME"]?.trim()?.takeIf { it.isNotEmpty() }
@@ -126,6 +132,8 @@ data class ServerConfig(
             ServerConfig::class.java.`package`?.implementationVersion ?: "dev"
 
         private fun Map<String, String>.intOrNull(key: String): Int? = this[key]?.toIntOrNull()
+
+        private fun Map<String, String>.port(key: String, default: Int): Int = intOrNull(key) ?: default
 
         /** A tile URL needs all three placeholders and http(s); anything else falls back to OpenStreetMap. */
         fun mapTileUrlOrDefault(raw: String?): String {

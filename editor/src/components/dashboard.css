@@ -165,6 +165,7 @@
 .dashboard .pairing-copy { border-left: 1px solid #4c5561; padding-left: 24px; }
 .dashboard .pairing-copy h3 { text-transform: none; letter-spacing: 0; color: var(--ink); font-size: 16px; font-weight: 500; }
 .dashboard .pairing-copy p { margin: 5px 0 0; font-size: 13px; }
+.dashboard .pairing-copy .pairing-key { display: flex; align-items: center; gap: 4px; }
 .dashboard .pairing-copy small { display: block; color: var(--muted); font-size: 11px; margin-top: 4px; }
 .dashboard .pairing-code, .dashboard .pairing-select { display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
 .dashboard .pairing-code strong { display: block; text-align: center; font-family: ui-monospace, monospace; font-size: 28px; line-height: 36px; letter-spacing: .16em; border: 1px solid #515b68; border-radius: 7px; background: #19232d; white-space: nowrap; }

@@ -51,6 +51,27 @@ class SessionCharacterisationTest {
     }
 
     @Test
+    fun aTabletThatPinsKeysIsToldTheTlsPortsAndKeyEvenBeforePairing() = runBlocking {
+        harness.session.greetPlayer()
+        assertEquals(SessionHarness.TLS, harness.sent<ServerMessage.Welcome>().single().tls)
+
+        harness.close()
+        harness = SessionHarness(isPaired = false)
+        harness.session.greetPlayer()
+        assertEquals(SessionHarness.TLS, harness.sent<ServerMessage.Welcome>().single().tls)
+    }
+
+    @Test
+    fun anOlderTabletIsNotToldAboutTls() = runBlocking {
+        harness.close()
+        harness = SessionHarness(capabilities = emptyList())
+
+        harness.session.greetPlayer()
+
+        assertNull(harness.sent<ServerMessage.Welcome>().single().tls)
+    }
+
+    @Test
     fun anUnpairedHelloGetsAPairingCodeAndNoDocument() = runBlocking {
         harness.close()
         harness = SessionHarness(isPaired = false)

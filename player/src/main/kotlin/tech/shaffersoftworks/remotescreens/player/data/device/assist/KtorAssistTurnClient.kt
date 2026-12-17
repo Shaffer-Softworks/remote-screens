@@ -1,9 +1,7 @@
 package tech.shaffersoftworks.remotescreens.player.data.device.assist
 
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
-import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.websocket.Frame
 import io.ktor.websocket.readText
@@ -12,6 +10,8 @@ import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import tech.shaffersoftworks.remotescreens.player.data.security.AddOnTrust
+import tech.shaffersoftworks.remotescreens.player.data.security.addOnUrl
 import tech.shaffersoftworks.remotescreens.shared.AssistDownlink
 import tech.shaffersoftworks.remotescreens.shared.AssistUplink
 import tech.shaffersoftworks.remotescreens.shared.AssistWire
@@ -21,15 +21,23 @@ import javax.inject.Singleton
 
 /** One websocket to the add-on for a command. PCM goes up; the spoken reply comes back as one binary frame. */
 @Singleton
-class KtorAssistTurnClient @Inject constructor() : AssistTurnClient {
-    private val httpClient = HttpClient(CIO) { install(WebSockets) }
-
+class KtorAssistTurnClient @Inject constructor(
+    private val httpClient: HttpClient,
+    private val addOnTrust: AddOnTrust,
+) : AssistTurnClient {
     override suspend fun run(
         request: AssistTurnRequest,
         pcm: ReceiveChannel<ByteArray>,
         events: AssistTurnEvents,
     ) {
-        httpClient.webSocket(urlString = "ws://${request.server}${Protocol.ASSIST_PATH}") {
+        val url = addOnUrl(
+            server = request.server,
+            pinned = addOnTrust.current(),
+            path = Protocol.ASSIST_PATH,
+            isWebSocket = true,
+        )
+
+        httpClient.webSocket(urlString = url) {
             sendHello(request)
 
             coroutineScope {

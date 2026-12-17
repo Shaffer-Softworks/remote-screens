@@ -38,6 +38,17 @@ internal data class DiscoveryConfig(
     val host: String,
     val port: Int,
     @SerialName("api_key") val apiKey: String,
+    /** The player and intercom ports over TLS, and the certificate hash the integration pins. */
+    @SerialName("tls_port") val tlsPort: Int? = null,
+    @SerialName("intercom_tls_port") val intercomTlsPort: Int? = null,
+    @SerialName("cert_sha256") val certificateSha256: String? = null,
+)
+
+/** What the integration needs to reach the add-on over TLS. */
+data class DiscoveryTls(
+    val port: Int,
+    val intercomPort: Int,
+    val certificateSha256: String,
 )
 
 /** The Home Assistant Supervisor's API, for an add-on running under it. */
@@ -68,10 +79,18 @@ class SupervisorClient(
     suspend fun announce(
         playerPort: Int,
         apiKey: String,
+        tls: DiscoveryTls? = null,
     ) {
         val body = SUPERVISOR_JSON.encodeToString(
             DiscoveryMessage.serializer(),
-            DiscoveryMessage(DISCOVERY_SERVICE, DiscoveryConfig(host = LOOPBACK, port = playerPort, apiKey = apiKey)),
+            DiscoveryMessage(DISCOVERY_SERVICE, DiscoveryConfig(
+                host = LOOPBACK,
+                port = playerPort,
+                apiKey = apiKey,
+                tlsPort = tls?.port,
+                intercomTlsPort = tls?.intercomPort,
+                certificateSha256 = tls?.certificateSha256,
+            )),
         )
 
         val response = httpClient.post("$SUPERVISOR_URL/discovery") {

@@ -123,6 +123,19 @@ private fun InfoPanelFullScreen(
 
         Text(text = body, color = DialogWhite, fontSize = BODY_TEXT_SIZE, textAlign = TextAlign.Center)
 
+        val fingerprint = (state as? InfoPanelState.Pairing)?.fingerprint
+
+        if (fingerprint != null) {
+            Spacer(Modifier.height(PANEL_PADDING))
+
+            Text(
+                text = stringResource(R.string.pair_fingerprint, fingerprint),
+                color = DialogWhite,
+                fontSize = NOTE_TEXT_SIZE,
+                textAlign = TextAlign.Center,
+            )
+        }
+
         if (canEnterAddress) {
             Spacer(Modifier.height(PANEL_PADDING))
             Button(onClick = onEnterAddress) { Text(stringResource(R.string.enter_address)) }
@@ -149,6 +162,14 @@ private fun InfoPanelFullScreen(
 @Composable
 private fun InfoPanelPairingPreview() {
     RemoteScreensTheme { InfoPanel(state = InfoPanelState.Pairing("123 456"), onEnterAddress = {}) }
+}
+
+@Preview(widthDp = 800, heightDp = 480, name = "Pairing over TLS, with the key fingerprint")
+@Composable
+private fun InfoPanelPairingFingerprintPreview() {
+    RemoteScreensTheme {
+        InfoPanel(state = InfoPanelState.Pairing("123 456", fingerprint = "3FA91C"), onEnterAddress = {})
+    }
 }
 
 @Preview(widthDp = 800, heightDp = 480, name = "Pairing, paired with another add-on")

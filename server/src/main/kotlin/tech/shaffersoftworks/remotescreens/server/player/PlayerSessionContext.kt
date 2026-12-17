@@ -1,5 +1,6 @@
 package tech.shaffersoftworks.remotescreens.server.player
 
+import kotlinx.coroutines.CoroutineScope
 import tech.shaffersoftworks.remotescreens.server.assist.AssistRuns
 import tech.shaffersoftworks.remotescreens.server.assist.DemoAssistRuns
 import tech.shaffersoftworks.remotescreens.server.config.ServerConfig
@@ -7,8 +8,8 @@ import tech.shaffersoftworks.remotescreens.server.data.apk.PlayerApkRepository
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistant
 import tech.shaffersoftworks.remotescreens.server.data.layout.LayoutRepository
 import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureRepository
-import tech.shaffersoftworks.remotescreens.server.data.screensaver.ScreensaverPhotos
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderDataRepository
+import tech.shaffersoftworks.remotescreens.server.data.screensaver.ScreensaverPhotos
 import tech.shaffersoftworks.remotescreens.server.data.ui.PanelUiRegistry
 import tech.shaffersoftworks.remotescreens.server.i18n.LanguageRepository
 import tech.shaffersoftworks.remotescreens.server.notifications.NotificationLog
@@ -16,7 +17,7 @@ import tech.shaffersoftworks.remotescreens.server.player.action.ActionRouter
 import tech.shaffersoftworks.remotescreens.server.service.CameraStreamService
 import tech.shaffersoftworks.remotescreens.server.service.ScreenService
 import tech.shaffersoftworks.remotescreens.shared.Protocol
-import kotlinx.coroutines.CoroutineScope
+import tech.shaffersoftworks.remotescreens.shared.TlsEndpoint
 
 /** What every [PlayerSession] shares, handed down by the [PlayerHub]. */
 class PlayerSessionContext(
@@ -26,6 +27,8 @@ class PlayerSessionContext(
     val homeAssistant: HomeAssistant,
     /** The port tablets open for intercom signaling. Only a dev add-on beside the store one moves it. */
     val intercomPort: Int = Protocol.INTERCOM_PORT,
+    /** The TLS ports and key pin sent to a player with [Protocol.CAPABILITY_TLS]. Null where TLS is not served. */
+    val tls: TlsEndpoint? = null,
     val layoutRepository: LayoutRepository,
     val screenService: ScreenService,
     val renderDataRepository: RenderDataRepository,

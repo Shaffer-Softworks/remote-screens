@@ -1,13 +1,5 @@
 package tech.shaffersoftworks.remotescreens.server.routes
 
-import tech.shaffersoftworks.remotescreens.server.assist.AssistBridge
-import tech.shaffersoftworks.remotescreens.server.assist.AssistRuns
-import tech.shaffersoftworks.remotescreens.shared.Protocol
-import tech.shaffersoftworks.remotescreens.shared.ServerMessage
-import tech.shaffersoftworks.remotescreens.server.data.apk.PlayerApkRepository
-import tech.shaffersoftworks.remotescreens.server.player.PlayerHub
-import tech.shaffersoftworks.remotescreens.server.service.CameraStreamService
-import tech.shaffersoftworks.remotescreens.server.service.EnrollmentService
 import io.ktor.http.ContentDisposition
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -26,6 +18,14 @@ import io.ktor.server.routing.get
 import io.ktor.server.util.getOrFail
 import io.ktor.server.websocket.webSocket
 import io.ktor.utils.io.copyTo
+import tech.shaffersoftworks.remotescreens.server.assist.AssistBridge
+import tech.shaffersoftworks.remotescreens.server.assist.AssistRuns
+import tech.shaffersoftworks.remotescreens.server.data.apk.PlayerApkRepository
+import tech.shaffersoftworks.remotescreens.server.player.PlayerHub
+import tech.shaffersoftworks.remotescreens.server.service.CameraStreamService
+import tech.shaffersoftworks.remotescreens.server.service.EnrollmentService
+import tech.shaffersoftworks.remotescreens.shared.Protocol
+import tech.shaffersoftworks.remotescreens.shared.ServerMessage
 import java.io.File
 
 /**
@@ -40,7 +40,15 @@ fun Route.playerRoutes(
     assistRuns: AssistRuns,
 ) {
     get("/health") { call.respondText("ok") }
-    webSocket("/player") { playerHub.serve(this, call.request.origin.remoteAddress) }
+
+    webSocket("/player") {
+        playerHub.serve(
+            socket = this,
+            remoteAddress = call.request.origin.remoteAddress,
+            isEncrypted = call.request.origin.scheme in TLS_SCHEMES,
+        )
+    }
+
     webSocket(Protocol.ASSIST_PATH) { AssistBridge(runs = assistRuns, playerHub = playerHub).serve(this) }
     playerUpdateRoute(playerHub, playerApkRepository)
 
@@ -48,7 +56,7 @@ fun Route.playerRoutes(
         val apk = playerApkRepository.current()
         val parameters = call.request.queryParameters
 
-        val isAllowed = playerHub.isTrustedToken(parameters["token"]) ||
+        val isAllowed = playerHub.isTrustedToken(call.playerToken()) ||
             enrollmentService.isValidToken(parameters["enroll"])
 
         if (apk == null || !isAllowed) {
@@ -59,11 +67,7 @@ fun Route.playerRoutes(
     }
 
     get("${CameraStreamService.PLAYER_PATH}/{token}/{file...}") {
-        val playerToken = call.request.headers[HttpHeaders.Authorization]?.removePrefix(
-            "Bearer ",
-        )?.trim()
-
-        if (!playerHub.isTrustedToken(playerToken)) {
+        if (!playerHub.isTrustedToken(call.bearerToken())) {
             call.respond(HttpStatusCode.Unauthorized)
 
             return@get
@@ -96,7 +100,7 @@ fun Route.playerRoutes(
 
 private fun Route.playerUpdateRoute(playerHub: PlayerHub, playerApkRepository: PlayerApkRepository) {
     get("/player/update") {
-        if (!playerHub.isTrustedToken(call.request.queryParameters["token"])) {
+        if (!playerHub.isTrustedToken(call.playerToken())) {
             call.respond(HttpStatusCode.Unauthorized)
 
             return@get
@@ -125,3 +129,22 @@ internal suspend fun ApplicationCall.respondApk(file: File) {
     response.header(HttpHeaders.ContentDisposition, disposition.toString())
     respondFile(file)
 }
+
+/** The player token from `Authorization: Bearer`, or null. */
+private fun ApplicationCall.bearerToken(): String? =
+    request.headers[HttpHeaders.Authorization]
+        ?.takeIf { it.startsWith(BEARER_PREFIX) }
+        ?.removePrefix(BEARER_PREFIX)
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+
+/**
+ * The player token from the header, which a player on TLS sends so it stays out of logs, or from `?token=`, which
+ * older players send. QR enrollment uses `?enroll=` instead, because the setup wizard can only fetch a plain URL.
+ */
+private fun ApplicationCall.playerToken(): String? = bearerToken() ?: request.queryParameters["token"]
+
+private const val BEARER_PREFIX = "Bearer "
+
+/** How Ktor names a request that came in on the TLS connector. */
+private val TLS_SCHEMES = setOf("https", "wss")

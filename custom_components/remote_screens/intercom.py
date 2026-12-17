@@ -13,6 +13,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from pathlib import Path
 
 from .const import CONF_API_KEY, DEFAULT_HOST, DOMAIN, INTERCOM_PORT
+from .tls import tls_from
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -66,10 +67,13 @@ async def _subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnec
     host = entry.data.get(CONF_HOST, DEFAULT_HOST)
     # Port 8766 refuses a socket without a paired tablet's token or the add-on's API key.
     headers = {"Authorization": f"Bearer {entry.data.get(CONF_API_KEY, '')}"}
+    tls = tls_from(entry.data)
+    if tls is None:
+        url, ssl = f"ws://{host}:{INTERCOM_PORT}/webrtc", True
+    else:
+        url, ssl = f"wss://{host}:{tls.intercom_port}/webrtc", tls.ssl
     try:
-        upstream = await async_get_clientsession(hass).ws_connect(
-            f"ws://{host}:{INTERCOM_PORT}/webrtc", heartbeat=30, headers=headers
-        )
+        upstream = await async_get_clientsession(hass).ws_connect(url, heartbeat=30, headers=headers, ssl=ssl)
     except (ClientError, OSError) as err:
         connection.send_error(msg["id"], "connect_failed", str(err))
         return

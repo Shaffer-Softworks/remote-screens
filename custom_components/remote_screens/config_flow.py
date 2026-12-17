@@ -2,18 +2,25 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from typing import Any
-
 import voluptuous as vol
-
+from collections.abc import Mapping
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.service_info.hassio import HassioServiceInfo
+from typing import Any
 
 from .api import RemoteScreensAuthError, RemoteScreensClient, RemoteScreensError
-from .const import CONF_API_KEY, DEFAULT_HOST, DEFAULT_PORT, DOMAIN
+from .const import (
+    CONF_API_KEY,
+    CONF_CERT_SHA256,
+    CONF_INTERCOM_TLS_PORT,
+    CONF_TLS_PORT,
+    DEFAULT_HOST,
+    DEFAULT_PORT,
+    DOMAIN,
+)
+from .tls import tls_from
 
 
 class RemoteScreensConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -27,7 +34,11 @@ class RemoteScreensConfigFlow(ConfigFlow, domain=DOMAIN):
     async def _check(self, data: Mapping[str, Any]) -> str | None:
         """The error key for [data], or None when the add-on answers to it."""
         client = RemoteScreensClient(
-            async_get_clientsession(self.hass), data[CONF_HOST], data[CONF_PORT], data[CONF_API_KEY]
+            async_get_clientsession(self.hass),
+            data[CONF_HOST],
+            data[CONF_PORT],
+            data[CONF_API_KEY],
+            tls_from(data),
         )
         try:
             await client.screens()
@@ -66,6 +77,11 @@ class RemoteScreensConfigFlow(ConfigFlow, domain=DOMAIN):
             CONF_PORT: int(config.get(CONF_PORT, DEFAULT_PORT)),
             CONF_API_KEY: config[CONF_API_KEY],
         }
+        # The add-on's TLS ports and certificate hash. Discovery comes over the Supervisor, not the LAN, so the
+        # integration can trust the certificate it names.
+        for key in (CONF_TLS_PORT, CONF_INTERCOM_TLS_PORT, CONF_CERT_SHA256):
+            if config.get(key):
+                data[key] = config[key]
         await self.async_set_unique_id(DOMAIN)
         self._abort_if_unique_id_configured(updates=data)
         self._discovered = data

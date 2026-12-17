@@ -2,16 +2,14 @@
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock
-
 from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.service_info.hassio import HassioServiceInfo
+from unittest.mock import AsyncMock
 
 from custom_components.remote_screens.api import RemoteScreensAuthError, RemoteScreensError
 from custom_components.remote_screens.const import CONF_API_KEY, DOMAIN
-
 from .conftest import ENTRY_DATA
 
 DISCOVERY = HassioServiceInfo(
@@ -49,6 +47,15 @@ async def test_the_add_on_announces_itself(hass: HomeAssistant, client: AsyncMoc
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"][CONF_API_KEY] == "key"
+
+
+async def test_the_add_on_s_tls_ports_and_certificate_are_kept(hass: HomeAssistant, client: AsyncMock) -> None:
+    tls = {"tls_port": 8101, "intercom_tls_port": 8767, "cert_sha256": "ab" * 32}
+    info = HassioServiceInfo(config={**DISCOVERY.config, **tls}, name="", slug="", uuid="")
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_HASSIO}, data=info)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert {key: result["data"][key] for key in tls} == tls
 
 
 async def test_a_new_key_from_the_add_on_updates_the_entry(hass: HomeAssistant, client: AsyncMock, entry) -> None:

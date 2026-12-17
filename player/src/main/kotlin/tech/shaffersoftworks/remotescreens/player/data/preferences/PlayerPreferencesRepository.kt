@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -29,6 +30,19 @@ class PlayerPreferencesRepository @Inject constructor(
      * it was paired by an older add-on and has not been welcomed by a newer one since.
      */
     val pairedServerId: Flow<String?> = dataStore.data.map { preferences -> preferences[PAIRED_SERVER_ID_KEY] }
+
+    /** The add-on key and TLS ports this tablet pinned; null before an add-on with TLS has welcomed it. */
+    val pinnedAddOn: Flow<PinnedAddOn?> = dataStore.data.map { preferences ->
+        val pin = preferences[TLS_PIN_KEY]
+        val port = preferences[TLS_PORT_KEY]
+        val intercomPort = preferences[TLS_INTERCOM_PORT_KEY]
+
+        if (pin != null && port != null && intercomPort != null) {
+            PinnedAddOn(publicKeyPin = pin, port = port, intercomPort = intercomPort)
+        } else {
+            null
+        }
+    }
 
     /**
      * The screen's Kiosk lock setting, kept so the lock comes back after a restart before the add-on answers. QR
@@ -75,6 +89,19 @@ class PlayerPreferencesRepository @Inject constructor(
         }
     }
 
+    /** Pins [pinned], or forgets the pin when it is null. */
+    suspend fun setPinnedAddOn(pinned: PinnedAddOn?) {
+        dataStore.edit { preferences ->
+            if (pinned == null) {
+                preferences.removePin()
+            } else {
+                preferences[TLS_PIN_KEY] = pinned.publicKeyPin
+                preferences[TLS_PORT_KEY] = pinned.port
+                preferences[TLS_INTERCOM_PORT_KEY] = pinned.intercomPort
+            }
+        }
+    }
+
     /** Turning the kiosk on again from Home Assistant also ends an unlock made on the tablet. */
     suspend fun setKioskEnabled(isEnabled: Boolean) {
         dataStore.edit { preferences ->
@@ -96,6 +123,8 @@ class PlayerPreferencesRepository @Inject constructor(
     /**
      * Clear the pairing. A local reset also needs a fresh identity: the server may still require the old
      * identity's token. Keep the identity when acknowledging a server-initiated removal on the current session.
+     * A local reset also forgets the pinned key, so the tablet can pair with another add-on; a removal by the
+     * paired add-on keeps it, since that add-on still holds the same key.
      */
     suspend fun forget(resetDeviceId: Boolean = false) {
         dataStore.edit { preferences ->
@@ -103,8 +132,16 @@ class PlayerPreferencesRepository @Inject constructor(
             preferences.remove(SCREEN_NAME_KEY)
             preferences.remove(PAIRED_SERVER_ID_KEY)
 
+            if (resetDeviceId) preferences.removePin()
+
             if (resetDeviceId) preferences[DEVICE_ID_KEY] = UUID.randomUUID().toString()
         }
+    }
+
+    private fun MutablePreferences.removePin() {
+        remove(TLS_PIN_KEY)
+        remove(TLS_PORT_KEY)
+        remove(TLS_INTERCOM_PORT_KEY)
     }
 
     private fun MutablePreferences.putOrRemove(key: Preferences.Key<String>, value: String?) {
@@ -120,5 +157,15 @@ class PlayerPreferencesRepository @Inject constructor(
         val KIOSK_ENABLED_KEY = booleanPreferencesKey("kiosk_enabled")
         val KIOSK_SUPPRESSED_KEY = booleanPreferencesKey("kiosk_suppressed")
         val BATTERY_PROMPT_PENDING_KEY = booleanPreferencesKey("battery_prompt_pending")
+        val TLS_PIN_KEY = stringPreferencesKey("tls_pin")
+        val TLS_PORT_KEY = intPreferencesKey("tls_port")
+        val TLS_INTERCOM_PORT_KEY = intPreferencesKey("tls_intercom_port")
     }
 }
+
+/** The add-on key a tablet pinned ([publicKeyPin]) and that add-on's TLS ports. */
+data class PinnedAddOn(
+    val publicKeyPin: String,
+    val port: Int,
+    val intercomPort: Int,
+)

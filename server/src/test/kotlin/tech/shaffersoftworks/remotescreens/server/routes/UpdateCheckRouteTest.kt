@@ -2,7 +2,9 @@ package tech.shaffersoftworks.remotescreens.server.routes
 
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.testing.testApplication
@@ -78,6 +80,29 @@ class UpdateCheckRouteTest {
     fun metadataRequiresAnAdoptedPlayerToken() = withRoutes { client ->
         assertEquals(HttpStatusCode.Unauthorized, client.get("/player/update").status)
         assertEquals(HttpStatusCode.Unauthorized, client.get("/player/update?token=wrong").status)
+    }
+
+    @Test
+    fun aPlayerOnTlsSendsItsTokenAsABearerHeader() = withRoutes { client ->
+        val response = client.get("/player/update") {
+            header(HttpHeaders.Authorization, "Bearer $PLAYER_TOKEN")
+        }
+
+        assertEquals(HttpStatusCode.NoContent, response.status)
+
+        val wrong = client.get("/player/update") { header(HttpHeaders.Authorization, "Bearer wrong") }
+        assertEquals(HttpStatusCode.Unauthorized, wrong.status)
+    }
+
+    @Test
+    fun theApkDownloadTakesTheHeaderTokenToo() = withRoutes { client ->
+        java.io.File(checkNotNull(config.apkDir), "remote-screens.apk").writeText("apk")
+        java.io.File(checkNotNull(config.apkDir), "version.json").writeText("""{"versionCode":1,"versionName":"1"}""")
+
+        val response = client.get("/player/apk") { header(HttpHeaders.Authorization, "Bearer $PLAYER_TOKEN") }
+        assertEquals(HttpStatusCode.OK, response.status)
+
+        assertEquals(HttpStatusCode.NotFound, client.get("/player/apk").status)
     }
 
     @Test

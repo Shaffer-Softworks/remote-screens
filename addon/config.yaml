@@ -27,7 +27,11 @@ schema:
   map_tiles: str?
 ports:
   8100/tcp: 8100
+  8101/tcp: 8101
   8766/tcp: 8766
+  8767/tcp: 8767
 ports_description:
   8100/tcp: Tablets (players) connect here
+  8101/tcp: Tablets and the integration over TLS
   8766/tcp: Intercom signaling (tablets)
+  8767/tcp: Intercom signaling over TLS

@@ -27,6 +27,7 @@ class PlayerCapabilitiesHelloTest {
             Protocol.CAPABILITY_NOTIFICATION_SHADE,
             Protocol.CAPABILITY_NOTIFICATION_BAR,
             Protocol.CAPABILITY_TEXT_INPUT_CLIP_PATH,
+            Protocol.CAPABILITY_TLS,
         )
 
         assertEquals(expected, PLAYER_CAPABILITIES)
@@ -58,6 +59,7 @@ class PlayerCapabilitiesHelloTest {
             notificationShade = true,
             notificationBar = true,
             textInputClipPath = true,
+            tls = true,
         )
 
         assertEquals(all, PlayerCapabilities.from(PLAYER_CAPABILITIES))

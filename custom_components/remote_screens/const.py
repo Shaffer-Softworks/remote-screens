@@ -12,6 +12,10 @@ CONF_API_KEY: Final = "api_key"
 DEFAULT_HOST: Final = "127.0.0.1"
 DEFAULT_PORT: Final = 8100
 INTERCOM_PORT: Final = 8766
+# Sent by the add-on in Supervisor discovery; an older add-on sends none and the integration stays on plain HTTP.
+CONF_TLS_PORT: Final = "tls_port"
+CONF_INTERCOM_TLS_PORT: Final = "intercom_tls_port"
+CONF_CERT_SHA256: Final = "cert_sha256"
 
 SCAN_INTERVAL: Final = timedelta(seconds=30)
 # The add-on fires this when a tablet connects, disconnects, or changes awake, page, kiosk or charging.

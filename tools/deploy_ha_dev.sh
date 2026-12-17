@@ -29,7 +29,8 @@
 #   - Strips image: from config.yaml and sets name/panel_title to "Remote Screens dev".
 #   - Same version → rebuild; bump addon/VERSION (+ config.yaml) for a store-style update.
 #   - Runs beside the store add-on (032995b0_remote_screens): the dev config moves tablets to
-#     DEV_PLAYER_PORT (8200) and intercom to DEV_INTERCOM_PORT (8866), advertises mDNS as
+#     DEV_PLAYER_PORT (8200) and intercom to DEV_INTERCOM_PORT (8866), their TLS twins to
+#     DEV_TLS_PORT (8201) and DEV_INTERCOM_TLS_PORT (8867), advertises mDNS as
 #     "Remote Screens dev", and drops discovery so the integration stays on the store add-on.
 #     Point a test tablet at it with:
 #       adb shell am start -n tech.shaffersoftworks.remotescreens.player/.MainActivity \
@@ -42,6 +43,8 @@ ADDON_SLUG="local_remote_screens"
 DEV_NAME="Remote Screens dev"
 DEV_PLAYER_PORT="${DEV_PLAYER_PORT:-8200}"
 DEV_INTERCOM_PORT="${DEV_INTERCOM_PORT:-8866}"
+DEV_TLS_PORT="${DEV_TLS_PORT:-8201}"
+DEV_INTERCOM_TLS_PORT="${DEV_INTERCOM_TLS_PORT:-8867}"
 
 UPLOAD_ONLY=0
 # auto = rebuild when HA_TOKEN is set; on/off from flags
@@ -218,12 +221,18 @@ upload() {
     sed "s/^panel_title: Remote Screens\$/panel_title: ${DEV_NAME}/" | \
     sed "s#^  8100/tcp: 8100\$#  ${DEV_PLAYER_PORT}/tcp: ${DEV_PLAYER_PORT}#" | \
     sed "s#^  8766/tcp: 8766\$#  ${DEV_INTERCOM_PORT}/tcp: ${DEV_INTERCOM_PORT}#" | \
+    sed "s#^  8101/tcp: 8101\$#  ${DEV_TLS_PORT}/tcp: ${DEV_TLS_PORT}#" | \
+    sed "s#^  8767/tcp: 8767\$#  ${DEV_INTERCOM_TLS_PORT}/tcp: ${DEV_INTERCOM_TLS_PORT}#" | \
     sed "s#^  8100/tcp: #  ${DEV_PLAYER_PORT}/tcp: #" | \
-    sed "s#^  8766/tcp: #  ${DEV_INTERCOM_PORT}/tcp: #" >"$tmp_cfg"
+    sed "s#^  8766/tcp: #  ${DEV_INTERCOM_PORT}/tcp: #" | \
+    sed "s#^  8101/tcp: #  ${DEV_TLS_PORT}/tcp: #" | \
+    sed "s#^  8767/tcp: #  ${DEV_INTERCOM_TLS_PORT}/tcp: #" >"$tmp_cfg"
   cat >>"$tmp_cfg" <<EOF
 environment:
   REMOTE_SCREENS_PLAYER_PORT: "${DEV_PLAYER_PORT}"
   REMOTE_SCREENS_INTERCOM_PORT: "${DEV_INTERCOM_PORT}"
+  REMOTE_SCREENS_TLS_PORT: "${DEV_TLS_PORT}"
+  REMOTE_SCREENS_INTERCOM_TLS_PORT: "${DEV_INTERCOM_TLS_PORT}"
   REMOTE_SCREENS_INSTANCE_NAME: "${DEV_NAME}"
   REMOTE_SCREENS_DISCOVERY: "0"
 EOF

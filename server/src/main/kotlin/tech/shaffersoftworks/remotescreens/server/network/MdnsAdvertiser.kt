@@ -1,13 +1,14 @@
 package tech.shaffersoftworks.remotescreens.server.network
 
-import tech.shaffersoftworks.remotescreens.shared.Protocol
 import org.slf4j.LoggerFactory
+import tech.shaffersoftworks.remotescreens.shared.Protocol
 import javax.jmdns.JmDNS
 import javax.jmdns.ServiceInfo
 
 /** Lets tablets on the network find the add-on without typing an address. */
 class MdnsAdvertiser(
     private val playerPort: Int,
+    private val tlsPort: Int,
     private val serverVersion: String,
     private val instanceName: String,
 ) {
@@ -22,6 +23,8 @@ class MdnsAdvertiser(
             val properties = mapOf(
                 "version" to serverVersion,
                 "protocol" to Protocol.VERSION.toString(),
+                // A hint only: a tablet trusts the key it is given in Welcome, not anything heard over mDNS.
+                "tls_port" to tlsPort.toString(),
             )
 
             mdns.registerService(

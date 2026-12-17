@@ -28,14 +28,17 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import kotlin.math.roundToInt
+import dagger.hilt.android.EntryPointAccessors
+import tech.shaffersoftworks.remotescreens.player.di.AddOnMediaEntryPoint
 import tech.shaffersoftworks.remotescreens.player.ui.theme.RemoteScreensTheme
 import timber.log.Timber
+import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
 
 
 /** The card's and the alert's camera images are both rounded by this much. */
@@ -119,11 +122,17 @@ internal fun LiveVideoView(video: SlotVideo, onFailed: (SlotVideo, Int?) -> Unit
 
 @OptIn(UnstableApi::class)
 private fun createVideoPlayer(context: android.content.Context, video: SlotVideo): ExoPlayer {
-    val httpDataSourceFactory = DefaultHttpDataSource.Factory()
+    // The add-on's own client: over TLS it trusts only the key this tablet pinned.
+    val addOnClient = EntryPointAccessors
+        .fromApplication(context.applicationContext, AddOnMediaEntryPoint::class.java)
+        .addOnOkHttpClient()
+        .newBuilder()
+        .connectTimeout(CONNECT_TIMEOUT_MS.toLong(), TimeUnit.MILLISECONDS)
+        .readTimeout(READ_TIMEOUT_MS.toLong(), TimeUnit.MILLISECONDS)
+        .build()
+
+    val httpDataSourceFactory = OkHttpDataSource.Factory(addOnClient)
         .setDefaultRequestProperties(mapOf("Authorization" to "Bearer ${video.token}"))
-        .setConnectTimeoutMs(CONNECT_TIMEOUT_MS)
-        .setReadTimeoutMs(READ_TIMEOUT_MS)
-        .setAllowCrossProtocolRedirects(true)
 
     // Start as soon as anything has loaded and catch up quickly, as a camera is only worth watching live.
     val loadControl = DefaultLoadControl.Builder()

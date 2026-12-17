@@ -26,8 +26,10 @@ import tech.shaffersoftworks.remotescreens.server.di.serverDefaultDispatcher
 import tech.shaffersoftworks.remotescreens.server.intercom.IntercomAccess
 import tech.shaffersoftworks.remotescreens.server.intercom.SignalingService
 import tech.shaffersoftworks.remotescreens.server.intercom.signalingRoutes
+import tech.shaffersoftworks.remotescreens.server.network.DiscoveryTls
 import tech.shaffersoftworks.remotescreens.server.network.MdnsAdvertiser
 import tech.shaffersoftworks.remotescreens.server.network.SupervisorClient
+import tech.shaffersoftworks.remotescreens.server.network.plainAndTlsServer
 import tech.shaffersoftworks.remotescreens.server.plugins.IntegrationKey
 import tech.shaffersoftworks.remotescreens.server.plugins.IntercomKey
 import tech.shaffersoftworks.remotescreens.server.plugins.OnlyIngress
@@ -63,34 +65,35 @@ fun main() {
 
     val mdnsAdvertiser = MdnsAdvertiser(
         playerPort = config.playerPort,
+        tlsPort = config.tlsPort,
         serverVersion = config.version,
         instanceName = config.instanceName,
     ).also { it.start() }
 
-    if (config.isSupervisor && !config.isDiscoveryEnabled) {
-        logger.info("Discovery is off (REMOTE_SCREENS_DISCOVERY=0); Home Assistant keeps its current add-on")
-    }
-
-    if (config.isSupervisor && config.isDiscoveryEnabled) {
-        scope.launch {
-            runCatching { supervisorClient.announce(
-                config.playerPort,
-                dependencies.apiKeyRepository.apiKey,
-            ) }
-                .onFailure { logger.warn("Discovery failed: {}", it.message) }
-        }
-    }
+    announceToHomeAssistant(
+        dependencies = dependencies,
+        supervisorClient = supervisorClient,
+        scope = scope,
+    )
 
     // One server per port: Ktor routes `port(...)` by the Host header, which ingress sets to Home Assistant's.
     val editorServer = embeddedServer(factory = CIO, host = config.ingressHost, port = config.ingressPort) {
         editorModule(dependencies)
     }
 
-    val playerServer = embeddedServer(factory = CIO, host = "0.0.0.0", port = config.playerPort) {
+    val playerServer = plainAndTlsServer(
+        plainPort = config.playerPort,
+        tlsPort = config.tlsPort,
+        certificate = dependencies.serverCertificate,
+    ) {
         playerModule(dependencies)
     }
 
-    val intercomServer = embeddedServer(factory = CIO, host = "0.0.0.0", port = config.intercomPort) {
+    val intercomServer = plainAndTlsServer(
+        plainPort = config.intercomPort,
+        tlsPort = config.intercomTlsPort,
+        certificate = dependencies.serverCertificate,
+    ) {
         intercomModule(
             signaling = dependencies.signaling,
             access = IntercomAccess(
@@ -112,6 +115,43 @@ fun main() {
     editorServer.start(wait = false)
     intercomServer.start(wait = false)
     playerServer.start(wait = true)
+}
+
+/** Logs the TLS key, and tells the integration where the add-on is and which certificate to pin. */
+private fun announceToHomeAssistant(
+    dependencies: ServerDependencies,
+    supervisorClient: SupervisorClient,
+    scope: CoroutineScope,
+) {
+    val config = dependencies.config
+
+    logger.info(
+        "TLS on ports {} and {}, key fingerprint {}",
+        config.tlsPort,
+        config.intercomTlsPort,
+        dependencies.serverCertificate.shortFingerprint,
+    )
+
+    if (config.isSupervisor && !config.isDiscoveryEnabled) {
+        logger.info("Discovery is off (REMOTE_SCREENS_DISCOVERY=0); Home Assistant keeps its current add-on")
+    }
+
+    if (!config.isSupervisor || !config.isDiscoveryEnabled) return
+
+    scope.launch {
+        runCatching {
+            supervisorClient.announce(
+                playerPort = config.playerPort,
+                apiKey = dependencies.apiKeyRepository.apiKey,
+                tls = DiscoveryTls(
+                    port = config.tlsPort,
+                    intercomPort = config.intercomTlsPort,
+                    certificateSha256 = dependencies.serverCertificate.certificateSha256,
+                ),
+            )
+        }
+            .onFailure { logger.warn("Discovery failed: {}", it.message) }
+    }
 }
 
 /** Asks the Supervisor for the ingress port it chose, unless the environment fixes one. */

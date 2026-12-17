@@ -1,13 +1,14 @@
 package tech.shaffersoftworks.remotescreens.server.player.session
 
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import tech.shaffersoftworks.remotescreens.server.render.panels.intercom.intercomPageIndexes
 import tech.shaffersoftworks.remotescreens.shared.Protocol
 import tech.shaffersoftworks.remotescreens.shared.Screen
 import tech.shaffersoftworks.remotescreens.shared.ScreenSettings
 import tech.shaffersoftworks.remotescreens.shared.ServerMessage
 import tech.shaffersoftworks.remotescreens.shared.Slot
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import tech.shaffersoftworks.remotescreens.shared.TlsEndpoint
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -49,6 +50,7 @@ internal class SessionLifecycle(
                     serverId = services.serverId,
                     features = FEATURES,
                     timeZone = timeZoneId(),
+                    tls = tlsEndpoint(),
                 ),
             )
 
@@ -65,6 +67,7 @@ internal class SessionLifecycle(
                 serverId = services.serverId,
                 features = FEATURES,
                 timeZone = timeZoneId(),
+                tls = tlsEndpoint(),
             ),
         )
 
@@ -89,11 +92,15 @@ internal class SessionLifecycle(
                 serverId = services.serverId,
                 features = FEATURES,
                 timeZone = timeZoneId(),
+                tls = tlsEndpoint(),
             ),
         )
 
         showScreen(screen = screen, offerUpdate = true)
     }
+
+    /** The TLS details for a player that can pin them; an older player is never told and stays on the plain port. */
+    private fun tlsEndpoint(): TlsEndpoint? = services.tls?.takeIf { link.capabilities.tls }
 
     /** The clock zone sent in Welcome, so the tablet shows the add-on's local time. */
     fun timeZoneId(): String = services.screenClock.zone().id

@@ -33,4 +33,6 @@ data class PlayerStatus(
     val media: TabletMedia? = null,
     /** Whether the app is online and can restart itself, so Home Assistant offers a restart button. */
     val canRestart: Boolean = false,
+    /** Whether the tablet is connected over TLS; null while it is offline. */
+    @SerialName("encrypted") val isEncrypted: Boolean? = null,
 )

@@ -13,7 +13,12 @@ sealed interface InfoPanelState {
      * An unadopted screen shows the code to enter in Home Assistant, in groups of three. [isPairedElsewhere] is a
      * tablet still paired with another add-on: it keeps that pairing and offers to enter that add-on's address.
      */
-    data class Pairing(val code: String, val isPairedElsewhere: Boolean = false) : InfoPanelState
+    // fingerprint: the start of the pinned add-on key, shown once the tablet pairs over TLS.
+    data class Pairing(
+        val code: String,
+        val isPairedElsewhere: Boolean = false,
+        val fingerprint: String? = null,
+    ) : InfoPanelState
 }
 
 data class SettingsDialogState(
