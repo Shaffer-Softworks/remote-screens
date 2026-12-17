@@ -150,7 +150,8 @@ object NodeTypes {
  * `image` (fit; stream: live HLS for camera.* when true, one per page),
  * `clock` (show: time, date or both; fontSize, weight, color, align),
  * `badge` (text, icon, color, fontSize, weight), `avatar` (text, size),
- * `progress` (min, max, color), `graph` (hours, color), `switch` (color), `stepper` (step), `choices` (max),
+ * `progress` (min, max, color), `graph` (hours, color), `switch` (color, size: the pill's height),
+ * `stepper` (step), `choices` (max),
  * `gauge` (min, max, color, size, caption: words or `@name`), `analog` (size, seconds, numbers: all or quarters),
  * `iconbutton` (icon, iconOn, size, color), `keys` (size), `swatches` (show: colour or white), `keypad` (size),
  * `dial` (size, step), `countdown` (text, fontSize, weight, align), `qr` (text, size),
@@ -183,6 +184,13 @@ data class Node(
     val hidden: Boolean = false,
     /** Drawn only while every condition holds; empty is always. The `showWhen` prop (on or off) still works. */
     val showWhen: List<Condition> = emptyList(),
+    /**
+     * Colours that follow Home Assistant. For each [ColorRule.target], the first rule that holds paints that part in
+     * its colour; while none holds, the part keeps its own colour.
+     */
+    val colorWhen: List<ColorRule> = emptyList(),
+    /** A `text` component's words: the first rule that holds says its text; while none holds, the usual text. */
+    val textWhen: List<TextRule> = emptyList(),
 ) {
     fun walk(): Sequence<Node> = sequence {
         yield(this@Node)
@@ -366,12 +374,36 @@ data class Condition(
     val value: String = "",
 )
 
-/** Lights the tile in [color] (a pastel key or `#RRGGBB`) while [condition] holds. */
+/**
+ * Lights the tile in [color] (a pastel key, a theme role or `#RRGGBB`) while [condition] holds. On a free-form
+ * component, [target] says which colour the rule paints; a tile ignores it.
+ */
 @Serializable
 data class ColorRule(
     val condition: Condition,
     val color: String,
+    val target: ColorTarget = ColorTarget.BACKGROUND,
 )
+
+/** Shows [text] in place of a text component's own words while [condition] holds. */
+@Serializable
+data class TextRule(
+    val condition: Condition,
+    val text: String,
+)
+
+/** The part of a free-form component a [ColorRule] paints. */
+@Serializable
+enum class ColorTarget {
+    /** The component's fill, its `background` style. */
+    @SerialName("background") BACKGROUND,
+
+    /** Its outline, the `borderColor` style. A component with no border width gets a 2 dp one. */
+    @SerialName("border") BORDER,
+
+    /** Its `color` prop: the words of a text or clock, an icon, a button's face, a bar's fill. */
+    @SerialName("color") COLOR,
+}
 
 /**
  * Photos after the standby wait, then the screen turns off. The clock is always drawn. A blank [weatherEntity]

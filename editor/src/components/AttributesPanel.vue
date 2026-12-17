@@ -145,6 +145,7 @@ const SIZES: Record<string, number> = {
   keys: 48,
   swatches: 40,
   keypad: 56,
+  switch: 30,
 }
 const SIDES: { key: PaddingSide; label: string }[] = [
   { key: 'paddingStart', label: 'Start' },
@@ -1016,7 +1017,9 @@ const typeIcon = computed(() =>
       </label>
       <label
         v-if="
-          ['gauge', 'analog', 'iconbutton', 'keys', 'swatches', 'keypad'].includes(currentNode.type)
+          ['gauge', 'analog', 'iconbutton', 'keys', 'swatches', 'keypad', 'switch'].includes(
+            currentNode.type,
+          )
         "
         class="field"
       >
@@ -1025,7 +1028,9 @@ const typeIcon = computed(() =>
             ? 'Key size (dp)'
             : currentNode.type === 'swatches'
               ? 'Swatch size (dp)'
-              : 'Size (dp)'
+              : currentNode.type === 'switch'
+                ? 'Height (dp)'
+                : 'Size (dp)'
         }}
         <input
           type="number"
@@ -1483,7 +1488,9 @@ const typeIcon = computed(() =>
     </details>
 
     <details v-if="!isRoot">
-      <summary>{{ tile ? 'Show and colour when' : 'Show when' }}</summary>
+      <summary>
+        {{ !tile && currentNode.type === 'text' ? 'Show, colour and text when' : 'Show and colour when' }}
+      </summary>
       <RulesFields
         v-if="tile"
         :target="tile"
@@ -1496,6 +1503,9 @@ const typeIcon = computed(() =>
         :target="currentNode"
         :own-entity-id="currentNode.bind?.entityId"
         noun="component"
+        colors
+        parts
+        :texts="currentNode.type === 'text'"
       />
     </details>
 

@@ -2,22 +2,25 @@ package tech.shaffersoftworks.remotescreens.server.render
 
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoHome
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderData
 import tech.shaffersoftworks.remotescreens.server.i18n.I18n
+import tech.shaffersoftworks.remotescreens.server.render.freeform.nodeVar
 import tech.shaffersoftworks.remotescreens.server.render.theme.Pastel
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.theme.Themes
 import tech.shaffersoftworks.remotescreens.shared.ColorRule
+import tech.shaffersoftworks.remotescreens.shared.ColorTarget
 import tech.shaffersoftworks.remotescreens.shared.Condition
 import tech.shaffersoftworks.remotescreens.shared.ConditionOp
 import tech.shaffersoftworks.remotescreens.shared.Node
 import tech.shaffersoftworks.remotescreens.shared.NodeBinding
 import tech.shaffersoftworks.remotescreens.shared.NodeSize
+import tech.shaffersoftworks.remotescreens.shared.NodeStyle
 import tech.shaffersoftworks.remotescreens.shared.Page
 import tech.shaffersoftworks.remotescreens.shared.Screen
+import tech.shaffersoftworks.remotescreens.shared.TextRule
 import tech.shaffersoftworks.remotescreens.shared.Tile
 import tech.shaffersoftworks.remotescreens.shared.VarValue
 import kotlin.test.Test
@@ -154,5 +157,91 @@ class RulesTest {
         assertEquals(Vars.GONE.toString(), doc.vars(states)[name]?.value)
         assertEquals(Vars.VISIBLE.toString(), doc.vars(withState(LAMP, "on"))[name]?.value)
         assertTrue(doc.docContext.declares(Vars.entity(KITCHEN, Vars.KEY_ON)), "the older showWhen prop still works")
+    }
+
+    private fun freeForm(vararg children: Node): RenderedDoc {
+        val root = Node("root", "column", size = NodeSize("fill", "fill"), children = children.toList())
+        val screen = Screen("s", "Free", pages = listOf(Page("home", "Home", root = root)))
+
+        return ScreenRenderer.render(screen, tablet, input())
+    }
+
+    @Test
+    fun aCardsBackgroundTurnsGreenWhileASwitchIsOn() {
+        val card = Node(
+            "card",
+            "column",
+            style = NodeStyle(background = "card"),
+            children = listOf(Node("label", "text", props = mapOf("text" to "Lamp"))),
+            colorWhen = listOf(ColorRule(Condition(LAMP, op = ConditionOp.ON), color = "green")),
+        )
+
+        val doc = freeForm(card)
+        val name = Vars.tile("card", "rule_background")
+
+        assertEquals(VarValue.color(name, Themes.RPI[Role.CARD]), doc.vars(states)[name], "off keeps its own fill")
+        assertEquals(VarValue.color(name, Themes.RPI[Pastel.GREEN]), doc.vars(withState(LAMP, "on"))[name])
+    }
+
+    @Test
+    fun eachRuleColoursItsOwnPart() {
+        val on = Condition(LAMP, op = ConditionOp.ON)
+
+        val text = Node(
+            "word",
+            "text",
+            props = mapOf("text" to "Lamp", "color" to "ink_soft"),
+            colorWhen = listOf(
+                ColorRule(on, color = "#FF112233", target = ColorTarget.COLOR),
+                ColorRule(on, color = "accent", target = ColorTarget.BORDER),
+            ),
+        )
+
+        val doc = freeForm(text)
+        val ink = Vars.tile("word", "rule_color")
+        val edge = Vars.tile("word", "rule_border")
+        val lit = withState(LAMP, "on")
+
+        assertEquals(VarValue.color(ink, Themes.RPI[Role.INK_SOFT]), doc.vars(states)[ink])
+        assertEquals(VarValue.color(ink, 0xFF112233.toInt()), doc.vars(lit)[ink])
+        assertEquals(VarValue.color(edge, 0), doc.vars(states)[edge], "a border only a rule colours is clear")
+        assertEquals(VarValue.color(edge, Themes.RPI[Role.ACCENT]), doc.vars(lit)[edge])
+        assertFalse(doc.docContext.declares(Vars.tile("word", "rule_background")), "no rule paints its fill")
+    }
+
+    @Test
+    fun aBoundIconsColourRuleWinsOverItsOnColour() {
+        val icon = Node(
+            "bulb",
+            "icon",
+            bind = NodeBinding(LAMP),
+            props = mapOf("icon" to "mdi:lightbulb", "colorOn" to "yellow"),
+            colorWhen = listOf(
+                ColorRule(Condition(KITCHEN, op = ConditionOp.ABOVE, value = "30"), "red", ColorTarget.COLOR),
+            ),
+        )
+
+        val doc = freeForm(icon)
+        val name = Vars.tile("bulb", Vars.KEY_ICON)
+        val warmAndOn = withState(LAMP, "on") + (KITCHEN to states.getValue(KITCHEN).copy(state = "31"))
+
+        assertEquals(VarValue.color(name, Themes.RPI[Pastel.YELLOW]), doc.vars(withState(LAMP, "on"))[name])
+        assertEquals(VarValue.color(name, Themes.RPI[Pastel.RED]), doc.vars(warmAndOn)[name])
+    }
+
+    @Test
+    fun oneLabelSaysOneThingWhileOnAndAnotherWhileOff() {
+        val label = Node(
+            "porch",
+            "text",
+            props = mapOf("text" to "Porch light is off"),
+            textWhen = listOf(TextRule(Condition(LAMP, op = ConditionOp.ON), text = "Porch light is on")),
+        )
+
+        val doc = freeForm(label)
+        val name = nodeVar("porch")
+
+        assertEquals(VarValue.string(name, "Porch light is off"), doc.vars(states)[name])
+        assertEquals(VarValue.string(name, "Porch light is on"), doc.vars(withState(LAMP, "on"))[name])
     }
 }

@@ -2,39 +2,16 @@
 
 package tech.shaffersoftworks.remotescreens.server.render.freeform
 
-import tech.shaffersoftworks.remotescreens.server.render.cards.light.HUES
-import tech.shaffersoftworks.remotescreens.server.render.cards.light.KELVINS
-
-import tech.shaffersoftworks.remotescreens.server.render.DocContext
-import tech.shaffersoftworks.remotescreens.server.render.widgets.MarkdownLines
-import tech.shaffersoftworks.remotescreens.server.render.theme.Pastel
-import tech.shaffersoftworks.remotescreens.server.render.theme.Role
-import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
-import tech.shaffersoftworks.remotescreens.server.render.Vars
-import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
-import tech.shaffersoftworks.remotescreens.server.render.bindEntity
-import tech.shaffersoftworks.remotescreens.server.render.bindTileColors
-import tech.shaffersoftworks.remotescreens.server.render.cards.light.kelvinColor
-import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
-import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
-import tech.shaffersoftworks.remotescreens.server.render.widgets.key
-import tech.shaffersoftworks.remotescreens.server.render.widgets.label
-import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
-import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
-import tech.shaffersoftworks.remotescreens.server.render.widgets.toggleIcon
-
-import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
-import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
 import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcCanvasScope
 import androidx.compose.remote.creation.dsl.RcColor
-import androidx.compose.remote.creation.dsl.RcFloat
-import androidx.compose.remote.creation.dsl.RcInteger
-import androidx.compose.remote.creation.dsl.RcStrokeCap
 import androidx.compose.remote.creation.dsl.RcContentScale
+import androidx.compose.remote.creation.dsl.RcFloat
 import androidx.compose.remote.creation.dsl.RcHorizontalPositioning
+import androidx.compose.remote.creation.dsl.RcInteger
 import androidx.compose.remote.creation.dsl.RcPaintStyle
 import androidx.compose.remote.creation.dsl.RcRowHorizontalPositioning
+import androidx.compose.remote.creation.dsl.RcStrokeCap
 import androidx.compose.remote.creation.dsl.RcText
 import androidx.compose.remote.creation.dsl.RcTextAlign
 import androidx.compose.remote.creation.dsl.RcVerticalPositioning
@@ -48,19 +25,40 @@ import androidx.compose.remote.creation.dsl.padding
 import androidx.compose.remote.creation.dsl.size
 import androidx.compose.remote.creation.dsl.width
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.AlarmVerb
-import tech.shaffersoftworks.remotescreens.shared.Tile
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityId
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
+import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
+import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
+import tech.shaffersoftworks.remotescreens.server.render.DocContext
+import tech.shaffersoftworks.remotescreens.server.render.Vars
+import tech.shaffersoftworks.remotescreens.server.render.bindEntity
+import tech.shaffersoftworks.remotescreens.server.render.bindTileColors
+import tech.shaffersoftworks.remotescreens.server.render.cards.light.HUES
+import tech.shaffersoftworks.remotescreens.server.render.cards.light.KELVINS
+import tech.shaffersoftworks.remotescreens.server.render.cards.light.kelvinColor
+import tech.shaffersoftworks.remotescreens.server.render.theme.Pastel
+import tech.shaffersoftworks.remotescreens.server.render.theme.Role
+import tech.shaffersoftworks.remotescreens.server.render.widgets.MarkdownLines
+import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
+import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
+import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
+import tech.shaffersoftworks.remotescreens.server.render.widgets.key
+import tech.shaffersoftworks.remotescreens.server.render.widgets.label
+import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
+import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
+import tech.shaffersoftworks.remotescreens.server.render.widgets.toggleIcon
+import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Catalogue
 import tech.shaffersoftworks.remotescreens.shared.Node
+import tech.shaffersoftworks.remotescreens.shared.Tile
 import tech.shaffersoftworks.remotescreens.shared.VarValue
+import tech.shaffersoftworks.remotescreens.shared.Verb
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityId
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
-import tech.shaffersoftworks.remotescreens.shared.Verb
 
 private data class GaugePaint(
     val track: RcColor,
@@ -230,9 +228,7 @@ internal fun DocContext.gaugeNode(node: Node, axis: Axis, pages: Pages) {
     val stroke = px * Metrics.GAUGE_STROKE_RATIO
     val inset = stroke / 2f
 
-    val fill = node.props["color"]?.let { colorForKey(
-        it,
-    ) } ?: constantColor(Pastel.forDomain(id?.let { EntityId(it).domain.value }).argb)
+    val fill = nodeInk(node, Pastel.forDomain(id?.let { EntityId(it).domain.value }).argb)
 
     val track = role(Role.TRACK)
 
@@ -295,7 +291,7 @@ internal fun DocContext.analogNode(node: Node, axis: Axis, pages: Pages) {
 
     val px = units.px(sizeDp)
     val mid = px / 2f
-    val face = node.props["color"]?.let { colorForKey(it) } ?: role(Role.CARD)
+    val face = nodeInk(node, Role.CARD)
     val ink = role(Role.INK)
     val dim = role(Role.INK_DIM)
     val accent = role(Role.ACCENT)
@@ -350,7 +346,7 @@ internal fun DocContext.analogNode(node: Node, axis: Axis, pages: Pages) {
 }
 
 private fun DocContext.iconButtonColours(node: Node, id: String?, domain: Domain?): Pair<RcColor, RcColor> {
-    if (id == null) return (node.props["color"]?.let { colorForKey(it) } ?: role(Role.KEY)) to role(Role.INK)
+    if (id == null) return nodeInk(node, Role.KEY) to role(Role.INK)
 
     bindEntity(id)
 
@@ -635,7 +631,7 @@ internal fun DocContext.dialNode(node: Node, axis: Axis, pages: Pages) {
     val px = units.px(sizeDp)
     val stroke = px * Metrics.DIAL_STROKE_RATIO
     val inset = stroke / 2f
-    val fill = node.props["color"]?.let { colorForKey(it) } ?: constantColor(Pastel.forDomain(domain?.value).argb)
+    val fill = nodeInk(node, Pastel.forDomain(domain?.value).argb)
     val how = id?.let { stepOf(node = node, entityState = states[it], domain = domain) }
 
     if (id != null) {
@@ -749,7 +745,7 @@ internal fun DocContext.countdownNode(node: Node, axis: Axis, pages: Pages) {
 
     if (id != null) bindEntity(id)
 
-    val ink = node.props["color"]?.let { colorForKey(it) } ?: role(Role.INK)
+    val ink = nodeInk(node, Role.INK)
     val sp = node.props["fontSize"]?.toFloatOrNull() ?: Type.DISPLAY
     val weight = node.props["weight"]?.toFloatOrNull() ?: Weight.LIGHT
     val alignSpec = node.props["align"] ?: "center"
@@ -833,7 +829,7 @@ internal fun DocContext.qrNode(node: Node, axis: Axis, pages: Pages) {
 /** Constrained markdown: one Text line per source line, with whole-line bold, italic or strikethrough. */
 internal fun DocContext.markdownNode(node: Node, axis: Axis, pages: Pages) {
     val lines = MarkdownLines.parse(node.props["text"].orEmpty())
-    val ink = node.props["color"]?.let { colorForKey(it) } ?: role(Role.INK)
+    val ink = nodeInk(node, Role.INK)
     val sp = node.props["fontSize"]?.toFloatOrNull() ?: Type.BODY
     val textAlign = align(node.props["align"])
 

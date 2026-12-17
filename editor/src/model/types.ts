@@ -29,10 +29,23 @@ export interface Condition {
   value?: string
 }
 
-/** Lights the tile in [color] while [condition] holds. */
+/** Shows [text] in place of a text component's own words while [condition] holds (Layout.kt `TextRule`). */
+export interface TextRule {
+  condition: Condition
+  text: string
+}
+
+/** The part of a free-form component a colour rule paints (Layout.kt `ColorTarget`). */
+export type ColorTarget = 'background' | 'border' | 'color'
+
+/**
+ * Lights the tile in [color] while [condition] holds. On a free-form component, [target] says which part it paints
+ * (the fill when unset); a tile ignores it.
+ */
 export interface ColorRule {
   condition: Condition
   color: string
+  target?: ColorTarget
 }
 
 export interface Tile {
@@ -171,6 +184,10 @@ export interface Node {
   hidden?: boolean
   /** Drawn only while every condition holds. */
   showWhen?: Condition[]
+  /** For each part, the first rule that holds paints it; otherwise it keeps its own colour. */
+  colorWhen?: ColorRule[]
+  /** A text component's words: the first rule that holds says its text; otherwise its usual text. */
+  textWhen?: TextRule[]
 }
 
 export interface ScreenSettings {

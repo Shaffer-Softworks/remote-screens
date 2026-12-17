@@ -1,5 +1,12 @@
 import { describe as group, expect, it } from 'vitest'
-import { describe, needsValue, newColorRule, problemOf } from './rules'
+import {
+  describe,
+  needsValue,
+  newColorRule,
+  newComponentColorRule,
+  newTextRule,
+  problemOf,
+} from './rules'
 
 group('rules', () => {
   it('describes a condition on its own entity or another', () => {
@@ -30,5 +37,17 @@ group('rules', () => {
 
   it('starts a colour rule as red while on', () => {
     expect(newColorRule()).toEqual({ condition: { op: 'on' }, color: 'red' })
+  })
+
+  it("starts a component's colour rule as a green background while on", () => {
+    expect(newComponentColorRule()).toEqual({
+      condition: { op: 'on' },
+      color: 'green',
+      target: 'background',
+    })
+  })
+
+  it('starts a text rule with no words while on', () => {
+    expect(newTextRule()).toEqual({ condition: { op: 'on' }, text: '' })
   })
 })
