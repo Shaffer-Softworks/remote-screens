@@ -1,22 +1,12 @@
 package tech.shaffersoftworks.remotescreens.player.ui.screens.player
 
 import android.content.IntentSender
-import tech.shaffersoftworks.remotescreens.player.data.connection.ConnectionRepository
-import tech.shaffersoftworks.remotescreens.player.data.connection.ConnectionStatus
-import tech.shaffersoftworks.remotescreens.player.data.device.DisplayInfo
-import tech.shaffersoftworks.remotescreens.shared.ActionRef
-import tech.shaffersoftworks.remotescreens.shared.PlayerMessage
-import tech.shaffersoftworks.remotescreens.shared.Protocol
-import tech.shaffersoftworks.remotescreens.shared.ScreenSettings
-import tech.shaffersoftworks.remotescreens.shared.ServerMessage
-import tech.shaffersoftworks.remotescreens.shared.Slot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlin.time.Duration.Companion.milliseconds
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -32,6 +22,16 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
+import tech.shaffersoftworks.remotescreens.player.data.connection.ConnectionRepository
+import tech.shaffersoftworks.remotescreens.player.data.connection.ConnectionStatus
+import tech.shaffersoftworks.remotescreens.player.data.device.DisplayInfo
+import tech.shaffersoftworks.remotescreens.shared.ActionRef
+import tech.shaffersoftworks.remotescreens.shared.PlayerMessage
+import tech.shaffersoftworks.remotescreens.shared.Protocol
+import tech.shaffersoftworks.remotescreens.shared.ScreenSettings
+import tech.shaffersoftworks.remotescreens.shared.ServerMessage
+import tech.shaffersoftworks.remotescreens.shared.Slot
+import kotlin.time.Duration.Companion.milliseconds
 
 private fun mainDocument(pageCount: Int = 3, homePage: Int = 0) = ServerMessage.Document(
     slot = Slot.MAIN,
@@ -576,7 +576,7 @@ class PlayerViewModelTest : PlayerViewModelTestBase() {
         receive(intercomConfig())
 
         assertEquals(listOf(PlayerEvent.RequestMicrophonePermission), takeEvents())
-        verify(intercomCoordinator, never()).start(any(), any(), any(), any(), any(), any())
+        verify(intercomCoordinator, never()).start(any(), any(), any(), any(), any(), any(), any())
     }
 
     @Test
@@ -586,7 +586,7 @@ class PlayerViewModelTest : PlayerViewModelTestBase() {
 
         receive(intercomConfig())
 
-        verify(intercomCoordinator).start(any(), any(), any(), any(), any(), any())
+        verify(intercomCoordinator).start(any(), any(), any(), any(), any(), any(), any())
         assertFalse(takeEvents().contains(PlayerEvent.RequestMicrophonePermission))
     }
 
@@ -597,7 +597,7 @@ class PlayerViewModelTest : PlayerViewModelTestBase() {
         receive(intercomConfig())
 
         assertFalse(takeEvents().contains(PlayerEvent.RequestMicrophonePermission))
-        verify(intercomCoordinator, never()).start(any(), any(), any(), any(), any(), any())
+        verify(intercomCoordinator, never()).start(any(), any(), any(), any(), any(), any(), any())
     }
 
     @Test

@@ -3,18 +3,16 @@
 from __future__ import annotations
 
 import logging
-from pathlib import Path
-
 import voluptuous as vol
-from aiohttp import ClientWebSocketResponse, WSMsgType
-
+from aiohttp import ClientError, ClientWebSocketResponse, WSMsgType
 from homeassistant.components import websocket_api
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from pathlib import Path
 
-from .const import DEFAULT_HOST, DOMAIN, INTERCOM_PORT
+from .const import CONF_API_KEY, DEFAULT_HOST, DOMAIN, INTERCOM_PORT
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -66,9 +64,13 @@ async def _subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnec
         connection.send_error(msg["id"], "not_loaded", "Remote Screens is not set up")
         return
     host = entry.data.get(CONF_HOST, DEFAULT_HOST)
+    # Port 8766 refuses a socket without a paired tablet's token or the add-on's API key.
+    headers = {"Authorization": f"Bearer {entry.data.get(CONF_API_KEY, '')}"}
     try:
-        upstream = await async_get_clientsession(hass).ws_connect(f"ws://{host}:{INTERCOM_PORT}/webrtc", heartbeat=30)
-    except OSError as err:
+        upstream = await async_get_clientsession(hass).ws_connect(
+            f"ws://{host}:{INTERCOM_PORT}/webrtc", heartbeat=30, headers=headers
+        )
+    except (ClientError, OSError) as err:
         connection.send_error(msg["id"], "connect_failed", str(err))
         return
     session = msg["session"]

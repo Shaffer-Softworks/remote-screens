@@ -51,6 +51,7 @@ class IntercomCoordinatorTest {
             url = "ws://server:8766/webrtc",
             clientId = "station-garage",
             displayName = "Garage",
+            token = "player-token",
             onReport = {},
             onWake = {},
         )
@@ -59,7 +60,11 @@ class IntercomCoordinatorTest {
     private class CountingLink : SignalingLink {
         var opened = 0
 
-        override suspend fun conversation(url: String, block: suspend SignalingConversation.() -> Unit) {
+        override suspend fun conversation(
+            url: String,
+            token: String,
+            block: suspend SignalingConversation.() -> Unit,
+        ) {
             opened += 1
             awaitCancellation()
         }

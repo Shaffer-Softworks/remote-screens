@@ -1,7 +1,6 @@
 package tech.shaffersoftworks.remotescreens.player.data.device.intercom
 
 import kotlinx.coroutines.CancellationException
-import timber.log.Timber
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -10,9 +9,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import tech.shaffersoftworks.remotescreens.shared.IntercomStation
 import tech.shaffersoftworks.remotescreens.shared.PlayerMessage
+import tech.shaffersoftworks.remotescreens.shared.SignalingFrame
+import timber.log.Timber
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
-import tech.shaffersoftworks.remotescreens.shared.SignalingFrame
 
 /**
  * One tablet's intercom: stay registered while the page is on the screen, place a call, and answer one that arrives.
@@ -22,6 +22,7 @@ internal data class IntercomRegistration(
     val url: String,
     val clientId: String,
     val displayName: String,
+    val token: String,
 )
 
 internal class IntercomSession(
@@ -85,7 +86,7 @@ internal class IntercomSession(
     private suspend fun run() {
         while (isRunning) {
             try {
-                link.conversation(registration.url) { readFrames() }
+                link.conversation(url = registration.url, token = registration.token) { readFrames() }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (ignored: NeedsReconnect) {

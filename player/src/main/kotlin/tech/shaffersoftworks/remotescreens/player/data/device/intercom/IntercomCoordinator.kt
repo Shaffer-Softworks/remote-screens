@@ -5,10 +5,10 @@ import android.content.Context
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import tech.shaffersoftworks.remotescreens.shared.PlayerMessage
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /** Opens and closes the tablet's intercom as the add-on turns the page on and off. */
 @Singleton
@@ -30,10 +30,11 @@ class IntercomCoordinator @Inject constructor(
         url: String,
         clientId: String,
         displayName: String,
+        token: String,
         onReport: (PlayerMessage.IntercomReport) -> Unit,
         onWake: () -> Unit,
     ) {
-        val next = "$url|$clientId|$displayName"
+        val next = "$url|$clientId|$displayName|$token"
         val current = session
 
         // A kiosk relaunch can replace the ViewModel and cancel the session's original scope.
@@ -52,7 +53,12 @@ class IntercomCoordinator @Inject constructor(
             link = link,
             audio = audio,
             scope = scope,
-            registration = IntercomRegistration(url, clientId, displayName),
+            registration = IntercomRegistration(
+                url = url,
+                clientId = clientId,
+                displayName = displayName,
+                token = token,
+            ),
             onReport = onReport,
             onWake = onWake,
         )

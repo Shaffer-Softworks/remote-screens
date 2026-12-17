@@ -1,19 +1,5 @@
 package tech.shaffersoftworks.remotescreens.server
 
-import tech.shaffersoftworks.remotescreens.server.config.ServerConfig
-import tech.shaffersoftworks.remotescreens.server.di.ServerDependencies
-import tech.shaffersoftworks.remotescreens.server.di.serverDefaultDispatcher
-import tech.shaffersoftworks.remotescreens.server.network.MdnsAdvertiser
-import tech.shaffersoftworks.remotescreens.server.network.SupervisorClient
-import tech.shaffersoftworks.remotescreens.server.plugins.IntegrationKey
-import tech.shaffersoftworks.remotescreens.server.plugins.OnlyIngress
-import tech.shaffersoftworks.remotescreens.server.plugins.configureErrorHandling
-import tech.shaffersoftworks.remotescreens.server.plugins.configureSerialization
-import tech.shaffersoftworks.remotescreens.server.routes.editorRoutes
-import tech.shaffersoftworks.remotescreens.server.routes.integrationRoutes
-import tech.shaffersoftworks.remotescreens.server.routes.playerRoutes
-import tech.shaffersoftworks.remotescreens.server.intercom.SignalingService
-import tech.shaffersoftworks.remotescreens.server.intercom.signalingRoutes
 import io.ktor.client.HttpClient
 import io.ktor.http.CacheControl
 import io.ktor.http.ContentType
@@ -34,6 +20,22 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.slf4j.LoggerFactory
+import tech.shaffersoftworks.remotescreens.server.config.ServerConfig
+import tech.shaffersoftworks.remotescreens.server.di.ServerDependencies
+import tech.shaffersoftworks.remotescreens.server.di.serverDefaultDispatcher
+import tech.shaffersoftworks.remotescreens.server.intercom.IntercomAccess
+import tech.shaffersoftworks.remotescreens.server.intercom.SignalingService
+import tech.shaffersoftworks.remotescreens.server.intercom.signalingRoutes
+import tech.shaffersoftworks.remotescreens.server.network.MdnsAdvertiser
+import tech.shaffersoftworks.remotescreens.server.network.SupervisorClient
+import tech.shaffersoftworks.remotescreens.server.plugins.IntegrationKey
+import tech.shaffersoftworks.remotescreens.server.plugins.IntercomKey
+import tech.shaffersoftworks.remotescreens.server.plugins.OnlyIngress
+import tech.shaffersoftworks.remotescreens.server.plugins.configureErrorHandling
+import tech.shaffersoftworks.remotescreens.server.plugins.configureSerialization
+import tech.shaffersoftworks.remotescreens.server.routes.editorRoutes
+import tech.shaffersoftworks.remotescreens.server.routes.integrationRoutes
+import tech.shaffersoftworks.remotescreens.server.routes.playerRoutes
 import java.io.File
 import kotlin.time.Duration.Companion.seconds
 import io.ktor.client.engine.cio.CIO as ClientCIO
@@ -89,7 +91,13 @@ fun main() {
     }
 
     val intercomServer = embeddedServer(factory = CIO, host = "0.0.0.0", port = config.intercomPort) {
-        intercomModule(dependencies.signaling)
+        intercomModule(
+            signaling = dependencies.signaling,
+            access = IntercomAccess(
+                isTrustedToken = dependencies.playerHub::isTrustedToken,
+                apiKey = { dependencies.apiKeyRepository.apiKey },
+            ),
+        )
     }
 
     Runtime.getRuntime().addShutdownHook(
@@ -174,14 +182,20 @@ private fun Route.serveEditor(staticDir: File) {
     }
 }
 
-/** Intercom signaling for tablets. The panel uses the same hub through [editorModule]. */
-fun Application.intercomModule(signaling: SignalingService) {
+/**
+ * Intercom signaling for tablets and the integration, each with its own secret ([access]). The panel uses the same hub
+ * through [editorModule], where ingress already vouches for the caller.
+ */
+fun Application.intercomModule(signaling: SignalingService, access: IntercomAccess) {
     install(WebSockets) {
         pingPeriod = INTERCOM_PING_SECONDS.seconds
         maxFrameSize = INTERCOM_MAX_FRAME_BYTES
     }
 
-    routing { signalingRoutes(signaling) }
+    routing {
+        install(IntercomKey) { this.access = access }
+        signalingRoutes(signaling)
+    }
 }
 
 /** Tablets and the integration, on the network. */

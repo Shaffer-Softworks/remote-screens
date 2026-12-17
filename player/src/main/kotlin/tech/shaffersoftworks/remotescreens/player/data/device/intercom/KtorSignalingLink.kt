@@ -2,6 +2,8 @@ package tech.shaffersoftworks.remotescreens.player.data.device.intercom
 
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.webSocket
+import io.ktor.client.request.header
+import io.ktor.http.HttpHeaders
 import io.ktor.websocket.Frame
 import io.ktor.websocket.readText
 import javax.inject.Inject
@@ -11,8 +13,15 @@ import javax.inject.Singleton
 class KtorSignalingLink @Inject constructor(
     private val httpClient: HttpClient,
 ) : SignalingLink {
-    override suspend fun conversation(url: String, block: suspend SignalingConversation.() -> Unit) {
-        httpClient.webSocket(url) {
+    override suspend fun conversation(
+        url: String,
+        token: String,
+        block: suspend SignalingConversation.() -> Unit,
+    ) {
+        httpClient.webSocket(
+            urlString = url,
+            request = { header(HttpHeaders.Authorization, "Bearer $token") },
+        ) {
             val socket = this
 
             val conversation = object : SignalingConversation {

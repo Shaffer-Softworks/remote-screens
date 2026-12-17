@@ -1346,6 +1346,7 @@ class PlayerViewModel @Inject constructor(
     private suspend fun startIntercom() {
         val config = intercomConfig
         val server = connectionRepository.server.value
+        val token = preferencesRepository.token.first()
 
         when {
             config == null || server == null -> Unit
@@ -1354,11 +1355,14 @@ class PlayerViewModel @Inject constructor(
                 _viewState.update { it.copy(isIntercomCall = false) }
             }
             !intercomCoordinator.hasMicrophone() -> requestMicrophoneIfNeeded()
+            // Port 8766 refuses a tablet without its player token, so an unpaired tablet does not try.
+            token == null -> Unit
             else -> intercomCoordinator.start(
                 scope = viewModelScope,
                 url = intercomSignalingUrl(playerServer = server, port = config.port),
                 clientId = intercomClientId(preferencesRepository.deviceId()),
                 displayName = config.displayName,
+                token = token,
                 onReport = { report ->
                     _viewState.update { it.copy(isIntercomCall = report.busy) }
                     syncAssist()

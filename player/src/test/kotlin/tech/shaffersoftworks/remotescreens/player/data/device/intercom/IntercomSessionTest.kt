@@ -15,6 +15,16 @@ import kotlin.time.Duration.Companion.milliseconds
 @OptIn(ExperimentalCoroutinesApi::class)
 class IntercomSessionTest {
     @Test
+    fun theSignalingSocketCarriesThisTabletsToken() = runTest {
+        val harness = harness()
+        harness.start()
+        runCurrent()
+
+        assertEquals(listOf(PLAYER_TOKEN), harness.link.tokens)
+        harness.stop()
+    }
+
+    @Test
     fun aPingIsAnsweredAndThisTabletIsLeftOffTheRoster() = runTest {
         val harness = harness()
         harness.start()
@@ -182,7 +192,12 @@ class IntercomSessionTest {
             link,
             audio,
             this,
-            IntercomRegistration("ws://10.0.0.5:8766/webrtc", clientId, "Living Room"),
+            IntercomRegistration(
+                url = "ws://10.0.0.5:8766/webrtc",
+                clientId = clientId,
+                displayName = "Living Room",
+                token = PLAYER_TOKEN,
+            ),
             onReport = { reports += it },
             onWake = { wakes += 1 },
         )
@@ -213,9 +228,15 @@ class IntercomSessionTest {
         val sent = mutableListOf<String>()
         val inbound = Channel<String>(Channel.UNLIMITED)
         var opened = 0
+        val tokens = mutableListOf<String>()
 
-        override suspend fun conversation(url: String, block: suspend SignalingConversation.() -> Unit) {
+        override suspend fun conversation(
+            url: String,
+            token: String,
+            block: suspend SignalingConversation.() -> Unit,
+        ) {
             opened += 1
+            tokens += token
 
             val conversation = object : SignalingConversation {
                 override suspend fun send(text: String) {
@@ -273,6 +294,7 @@ class IntercomSessionTest {
     private companion object {
         const val CALL_TIMEOUT_MS = 30_000L
         const val RECONNECT_MS = 2_000L
+        const val PLAYER_TOKEN = "player-token"
         const val HOST_CANDIDATE = "candidate:1 1 udp 1 10.0.0.8 9 typ host"
         const val ROSTER = """{"type":"clientsList","clients":[
             {"clientId":"station-bbb","displayName":"Living Room","inCall":false},

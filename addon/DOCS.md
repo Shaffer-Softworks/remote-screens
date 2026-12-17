@@ -526,7 +526,7 @@ add-on can see it. Each command stops after two minutes.
 | Port | What |
 | ---- | ---- |
 | 8100 | Tablets connect here (WebSocket), and the integration's API |
-| 8766 | Intercom signaling for Remote Screens tablets. The standalone signaling add-on keeps 8765 |
+| 8766 | Intercom signaling for Remote Screens tablets. Only paired tablets and the integration can connect. The standalone signaling add-on keeps 8765 |
 | (free port) | The editor, through ingress only; the Supervisor picks a free port so it never clashes |
 
 The add-on uses the host network so tablets can find it over mDNS (`_remotescreens._tcp`).

@@ -43,6 +43,10 @@ panel or removing the dashboard card also cleans up its connection.
 ## Network and troubleshooting
 
 - Remote Screens tablet signaling uses **8766**. The separate standalone signaling add-on keeps **8765**.
+- Port 8766 only accepts a paired tablet (its player token) or the Home Assistant integration (the add-on's
+  API key), sent as `Authorization: Bearer …`. Anything else gets `401` and a warning in the add-on log with
+  its address. A tablet on an app older than the add-on is refused until it updates; the add-on offers the
+  new app automatically.
 - The editor uses its ingress connection for signaling. The dashboard card uses Home Assistant's
   WebSocket connection and the integration bridge; the browser does not open port 8766 directly.
 - Both ends need a direct local network path for audio. There is no relay; opening Home Assistant through
