@@ -2,25 +2,6 @@
 
 package tech.shaffersoftworks.remotescreens.server.render.freeform
 
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.ControlVerb
-import tech.shaffersoftworks.remotescreens.server.render.cards.climate.MODE_ICONS
-
-import tech.shaffersoftworks.remotescreens.server.render.DocContext
-import tech.shaffersoftworks.remotescreens.server.render.theme.Pastel
-import tech.shaffersoftworks.remotescreens.server.render.theme.Role
-import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
-import tech.shaffersoftworks.remotescreens.server.render.Vars
-import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
-import tech.shaffersoftworks.remotescreens.server.render.bindChoices
-import tech.shaffersoftworks.remotescreens.server.render.bindEntity
-import tech.shaffersoftworks.remotescreens.server.render.bindTileColors
-import tech.shaffersoftworks.remotescreens.server.render.widgets.choiceRow
-import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
-import tech.shaffersoftworks.remotescreens.server.render.widgets.key
-import tech.shaffersoftworks.remotescreens.server.render.widgets.label
-import tech.shaffersoftworks.remotescreens.server.render.widgets.levelBar
-import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
-
 import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcColor
 import androidx.compose.remote.creation.dsl.RcHorizontalPositioning
@@ -35,13 +16,30 @@ import androidx.compose.remote.creation.dsl.padding
 import androidx.compose.remote.creation.dsl.size
 import androidx.compose.remote.creation.dsl.visibility
 import androidx.compose.remote.creation.dsl.width
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.ControlVerb
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityId
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
+import tech.shaffersoftworks.remotescreens.server.render.DocContext
+import tech.shaffersoftworks.remotescreens.server.render.Vars
+import tech.shaffersoftworks.remotescreens.server.render.bindChoices
+import tech.shaffersoftworks.remotescreens.server.render.bindEntity
+import tech.shaffersoftworks.remotescreens.server.render.bindTileColors
+import tech.shaffersoftworks.remotescreens.server.render.cards.climate.MODE_ICONS
+import tech.shaffersoftworks.remotescreens.server.render.theme.Pastel
+import tech.shaffersoftworks.remotescreens.server.render.theme.Role
+import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
+import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
+import tech.shaffersoftworks.remotescreens.server.render.widgets.choiceRow
+import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
+import tech.shaffersoftworks.remotescreens.server.render.widgets.key
+import tech.shaffersoftworks.remotescreens.server.render.widgets.label
+import tech.shaffersoftworks.remotescreens.server.render.widgets.levelBar
+import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Catalogue
 import tech.shaffersoftworks.remotescreens.shared.Node
 import java.util.Locale
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityId
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
 
 /** A stepped bar over the entity's level, as on a tile: a tap on step i sets i tenths of its range. */
 internal fun DocContext.sliderNode(node: Node, self: Dims, axis: Axis, pages: Pages) {
@@ -117,9 +115,13 @@ private fun sliderStepValue(min: Double, max: Double, step: Int, steps: Int): St
     return if (value % 1.0 == 0.0) value.toInt().toString() else "%.1f".format(Locale.ROOT, value)
 }
 
-/** An on and off switch: the track lights up in the entity's colour and the knob moves over while it is on. */
+/**
+ * An on and off switch: the track lights up in the entity's colour and the knob moves over while it is on. Its `size`
+ * prop is the pill's height; the pill and knob keep their proportions.
+ */
 internal fun DocContext.switchNode(node: Node, axis: Axis, pages: Pages) {
     val id = node.bind?.entityId
+    val scale = node.switchScale()
 
     val track = if (id != null) {
         bindEntity(id)
@@ -144,13 +146,13 @@ internal fun DocContext.switchNode(node: Node, axis: Axis, pages: Pages) {
 
         Box(
             Modifier.size(
-                doc.units.px(Metrics.SWITCH_NATURAL_W),
-                doc.units.px(Metrics.SWITCH_NATURAL_H),
-            ).clip(doc.rounded(Metrics.SWITCH_CORNER_DP)).background(track),
+                doc.units.px(Metrics.SWITCH_NATURAL_W * scale),
+                doc.units.px(Metrics.SWITCH_NATURAL_H * scale),
+            ).clip(doc.rounded(Metrics.SWITCH_CORNER_DP * scale)).background(track),
         ) {
             fun knob(end: Boolean, shown: String?) {
                 var modifier = Modifier.fillMaxSize().padding(
-                    doc.units.px(Metrics.SWITCH_KNOB_PAD_DP),
+                    doc.units.px(Metrics.SWITCH_KNOB_PAD_DP * scale),
                 )
 
                 if (shown != null) modifier = modifier.visibility(doc.int(shown))
@@ -162,10 +164,10 @@ internal fun DocContext.switchNode(node: Node, axis: Axis, pages: Pages) {
                 ) {
                     Box(
                         Modifier.size(
-                            doc.units.px(Metrics.SWITCH_KNOB_DP),
-                            doc.units.px(Metrics.SWITCH_KNOB_DP),
+                            doc.units.px(Metrics.SWITCH_KNOB_DP * scale),
+                            doc.units.px(Metrics.SWITCH_KNOB_DP * scale),
                         ).clip(
-                            doc.rounded(Metrics.SWITCH_KNOB_CORNER_DP),
+                            doc.rounded(Metrics.SWITCH_KNOB_CORNER_DP * scale),
                         ).background(doc.role(Role.INK)),
                     )
                 }

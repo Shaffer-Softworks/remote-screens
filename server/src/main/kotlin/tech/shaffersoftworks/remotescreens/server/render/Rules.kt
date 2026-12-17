@@ -5,10 +5,12 @@ import kotlinx.serialization.json.JsonPrimitive
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Availability
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.render.theme.Pastel
+import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.theme.Themes
 import tech.shaffersoftworks.remotescreens.shared.ColorRule
 import tech.shaffersoftworks.remotescreens.shared.Condition
 import tech.shaffersoftworks.remotescreens.shared.ConditionOp
+import tech.shaffersoftworks.remotescreens.shared.TextRule
 import tech.shaffersoftworks.remotescreens.shared.VarValue
 
 /** The variable a tile or component with `showWhen` is drawn by: [Vars.VISIBLE] while its conditions hold. */
@@ -61,11 +63,16 @@ private fun Condition.compared(reading: String?): Int? {
 
 /**
  * The ARGB of the first of [rules] that holds in [states], in this document's palette, or null when none holds or
- * its colour is neither a pastel key nor a hex colour.
+ * its colour is not a pastel key, a hex colour or a theme role.
  */
 fun DocContext.ruleColor(rules: List<ColorRule>, states: Map<String, EntityState>, ownEntityId: String?): Int? =
     rules.firstOrNull { rule -> rule.condition.holds(states = states, ownEntityId = ownEntityId, isOn = ::isOn) }
-        ?.let { rule -> Pastel.of(rule.color)?.argb ?: Themes.parse(rule.color) }
+        ?.let { rule -> Pastel.of(rule.color)?.argb ?: Themes.parse(rule.color) ?: Role.of(rule.color)?.argb }
+
+/** The text of the first of [rules] that holds in [states], or null when none holds. */
+fun DocContext.ruleText(rules: List<TextRule>, states: Map<String, EntityState>, ownEntityId: String?): String? =
+    rules.firstOrNull { rule -> rule.condition.holds(states = states, ownEntityId = ownEntityId, isOn = ::isOn) }
+        ?.text
 
 /** Whether an available entity reads as on, in this document's language. */
 fun DocContext.isOn(entityState: EntityState): Boolean = EntityPresenter.entityView(entityState, i18n).on

@@ -24,6 +24,7 @@ import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.KEY_SHOWN
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.bindEntity
+import tech.shaffersoftworks.remotescreens.server.render.ruleColor
 import tech.shaffersoftworks.remotescreens.server.render.shownWhen
 import tech.shaffersoftworks.remotescreens.server.render.theme.Pastel
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
@@ -34,7 +35,9 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
 import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Catalogue
+import tech.shaffersoftworks.remotescreens.shared.ColorTarget
 import tech.shaffersoftworks.remotescreens.shared.Node
+import tech.shaffersoftworks.remotescreens.shared.VarValue
 
 /**
  * A free-form page: [root] laid out in the content area at ([xDp], [yDp]), [wDp] by [hDp]. Containers become the
@@ -169,23 +172,72 @@ private fun DocContext.framed(
     applyBorder: Boolean
 ): Modifier {
     var modifier = base
-    val bg = node.style.background?.let { colorForKey(it) }
+
+    val bg = ruledColor(node = node, target = ColorTarget.BACKGROUND, key = node.style.background, fallback = CLEAR)
+        ?: node.style.background?.let { colorForKey(it) }
+
+    val ruledBorder = node.colorWhen.any { it.target == ColorTarget.BORDER }
 
     if (node.style.corner > 0f) modifier = modifier.clip(rounded(node.style.corner))
 
     if (bg != null) modifier = modifier.background(bg)
 
-    if (applyBorder && node.style.border > 0f) {
+    if (applyBorder && (node.style.border > 0f || ruledBorder)) {
+        // A border that only a rule colours is clear until the rule holds.
+        val width = node.style.border.takeIf { it > 0f } ?: RULED_BORDER_DP
+        val rest = if (node.style.border > 0f) Role.DIVIDER.argb else CLEAR
+
         modifier = modifier.border(
-            width = units.px(node.style.border),
+            width = units.px(width),
             roundedCorner = units.px(node.style.corner),
-            color = node.style.borderColor?.let { colorForKey(it) } ?: role(Role.DIVIDER),
+            color = ruledColor(node = node, target = ColorTarget.BORDER, key = node.style.borderColor, fallback = rest)
+                ?: node.style.borderColor?.let { colorForKey(it) }
+                ?: role(Role.DIVIDER),
             shape = borderShape(node.style.corner),
         )
     }
 
     return modifier
 }
+
+/** Fully transparent: no fill or outline until a rule paints one. */
+private const val CLEAR = 0
+
+/** The outline a component with no border of its own gets when a `colorWhen` rule colours its border. */
+private const val RULED_BORDER_DP = 2f
+
+/**
+ * [node]'s colour for [target] as a live variable when one of its `colorWhen` rules paints that part, or null when
+ * none does. The first rule that holds wins; while none holds, the part keeps [key] (a pastel, role or hex colour),
+ * or [fallback] (ARGB) when [key] is blank. Home Assistant changes update the variable with no rebuild.
+ */
+internal fun DocContext.ruledColor(node: Node, target: ColorTarget, key: String?, fallback: Int): RcColor? {
+    val rules = node.colorWhen.filter { it.target == target }
+
+    if (rules.isEmpty()) return null
+
+    val name = Vars.tile(node.id, "rule_" + target.name.lowercase())
+    val rest = inkArgb(key, fallback)
+    val ownEntityId = node.bind?.entityId
+
+    bindValues(entityId = null) { states ->
+        listOf(VarValue.color(name, ruleColor(rules = rules, states = states, ownEntityId = ownEntityId) ?: rest))
+    }
+
+    return color(name, rest)
+}
+
+/**
+ * The colour [node]'s `color` prop names, following its `colorWhen` rules for [ColorTarget.COLOR], or the theme's
+ * [fallback] when it names none.
+ */
+internal fun DocContext.nodeInk(node: Node, fallback: Role): RcColor = nodeInk(node, fallback.argb)
+
+/** As above, with [fallback] as ARGB (a pastel or the entity's colour). */
+internal fun DocContext.nodeInk(node: Node, fallback: Int): RcColor =
+    ruledColor(node = node, target = ColorTarget.COLOR, key = node.props["color"], fallback = fallback)
+        ?: node.props["color"]?.let { colorForKey(it) }
+        ?: constantColor(fallback)
 
 private fun DocContext.borderShape(corner: Float): RcBorderShape =
     if (corner > 0f) {
@@ -337,7 +389,7 @@ private fun DocContext.shapeNode(node: Node, self: Dims, axis: Axis, pages: Page
                 axis = axis,
                 pages = pages,
                 base = dividerSize(node, axis),
-            ).background(colorForKey(node.props["color"] ?: "divider") ?: role(Role.DIVIDER)),
+            ).background(nodeInk(node, Role.DIVIDER)),
         )
         "clock" -> clockNode(node = node, axis = axis, pages = pages)
         "badge" -> badgeNode(node = node, axis = axis, pages = pages)

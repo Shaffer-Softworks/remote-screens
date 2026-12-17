@@ -1,7 +1,7 @@
 // Show-when and colour-when rules on tiles and components (Layout.kt `Condition`, `ColorRule`). The add-on works
 // them out from Home Assistant states; the editor only edits and describes them.
 
-import type { ColorRule, Condition, ConditionOp } from './types'
+import type { ColorRule, ColorTarget, Condition, ConditionOp, TextRule } from './types'
 
 export const OPS: { op: ConditionOp; label: string }[] = [
   { op: 'on', label: 'is on' },
@@ -29,9 +29,21 @@ export function newCondition(): Condition {
   return { op: 'on' }
 }
 
+/** What a component's colour rule can paint, in the order the editor offers them. */
+export const COLOR_TARGETS: { target: ColorTarget; label: string }[] = [
+  { target: 'background', label: 'Background' },
+  { target: 'color', label: 'Text or icon colour' },
+  { target: 'border', label: 'Border' },
+]
+
 /** A colour rule to start from: red while the tile's own entity is on. */
 export function newColorRule(): ColorRule {
   return { condition: newCondition(), color: 'red' }
+}
+
+/** A component's colour rule to start from: a green background while its entity is on. */
+export function newComponentColorRule(): ColorRule {
+  return { condition: newCondition(), color: 'green', target: 'background' }
 }
 
 /** One line for [condition], such as "sensor.kitchen above 30" or "this tile is on". */
@@ -53,4 +65,9 @@ export function problemOf(condition: Condition, hasOwn: boolean): string | undef
   if (needsValue(condition.op) && !condition.value?.trim()) return 'Give a value to compare with'
   if (isNumeric(condition.op) && Number.isNaN(Number(condition.value))) return 'Give a number'
   return undefined
+}
+
+/** A text rule to start from: other words while the component's own entity is on. */
+export function newTextRule(): TextRule {
+  return { condition: newCondition(), text: '' }
 }

@@ -36,6 +36,8 @@ import tech.shaffersoftworks.remotescreens.server.render.bindTileColors
 import tech.shaffersoftworks.remotescreens.server.render.cards.camera.CAMERA_SPINNER_DP
 import tech.shaffersoftworks.remotescreens.server.render.cards.camera.hasLiveVideoOnCurrentPage
 import tech.shaffersoftworks.remotescreens.server.render.cards.history.graph
+import tech.shaffersoftworks.remotescreens.server.render.ruleColor
+import tech.shaffersoftworks.remotescreens.server.render.ruleText
 import tech.shaffersoftworks.remotescreens.server.render.shownWhen
 import tech.shaffersoftworks.remotescreens.server.render.theme.Pastel
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
@@ -55,6 +57,7 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
 import tech.shaffersoftworks.remotescreens.server.render.widgets.spinner
 import tech.shaffersoftworks.remotescreens.server.render.widgets.toggleIcon
 import tech.shaffersoftworks.remotescreens.shared.Catalogue
+import tech.shaffersoftworks.remotescreens.shared.ColorTarget
 import tech.shaffersoftworks.remotescreens.shared.Node
 import tech.shaffersoftworks.remotescreens.shared.NodeBinding
 import tech.shaffersoftworks.remotescreens.shared.Tile
@@ -77,13 +80,13 @@ private fun DocContext.boundCopy(binding: NodeBinding, entityState: EntityState?
 /**
  * A `text` component: its `text` prop, or, when bound, the entity's state, value, name or an attribute, sent as a
  * variable so it updates without a rebuild. Unbound, a `template` prop is rendered by Home Assistant instead of
- * `text` and updates the same way (see [liveTemplates]). Reads `fontSize`, `weight`, `color`, `lines`, `marquee`
- * and `align`.
+ * `text` and updates the same way (see [liveTemplates]). The first of its `textWhen` rules that holds says other
+ * words, also as that variable. Reads `fontSize`, `weight`, `color`, `lines`, `marquee` and `align`.
  */
 internal fun DocContext.textNode(node: Node, axis: Axis, pages: Pages) {
     val sp = node.props["fontSize"]?.toFloatOrNull() ?: Type.TITLE
     val weight = node.props["weight"]?.toFloatOrNull() ?: Weight.NORMAL
-    val ink = node.props["color"]?.let { colorForKey(it) } ?: role(Role.INK)
+    val ink = nodeInk(node, Role.INK)
     val marquee = node.props["marquee"] == Tile.OPTION_TRUE
     val lines = if (marquee) 1 else node.props["lines"]?.toIntOrNull()?.coerceIn(1, Metrics.TEXT_MAX_LINES) ?: 1
     val textAlign = align(node.props["align"])
@@ -108,11 +111,7 @@ internal fun DocContext.textNode(node: Node, axis: Axis, pages: Pages) {
     val binding = node.bind
     val template = node.props[TEMPLATE_PROP]?.takeIf { it.isNotBlank() }
 
-    val liveText: ((Map<String, EntityState>) -> String)? = when {
-        binding != null -> { states -> boundCopy(binding, states[binding.entityId]) }
-        template != null -> { states -> states[templateEntityId(template)]?.state.orEmpty() }
-        else -> null
-    }
+    val liveText = liveTextOf(node = node, template = template)
 
     if (liveText == null) {
         rcScope.Box(
@@ -143,6 +142,28 @@ internal fun DocContext.textNode(node: Node, axis: Axis, pages: Pages) {
         lines = lines,
         align = textAlign,
     ) }
+}
+
+/**
+ * How a text component's words follow Home Assistant, or null when they are fixed: the bound entity's copy, the
+ * rendered [template], and over either the first `textWhen` rule that holds. A rule swaps the words with no rebuild.
+ */
+private fun DocContext.liveTextOf(node: Node, template: String?): ((Map<String, EntityState>) -> String)? {
+    val binding = node.bind
+
+    val ownText: ((Map<String, EntityState>) -> String)? = when {
+        binding != null -> { states -> boundCopy(binding, states[binding.entityId]) }
+        template != null -> { states -> states[templateEntityId(template)]?.state.orEmpty() }
+        else -> null
+    }
+
+    if (node.textWhen.isEmpty()) return ownText
+
+    return { states ->
+        ruleText(rules = node.textWhen, states = states, ownEntityId = binding?.entityId)
+            ?: ownText?.invoke(states)
+            ?: node.props["text"].orEmpty()
+    }
 }
 
 /**
@@ -183,20 +204,21 @@ internal fun DocContext.iconNode(node: Node, axis: Axis, pages: Pages) {
  * `rgb_color` when Home Assistant sends one, else its pastel (or `colorOn`).
  */
 private fun DocContext.iconInk(node: Node, entityId: String?, domain: Domain?): RcColor {
-    val fixed = node.props["color"]?.let { colorForKey(it) }
+    val fixed = node.props["color"]
     val choosesEachState = node.props["colorOff"] != null || node.props["colorOn"] != null
 
     return if (entityId == null || (!choosesEachState && fixed != null)) {
-        fixed ?: role(Role.INK)
+        nodeInk(node, Role.INK)
     } else {
         val offColor = inkArgb(node.props["colorOff"], Role.INK_DIM.argb)
         val onColor = inkArgb(node.props["colorOn"], Pastel.forDomain(domain?.value).argb)
+        val rules = node.colorWhen.filter { it.target == ColorTarget.COLOR }
 
         bindValues(entityId) { states ->
             val view = EntityPresenter.entityView(states[entityId], i18n)
             val entityRgb = if (node.props["colorOn"] == null) states[entityId]?.readRgb() else null
 
-            val argb = when {
+            val argb = ruleColor(rules = rules, states = states, ownEntityId = entityId) ?: when {
                 !view.isAvailable -> Role.INK_FAINT.argb
                 view.on -> entityRgb ?: onColor
                 else -> offColor
@@ -241,7 +263,7 @@ private fun DocContext.buttonFace(node: Node, axis: Axis, pages: Pages, bg: RcCo
  * Reads `fontSize` and `weight` for the words.
  */
 internal fun DocContext.buttonNode(node: Node, axis: Axis, pages: Pages) {
-    val bg = node.props["color"]?.let { colorForKey(it) } ?: role(Role.KEY)
+    val bg = nodeInk(node, Role.KEY)
     val ink = node.props["ink"]?.let { colorForKey(it) } ?: role(Role.INK)
     val modifier = buttonFace(node = node, axis = axis, pages = pages, bg = bg)
 
@@ -409,7 +431,7 @@ internal fun DocContext.tileNode(node: Node, self: Dims, axis: Axis, pages: Page
 internal fun DocContext.clockNode(node: Node, axis: Axis, pages: Pages) {
     val sp = node.props["fontSize"]?.toFloatOrNull() ?: Type.DISPLAY
     val weight = node.props["weight"]?.toFloatOrNull() ?: Weight.LIGHT
-    val ink = node.props["color"]?.let { colorForKey(it) } ?: role(Role.INK)
+    val ink = nodeInk(node, Role.INK)
     val show = node.props["show"] ?: "time"
     val textAlign = align(node.props["align"])
 
@@ -457,7 +479,8 @@ private fun DocContext.badgeFace(
     id: String?,
     domain: Domain?,
 ): Pair<Modifier, RcColor> {
-    val explicit = node.props["color"]?.let { colorForKey(it) }
+    val ruled = node.colorWhen.any { it.target == ColorTarget.COLOR }
+    val explicit = if (ruled) nodeInk(node, Role.KEY) else node.props["color"]?.let { colorForKey(it) }
 
     val (bg, ink) = when {
         explicit != null -> explicit to role(Role.KEY_ON_INK)
@@ -602,9 +625,7 @@ internal fun DocContext.progressNode(node: Node, self: Dims, axis: Axis, pages: 
     val w = units.px((self.w - node.style.padX).coerceAtLeast(1f))
     val h = (self.h - node.style.padY).coerceAtLeast(1f)
 
-    val fill = node.props["color"]?.let { colorForKey(
-        it,
-    ) } ?: constantColor(Pastel.forDomain(id?.let { EntityId(it).domain.value }).argb)
+    val fill = nodeInk(node, Pastel.forDomain(id?.let { EntityId(it).domain.value }).argb)
 
     if (id != null) bindLevel(node, id)
 
@@ -649,7 +670,7 @@ internal fun DocContext.graphNode(node: Node, self: Dims, axis: Axis, pages: Pag
     }
 
     rebuildEvery(Metrics.GRAPH_REFRESH_SEC)
-    val line = node.props["color"]?.let { colorForKey(it) } ?: constantColor(Pastel.BLUE.argb)
+    val line = nodeInk(node, Pastel.BLUE.argb)
     val w = (self.w - node.style.padX).coerceAtLeast(1f)
     val h = (self.h - node.style.padY).coerceAtLeast(1f)
 

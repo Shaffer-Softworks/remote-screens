@@ -47,6 +47,7 @@ internal object Metrics {
     const val GRAPH_REFRESH_SEC = 300
     const val SWITCH_NATURAL_W = 52f
     const val SWITCH_NATURAL_H = 30f
+    const val SWITCH_MIN_H = 16f
     const val SWITCH_CORNER_DP = 15f
     const val SWITCH_KNOB_PAD_DP = 3f
     const val SWITCH_KNOB_DP = 24f
@@ -199,6 +200,11 @@ internal sealed interface Spec {
     }
 }
 
+/** How much bigger than its natural 52 by 30 dp a switch is drawn: its `size` prop is the pill's height in dp. */
+internal fun Node.switchScale(): Float =
+    (props["size"]?.toFloatOrNull() ?: Metrics.SWITCH_NATURAL_H).coerceAtLeast(Metrics.SWITCH_MIN_H) /
+        Metrics.SWITCH_NATURAL_H
+
 /** What a wrapped leaf takes when nothing else says, so a weight or a card has something to share out. */
 @Suppress("LongMethod", "CyclomaticComplexMethod")
 internal fun Node.natural(): Dims = when (type) {
@@ -222,7 +228,7 @@ internal fun Node.natural(): Dims = when (type) {
     "avatar" -> (props["size"]?.toFloatOrNull() ?: Metrics.AVATAR_DEFAULT_DP).let { Dims(it, it) }
     "progress" -> Dims(Metrics.PROGRESS_NATURAL_W, Metrics.PROGRESS_NATURAL_H)
     "graph" -> Dims(Metrics.GRAPH_NATURAL_W, Metrics.GRAPH_NATURAL_H)
-    "switch" -> Dims(Metrics.SWITCH_NATURAL_W, Metrics.SWITCH_NATURAL_H)
+    "switch" -> switchScale().let { scale -> Dims(Metrics.SWITCH_NATURAL_W * scale, Metrics.SWITCH_NATURAL_H * scale) }
     "stepper" -> Dims(Metrics.STEPPER_NATURAL_W, Metrics.STEPPER_NATURAL_H)
     "choices" -> Dims(Metrics.CHOICES_NATURAL_W, Metrics.CHOICES_NATURAL_H)
     "gauge" -> (props["size"]?.toFloatOrNull() ?: Metrics.GAUGE_DEFAULT_DP).let { Dims(it, it) }

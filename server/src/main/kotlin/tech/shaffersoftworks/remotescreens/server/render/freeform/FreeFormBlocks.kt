@@ -2,24 +2,6 @@
 
 package tech.shaffersoftworks.remotescreens.server.render.freeform
 
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.ControlVerb
-import tech.shaffersoftworks.remotescreens.server.render.DocContext
-import tech.shaffersoftworks.remotescreens.server.render.EntityPresenter
-import tech.shaffersoftworks.remotescreens.server.render.Vars
-import tech.shaffersoftworks.remotescreens.server.render.bindEntity
-import tech.shaffersoftworks.remotescreens.server.render.panels.calendar.calendarEvent
-import tech.shaffersoftworks.remotescreens.server.render.panels.calendar.isToday
-import tech.shaffersoftworks.remotescreens.server.render.panels.calendar.nextCalendarEvent
-import tech.shaffersoftworks.remotescreens.server.render.panels.music.mediaPosition
-import tech.shaffersoftworks.remotescreens.server.render.panels.music.mediaProgress
-import tech.shaffersoftworks.remotescreens.server.render.panels.thermostat.thermostatPanel
-import tech.shaffersoftworks.remotescreens.server.render.theme.Pastel
-import tech.shaffersoftworks.remotescreens.server.render.theme.Role
-import tech.shaffersoftworks.remotescreens.server.render.tiles.person.bindWhere
-import tech.shaffersoftworks.remotescreens.server.render.tiles.person.photo
-import tech.shaffersoftworks.remotescreens.server.render.tiles.TileBox
-import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
-import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
 import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcColumnVerticalPositioning
 import androidx.compose.remote.creation.dsl.RcContentScale
@@ -35,25 +17,43 @@ import androidx.compose.remote.creation.dsl.horizontalWeight
 import androidx.compose.remote.creation.dsl.padding
 import androidx.compose.remote.creation.dsl.size
 import androidx.compose.remote.creation.dsl.width
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.ControlVerb
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.MediaPlayerState
+import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
+import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
+import tech.shaffersoftworks.remotescreens.server.render.DocContext
+import tech.shaffersoftworks.remotescreens.server.render.EntityPresenter
+import tech.shaffersoftworks.remotescreens.server.render.Vars
+import tech.shaffersoftworks.remotescreens.server.render.bindEntity
+import tech.shaffersoftworks.remotescreens.server.render.panels.calendar.calendarEvent
+import tech.shaffersoftworks.remotescreens.server.render.panels.calendar.isToday
+import tech.shaffersoftworks.remotescreens.server.render.panels.calendar.nextCalendarEvent
+import tech.shaffersoftworks.remotescreens.server.render.panels.music.mediaPosition
+import tech.shaffersoftworks.remotescreens.server.render.panels.music.mediaProgress
+import tech.shaffersoftworks.remotescreens.server.render.panels.thermostat.thermostatPanel
+import tech.shaffersoftworks.remotescreens.server.render.theme.Pastel
+import tech.shaffersoftworks.remotescreens.server.render.theme.Role
+import tech.shaffersoftworks.remotescreens.server.render.tiles.TileBox
+import tech.shaffersoftworks.remotescreens.server.render.tiles.person.bindWhere
+import tech.shaffersoftworks.remotescreens.server.render.tiles.person.photo
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
-import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
 import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
 import tech.shaffersoftworks.remotescreens.server.render.widgets.key
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
 import tech.shaffersoftworks.remotescreens.server.render.widgets.levelBar
 import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
-import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
+import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
 import tech.shaffersoftworks.remotescreens.server.render.widgets.weatherStateIcon
+import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Node
 import tech.shaffersoftworks.remotescreens.shared.Tile
 import tech.shaffersoftworks.remotescreens.shared.VarValue
+import tech.shaffersoftworks.remotescreens.shared.Verb
 import java.time.ZoneId
 import kotlin.math.roundToInt
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.MediaPlayerState
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
-import tech.shaffersoftworks.remotescreens.shared.Verb
 
 private object BlockMetrics {
     const val TIMER_KEY_H_DP = 52f
@@ -583,7 +583,7 @@ private fun DocContext.forecastNode(node: Node, self: Dims, axis: Axis, pages: P
     ) }.getOrDefault(ZoneId.of("UTC"))
 
     val dayInk = node.props["ink"]?.let { colorForKey(it) } ?: role(Role.INK_SOFT)
-    val tempInk = node.props["color"]?.let { colorForKey(it) } ?: role(Role.INK)
+    val tempInk = nodeInk(node, Role.INK)
 
     rcScope.Row(
         modifier = styled(
@@ -638,7 +638,7 @@ private fun DocContext.presenceNode(node: Node, self: Dims, axis: Axis, pages: P
     val people = listedEntities(node = node, prop = "people", domain = Domain.PERSON)
     val photo = BlockMetrics.PRESENCE_PHOTO_DP
     val ink = node.props["ink"]?.let { colorForKey(it) } ?: role(Role.INK)
-    val where = node.props["color"]?.let { colorForKey(it) } ?: role(Role.ACCENT_SOFT)
+    val where = nodeInk(node, Role.ACCENT_SOFT)
     val empty = node.props["ink"]?.let { colorForKey(it) } ?: role(Role.INK_DIM)
 
     rcScope.Row(
@@ -791,7 +791,7 @@ private fun DocContext.nextEventNode(node: Node, self: Dims, axis: Axis, pages: 
     ) }.getOrDefault(ZoneId.of("UTC"))
 
     // Day defaults to soft ink so it reads on teal fills; override with `color` for accent-on-page.
-    val dayColor = node.props["color"]?.let { colorForKey(it) } ?: role(Role.INK_SOFT)
+    val dayColor = nodeInk(node, Role.INK_SOFT)
     val ink = node.props["ink"]?.let { colorForKey(it) } ?: role(Role.INK)
     val metaInk = node.props["ink"]?.let { colorForKey(it) } ?: role(Role.INK_SOFT)
     val calendarId = bindNextEventLeaf(node = node, calendars = calendars, zone = zone)

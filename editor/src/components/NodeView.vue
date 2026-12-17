@@ -423,6 +423,18 @@ const accent = computed(
   () => pastel(viewNode.value.props.color, viewNode.value.bind?.entityId.split('.')[0]).color,
 )
 
+/**
+ * A switch's pill at its `size` (the height in dp, 30 by default), keeping the 52 by 30 proportions the add-on
+ * draws (FreeFormControls.switchNode); lit in the accent while on.
+ */
+const switchStyle = computed(() => {
+  const scale = Math.max(Number(viewNode.value.props.size ?? 30), 16) / 30
+  return {
+    '--switch-scale': scale,
+    ...(on.value ? { background: accent.value } : {}),
+  }
+})
+
 const now = new Date()
 const clockTime = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 const clockDate = now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })
@@ -948,7 +960,7 @@ function end(): void {
       v-else-if="node.type === 'switch'"
       class="switch"
       :class="{ on }"
-      :style="on ? { background: accent } : undefined"
+      :style="switchStyle"
       ><i
     /></span>
     <template v-else-if="node.type === 'stepper'">
@@ -1705,26 +1717,27 @@ function end(): void {
 }
 
 .switch {
+  --switch-scale: 1;
   position: relative;
-  width: 52px;
-  height: 30px;
-  border-radius: 15px;
+  width: calc(52px * var(--switch-scale));
+  height: calc(30px * var(--switch-scale));
+  border-radius: calc(15px * var(--switch-scale));
   background: var(--rc-key);
   flex: none;
 }
 
 .switch i {
   position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 24px;
-  height: 24px;
+  top: calc(3px * var(--switch-scale));
+  left: calc(3px * var(--switch-scale));
+  width: calc(24px * var(--switch-scale));
+  height: calc(24px * var(--switch-scale));
   border-radius: 50%;
   background: var(--rc-ink);
 }
 
 .switch.on i {
-  left: 25px;
+  left: calc(25px * var(--switch-scale));
 }
 
 .t-stepper {
