@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.77
+
+### What's Changed
+* chore(release): sync 0.5.76 on main by @github-actions[bot] in https://github.com/Shaffer-Softworks/remote-screens/pull/280
+* Stop a new document's StateLayout from animating in from page 0, and … by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/281
+* Share a scrolling column's height between filling children, and size … by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/282
+* Bump vite from 8.3.3 to 8.4.4 in /editor by @dependabot[bot] in https://github.com/Shaffer-Softworks/remote-screens/pull/283
+* Add colour and text rules to free-form components, and a height for s… by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/284
+* Allow screens with no navigation by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/285
+* Add Wake screen button per tablet and bump dependencies by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/286
+* Publish add-on releases as prereleases and stop attaching the integra… by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/287
+
+
+**Full Changelog**: https://github.com/Shaffer-Softworks/remote-screens/compare/v0.5.76...v0.5.77
+
 ## 0.5.76
 
 ### Highlights
