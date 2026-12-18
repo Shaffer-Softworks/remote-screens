@@ -76,7 +76,13 @@ data class Screen(
     val designSize: DeviceSize? = null,
     /** Where the tablet goes by itself: a page on wake, and the home page by time of day. */
     val pageRules: PageRules = PageRules(),
-)
+) {
+    /**
+     * Whether the screen has a bottom bar or a drawer. Without either, pages change by swipe or by page buttons on
+     * the page, and a long press on the top bar (or the page's top corner when it is hidden) opens Settings.
+     */
+    val hasNavigation: Boolean get() = navBar.show || drawer.modal
+}
 
 /** Pages the tablet opens by itself. Page ids that are no longer on the screen are ignored. */
 @Serializable
@@ -580,7 +586,7 @@ data class TopBar(
 /** The bottom navigation bar: one button per visible page, then Settings. */
 @Serializable
 data class NavBar(
-    /** Off only while a [Drawer] gives the pages and Settings another way in. */
+    /** Off for a drawer only, or with the drawer off for no navigation at all (see [Screen.hasNavigation]). */
     val show: Boolean = true,
     /** dp, or null for the default, which is smaller on a narrow device. Text and icons scale with it. */
     val height: Int? = null,

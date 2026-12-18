@@ -77,8 +77,9 @@ internal fun DocContext.topBar(
     val keyDp = minOf(BACK_KEY_BASE_DP * layoutScale, spec.topBar - BACK_KEY_INSET_DP)
     val drawer = screen.drawer
 
+    // A long press on the bar opens Settings, as the docs say; on a screen with no navigation it is the only way.
     rcScope.Row(
-        Modifier.size(units.px(spec.widthDp), units.px(spec.topBar)).background(background),
+        holdForSettings(Modifier.size(units.px(spec.widthDp), units.px(spec.topBar)).background(background)),
         vertical = RcVerticalPositioning.Center,
     ) {
         val doc = this@topBar

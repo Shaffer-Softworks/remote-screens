@@ -2,26 +2,6 @@
 
 package tech.shaffersoftworks.remotescreens.server.render
 
-import tech.shaffersoftworks.remotescreens.server.render.chrome.bindSystem
-import tech.shaffersoftworks.remotescreens.server.render.chrome.floatingMenuKey
-import tech.shaffersoftworks.remotescreens.server.render.chrome.navBar
-import tech.shaffersoftworks.remotescreens.server.render.chrome.navItems
-import tech.shaffersoftworks.remotescreens.server.render.chrome.navigationDrawer
-import tech.shaffersoftworks.remotescreens.server.render.chrome.topBar
-import tech.shaffersoftworks.remotescreens.server.render.freeform.freeForm
-import tech.shaffersoftworks.remotescreens.server.render.theme.Palette
-import tech.shaffersoftworks.remotescreens.server.render.theme.Role
-import tech.shaffersoftworks.remotescreens.server.render.theme.Themes
-import tech.shaffersoftworks.remotescreens.server.render.theme.Units
-import tech.shaffersoftworks.remotescreens.server.render.panels.intercom.IntercomView
-import tech.shaffersoftworks.remotescreens.server.render.tiles.edgeToEdge
-
-import tech.shaffersoftworks.remotescreens.server.render.tiles.TileBox
-import tech.shaffersoftworks.remotescreens.server.render.tiles.tile
-
-import tech.shaffersoftworks.remotescreens.server.data.pictures.BackgroundStore
-import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
-import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderData
 import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcContentScale
 import androidx.compose.remote.creation.dsl.RcHorizontalPositioning
@@ -32,26 +12,45 @@ import androidx.compose.remote.creation.dsl.fillMaxSize
 import androidx.compose.remote.creation.dsl.padding
 import androidx.compose.remote.creation.dsl.size
 import androidx.compose.remote.creation.dsl.width
-import tech.shaffersoftworks.remotescreens.server.i18n.I18n
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistantConfig
+import tech.shaffersoftworks.remotescreens.server.data.pictures.BackgroundStore
+import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
+import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderData
+import tech.shaffersoftworks.remotescreens.server.i18n.I18n
+import tech.shaffersoftworks.remotescreens.server.render.chrome.bindSystem
+import tech.shaffersoftworks.remotescreens.server.render.chrome.floatingMenuKey
+import tech.shaffersoftworks.remotescreens.server.render.chrome.navBar
+import tech.shaffersoftworks.remotescreens.server.render.chrome.navItems
+import tech.shaffersoftworks.remotescreens.server.render.chrome.navigationDrawer
+import tech.shaffersoftworks.remotescreens.server.render.chrome.settingsCorner
+import tech.shaffersoftworks.remotescreens.server.render.chrome.topBar
+import tech.shaffersoftworks.remotescreens.server.render.freeform.freeForm
+import tech.shaffersoftworks.remotescreens.server.render.panels.intercom.IntercomView
+import tech.shaffersoftworks.remotescreens.server.render.theme.Palette
+import tech.shaffersoftworks.remotescreens.server.render.theme.Role
+import tech.shaffersoftworks.remotescreens.server.render.theme.Themes
+import tech.shaffersoftworks.remotescreens.server.render.theme.Units
+import tech.shaffersoftworks.remotescreens.server.render.tiles.TileBox
+import tech.shaffersoftworks.remotescreens.server.render.tiles.edgeToEdge
+import tech.shaffersoftworks.remotescreens.server.render.tiles.tile
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
-import tech.shaffersoftworks.remotescreens.server.render.widgets.placeAt
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
+import tech.shaffersoftworks.remotescreens.server.render.widgets.placeAt
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Catalogue
 import tech.shaffersoftworks.remotescreens.shared.Grid
 import tech.shaffersoftworks.remotescreens.shared.GridSpec
-import tech.shaffersoftworks.remotescreens.shared.Page
-import tech.shaffersoftworks.remotescreens.shared.Reflow
-import tech.shaffersoftworks.remotescreens.shared.Screen
-import tech.shaffersoftworks.remotescreens.shared.ScheduledHome
-import tech.shaffersoftworks.remotescreens.shared.scheduleFor
-import tech.shaffersoftworks.remotescreens.shared.VarValue
 import tech.shaffersoftworks.remotescreens.shared.NavigationDrawer
+import tech.shaffersoftworks.remotescreens.shared.Page
+import tech.shaffersoftworks.remotescreens.shared.PlayerCapabilities
+import tech.shaffersoftworks.remotescreens.shared.Reflow
+import tech.shaffersoftworks.remotescreens.shared.ScheduledHome
+import tech.shaffersoftworks.remotescreens.shared.Screen
 import tech.shaffersoftworks.remotescreens.shared.Tile
 import tech.shaffersoftworks.remotescreens.shared.TileKind
-import tech.shaffersoftworks.remotescreens.shared.PlayerCapabilities
+import tech.shaffersoftworks.remotescreens.shared.VarValue
+import tech.shaffersoftworks.remotescreens.shared.scheduleFor
 
 private const val TOP_BAR_MIN_SCALE = 0.7f
 private const val MS_PER_SECOND = 1000L
@@ -276,6 +275,8 @@ object ScreenRenderer {
 
         if (screen.drawer.modal) {
             if (!showBar) floatingMenuKey(drawer = screen.drawer, spec = spec)
+        } else if (!screen.hasNavigation && !showBar) {
+            settingsCorner(spec = spec)
         }
     }
 

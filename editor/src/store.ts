@@ -99,10 +99,12 @@ export function open(screen: Screen | null): void {
   if (editing.value) {
     editing.value.navBar ??= {}
     editing.value.drawer ??= {}
-    // Retired or unknown drawer styles must keep the bottom bar available.
-    if (editing.value.drawer.style !== 'modal') {
+    // A retired or unknown drawer style falls back to none and brings back the bottom bar it stood in for.
+    // "off" with the bar hidden is a screen with no navigation, so it is kept.
+    const style = editing.value.drawer.style
+    if (style !== 'modal') {
       delete editing.value.drawer.style
-      delete editing.value.navBar.show
+      if (style !== undefined && style !== 'off') delete editing.value.navBar.show
     }
   }
   saved.value = screen ? JSON.stringify(editing.value) : ''
