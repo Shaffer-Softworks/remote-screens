@@ -60,7 +60,7 @@ Retake them with `tools/capture_screenshots.mjs` and the player capture flow in
 
 1. **Add-on.** In Home Assistant, Settings, Add-ons, Add-on store, add this repository
    (`https://github.com/Shaffer-Softworks/remote-screens`) and install **Remote Screens**.
-2. **Player app.** Download it from the editor (**Download app**) or from the latest GitHub release.
+2. **Player app.** Download it from the editor (**Download app**) or from the newest `v*` add-on release on GitHub (marked Pre-release).
 3. **Integration** (optional, for automations). In the editor, open **Settings** and choose **Install
    integration** (opens HACS). Or in HACS, add this repository as a custom repository of type *Integration*,
    install **Remote Screens** and restart Home Assistant. The add-on announces itself, so Home Assistant then
