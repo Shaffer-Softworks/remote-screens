@@ -79,7 +79,7 @@ describe('tablet setup and kiosk status', () => {
     expect(html).toContain('Download app')
     expect(html).toContain('Enroll a tablet')
     expect(html).toContain('aria-haspopup="dialog"')
-    expect(html).toContain('github.com/Shaffer-Softworks/remote-screens/releases/latest')
+    expect(html).toContain('github.com/Shaffer-Softworks/remote-screens/releases')
     expect(html).not.toContain('<details')
   })
 

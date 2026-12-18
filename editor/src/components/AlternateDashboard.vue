@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { playerReleaseUrl } from '../model/playerRelease'
 import type { Screen } from '../model/types'
 import { playersOf, state } from '../store'
 import AdbPanel from './AdbPanel.vue'
@@ -22,7 +23,6 @@ const emit = defineEmits<{ edit: [screen: Screen] }>()
 const themesView = ref<{ isDirty: boolean } | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
 
-const RELEASES = 'https://github.com/Shaffer-Softworks/remote-screens/releases/latest'
 const SHAFFER_SOFTWORKS_URL = 'https://shaffersoftworks.tech/'
 const GITHUB_URL = 'https://github.com/Shaffer-Softworks/remote-screens'
 const copyrightYear = new Date().getFullYear()
@@ -187,7 +187,7 @@ function openSettings(): void {
               <button class="ghost" :class="{ active: adbOpen }" :aria-pressed="adbOpen" @click="adbOpen = !adbOpen">ADB</button>
               <button class="ghost" :disabled="!adopted.length" @click="notificationTargets = []">Send notification</button>
               <a v-if="state.info?.playerApp" class="ghost" href="api/player.apk">Download app ({{ state.info.playerApp }})</a>
-              <a v-else class="ghost" :href="RELEASES" target="_blank" rel="noopener">Download app</a>
+              <a v-else class="ghost" :href="playerReleaseUrl(state.info?.version)" target="_blank" rel="noopener">Download app</a>
               <button class="ghost" aria-haspopup="dialog" :aria-expanded="enrolling" @click="enrolling = true">Enroll a tablet</button>
             </div>
           </div>

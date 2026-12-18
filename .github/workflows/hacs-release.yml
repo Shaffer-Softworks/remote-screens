@@ -161,9 +161,12 @@ jobs:
           EXTRA=( )
           if [ "$INPUT_DRAFT" = "true" ]; then EXTRA+=(--draft); fi
           if [ "$INPUT_PRERELEASE" = "true" ]; then EXTRA+=(--prerelease); fi
+          # GitHub refuses Latest on a draft or a prerelease.
+          if [ "$INPUT_DRAFT" != "true" ] && [ "$INPUT_PRERELEASE" != "true" ]; then EXTRA+=(--latest); fi
 
-          # --latest=false keeps GitHub's Latest release on the player app (editor download link).
-          # HACS still sees this release: it uses the newest published release, not the Latest flag.
+          # HACS offers the newest release that is not a prerelease. Add-on releases are prereleases,
+          # so this one is what HACS installs, under this tag. It also takes GitHub's Latest badge
+          # (set above), which add-on prereleases cannot hold.
           # The marker is how the add-on workflow recognizes an integration release.
           MARKER='<!-- hacs-integration-release -->'
           if gh release view "$TAG" >/dev/null 2>&1; then
@@ -180,9 +183,9 @@ jobs:
               echo
               printf '%s\n' "$RELEASE_NOTES"
             } > /tmp/release-notes.md
-            gh release create "$TAG" "${ZIP_NAME}" --target "$BRANCH" --title "Remote Screens ${VERSION}" --latest=false -F /tmp/release-notes.md "${EXTRA[@]}"
+            gh release create "$TAG" "${ZIP_NAME}" --target "$BRANCH" --title "Remote Screens ${VERSION}" -F /tmp/release-notes.md "${EXTRA[@]}"
           else
-            gh release create "$TAG" "${ZIP_NAME}" --target "$BRANCH" --title "Remote Screens ${VERSION}" --latest=false \
+            gh release create "$TAG" "${ZIP_NAME}" --target "$BRANCH" --title "Remote Screens ${VERSION}" \
               --notes "${MARKER}" --generate-notes "${EXTRA[@]}"
           fi
 
@@ -222,7 +225,7 @@ jobs:
             echo ""
             echo "The manifest bump is on **\`${BRANCH}\`**. Merge the pull request **Merge HACS ${TAG} manifest bump** when that pull request exists, so **\`${DEFAULT_BRANCH}\`** matches the release."
             echo ""
-            echo "Tag **\`${TAG}\`** is separate from add-on tag **\`v${TAG}\`**. This did not build the add-on or the player app, and it is not marked Latest, so the editor's player download stays on the add-on release."
+            echo "Tag **\`${TAG}\`** is separate from add-on tag **\`v${TAG}\`**. This did not build the add-on or the player app."
             echo ""
-            echo "HACS installs from the newest published release. The next add-on release also attaches \`remote_screens.zip\`, so a later add-on publish does not leave HACS without that asset."
+            echo "HACS installs the newest release that is not a prerelease. Add-on releases are prereleases, so HACS keeps offering **${TAG}** until the next integration release."
           } >> "$GITHUB_STEP_SUMMARY"

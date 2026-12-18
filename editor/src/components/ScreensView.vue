@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { playerReleaseUrl } from '../model/playerRelease'
 import type { Screen } from '../model/types'
 import { playersOf, state } from '../store'
 import AdbPanel from './AdbPanel.vue'
@@ -22,7 +23,6 @@ const emit = defineEmits<{ edit: [screen: Screen] }>()
 const themesView = ref<{ isDirty: boolean } | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
 
-const RELEASES = 'https://github.com/Shaffer-Softworks/remote-screens/releases/latest'
 const SHAFFER_SOFTWORKS_URL = 'https://shaffersoftworks.tech/'
 const copyrightYear = new Date().getFullYear()
 
@@ -244,7 +244,7 @@ function closeComposer(): void {
             <p><MdiIcon name="plus-circle-outline" :size="18" /> Add a tablet: install the player app, or enroll a factory-reset tablet as a kiosk.</p>
             <div class="setup-actions">
               <a v-if="state.info?.playerApp" href="api/player.apk"><MdiIcon name="download" :size="18" /> Download app ({{ state.info.playerApp }})</a>
-              <a v-else :href="RELEASES" target="_blank" rel="noopener"><MdiIcon name="download" :size="18" /> Download app <span class="sr-only">from GitHub releases</span></a>
+              <a v-else :href="playerReleaseUrl(state.info?.version)" target="_blank" rel="noopener"><MdiIcon name="download" :size="18" /> Download app <span class="sr-only">from GitHub releases</span></a>
               <button aria-haspopup="dialog" :aria-expanded="enrolling" @click="enrolling = true"><MdiIcon name="qrcode-scan" :size="18" /> Enroll a tablet</button>
             </div>
           </div>

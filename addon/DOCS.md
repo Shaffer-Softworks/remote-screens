@@ -14,7 +14,7 @@ The full guide (editor, free-form components, architecture, troubleshooting) is 
 2. Make a screen with **New screen**. Pick the size of your tablet, or make it after the tablet has shown up and
    pick that.
 3. Install the Remote Screens app on the tablet: **Download app** in the editor, or the APK from the
-   GitHub release. Android asks you to allow installing apps from your browser.
+   newest add-on release on GitHub (tag `v…`, marked Pre-release). Android asks you to allow installing apps from your browser.
 4. Open the app. It finds the add-on on your network and shows a six-digit code.
 5. In the editor, the tablet appears under **Tablets** with its code. Check that the codes match, choose the screen
    and press **Pair**. The tablet shows the screen at once.
