@@ -1,6 +1,8 @@
 package tech.shaffersoftworks.remotescreens.server.service.validation
 
+import io.ktor.server.plugins.BadRequestException
 import tech.shaffersoftworks.remotescreens.shared.DeviceSize
+import tech.shaffersoftworks.remotescreens.shared.Drawer
 import tech.shaffersoftworks.remotescreens.shared.Grid
 import tech.shaffersoftworks.remotescreens.shared.MAX_NODES_PER_PAGE
 import tech.shaffersoftworks.remotescreens.shared.MAX_NODE_DEPTH
@@ -11,7 +13,6 @@ import tech.shaffersoftworks.remotescreens.shared.Page
 import tech.shaffersoftworks.remotescreens.shared.PageRules
 import tech.shaffersoftworks.remotescreens.shared.Screen
 import tech.shaffersoftworks.remotescreens.shared.minuteOfDay
-import io.ktor.server.plugins.BadRequestException
 
 /** What a screen may hold. The editor keeps to it; this is for anything else that writes. */
 object ScreenValidator {
@@ -35,9 +36,10 @@ object ScreenValidator {
      * Rejects a screen that breaks a rule, with a bad request naming it: at least one page, page ids and tile ids
      * that differ, at most [MAX_TILES_PER_SCREEN] tiles on grid pages, a grid within the cell range, and every
      * free-form page passing [validateTree]. Then returns it tidied: the name normalized, a missing home page set to
-     * the first page, settings and bars made valid, the bottom bar shown when the drawer is off, the design size
-     * clamped, page titles cut to 40 characters, a background image id that is not 1 to 20 digits dropped, and grid
-     * tiles moved and sized to fit the grid, and page rules that name a missing page or a bad time left out.
+     * the first page, settings and bars made valid, the bottom bar shown again when a retired drawer style falls back
+     * to off, the design size clamped, page titles cut to 40 characters, a background image id that is not 1 to 20
+     * digits dropped, and grid tiles moved and sized to fit the grid, and page rules that name a missing page or a bad
+     * time left out.
      */
     fun validate(screen: Screen): Screen {
         val pages = screen.pages
@@ -61,8 +63,9 @@ object ScreenValidator {
             homePage = screen.homePage.takeIf { home -> pages.any { it.id == home } } ?: pages.first().id,
             settings = screen.settings.validated(),
             topBar = screen.topBar.validated(),
-            // Without a drawer the bottom bar is the only way to the other pages and Settings.
-            navBar = if (drawer.style == "off") navBar.copy(show = true) else navBar,
+            // A retired drawer style falls back to off: bring back the bottom bar it stood in for. An explicit "off"
+            // with the bar hidden is a screen with no navigation, which keeps Settings on a long press.
+            navBar = if (screen.drawer.style !in Drawer.STYLES) navBar.copy(show = true) else navBar,
             drawer = drawer,
             designSize = screen.designSize?.let(::coerceDesignSize),
             pages = pages.map { page -> clampPage(page = page, cols = grid.cols, rows = grid.rows) },

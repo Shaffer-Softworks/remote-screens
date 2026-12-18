@@ -36,8 +36,9 @@ const nav = computed<NavBar>(() => props.screen.navBar!)
 if (!props.screen.drawer) props.screen.drawer = {}
 const drawer = computed<Drawer>(() => props.screen.drawer!)
 const hasDrawer = computed(() => drawer.value.style === 'modal')
+const noNavigation = computed(() => !hasDrawer.value && nav.value.show === false)
 
-/** The add-on keeps the bottom bar while there is no drawer, the only other way to the pages and Settings. */
+/** Hidden with the drawer off, the screen has no navigation; a long press on the top bar opens Settings. */
 const navShown = computed({
   get: () => nav.value.show !== false,
   set: (on: boolean) => {
@@ -234,12 +235,10 @@ function pin(e: Event): string | null {
     </template>
 
     <h3>Bottom bar</h3>
-    <label class="check"
-      ><input v-model="navShown" :disabled="!hasDrawer" type="checkbox" /> Show the bottom
-      bar</label
-    >
-    <p v-if="!hasDrawer" class="note muted">
-      To hide it, turn on a navigation drawer first: it is the other way to the pages and Settings.
+    <label class="check"><input v-model="navShown" type="checkbox" /> Show the bottom bar</label>
+    <p v-if="noNavigation" class="note muted">
+      No navigation: pages change by swiping or by page buttons you put on them. A long press on the
+      top bar opens Settings, or on the page's top-left corner when the top bar is hidden.
     </p>
     <template v-if="navShown">
       <label class="check"><input v-model="navAuto" type="checkbox" /> Default height</label>

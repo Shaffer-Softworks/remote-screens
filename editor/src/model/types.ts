@@ -292,7 +292,10 @@ export type NavLabels = 'both' | 'icons' | 'text'
 export type NavLayout = 'spread' | 'center' | 'fill'
 
 export interface NavBar {
-  /** Absent is shown. Off only while a drawer gives the pages and Settings another way in. */
+  /**
+   * Absent is shown. Hidden with the drawer off is a screen with no navigation; Settings is then a
+   * long press on the top bar.
+   */
   show?: boolean
   /** dp; absent is the default, smaller on a narrow device. */
   height?: number

@@ -1,5 +1,6 @@
 package tech.shaffersoftworks.remotescreens.server.service.validation
 
+import kotlinx.serialization.json.Json
 import tech.shaffersoftworks.remotescreens.shared.DeviceSize
 import tech.shaffersoftworks.remotescreens.shared.Drawer
 import tech.shaffersoftworks.remotescreens.shared.LayoutData
@@ -7,7 +8,6 @@ import tech.shaffersoftworks.remotescreens.shared.NavBar
 import tech.shaffersoftworks.remotescreens.shared.Page
 import tech.shaffersoftworks.remotescreens.shared.Screen
 import tech.shaffersoftworks.remotescreens.shared.TopBar
-import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -90,6 +90,16 @@ class ScreenValidatorTest {
             assertEquals("off", screen.drawer.style)
             assertTrue(screen.navBar.show)
         }
+    }
+
+    @Test
+    fun aScreenCanHaveNoNavigation() {
+        val screen = ScreenValidator.validate(
+            Screen("s", "Wall", navBar = NavBar(show = false), drawer = Drawer(style = "off")),
+        )
+
+        assertFalse(screen.navBar.show)
+        assertFalse(screen.hasNavigation)
     }
 
     @Test

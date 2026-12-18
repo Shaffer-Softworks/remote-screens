@@ -9,6 +9,7 @@ import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderData
 import tech.shaffersoftworks.remotescreens.server.i18n.I18n
 import tech.shaffersoftworks.remotescreens.server.render.theme.Pastel
 import tech.shaffersoftworks.remotescreens.server.render.theme.Themes
+import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Drawer
 import tech.shaffersoftworks.remotescreens.shared.NavBar
 import java.io.ByteArrayInputStream
@@ -68,6 +69,21 @@ class NavDrawerRenderTest {
 
             assertEquals("Settings", drawer.items.last().title)
             assertTrue(drawer.items.all { it.iconPath.isNotEmpty() })
+        }
+    }
+
+    @Test
+    fun aScreenWithNoNavigationStillReachesSettingsWithOrWithoutTheTopBar() {
+        val settings = ActionRef(tile = "_", verb = "settings").encode().toByteArray().asList()
+
+        for (topBar in listOf(true, false)) {
+            val screen = DemoLayout.screen().let {
+                it.copy(topBar = it.topBar.copy(show = topBar), navBar = NavBar(show = false), drawer = Drawer())
+            }
+
+            val doc = ScreenRenderer.render(screen, tablet, input())
+            assertEquals(null, doc.navigationDrawer)
+            assertTrue(doc.bytes.asList().windowed(settings.size).any { it == settings }, "top bar $topBar")
         }
     }
 
