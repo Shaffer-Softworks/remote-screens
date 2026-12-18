@@ -1,6 +1,7 @@
 {
   "entity": {
     "button": {
+      "wake": { "default": "mdi:monitor-eye" },
       "reload": { "default": "mdi:refresh" }
     },
     "number": {

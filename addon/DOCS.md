@@ -362,11 +362,13 @@ them, and only for the hardware it has:
   charger, battery cycles, BSSID, IP address, link speed, frequency, uptime and security patch are there too,
   disabled until you enable them.
 - **Location:** a `device_tracker` for each tablet, only when **Share tablet location** is on.
-- **Buttons:** **Identify** shows the tablet's name on its screen for a few seconds. **Reload screen** sends the
-  tablet its screen again from scratch (document, pictures, theme and settings), which clears a screen that drew
-  wrong without restarting the app. **Restart app** closes the app and opens it again in a fresh process, for a
-  tablet that is stuck; it is offered only while an app that can do it (December 2026 or later) is connected, and
-  the kiosk lock comes back when the app reopens. Only tablets that show a screen get them.
+- **Buttons:** **Wake screen** wakes the tablet from standby or with its screen off, the same as
+  `remote_screens.wake` for that one tablet. **Identify** shows the tablet's name on its screen for a few seconds.
+  **Reload screen** sends the tablet its screen again from scratch (document, pictures, theme and settings), which
+  clears a screen that drew wrong without restarting the app. **Restart app** closes the app and opens it again in
+  a fresh process, for a tablet that is stuck; it is offered only while an app that can do it (December 2026 or
+  later) is connected, and the kiosk lock comes back when the app reopens. Only tablets that show a screen get
+  them.
 - **Speaker:** a media player for the tablet's speaker, so `tts.speak`, `media_player.play_media` and
   announcements (Assist satellites, `announce: true`) play on the tablet. An announcement plays over any music
   and turns it down until it ends. Volume and mute are the tablet's media volume, the same as its side keys. The

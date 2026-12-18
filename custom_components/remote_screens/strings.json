@@ -30,6 +30,7 @@
   },
   "entity": {
     "button": {
+      "wake": { "name": "Wake screen" },
       "identify": { "name": "Identify" },
       "reload": { "name": "Reload screen" },
       "restart_app": { "name": "Restart app" }

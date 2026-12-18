@@ -2,20 +2,16 @@
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock
-
 import pytest
-
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
-
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
+from unittest.mock import AsyncMock
 
 from custom_components.remote_screens.api import RemoteScreensError, RemoteScreensNotFoundError
 from custom_components.remote_screens.const import DOMAIN, EVENT_PLAYERS_CHANGED, SCAN_INTERVAL
-from homeassistant.util import dt as dt_util
-
 from .test_init import setup
 
 
@@ -180,6 +176,9 @@ async def test_an_older_add_on_still_lists_its_tablets(hass: HomeAssistant, clie
 
 async def test_the_tablet_buttons_reach_only_that_tablet(hass: HomeAssistant, client: AsyncMock, entry) -> None:
     await setup(hass, entry)
+
+    await hass.services.async_call("button", "press", {"entity_id": "button.pixel_tablet_wake_screen"}, blocking=True)
+    client.wake.assert_awaited_with(["tablet-1"])
 
     await hass.services.async_call("button", "press", {"entity_id": "button.pixel_tablet_identify"}, blocking=True)
     client.identify.assert_awaited_with(["tablet-1"])

@@ -1,16 +1,15 @@
-"""Buttons on each tablet: flash its name on screen, send it its screen again, or restart its app."""
+"""Buttons on each tablet: wake its screen, flash its name on screen, send it its screen again, or restart its app."""
 
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Any
-
 from homeassistant.components.button import ButtonDeviceClass, ButtonEntity, ButtonEntityDescription
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from typing import Any
 
 from .api import RemoteScreensClient, RemoteScreensError
 from .coordinator import RemoteScreensConfigEntry
@@ -25,6 +24,11 @@ class TabletButtonDescription(ButtonEntityDescription):
 
 
 TABLET_BUTTONS: tuple[TabletButtonDescription, ...] = (
+    # The same wake as remote_screens.wake: it brings back a tablet in standby or with its screen off.
+    TabletButtonDescription(
+        key="wake",
+        press_fn=lambda client, targets: client.wake(targets),
+    ),
     TabletButtonDescription(
         key="identify", device_class=ButtonDeviceClass.IDENTIFY, entity_category=EntityCategory.CONFIG,
         press_fn=lambda client, targets: client.identify(targets),
