@@ -56,6 +56,9 @@ every tablet that shows it), `POST /notifications/log/{id}/resend` (to the origi
 - `ServerMessage.NotificationTab(visible, unread, needsYou, showTab)` after Welcome/pairing, `layoutChanged`,
   `showPreview` and every log change. `visible = false` when this tablet has no shade by the settings. `showTab = false`
   while the current screen's top bar shows the bell; the swipe still opens the shade.
+- `TopBar.tabWhenHidden` (default true, `ScreenPanel.vue` "Show the notification tab", offered only with the top bar
+  hidden): off sends `showTab = false`, so the screen has no bell and no tab, and the swipe still opens the shade. A
+  tablet without `notification_bar` ignores `showTab`, so it gets `visible = false` and loses the swipe too.
 - Top bar bell (`render/chrome/TopBar.kt` `topBarNotifications`, after the Assist mic): `bell-outline`, or red
   `bell-alert` while an alert needs someone, and the unread count. All four are live values from
   `SessionShade.barVars`: `sys.notification_bell` (GONE without a shade), `sys.notification_unread` (empty at 0),

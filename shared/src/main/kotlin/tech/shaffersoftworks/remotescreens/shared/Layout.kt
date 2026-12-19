@@ -567,6 +567,8 @@ data class TopBar(
     val clockBackground: String? = null,
     /** The notification bell with its unread count; only on tablets with the shade. */
     val notifications: Boolean = true,
+    /** The notification pull tab while the bar is hidden. Off leaves only the swipe down from the top edge. */
+    val tabWhenHidden: Boolean = true,
 ) {
     fun validated(): TopBar = copy(
         height = height?.coerceIn(MIN_HEIGHT, MAX_HEIGHT),
