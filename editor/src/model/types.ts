@@ -286,6 +286,8 @@ export interface TopBar {
   clockBackground?: string
   /** The notification bell and unread count on tablets with the shade; absent is shown. */
   notifications?: boolean
+  /** The notification pull tab while the bar is hidden; absent is shown. */
+  tabWhenHidden?: boolean
 }
 
 export type NavLabels = 'both' | 'icons' | 'text'

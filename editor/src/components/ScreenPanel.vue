@@ -233,6 +233,20 @@ function pin(e: Event): string | null {
         />
       </div>
     </template>
+    <template v-else>
+      <label class="check">
+        <input
+          :checked="screen.topBar.tabWhenHidden !== false"
+          type="checkbox"
+          @change="screen.topBar.tabWhenHidden = ($event.target as HTMLInputElement).checked"
+        />
+        Show the notification tab
+      </label>
+      <p v-if="screen.topBar.tabWhenHidden === false" class="note muted">
+        No notification icon or tab on this screen. Banners and alerts still show, and a swipe down
+        from the top edge still opens the list.
+      </p>
+    </template>
 
     <h3>Bottom bar</h3>
     <label class="check"><input v-model="navShown" type="checkbox" /> Show the bottom bar</label>

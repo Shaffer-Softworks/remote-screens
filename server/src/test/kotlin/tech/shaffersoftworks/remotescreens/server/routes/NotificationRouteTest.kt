@@ -2,7 +2,6 @@ package tech.shaffersoftworks.remotescreens.server.routes
 
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.webSocket
-import io.ktor.client.plugins.websocket.WebSockets as ClientWebSockets
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.post
@@ -22,14 +21,15 @@ import io.ktor.websocket.DefaultWebSocketSession
 import io.ktor.websocket.Frame
 import io.ktor.websocket.readText
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.async
-import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonPrimitive
 import tech.shaffersoftworks.remotescreens.server.config.ServerConfig
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoHome
 import tech.shaffersoftworks.remotescreens.server.di.ServerDependencies
@@ -37,13 +37,11 @@ import tech.shaffersoftworks.remotescreens.server.notifications.NotificationLogR
 import tech.shaffersoftworks.remotescreens.server.notifications.NotificationLogSettings
 import tech.shaffersoftworks.remotescreens.server.notifications.NotificationSource
 import tech.shaffersoftworks.remotescreens.server.notifications.TabletStatus
-import tech.shaffersoftworks.remotescreens.shared.ActionRef
-import tech.shaffersoftworks.remotescreens.shared.Verb
-import kotlinx.serialization.json.Json
 import tech.shaffersoftworks.remotescreens.server.player.PlayerTokens
 import tech.shaffersoftworks.remotescreens.server.plugins.configureErrorHandling
 import tech.shaffersoftworks.remotescreens.server.plugins.configureSerialization
 import tech.shaffersoftworks.remotescreens.server.render.Vars
+import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.NotificationButton
 import tech.shaffersoftworks.remotescreens.shared.NotificationRequest
 import tech.shaffersoftworks.remotescreens.shared.NotificationResult
@@ -53,11 +51,14 @@ import tech.shaffersoftworks.remotescreens.shared.Protocol
 import tech.shaffersoftworks.remotescreens.shared.Screen
 import tech.shaffersoftworks.remotescreens.shared.ServerMessage
 import tech.shaffersoftworks.remotescreens.shared.Slot
+import tech.shaffersoftworks.remotescreens.shared.TopBar
+import tech.shaffersoftworks.remotescreens.shared.Verb
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import io.ktor.client.plugins.websocket.WebSockets as ClientWebSockets
 
 class NotificationRouteTest {
     private fun withHub(test: suspend (HttpClient, ServerDependencies) -> Unit) = testApplication {
@@ -480,6 +481,67 @@ class NotificationRouteTest {
 
             send(Frame.Text(Protocol.encode(PlayerMessage.Action(Slot.MAIN, main.rev, open))))
             untilMessage { it is ServerMessage.Document && it.slot == Slot.OVERLAY }
+        }
+    }
+
+    private suspend fun ServerDependencies.useTopBar(topBar: TopBar) {
+        layoutRepository.update { layout -> layout.copy(screens = layout.screens.map { it.copy(topBar = topBar) }) }
+    }
+
+    @Test
+    fun aHiddenTopBarLeavesThePullTabByDefault() = withHub { client, dependencies ->
+        dependencies.useTopBar(TopBar(show = false))
+
+        client.webSocket("/player") {
+            hello(shade = true, bar = true)
+
+            val tab = untilMessage { it is ServerMessage.NotificationTab } as ServerMessage.NotificationTab
+
+            assertTrue(tab.visible)
+            assertTrue(tab.showTab)
+        }
+    }
+
+    @Test
+    fun aHiddenTopBarCanHideThePullTabAndKeepTheSwipe() = withHub { client, dependencies ->
+        dependencies.useTopBar(TopBar(show = false, tabWhenHidden = false))
+
+        client.webSocket("/player") {
+            hello(shade = true, bar = true)
+
+            val tab = untilMessage { it is ServerMessage.NotificationTab } as ServerMessage.NotificationTab
+
+            assertTrue(tab.visible)
+            assertFalse(tab.showTab)
+
+            send(Frame.Text(Protocol.encode(PlayerMessage.NotificationShade)))
+            untilMessage { it is ServerMessage.Document && it.slot == Slot.OVERLAY }
+        }
+    }
+
+    @Test
+    fun aPlayerThatIgnoresShowTabGetsNoTabAtAll() = withHub { client, dependencies ->
+        dependencies.useTopBar(TopBar(show = false, tabWhenHidden = false))
+
+        client.webSocket("/player") {
+            hello(shade = true)
+
+            val tab = untilMessage { it is ServerMessage.NotificationTab } as ServerMessage.NotificationTab
+
+            assertFalse(tab.visible)
+        }
+    }
+
+    @Test
+    fun aShownTopBarIgnoresTheHiddenBarTabSetting() = withHub { client, dependencies ->
+        dependencies.useTopBar(TopBar(show = true, notifications = false, tabWhenHidden = false))
+
+        client.webSocket("/player") {
+            hello(shade = true, bar = true)
+
+            val tab = untilMessage { it is ServerMessage.NotificationTab } as ServerMessage.NotificationTab
+
+            assertTrue(tab.showTab)
         }
     }
 

@@ -55,6 +55,10 @@ internal class SessionShade(
         get() = link.capabilities.notificationBar &&
             shownScreen.screen()?.topBar?.let { it.show && it.notifications } == true
 
+    /** Whether this screen has no top bar and wants no pull tab in its place. */
+    private val isTabTurnedOff: Boolean
+        get() = shownScreen.screen()?.topBar?.let { !it.show && !it.tabWhenHidden } == true
+
     /** The top bar bell's values: hidden without a shade, the unread count (empty at 0), and the red bell. */
     fun barVars(): List<VarValue> {
         val entries = if (isAllowed) log.shade(deviceId) else emptyList()
@@ -69,7 +73,10 @@ internal class SessionShade(
         )
     }
 
-    /** Sends the pull tab as it stands: hidden when this tablet has no shade. */
+    /**
+     * Sends the pull tab as it stands: hidden when this tablet has no shade, or when the screen turned it off. A player
+     * without the bar capability does not know `showTab`, so there a turned-off tab takes the swipe with it.
+     */
     suspend fun sendTab() {
         if (!link.capabilities.notificationShade) return
 
@@ -85,10 +92,10 @@ internal class SessionShade(
 
         link.send(
             ServerMessage.NotificationTab(
-                visible = true,
+                visible = link.capabilities.notificationBar || !isTabTurnedOff,
                 unread = entries.count { it.delivery(deviceId)?.isUnread == true },
                 needsYou = entries.any { it.needsYou(deviceId) },
-                showTab = !isInBar,
+                showTab = !isInBar && !isTabTurnedOff,
             ),
         )
 
