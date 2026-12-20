@@ -1,6 +1,6 @@
 ---
 description: Tablet sensors, diagnostics and GPS as Home Assistant entities — player telemetry, add-on /integration/players, per-tablet HA devices (Oct 2026)
-globs: shared/src/main/kotlin/tech/shaffersoftworks/remotescreens/shared/DeviceTelemetry.kt,player/src/main/kotlin/tech/shaffersoftworks/remotescreens/player/data/device/telemetry/*.kt,player/src/main/kotlin/tech/shaffersoftworks/remotescreens/player/di/TelemetryModule.kt,player/src/main/kotlin/tech/shaffersoftworks/remotescreens/player/ui/screens/player/PlayerViewModel.kt,player/src/main/kotlin/tech/shaffersoftworks/remotescreens/player/ui/screens/player/PlayerScreen.kt,player/src/main/kotlin/tech/shaffersoftworks/remotescreens/player/ui/views/ScreenSettingsDialog.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/player/PlayerStatus.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/routes/IntegrationRoutes.kt,custom_components/remote_screens/sensor.py,custom_components/remote_screens/binary_sensor.py,custom_components/remote_screens/device_tracker.py,custom_components/remote_screens/entity.py,custom_components/remote_screens/coordinator.py
+globs: shared/src/main/kotlin/tech/shaffersoftworks/remotescreens/shared/DeviceTelemetry.kt,player/src/main/kotlin/tech/shaffersoftworks/remotescreens/player/data/device/telemetry/*.kt,player/src/main/kotlin/tech/shaffersoftworks/remotescreens/player/di/TelemetryModule.kt,player/src/main/kotlin/tech/shaffersoftworks/remotescreens/player/ui/screens/player/PlayerViewModel.kt,player/src/main/kotlin/tech/shaffersoftworks/remotescreens/player/ui/screens/player/PlayerScreen.kt,player/src/main/kotlin/tech/shaffersoftworks/remotescreens/player/ui/views/ScreenSettingsDialog.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/player/PlayerStatus.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/routes/IntegrationRoutes.kt
 alwaysApply: false
 ---
 
@@ -57,5 +57,6 @@ Each tablet is its own HA device with environment sensors, RPI-style diagnostics
   :server:test --tests '*IntegrationPlayersRouteTest' \
   :player:testDebugUnitTest --tests '*TelemetryReporterTest' --tests '*PlayerViewModelTest' \
   :shared:detekt :server:detekt :player:detekt :player:lintDebug
+# In the remote-screens-ha repository:
 python -m pytest -q tests/integration/test_tablets.py
 ```

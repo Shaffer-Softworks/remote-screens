@@ -7,7 +7,7 @@
 - Android CLI (`android`), dev channel. `./scripts/install-android-cli.sh` installs it to `~/.local/bin`.
   Agents in this repo follow `.cursor/skills/android-cli` (same text as `.agents/skills/android-cli`).
 - Node **24** (editor)
-- Python **3.13** (integration tests, catalogue tools)
+- Python **3.13** (catalogue tools)
 
 Player work can use the Android skills in `.cursor/skills/` (the same copies are in `.agents/skills/`): `android-permissions-security`, `android-intent-security`, `anr-audit-and-fix`, `jetpack-compose-performance`, and `android-profiler`.
 
@@ -18,7 +18,6 @@ Player work can use the Android skills in `.cursor/skills/` (the same copies are
 ./gradlew :server:installDist
 ./gradlew :player:assembleDebug
 cd editor && npm ci && npm test && npm run build
-python -m pip install -r requirements_test.txt && python -m pytest
 ```
 
 Run without Home Assistant using the [demo home](docs/DEMO.md). Retake docs images with
@@ -56,8 +55,8 @@ Domain tiles and cards are YAML under `catalogue/`. Regenerate Kotlin/TS with
    `main` and enter the new version (e.g. `0.1.14`). You do not need to bump version files first.
 2. The workflow tags `v<version>` on the current `main` tip, builds the signed player app (stamping that
    version into the build), packages the add-on, pushes
-   `ghcr.io/<owner>/remote-screens-{amd64,aarch64}`, and attaches the APK to a GitHub release marked
-   **Pre-release**. That mark keeps HACS from offering the add-on tag as an integration version (see below).
+   `ghcr.io/<owner>/remote-screens-{amd64,aarch64}`, and attaches the APK to a
+   GitHub release.
 3. When `main` still has an older `addon/VERSION` / `config.yaml`, it opens a sync PR so those files (and a
    changelog stub, if missing) match the tag. Merge that PR so the repo stays aligned with the published
    add-on. Optionally edit the changelog in that PR for curated notes next time.
@@ -67,31 +66,13 @@ You can still push tag `v<version>` yourself; the same build runs, and a sync PR
 For curated GitHub release notes, add a `## <version>` section to `addon/CHANGELOG.md` on `main` before
 step 1; otherwise the release uses GitHub’s generated notes.
 
-### HACS integration
+### Home Assistant integration
 
-The integration versions on its own, with the same kind of release used in the other HACS repositories.
-Its version is `custom_components/remote_screens/manifest.json` and its tags are bare (`0.2.52`). The
-add-on's version is `addon/VERSION` and `addon/config.yaml` and its tags are `v*` (`v0.5.76`). Neither
-workflow touches the other's files.
+The integration has its own repository, versions and releases:
+[remote-screens-ha](https://github.com/Shaffer-Softworks/remote-screens-ha). When a change needs both, keep each side
+working with the previous version of the other, because people update them separately.
 
-1. Run [Create HACS release](.github/workflows/hacs-release.yml) from **Actions → Create HACS release → Run
-   workflow**. Enter the integration semver (a leading `v` is ignored).
-2. The workflow bumps `custom_components/remote_screens/manifest.json` on branch `release/hacs-<version>`
-   when that file is not already at that version, publishes tag `<version>` (not `v<version>`) with
-   `remote_screens.zip`, and opens a pull request when the manifest changed. Add-on tags stay `v*`, so
-   `0.1.51` does not collide with `v0.1.51`. It does not build the player app or the add-on image. The
-   release takes GitHub's **Latest** badge, since add-on prereleases cannot hold it.
-3. Merge the manifest pull request after checks pass.
-
-HACS offers the newest release that is not a prerelease, and shows its tag as the integration version.
-Add-on releases are prereleases and carry no `remote_screens.zip`, so HACS only ever sees integration
-releases. Do not untick **Pre-release** on an add-on release: HACS would then offer the integration as
-`v<add-on version>`. Someone who turned on beta versions for this repository in HACS still sees add-on
-tags; turn that off.
-
-Optional repository secret `WORKFLOW_TRIGGER_TOKEN` (a PAT with contents and pull requests) lets the
-manifest pull request start checks the way a normal PR does. Without it, the workflow still opens the PR
-when Actions is allowed to, and it dispatches CI on the tag.
+### Signing
 
 Tablets only accept an update signed with the key the app was first installed with, so every release must use
 the same key. The workflow reads it from these repository secrets:

@@ -6,14 +6,10 @@
 ./gradlew :shared:test :server:test
 ./gradlew :player:testDebugUnitTest
 cd editor && npm ci && npm test
-python -m pip install -r requirements_test.txt && python -m pytest
 ```
 
-The Home Assistant dashboard intercom card has its own browser-mock regression suite:
-
-```sh
-node --test custom_components/remote_screens/frontend/intercom-card.test.cjs
-```
+The Home Assistant integration and its dashboard intercom card are tested in
+[remote-screens-ha](https://github.com/Shaffer-Softworks/remote-screens-ha).
 
 Detekt (Kotlin style): `./gradlew :shared:detekt :server:detekt :player:detekt`
 

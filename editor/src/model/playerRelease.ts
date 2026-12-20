@@ -4,9 +4,8 @@ const SEMVER = /^\d+\.\d+\.\d+([.+-][0-9A-Za-z.-]+)*$/
 /**
  * Where to download the player app when the add-on hosts no APK.
  *
- * Add-on releases (tag `v<version>`) carry the APK and are GitHub prereleases, so HACS does not
- * mistake them for integration releases. GitHub's `releases/latest` is then the integration, which
- * has no APK, so link the add-on's own tag, or the release list when the version is unknown.
+ * Links the release of the running add-on (tag `v<version>`), so the app matches the add-on, or the
+ * release list when the version is unknown.
  */
 export function playerReleaseUrl(addonVersion: string | undefined): string {
   const version = addonVersion?.replace(/^v/, '')

@@ -17,10 +17,9 @@ permissions:
 # version input (stamping VERSION/config only in the runner), then opens a PR to sync those
 # files on main. GITHUB_TOKEN tag pushes do not start a second run; a manual v* tag push still
 # builds via the push path alone.
-# HACS integration releases are unprefixed tags (0.1.51), so they do not match v*.
-# Add-on releases are published as prereleases. HACS offers the newest release that is not a
-# prerelease, so the integration (manifest.json, bare semver tags) keeps its own version line and
-# never shows an add-on number. Supervisor reads addon/config.yaml, not GitHub releases.
+# Older HACS integration releases here are unprefixed tags (0.1.51), so they do not match v*.
+# The integration has its own repository, Shaffer-Softworks/remote-screens-ha, with its own releases.
+# Supervisor reads addon/config.yaml, not GitHub releases.
 # A v* tag whose release body contains "hacs-integration-release" is still skipped.
 # tag and classify must finish on every trigger. A skipped job cancels every later job in the
 # dependency chain (image, GitHub release, version sync), even after package ran via always().
@@ -240,19 +239,14 @@ jobs:
           VERSION: ${{ needs.package.outputs.version }}
         run: |
           set -eu
-          # --prerelease keeps this add-on release out of HACS. HACS takes the newest release that is
-          # not a prerelease, and it would install the integration under this add-on tag.
-          # No remote_screens.zip here: the integration ships only from its own HACS releases.
           if grep -q "^## ${VERSION}$" addon/CHANGELOG.md; then
             notes=$(awk '/^## /{n++} n==1 && !/^## /' addon/CHANGELOG.md)
-            gh release create "$TAG" remote-screens.apk --title "$TAG" --prerelease --notes "$notes" \
+            gh release create "$TAG" remote-screens.apk --title "$TAG" --latest --notes "$notes" \
               || gh release upload "$TAG" remote-screens.apk --clobber
           else
-            gh release create "$TAG" remote-screens.apk --title "$TAG" --prerelease --generate-notes \
+            gh release create "$TAG" remote-screens.apk --title "$TAG" --latest --generate-notes \
               || gh release upload "$TAG" remote-screens.apk --clobber
           fi
-          # A re-run onto an existing release still moves it out of HACS.
-          gh release edit "$TAG" --prerelease
 
   version-pr:
     name: Version sync PR

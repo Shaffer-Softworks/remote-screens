@@ -1,6 +1,6 @@
 ---
 description: Tablet speaker as a Home Assistant media player — TTS, announcements, media, volume (Dec 2026)
-globs: shared/src/main/kotlin/tech/shaffersoftworks/remotescreens/shared/TabletMedia.kt,player/src/main/kotlin/tech/shaffersoftworks/remotescreens/player/data/device/media/*.kt,custom_components/remote_screens/media_player.py
+globs: shared/src/main/kotlin/tech/shaffersoftworks/remotescreens/shared/TabletMedia.kt,player/src/main/kotlin/tech/shaffersoftworks/remotescreens/player/data/device/media/*.kt
 alwaysApply: false
 ---
 
@@ -43,5 +43,6 @@ Each paired tablet whose app can play media is a `media_player` (device class sp
 ./gradlew :shared:test --tests '*TabletMediaProtocolTest' --tests '*PlayerCapabilitiesTest' \
   :server:test --tests '*IntegrationPlayersRouteTest' \
   :player:testDebugUnitTest --tests '*PlayerViewModelSpeakerTest' --tests '*MediaStateTest'
+# In the remote-screens-ha repository:
 python -m pytest -q tests/integration/test_media_player.py
 ```

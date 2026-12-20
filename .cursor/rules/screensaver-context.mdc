@@ -1,6 +1,6 @@
 ---
 description: Photo screensaver after standby — HA or Immich photos, clock and weather, then the existing screen-off path
-globs: player/src/main/kotlin/**/screensaver/**,player/src/main/kotlin/**/ui/screens/player/PlayerViewModel.kt,player/src/main/kotlin/**/ui/screens/player/PlayerScreen.kt,server/src/main/kotlin/**/screensaver/**,server/src/main/kotlin/**/player/session/ScreensaverFeed.kt,server/src/main/kotlin/**/player/PlayerSession.kt,shared/src/main/kotlin/**/Layout.kt,shared/src/main/kotlin/**/Protocol.kt,editor/src/components/ScreenPanel.vue,editor/src/model/types.ts,custom_components/remote_screens/switch.py,addon/DOCS.md
+globs: player/src/main/kotlin/**/screensaver/**,player/src/main/kotlin/**/ui/screens/player/PlayerViewModel.kt,player/src/main/kotlin/**/ui/screens/player/PlayerScreen.kt,server/src/main/kotlin/**/screensaver/**,server/src/main/kotlin/**/player/session/ScreensaverFeed.kt,server/src/main/kotlin/**/player/PlayerSession.kt,shared/src/main/kotlin/**/Layout.kt,shared/src/main/kotlin/**/Protocol.kt,editor/src/components/ScreenPanel.vue,editor/src/model/types.ts,addon/DOCS.md
 alwaysApply: false
 ---
 

@@ -18,7 +18,8 @@ This feature changes three separately installed components:
 
 1. Update the Remote Screens add-on (server and editor).
 2. Update the Remote Screens integration through HACS, then restart Home Assistant. For a manual
-   development install, copy this checkout's `custom_components/remote_screens/` into HA's
+   development install, copy `custom_components/remote_screens/` from
+   [remote-screens-ha](https://github.com/Shaffer-Softworks/remote-screens-ha) into HA's
    `/config/custom_components/remote_screens/` before restarting.
 3. Install the updated player APK on tablets for banners and alerts with wake disabled.
 
