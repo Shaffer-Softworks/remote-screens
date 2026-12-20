@@ -45,6 +45,13 @@
     <string name="screen_off_explanation">Remote Screens locks the tablet to turn the screen off in standby, and turns it back on when Home Assistant wakes it.</string>
     <string name="update_failed">The update could not be installed.</string>
     <string name="update_permission">Allow Remote Screens to install updates, then try again.</string>
+    <string name="network_debugging">Network debugging (root)</string>
+    <string name="network_debugging_body">Lets the Remote Screens add-on manage this tablet without a pairing code. Opens port 5555 on your network and stays on after a restart.</string>
+    <string name="network_debugging_busy">Asking for root. Allow it if the tablet asks…</string>
+    <string name="network_debugging_address">In the editor, open Tablets, then ADB, and connect to %1$s. Choose Allow when this tablet asks.</string>
+    <string name="network_debugging_no_address">On, but this tablet has no network address.</string>
+    <string name="network_debugging_no_root">This tablet did not give Remote Screens root access.</string>
+    <string name="network_debugging_failed">Root worked, but network debugging did not change. This Android version may not support it.</string>
     <string name="kiosk_pin_title">Enter the kiosk PIN</string>
     <string name="kiosk_pin_wrong">Wrong PIN.</string>
     <string name="kiosk_unlock">Unlock tablet</string>

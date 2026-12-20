@@ -36,8 +36,18 @@ data class SettingsDialogState(
     val kioskAction: KioskAction? = null,
     /** Offered once the kiosk is unlocked, so the tablet can leave kiosk duty without a factory reset. */
     val canRemoveDeviceOwner: Boolean = false,
+    /** Network debugging on a rooted tablet; null hides it (not rooted, or the kiosk is locked). */
+    val networkDebugging: NetworkDebuggingState? = null,
     val isCheckingForUpdates: Boolean = false,
     val isForgetConfirmationVisible: Boolean = false,
+)
+
+/** [address] is what to enter in the editor's ADB panel; [errorRes] says why the last change did not work. */
+data class NetworkDebuggingState(
+    val isEnabled: Boolean = false,
+    val isBusy: Boolean = false,
+    val address: String? = null,
+    @StringRes val errorRes: Int? = null,
 )
 
 enum class KioskAction { UNLOCK, LOCK_AGAIN }

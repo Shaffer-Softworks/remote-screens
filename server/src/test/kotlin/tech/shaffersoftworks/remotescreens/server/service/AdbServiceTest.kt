@@ -9,6 +9,12 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
+private val ADDRESS_LINES = """
+    1: lo    inet 127.0.0.1/8 scope host lo\       valid_lft forever preferred_lft forever
+    9: tun0    inet 10.8.0.2/24 scope global tun0\       valid_lft forever preferred_lft forever
+    23: wlan0    inet 10.0.0.5/24 brd 10.0.0.255 scope global wlan0\       valid_lft forever preferred_lft forever
+""".trimIndent()
+
 class AdbServiceTest {
     @get:Rule
     val temporary = TemporaryFolder()
@@ -62,6 +68,47 @@ class AdbServiceTest {
         adb.associate("player-one", "")
         assertEquals(emptyMap(), service().status().associations)
     }
+
+    @Test
+    fun switchToNetworkConnectsAndMovesTheAssociation() = runBlocking {
+        val adb = networkService(connectOutput = "connected to 10.0.0.5:5555\n")
+        adb.associate("player-one", "USB123")
+        adb.switchToNetwork("USB123")
+
+        assertEquals(
+            listOf(
+                listOf("-s", "USB123", "shell", "ip", "-o", "-4", "addr", "show"),
+                listOf("-s", "USB123", "tcpip", "5555"),
+                listOf("connect", "10.0.0.5:5555"),
+            ),
+            commands.map { it.first },
+        )
+
+        assertEquals("10.0.0.5:5555", adb.status().associations["player-one"])
+        assertFailsWith<IllegalArgumentException> { adb.switchToNetwork("10.0.0.5:5555") }
+        Unit
+    }
+
+    @Test
+    fun switchToNetworkFailsWithoutAnAddress() = runBlocking {
+        output = "1: lo    inet 127.0.0.1/8 scope host lo\n".encodeToByteArray()
+        assertFailsWith<IllegalStateException> { service().switchToNetwork("USB123") }
+        assertEquals(1, commands.size)
+    }
+
+    private fun networkService(connectOutput: String) = AdbService(
+        temporary.root,
+        PlayerApkRepository(null),
+        commandRunner = { args, input ->
+            commands += args to input
+
+            when {
+                "addr" in args -> ADDRESS_LINES.encodeToByteArray()
+                args.first() == "connect" -> connectOutput.encodeToByteArray()
+                else -> ByteArray(0)
+            }
+        },
+    )
 
     @Test
     fun missingApkDoesNotRunAnInstall() = runBlocking {

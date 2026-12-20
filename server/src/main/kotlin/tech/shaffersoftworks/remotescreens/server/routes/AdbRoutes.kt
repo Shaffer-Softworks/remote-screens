@@ -30,7 +30,19 @@ fun Route.adbRoutes(adb: AdbService) {
     route("/adb") {
         get { call.adbOperation { call.respond(adb.status()) } }
 
-        listOf("pair", "connect", "disconnect", "associate", "restart", "install", "screenshot", "logs")
+        listOf(
+            "pair",
+            "connect",
+            "disconnect",
+            "associate",
+            "network",
+            "restart",
+            "install",
+            "owner",
+            "owner-reinstall",
+            "screenshot",
+            "logs",
+        )
             .forEach { operation ->
                 post("/$operation") {
                     val request = call.receive<AdbRequest>()
@@ -51,8 +63,11 @@ private suspend fun AdbService.action(operation: String, request: AdbRequest): S
     "pair" -> pair(request.endpoint, request.code)
     "connect" -> connect(request.endpoint)
     "disconnect" -> disconnect(request.serial)
+    "network" -> switchToNetwork(request.serial)
     "restart" -> restart(request.serial)
     "install" -> install(request.serial)
+    "owner" -> makeDeviceOwner(request.serial, shouldReinstall = false)
+    "owner-reinstall" -> makeDeviceOwner(request.serial, shouldReinstall = true)
     else -> {
         associate(request.playerId, request.serial)
         "Tablet association saved"

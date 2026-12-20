@@ -46,15 +46,33 @@ local network. This works through Home Assistant ingress. Pairing and connection
 and debugging ports can change after wireless debugging or the tablet restarts. Reconnect with
 the new address when needed. Associations are labels; actions explicitly target the displayed serial.
 
-Older tablets normally require initial USB authorization and enabling TCP debugging from a
-computer. The editor does not enable debugging, provision device ownership, or bypass tablet
-authorization. USB devices appear only when available inside the server container.
+The editor does not provision device ownership or bypass tablet authorization.
 
-Available actions are restart player, install the packaged player APK, screenshot, download
+### USB
+
+The add-on sets `usb: true`, so tablets plugged into the Home Assistant machine appear in the panel.
+**Switch to network** (`POST /adb/network`) reads the tablet's Ethernet or Wi-Fi address, runs
+`adb tcpip 5555`, connects there and moves the tablet association to the new address. Without root
+this lasts until the tablet restarts. In a standalone container, pass `/dev/bus/usb` through.
+
+### Rooted tablets
+
+**Screen settings → Network debugging (root)** in the player needs no cable or code. It appears when an
+`su` program is in sight and the kiosk is not locked. `NetworkDebuggingRepository` sends fixed commands
+to `su` on standard input: it turns on USB debugging, sets `persist.adb.tcp.port` and
+`service.adb.tcp.port` to 5555 and restarts `adbd`, then checks that the port opened. Turning it off
+clears the port and leaves USB debugging on. ADB still asks on the tablet before trusting the add-on.
+
+Available actions are switch to network (USB devices), restart player, install the packaged player APK, screenshot, download
 logs, and disconnect. Installation uses the same APK offered by **Download app** and requires
 compatible signing. Install errors are displayed without uninstalling or clearing app data.
 Disconnect closes the network connection; revoke trust using **Forget** in the tablet's
 Wireless debugging paired-computer list.
+
+**Make device owner** does what `scripts/enroll-device-owner.sh` does, with the packaged APK: it installs the player
+if it is missing, sets it as device owner and exempts it from battery optimization. It stops before changing anything
+when the tablet has accounts or the player is already the owner. **Reinstall as device owner** is the script's `--fresh`:
+it uninstalls the player first, which clears a stuck admin and the tablet's pairing.
 
 ADB routes exist only on the editor server, under its existing ingress protection.
 The player and integration ports do not expose ADB actions. ADB operations are predefined;

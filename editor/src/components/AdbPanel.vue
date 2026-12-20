@@ -66,6 +66,19 @@ function install(serial: string): void {
     void perform('install', { serial })
   }
 }
+function makeDeviceOwner(serial: string): void {
+  if (confirm(`Make Remote Screens the device owner of ${serial}?\n\nThis lets Kiosk lock fully lock the tablet. It only works with no accounts on the tablet. The app keeps its pairing. To undo it later, choose Stop managing this tablet in the player's settings.`)) {
+    void perform('owner', { serial })
+  }
+}
+function reinstallAsDeviceOwner(serial: string): void {
+  if (confirm(`Uninstall and reinstall Remote Screens on ${serial}, then make it the device owner?\n\nThis erases the app's data, so you will have to pair the tablet again. Use it when Make device owner is refused because of a stuck admin.`)) {
+    void perform('owner-reinstall', { serial })
+  }
+}
+function isUsb(device: Device): boolean {
+  return /(^|\s)usb:/.test(device.description)
+}
 onMounted(reload)
 </script>
 
@@ -78,6 +91,11 @@ onMounted(reload)
     <p class="muted">
       Enable Wireless debugging on the tablet. Use its pairing address and code first, then
       connect using the separate debugging address. The tablet must be reachable from the add-on.
+    </p>
+    <p class="muted">
+      No code needed: plug the tablet into the Home Assistant machine with USB debugging on, then choose
+      Switch to network. On a rooted tablet, turn on Network debugging in its screen settings and
+      connect to its address with port 5555.
     </p>
     <form class="row controls" @submit.prevent="perform('pair', { endpoint: pairingEndpoint, code })">
       <label class="field">Pairing address<input v-model.trim="pairingEndpoint" placeholder="192.168.1.50:37001" required /></label>
@@ -94,9 +112,13 @@ onMounted(reload)
     <article v-for="device in status.devices" :key="device.serial" class="device">
       <strong>{{ device.serial }}</strong> · {{ device.state }}
       <p class="muted">{{ device.description }}</p>
+      <p v-if="device.state === 'unauthorized'">Choose Allow on the tablet, then Refresh.</p>
       <div class="row controls">
+        <button v-if="isUsb(device)" :disabled="busy || device.state !== 'device'" @click="perform('network', { serial: device.serial })">Switch to network</button>
         <button :disabled="busy || device.state !== 'device'" @click="perform('restart', { serial: device.serial })">Restart player</button>
         <button :disabled="busy || device.state !== 'device'" @click="install(device.serial)">Install player APK</button>
+        <button :disabled="busy || device.state !== 'device'" @click="makeDeviceOwner(device.serial)">Make device owner</button>
+        <button class="danger" :disabled="busy || device.state !== 'device'" @click="reinstallAsDeviceOwner(device.serial)">Reinstall as device owner</button>
         <button :disabled="busy || device.state !== 'device'" @click="perform('screenshot', { serial: device.serial })">Screenshot</button>
         <button :disabled="busy || device.state !== 'device'" @click="perform('logs', { serial: device.serial })">Download logs</button>
         <button :disabled="busy || !device.serial.includes(':')" @click="perform('disconnect', { serial: device.serial })">Disconnect</button>

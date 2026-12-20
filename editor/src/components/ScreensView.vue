@@ -4,6 +4,7 @@ import { playerReleaseUrl } from '../model/playerRelease'
 import type { Screen } from '../model/types'
 import { playersOf, state } from '../store'
 import AdbPanel from './AdbPanel.vue'
+import BootAnimationPanel from './BootAnimationPanel.vue'
 import DeviceInfoDialog from './DeviceInfoDialog.vue'
 import EnrollTabletPanel from './EnrollTabletPanel.vue'
 import IntegrationReminderDialog from './IntegrationReminderDialog.vue'
@@ -239,6 +240,7 @@ function closeComposer(): void {
 
           <IntercomDesk v-if="intercomOpen" id="intercom-desk" class="intercom-panel" />
           <AdbPanel v-if="adbOpen" id="adb-panel" />
+          <BootAnimationPanel v-if="adbOpen" />
 
           <div class="tablet-setup">
             <p><MdiIcon name="plus-circle-outline" :size="18" /> Add a tablet: install the player app, or enroll a factory-reset tablet as a kiosk.</p>

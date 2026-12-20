@@ -87,6 +87,7 @@ fun PlayerScreen(viewModel: PlayerViewModel = hiltViewModel()) {
         onKioskPinDismissed = viewModel::onKioskPinDismissed,
         onAddressConfirmed = viewModel::onAddressConfirmed,
         onAddressDismissed = viewModel::onAddressDismissed,
+        onNetworkDebuggingChange = viewModel::onNetworkDebuggingChangeRequested,
         onCheckForUpdates = viewModel::onCheckForUpdatesRequested,
         onInstallUpdate = viewModel::onInstallUpdateConfirmed,
         onUpdateDismissed = viewModel::onUpdateDismissed,

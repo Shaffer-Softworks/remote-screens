@@ -30,6 +30,8 @@ import tech.shaffersoftworks.remotescreens.player.data.connection.ConnectionStat
 import tech.shaffersoftworks.remotescreens.player.data.device.DeviceRepository
 import tech.shaffersoftworks.remotescreens.player.data.device.DisplayInfo
 import tech.shaffersoftworks.remotescreens.player.data.device.FaceWakeMonitor
+import tech.shaffersoftworks.remotescreens.player.data.device.NetworkDebuggingRepository
+import tech.shaffersoftworks.remotescreens.player.data.device.NetworkDebuggingResult
 import tech.shaffersoftworks.remotescreens.player.data.device.ProximityWakeMonitor
 import tech.shaffersoftworks.remotescreens.player.data.device.ScreenPowerRepository
 import tech.shaffersoftworks.remotescreens.player.data.device.assist.AssistCoordinator
@@ -142,6 +144,7 @@ class PlayerViewModel @Inject constructor(
     private val assistCoordinator: AssistCoordinator,
     private val lastScreenRepository: LastScreenRepository,
     private val tabletSpeaker: TabletSpeaker,
+    private val networkDebuggingRepository: NetworkDebuggingRepository,
     @HaImageLoaderQualifier val haImageLoaderQualifier: ImageLoader,
 ) : ViewModel() {
 
@@ -1666,6 +1669,52 @@ class PlayerViewModel @Inject constructor(
                 ),
             )
         }
+
+        offerNetworkDebugging()
+    }
+
+    /** Lock task would hide the root manager's prompt and ADB's own, so a locked kiosk is not offered it. */
+    private fun offerNetworkDebugging() {
+        if (_viewState.value.isKioskWanted == true) return
+
+        viewModelScope.launch {
+            if (!networkDebuggingRepository.isRooted()) return@launch
+
+            updateNetworkDebugging(
+                NetworkDebuggingState(
+                    isEnabled = networkDebuggingRepository.isEnabled(),
+                    address = networkDebuggingRepository.address(),
+                ),
+            )
+        }
+    }
+
+    fun onNetworkDebuggingChangeRequested(isEnabled: Boolean) {
+        val current = _viewState.value.settingsDialog?.networkDebugging ?: return
+
+        if (current.isBusy) return
+
+        updateNetworkDebugging(current.copy(isBusy = true, errorRes = null))
+
+        viewModelScope.launch {
+            val result = networkDebuggingRepository.setEnabled(isEnabled)
+
+            updateNetworkDebugging(
+                NetworkDebuggingState(
+                    isEnabled = if (result == NetworkDebuggingResult.DONE) isEnabled else current.isEnabled,
+                    address = networkDebuggingRepository.address(),
+                    errorRes = when (result) {
+                        NetworkDebuggingResult.DONE -> null
+                        NetworkDebuggingResult.NO_ROOT -> R.string.network_debugging_no_root
+                        NetworkDebuggingResult.FAILED -> R.string.network_debugging_failed
+                    },
+                ),
+            )
+        }
+    }
+
+    private fun updateNetworkDebugging(state: NetworkDebuggingState) {
+        _viewState.update { it.copy(settingsDialog = it.settingsDialog?.copy(networkDebugging = state)) }
     }
 
     private fun canOfferAssistMicrophone(isKioskLocked: Boolean, settings: ScreenSettings): Boolean =
