@@ -73,9 +73,9 @@ How to pair a tablet and lay out a screen is in [addon/DOCS.md](addon/DOCS.md) a
 [wiki](https://github.com/Shaffer-Softworks/remote-screens/wiki). Without the Supervisor, see
 [docker/compose.yaml](docker/compose.yaml).
 
-**Installed the integration from this repository before?** It moved. In HACS, remove the old Remote Screens
-integration repository, add [remote-screens-ha](https://github.com/Shaffer-Softworks/remote-screens-ha), download it
-and restart Home Assistant. Do not delete Remote Screens under Devices & services; its setup carries over.
+**Installed the integration from this repository before?** It moved to
+[remote-screens-ha](https://github.com/Shaffer-Softworks/remote-screens-ha#moving-from-the-remote-screens-repository),
+which has the steps to switch.
 
 ## Notifications
 
