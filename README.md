@@ -51,24 +51,31 @@ Retake them with `tools/capture_screenshots.mjs` and the player capture flow in
 | `shared/` | The layout model, the grid maths and the protocol, used by the server and the player |
 | `editor/` | The Vue 3 editor, opened through ingress |
 | `catalogue/` | Which tiles and cards each Home Assistant domain gets |
-| `custom_components/remote_screens/` | The Home Assistant integration (HACS) for screen settings and services |
 | `addon/` | The add-on's packaging, documentation and changelog |
 | `docker/` | Running without the Supervisor (Home Assistant Container or Core) |
 | `tools/` | Packaging, catalogue codegen, screenshot capture |
+
+The Home Assistant integration for screen settings and services is in
+[remote-screens-ha](https://github.com/Shaffer-Softworks/remote-screens-ha).
 
 ## Install
 
 1. **Add-on.** In Home Assistant, Settings, Add-ons, Add-on store, add this repository
    (`https://github.com/Shaffer-Softworks/remote-screens`) and install **Remote Screens**.
-2. **Player app.** Download it from the editor (**Download app**) or from the newest `v*` add-on release on GitHub (marked Pre-release).
+2. **Player app.** Download it from the editor (**Download app**) or from the latest GitHub release.
 3. **Integration** (optional, for automations). In the editor, open **Settings** and choose **Install
-   integration** (opens HACS). Or in HACS, add this repository as a custom repository of type *Integration*,
+   integration** (opens HACS). Or in HACS, add
+   [remote-screens-ha](https://github.com/Shaffer-Softworks/remote-screens-ha) as a custom repository of type *Integration*,
    install **Remote Screens** and restart Home Assistant. The add-on announces itself, so Home Assistant then
    offers to set it up. The editor also reminds you when the integration is not loaded yet.
 
 How to pair a tablet and lay out a screen is in [addon/DOCS.md](addon/DOCS.md) and the
 [wiki](https://github.com/Shaffer-Softworks/remote-screens/wiki). Without the Supervisor, see
 [docker/compose.yaml](docker/compose.yaml).
+
+**Installed the integration from this repository before?** It moved. In HACS, remove the old Remote Screens
+integration repository, add [remote-screens-ha](https://github.com/Shaffer-Softworks/remote-screens-ha), download it
+and restart Home Assistant. Do not delete Remote Screens under Devices & services; its setup carries over.
 
 ## Notifications
 
@@ -113,8 +120,6 @@ You need JDK 21, the Android SDK (for the player), the Android CLI, Node 24 and 
 ./gradlew :preview:assembleDebug           # Android Studio previews of server UI
 
 cd editor && npm ci && npm test && npm run build
-
-python -m pip install -r requirements_test.txt && python -m pytest   # the integration
 ```
 
 [ADB integration](docs/ADB.md) covers Android Studio deployment tasks and wireless tablet management from the editor.

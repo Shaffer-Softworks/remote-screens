@@ -14,7 +14,7 @@ The full guide (editor, free-form components, architecture, troubleshooting) is 
 2. Make a screen with **New screen**. Pick the size of your tablet, or make it after the tablet has shown up and
    pick that.
 3. Install the Remote Screens app on the tablet: **Download app** in the editor, or the APK from the
-   newest add-on release on GitHub (tag `v…`, marked Pre-release). Android asks you to allow installing apps from your browser.
+   latest GitHub release. Android asks you to allow installing apps from your browser.
 4. Open the app. It finds the add-on on your network and shows a six-digit code.
 5. In the editor, the tablet appears under **Tablets** with its code. Check that the codes match, choose the screen
    and press **Pair**. The tablet shows the screen at once.
@@ -332,7 +332,8 @@ The **Remote Screens** integration (installed with HACS) adds, for each screen, 
 mode, standby, night mode, back-to-home, the page shown, kiosk lock, and wake-on-proximity /
 wake-on-face, and the services `remote_screens.show_alert`, `remote_screens.open_page`, `remote_screens.wake`,
 `remote_screens.close`, and `remote_screens.send_notification`. In the editor, open **Settings** and choose
-**Install integration** to open HACS on this repository (or add it as a custom repository of type Integration
+**Install integration** to open it in HACS (or add
+[remote-screens-ha](https://github.com/Shaffer-Softworks/remote-screens-ha) as a custom repository of type Integration
 yourself). After install, restart Home Assistant. The add-on announces itself, so Home Assistant offers to set
 the integration up. The editor also reminds you when the integration is not loaded yet.
 

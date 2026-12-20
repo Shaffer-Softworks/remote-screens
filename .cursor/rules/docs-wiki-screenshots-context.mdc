@@ -1,6 +1,6 @@
 ---
 description: Docs, GitHub Wiki, screenshot capture, and Shaffer-Softworks ownership (PR #65)
-globs: README.md,CONTRIBUTING.md,addon/DOCS.md,addon/CHANGELOG.md,addon/Dockerfile,repository.yaml,docker/compose.yaml,docs/**/*,tools/capture_screenshots.mjs,tools/capture_player_screenshots.sh,editor/src/components/ScreensView.vue,custom_components/remote_screens/manifest.json
+globs: README.md,CONTRIBUTING.md,addon/DOCS.md,addon/CHANGELOG.md,addon/Dockerfile,repository.yaml,docker/compose.yaml,docs/**/*,tools/capture_screenshots.mjs,tools/capture_player_screenshots.sh,editor/src/components/ScreensView.vue
 alwaysApply: false
 ---
 
@@ -9,6 +9,7 @@ alwaysApply: false
 ## What landed
 
 - **Ownership:** install/docs/GHCR URLs use `Shaffer-Softworks/remote-screens` (not `sickkick/…`). Keep `@sickkick` codeowners and `sickkick40@gmail.com` maintainer email. Image: `ghcr.io/shaffer-softworks/remote-screens-{arch}`.
+- **Integration:** the Home Assistant integration is in `Shaffer-Softworks/remote-screens-ha`, with its own versions and HACS releases. Do not add `custom_components/` or `hacs.json` here again.
 - **GitHub Wiki:** enabled and published at https://github.com/Shaffer-Softworks/remote-screens/wiki (sidebar + Installation, Pairing, Editor, Free-form, Architecture, Demo, Screenshots, Troubleshooting, …). Wiki git remote only exists after the first page is created in the GitHub UI; then push to `remote-screens.wiki.git`.
 - **In-repo docs:** `addon/DOCS.md` (Supervisor panel — must stay self-contained), `CONTRIBUTING.md`, `docs/DEMO.md`, `docs/SCREENSHOTS.md`, `docs/TESTING.md`, `docs/REMOTE_COMPOSE.md`, `docs/SERVER.md` (server flows, document model, glossary). README links the wiki and embeds live screenshots.
 - **Screenshots:** under `docs/screenshots/` — `editor-*`, `player-*`, `screens.png`, `themes.png`. No concept mockup JPGs. Wiki embeds via `https://raw.githubusercontent.com/Shaffer-Softworks/remote-screens/main/docs/screenshots/<file>.png` (after merge to `main`).
