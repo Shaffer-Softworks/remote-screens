@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.6.77
+
+### Upgrade note
+**The Home Assistant integration has moved** to [remote-screens-ha](https://github.com/Shaffer-Softworks/remote-screens-ha), with its own versions and releases. If you installed it from this repository: in HACS, remove the old Remote Screens integration repository, add `https://github.com/Shaffer-Softworks/remote-screens-ha` as a custom repository of type *Integration*, download it and restart Home Assistant. Do not delete Remote Screens under Devices & services; its setup carries over.
+
+### Highlights
+* **Connect tablets over USB.** Plug a tablet with USB debugging on into the Home Assistant machine and it appears in the editor under **Tablets → ADB**. **Switch to network** moves it to Wi-Fi or Ethernet so you can unplug the cable. Unless the tablet is rooted, this lasts until it restarts.
+* **Network debugging on rooted tablets.** A new **Network debugging (root)** switch in the player's screen settings turns on ADB without a cable or pairing code, and stays on after a restart. It opens port 5555 on your network; the tablet still asks before trusting the add-on. The switch is hidden while the kiosk is locked.
+* **Device owner setup from the editor.** **Make device owner** lets Kiosk lock fully lock a tablet, without running a script on a computer. The tablet must have no accounts. The app keeps its pairing. If Android refuses because of a stuck admin, **Reinstall as device owner** removes the app first, so you have to pair the tablet again.
+* **Boot animation builder.** Make a `bootanimation.zip` from a logo, pictures, a video or an existing zip, with a preview, sized and turned for the tablet. It builds the file for download; it does not install it on a tablet.
+
+### Other changes
+* Screens without a top bar can hide the notification tab: turn off **Show the notification tab** in the screen's settings. Swiping down from the top edge still opens the notifications.
+
+### What's Changed
+* chore(release): sync 0.5.77 on main by @github-actions[bot] in https://github.com/Shaffer-Softworks/remote-screens/pull/288
+* Merge HACS 0.2.53 manifest bump by @github-actions[bot] in https://github.com/Shaffer-Softworks/remote-screens/pull/289
+* Add a setting to hide the notification tab on screens without a top bar by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/290
+* Move the Home Assistant integration to its own repository by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/291
+* Add USB and root network ADB, device owner setup and a boot animation… by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/292
+
+
+**Full Changelog**: https://github.com/Shaffer-Softworks/remote-screens/compare/v0.5.77...v0.6.77
+
 ## 0.5.77
 
 ### What's Changed
