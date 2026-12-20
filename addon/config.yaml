@@ -21,6 +21,8 @@ discovery:
   - remote_screens
 # Tablets find the add-on over mDNS and connect to port 8100, so it lives on the host's network.
 host_network: true
+# Tablets plugged into the Home Assistant machine show up in the editor's ADB panel.
+usb: true
 options:
   map_tiles: ""
 schema:

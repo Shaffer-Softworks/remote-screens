@@ -114,15 +114,20 @@ locked throughout).
 
 ### Enroll with adb
 
-For tablets without the QR scanner (some AOSP and Fire tablets) or ones already set up, connect the tablet with USB
-debugging on and run, from this repository:
+For tablets without the QR scanner (some AOSP and Fire tablets) or ones already set up. Android only accepts this on
+a tablet with no accounts (Settings, Accounts), so remove them or factory reset first.
+
+In the editor, connect the tablet under **Tablets → ADB** ([how](#managing-a-tablet-with-adb)), then choose **Make
+device owner**. The app keeps its pairing. If Android refuses because of a stuck admin, **Reinstall as device owner**
+removes the app first, which clears its data, so pair the tablet again afterwards.
+
+Or connect the tablet to a computer with USB debugging on and run, from this repository:
 
 ```sh
 ./scripts/enroll-device-owner.sh --fresh remote-screens.apk
 ```
 
-`--fresh` reinstalls the app, which clears its data, so pair the tablet again afterwards. Android only accepts this
-on a tablet with no accounts (Settings, Accounts), so remove them or factory reset first. Run the script with
+`--fresh` reinstalls the app, which clears its data, so pair the tablet again afterwards. Run the script with
 `--help` for the other options.
 
 ### Without enrolling
@@ -520,9 +525,22 @@ downloads the latest 500 logcat lines, which include messages from other apps. *
 connection. To revoke this add-on's access, use **Forget** in the tablet's Wireless debugging paired-computer
 list. Android debugging has to stay on for any of this to work.
 
-An older tablet usually needs a USB connection and TCP debugging turned on from a computer first. The editor
-does not enable debugging or skip the tablet's own authorization. A USB device appears here only when the
-add-on can see it. Each command stops after two minutes.
+With a USB cable, on any Android version:
+
+1. On the tablet, turn on Developer options and **USB debugging**, and connect it to Wi-Fi or Ethernet.
+2. Plug it into the machine that runs Home Assistant and choose **Allow** on the tablet.
+3. In the editor, choose **Refresh**, then **Switch to network** on that tablet. When it says so, unplug the cable.
+
+Unless the tablet is rooted, this lasts until it restarts. A virtual machine sees the tablet only when its USB
+port is passed through to Home Assistant.
+
+On a rooted tablet, no cable or code is needed: long-press the top bar for **Screen settings**, turn on **Network
+debugging (root)**, and allow root if the tablet asks. Then use **Connect** with the address it shows, and choose
+**Allow** on the tablet. It opens port 5555 on your network, turns on USB debugging, and stays on after a restart
+unless that Android version resets it. Turning it off closes the port and leaves USB debugging on. A locked kiosk
+has to be unlocked first, because the kiosk hides these prompts.
+
+The editor does not skip the tablet's own authorization. Each command stops after two minutes.
 
 ## Network
 

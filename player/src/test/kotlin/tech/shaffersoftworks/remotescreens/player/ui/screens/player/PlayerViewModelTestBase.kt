@@ -1,11 +1,25 @@
 package tech.shaffersoftworks.remotescreens.player.ui.screens.player
 
 import androidx.lifecycle.SavedStateHandle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Before
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.mock
 import tech.shaffersoftworks.remotescreens.player.data.connection.ConnectionRepository
 import tech.shaffersoftworks.remotescreens.player.data.connection.ConnectionStatus
 import tech.shaffersoftworks.remotescreens.player.data.device.BatteryStatus
 import tech.shaffersoftworks.remotescreens.player.data.device.DeviceRepository
 import tech.shaffersoftworks.remotescreens.player.data.device.FaceWakeMonitor
+import tech.shaffersoftworks.remotescreens.player.data.device.NetworkDebuggingRepository
 import tech.shaffersoftworks.remotescreens.player.data.device.ProximityWakeMonitor
 import tech.shaffersoftworks.remotescreens.player.data.device.ScreenPowerRepository
 import tech.shaffersoftworks.remotescreens.player.data.device.assist.AssistCoordinator
@@ -25,19 +39,6 @@ import tech.shaffersoftworks.remotescreens.player.data.screen.LastScreenReposito
 import tech.shaffersoftworks.remotescreens.player.data.update.UpdateRepository
 import tech.shaffersoftworks.remotescreens.shared.ServerMessage
 import tech.shaffersoftworks.remotescreens.shared.TabletMedia
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Before
-import org.mockito.kotlin.doReturn
-import org.mockito.kotlin.mock
 
 /** The add-on the test tablet is paired with: its `token` belongs to this server. */
 internal const val PAIRED_SERVER_ID = "addon-1"
@@ -104,6 +105,11 @@ abstract class PlayerViewModelTestBase {
     }
     protected val locationAccuracy: LocationAccuracy = mock()
 
+    protected val networkDebuggingRepository: NetworkDebuggingRepository = mock {
+        on { address() } doReturn "192.168.1.50:5555"
+        onBlocking { isRooted() } doReturn false
+        onBlocking { isEnabled() } doReturn false
+    }
     protected val updateRepository: UpdateRepository = mock()
     protected val crashReporter: CrashReporter = mock()
     protected val appLog: AppLog = mock()
@@ -137,6 +143,7 @@ abstract class PlayerViewModelTestBase {
             assistCoordinator = assistCoordinator,
             lastScreenRepository = lastScreenRepository,
             tabletSpeaker = tabletSpeaker,
+            networkDebuggingRepository = networkDebuggingRepository,
             haImageLoaderQualifier = mock(),
         )
     }

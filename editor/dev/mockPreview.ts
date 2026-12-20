@@ -41,7 +41,10 @@ export function mockPreview(): Plugin {
           case '/api/notifications/log': return send(notificationLogFixture())
           case '/api/notifications/settings': return send(notificationLogFixture().settings)
           case '/api/adb': return send({
-            devices: [{ serial: '192.0.2.10:41001', state: 'device', description: 'Sample tablet · preview only' }],
+            devices: [
+              { serial: '192.0.2.10:41001', state: 'device', description: 'Sample tablet · preview only' },
+              { serial: 'SAMPLEUSB', state: 'device', description: 'usb:1-1 model:Sample_tablet · preview only' },
+            ],
             associations: { 'preview-kitchen': '192.0.2.10:41001' },
           })
           case '/api/icons/paths': return send(Object.fromEntries(

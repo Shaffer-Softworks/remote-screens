@@ -1,17 +1,17 @@
 package tech.shaffersoftworks.remotescreens.player.ui.screens.player
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.tooling.preview.Preview
 import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.CalendarCreateForm
+import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.CalendarDialogState
 import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.CalendarDialogs
+import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.RemoteScreenState
+import tech.shaffersoftworks.remotescreens.player.ui.theme.RemoteScreensTheme
 import tech.shaffersoftworks.remotescreens.player.ui.views.AddressDialog
 import tech.shaffersoftworks.remotescreens.player.ui.views.ForgetScreenDialog
 import tech.shaffersoftworks.remotescreens.player.ui.views.KioskPinDialog
 import tech.shaffersoftworks.remotescreens.player.ui.views.ScreenSettingsDialog
 import tech.shaffersoftworks.remotescreens.player.ui.views.UpdateDialog
-import androidx.compose.ui.tooling.preview.Preview
-import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.CalendarDialogState
-import tech.shaffersoftworks.remotescreens.player.ui.screens.player.remote.RemoteScreenState
-import tech.shaffersoftworks.remotescreens.player.ui.theme.RemoteScreensTheme
 import tech.shaffersoftworks.remotescreens.shared.CalendarChoice
 import tech.shaffersoftworks.remotescreens.shared.CalendarDialogMode
 import tech.shaffersoftworks.remotescreens.shared.ServerMessage
@@ -39,6 +39,7 @@ internal fun PlayerDialogs(
     onKioskPinDismissed: () -> Unit = {},
     onAddressConfirmed: (String) -> Unit = {},
     onAddressDismissed: () -> Unit = {},
+    onNetworkDebuggingChange: (Boolean) -> Unit = {},
     onCheckForUpdates: () -> Unit = {},
     onInstallUpdate: () -> Unit = {},
     onUpdateDismissed: () -> Unit = {},
@@ -74,6 +75,8 @@ internal fun PlayerDialogs(
                 canOfferMicrophonePermission = settingsDialog.canOfferMicrophonePermission,
                 canOfferLocationPermission = settingsDialog.canOfferLocationPermission,
                 wakeOnFaceUnavailableNote = settingsDialog.wakeOnFaceUnavailableNote,
+                networkDebugging = settingsDialog.networkDebugging,
+                onNetworkDebuggingChange = onNetworkDebuggingChange,
                 kioskAction = settingsDialog.kioskAction,
                 canRemoveDeviceOwner = settingsDialog.canRemoveDeviceOwner,
                 onBrightnessPreview = onBrightnessPreview,

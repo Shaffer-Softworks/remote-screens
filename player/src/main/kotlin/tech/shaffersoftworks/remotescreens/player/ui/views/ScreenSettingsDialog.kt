@@ -29,6 +29,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import tech.shaffersoftworks.remotescreens.player.R
 import tech.shaffersoftworks.remotescreens.player.ui.screens.player.KioskAction
+import tech.shaffersoftworks.remotescreens.player.ui.screens.player.NetworkDebuggingState
 import tech.shaffersoftworks.remotescreens.player.ui.theme.RemoteScreensTheme
 import tech.shaffersoftworks.remotescreens.shared.ScreenSettings
 import kotlin.math.roundToInt
@@ -52,6 +53,8 @@ fun ScreenSettingsDialog(
     canOfferMicrophonePermission: Boolean = false,
     canOfferLocationPermission: Boolean = false,
     wakeOnFaceUnavailableNote: Int? = null,
+    networkDebugging: NetworkDebuggingState? = null,
+    onNetworkDebuggingChange: (Boolean) -> Unit = {},
     kioskAction: KioskAction?,
     canRemoveDeviceOwner: Boolean,
     onBrightnessPreview: (Int) -> Unit,
@@ -208,6 +211,8 @@ fun ScreenSettingsDialog(
                     )
                 }
 
+                NetworkDebuggingSection(state = networkDebugging, onChange = onNetworkDebuggingChange)
+
                 when (kioskAction) {
                     KioskAction.UNLOCK -> TextButton(onClick = onUnlockKiosk) {
                         Text(stringResource(R.string.kiosk_unlock))
@@ -257,6 +262,33 @@ private fun AssistMicrophoneButton(isVisible: Boolean, onAllow: () -> Unit) {
     TextButton(onClick = onAllow) {
         Text(stringResource(R.string.allow_microphone_for_assist))
     }
+}
+
+@Composable
+private fun NetworkDebuggingSection(state: NetworkDebuggingState?, onChange: (Boolean) -> Unit) {
+    if (state == null) return
+
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.network_debugging))
+            Switch(checked = state.isEnabled, onCheckedChange = onChange, enabled = !state.isBusy)
+        }
+
+        Text(text = networkDebuggingNote(state), style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun networkDebuggingNote(state: NetworkDebuggingState): String = when {
+    state.isBusy -> stringResource(R.string.network_debugging_busy)
+    state.errorRes != null -> stringResource(state.errorRes)
+    state.isEnabled && state.address != null -> stringResource(R.string.network_debugging_address, state.address)
+    state.isEnabled -> stringResource(R.string.network_debugging_no_address)
+    else -> stringResource(R.string.network_debugging_body)
 }
 
 @Composable
@@ -338,6 +370,28 @@ private fun ScreenSettingsDialogLockAgainPreview() {
 private fun AssistMicrophoneButtonPreview() {
     RemoteScreensTheme {
         AssistMicrophoneButton(isVisible = true, onAllow = {})
+    }
+}
+
+@Preview(widthDp = 800, heightDp = 480)
+@Composable
+private fun NetworkDebuggingSectionPreview() {
+    RemoteScreensTheme {
+        NetworkDebuggingSection(
+            state = NetworkDebuggingState(isEnabled = true, address = "192.168.1.50:5555"),
+            onChange = {},
+        )
+    }
+}
+
+@Preview(name = "Refused", widthDp = 800, heightDp = 480)
+@Composable
+private fun NetworkDebuggingSectionRefusedPreview() {
+    RemoteScreensTheme {
+        NetworkDebuggingSection(
+            state = NetworkDebuggingState(errorRes = R.string.network_debugging_no_root),
+            onChange = {},
+        )
     }
 }
 

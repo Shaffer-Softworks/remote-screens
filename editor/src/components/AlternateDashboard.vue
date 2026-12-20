@@ -4,6 +4,7 @@ import { playerReleaseUrl } from '../model/playerRelease'
 import type { Screen } from '../model/types'
 import { playersOf, state } from '../store'
 import AdbPanel from './AdbPanel.vue'
+import BootAnimationPanel from './BootAnimationPanel.vue'
 import CrashReportingPanel from './CrashReportingPanel.vue'
 import DashboardLayoutSwitch from './DashboardLayoutSwitch.vue'
 import DeviceInfoDialog from './DeviceInfoDialog.vue'
@@ -194,6 +195,7 @@ function openSettings(): void {
 
           <IntercomDesk v-if="intercomOpen" class="intercom-panel" />
           <AdbPanel v-if="adbOpen" />
+          <BootAnimationPanel v-if="adbOpen" />
 
           <div class="device-list" role="table" aria-label="Paired tablets">
             <div v-if="waiting.length || adopted.length" class="device-row labels" role="row">

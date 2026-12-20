@@ -44,6 +44,10 @@ class PlayerPreferencesRepository @Inject constructor(
     val isBatteryPromptPending: Flow<Boolean> =
         dataStore.data.map { preferences -> preferences[BATTERY_PROMPT_PENDING_KEY] ?: false }
 
+    /** Network debugging was turned on from this app on a rooted tablet. */
+    val isNetworkDebuggingEnabled: Flow<Boolean> =
+        dataStore.data.map { preferences -> preferences[NETWORK_DEBUGGING_ENABLED_KEY] ?: false }
+
     /** A random id kept until the user forgets the pairing, so the add-on knows this screen again. */
     suspend fun deviceId(): String {
         val updatedPreferences = dataStore.edit { preferences ->
@@ -93,6 +97,10 @@ class PlayerPreferencesRepository @Inject constructor(
         dataStore.edit { preferences -> preferences[BATTERY_PROMPT_PENDING_KEY] = isPending }
     }
 
+    suspend fun setNetworkDebuggingEnabled(isEnabled: Boolean) {
+        dataStore.edit { preferences -> preferences[NETWORK_DEBUGGING_ENABLED_KEY] = isEnabled }
+    }
+
     /**
      * Clear the pairing. A local reset also needs a fresh identity: the server may still require the old
      * identity's token. Keep the identity when acknowledging a server-initiated removal on the current session.
@@ -120,5 +128,6 @@ class PlayerPreferencesRepository @Inject constructor(
         val KIOSK_ENABLED_KEY = booleanPreferencesKey("kiosk_enabled")
         val KIOSK_SUPPRESSED_KEY = booleanPreferencesKey("kiosk_suppressed")
         val BATTERY_PROMPT_PENDING_KEY = booleanPreferencesKey("battery_prompt_pending")
+        val NETWORK_DEBUGGING_ENABLED_KEY = booleanPreferencesKey("network_debugging_enabled")
     }
 }
