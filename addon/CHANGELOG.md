@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.77
+
+### What's Changed
+* chore(release): sync 0.5.77 on main by @github-actions[bot] in https://github.com/Shaffer-Softworks/remote-screens/pull/288
+* Merge HACS 0.2.53 manifest bump by @github-actions[bot] in https://github.com/Shaffer-Softworks/remote-screens/pull/289
+* Add a setting to hide the notification tab on screens without a top bar by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/290
+* Move the Home Assistant integration to its own repository by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/291
+* Add USB and root network ADB, device owner setup and a boot animation… by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/292
+
+
+**Full Changelog**: https://github.com/Shaffer-Softworks/remote-screens/compare/v0.5.77...v0.6.77
+
 ## 0.5.77
 
 ### What's Changed
