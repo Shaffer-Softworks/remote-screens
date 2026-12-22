@@ -3,7 +3,6 @@ package tech.shaffersoftworks.remotescreens.server.routes
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.webSocket
-import io.ktor.client.plugins.websocket.WebSockets as ClientWebSockets
 import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -12,9 +11,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
-import io.ktor.server.application.install
 import io.ktor.server.routing.route
-import io.ktor.server.routing.routing
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import io.ktor.server.websocket.WebSockets
@@ -32,9 +29,9 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.builtins.ListSerializer
 import tech.shaffersoftworks.remotescreens.server.config.ServerConfig
-import tech.shaffersoftworks.remotescreens.server.di.ServerDependencies
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistantEvent
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoHome
+import tech.shaffersoftworks.remotescreens.server.di.ServerDependencies
 import tech.shaffersoftworks.remotescreens.server.player.PLAYERS_CHANGED_EVENT
 import tech.shaffersoftworks.remotescreens.server.player.PlayerStatus
 import tech.shaffersoftworks.remotescreens.server.player.PlayerTokens
@@ -56,6 +53,7 @@ import tech.shaffersoftworks.remotescreens.shared.Protocol
 import tech.shaffersoftworks.remotescreens.shared.ServerMessage
 import tech.shaffersoftworks.remotescreens.shared.Slot
 import tech.shaffersoftworks.remotescreens.shared.TabletMedia
+import tech.shaffersoftworks.remotescreens.shared.ThermalTelemetry
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -65,6 +63,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import io.ktor.client.plugins.websocket.WebSockets as ClientWebSockets
 
 private const val TABLET_TOKEN = "tablet-token"
 private const val POLL_ATTEMPTS = 50
@@ -211,6 +210,7 @@ class IntegrationPlayersRouteTest {
         val telemetry = DeviceTelemetry(
             hardware = listOf("light"),
             environment = EnvironmentTelemetry(illuminanceLux = 182f),
+            thermal = ThermalTelemetry(cpuTemperatureC = 45.7f, isFanOn = true),
             location = LocationTelemetry(latitude = 52.1, longitude = 4.3, fixedAt = 1L),
         )
 

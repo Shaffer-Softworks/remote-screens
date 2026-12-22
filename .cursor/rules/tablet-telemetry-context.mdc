@@ -11,12 +11,13 @@ Each tablet is its own HA device with environment sensors, RPI-style diagnostics
 ## Wire
 
 - `Protocol.CAPABILITY_TELEMETRY` (`telemetry`): the add-on lists it in `PlayerSession.FEATURES`. The player only reports when `Welcome.features` has it **and** it is paired. It is not in the player's `Hello.capabilities`: no add-on release ever read it there (removed Dec 2026).
-- `PlayerMessage.Telemetry(telemetry: DeviceTelemetry)` (`shared/.../DeviceTelemetry.kt`). Every group is optional: `hardware`, `battery`, `network`, `system`, `environment`, `motion`, `location`. `hardware` (`TelemetryHardware`) lists the sensors the tablet has; HA only creates hardware-backed entities for those.
+- `PlayerMessage.Telemetry(telemetry: DeviceTelemetry)` (`shared/.../DeviceTelemetry.kt`). Every group is optional: `hardware`, `battery`, `network`, `system`, `environment`, `motion`, `thermal`, `location`. `hardware` (`TelemetryHardware`) lists the sensors the tablet has; HA only creates hardware-backed entities for those.
 - `ScreenSettings.reportTelemetry` (default **true**) and `shareLocation` (default **false**). HA switches `report_telemetry` / `share_location`; editor checkboxes under **Tablet sensors** in `ScreenPanel.vue` (`reportTelemetry` absent means on).
 
 ## Player (`data/device/telemetry/`)
 
 - `TelemetrySource` (interface, bound in `di/TelemetryModule.kt`) → `DeviceTelemetrySource` composes `DiagnosticsReader` (battery, Wi-Fi, storage, memory, versions), `EnvironmentSensorMonitor` (light, pressure, ambient temperature, humidity, proximity), `MotionMonitor` (accelerometer minus low-pass gravity, plus significant-motion trigger; `isMoving` latched 60 s) and `LocationMonitor` (platform `LocationManager`: fused on API 31+, else network, else GPS; 5 min / 50 m). Each monitor registers inside a `callbackFlow` on the main dispatcher and unregisters in `awaitClose`. Location updates still pass `Looper.getMainLooper()` because those `LocationManager` methods require a `Looper`. Positions do not use Play Services.
+- `ThermalReader` reads `/sys/class/thermal`: the first zone whose type starts with `cpu` or is `soc-thermal`, and the first cooling device whose type contains `fan` (`gpio-fan` on the Raspberry Pi 4 player). Most tablets' SELinux hides these files from apps, so `thermal` and the `cpu_temp` / `fan` hardware values are left out. The Pi's LineageOS build is permissive. The devices are looked up once per process. The Pi's battery temperature is a fixed value, not a reading.
 - `TelemetryReporter.update(scope, isEnabled, wantsLocation, send)`: a report at once, then every `REPORT_INTERVAL_MS` (60 s), plus on `changes` (light ±20 % and ≥ 5 lx, proximity flip, motion start, new fix), folded to one per `MIN_REPORT_GAP_MS` (5 s). Snapshots run on the IO dispatcher. Location needs the setting **and** the permission. Each report recomputes that from `wantsLocation && hasLocationPermission()` and calls `LocationMonitor.start()` again while the fix is still null. Do not freeze the share flag for the life of the job: granting permission in Android settings must start sharing without a reconnect. `LocationMonitor` asks for one fix immediately (`getCurrentLocation`, or `requestSingleUpdate` before API 30) because a wall tablet may never move the 50 m that later updates wait for.
 - `PlayerViewModel.updateTelemetry()` runs on Welcome, on `reportTelemetry`/`shareLocation` changes, and on the location permission result. Turning location on without permission sends `PlayerEvent.RequestLocationPermission`. The settings dialog offers "Allow location for Home Assistant" only while the kiosk is unlocked (`canOfferLocationPermission`); lock task blocks the system settings screens. The permission dialog itself still fires on the rising edge of sharing.
 - Manifest: coarse + fine location (no background location; the player is a foreground kiosk), `uses-feature required=false` for location and each sensor. SSID/BSSID need location permission on Android 8+, so a real Wi-Fi name in HA is proof the permission is granted. The grant is "while in use": from Android 10 Android hides the SSID, BSSID and `networkId` whenever the player is not on screen (tablet asleep). The Android 8.1 PX30 keypads have no such rule. `DiagnosticsReader` keeps the connection on `SupplicantState.COMPLETED` (not `networkId`, which dropped signal, link speed and frequency too) and reports the last SSID/BSSID seen while awake until Wi-Fi drops (Dec 2026).
@@ -44,7 +45,7 @@ Each tablet is its own HA device with environment sensors, RPI-style diagnostics
 
 ## Gotchas
 
-- Since Dec 2026 `PlayerSession.applyTelemetry` fires `remote_screens_players_changed` when motion (`isMoving`, `lastMotionAt`) or proximity (`isNear`) changes, so those reach HA within the 500 ms debounce. Other telemetry (light, battery, Wi-Fi) still waits for the 30 s poll. The 60 s moving latch stays.
+- Since Dec 2026 `PlayerSession.applyTelemetry` fires `remote_screens_players_changed` when motion (`isMoving`, `lastMotionAt`) or proximity (`isNear`) changes, so those reach HA within the 500 ms debounce. Other telemetry (light, battery, Wi-Fi, CPU temperature, fan) still waits for the 30 s poll. The 60 s moving latch stays.
 - `BatteryManager.BATTERY_PLUGGED_DOCK` is API 33; `DiagnosticsReader` uses its value (8) as a constant. Cycle count reads `android.os.extra.CYCLE_COUNT` on API 34+.
 - `TelemetryReporter` restarts only when the effective location sharing changes, so repeated `Settings` messages do not reset the schedule. The share flag is still recomputed on every report.
 - A null `location` group with a visible Wi-Fi SSID means permission is granted and sharing may be on, but Android has not returned a fix. Check Location accuracy before changing `LocationMonitor`.
@@ -55,7 +56,7 @@ Each tablet is its own HA device with environment sensors, RPI-style diagnostics
 ```bash
 ./gradlew :shared:test --tests '*TelemetryProtocolTest' \
   :server:test --tests '*IntegrationPlayersRouteTest' \
-  :player:testDebugUnitTest --tests '*TelemetryReporterTest' --tests '*PlayerViewModelTest' \
+  :player:testDebugUnitTest --tests '*TelemetryReporterTest' --tests '*ThermalReaderTest' --tests '*PlayerViewModelTest' \
   :shared:detekt :server:detekt :player:detekt :player:lintDebug
 # In the remote-screens-ha repository:
 python -m pytest -q tests/integration/test_tablets.py
