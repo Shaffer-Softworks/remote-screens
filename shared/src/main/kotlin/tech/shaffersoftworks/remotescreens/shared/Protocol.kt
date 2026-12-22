@@ -681,7 +681,7 @@ sealed interface ServerMessage {
         val visible: Boolean,
         val unread: Int = 0,
         val needsYou: Boolean = false,
-        /** False when the top bar shows the bell, or the screen wants no tab: the swipe still opens the shade. */
+        /** False when the top bar shows the bell or the screen turned notifications off; the swipe stays. */
         val showTab: Boolean = true,
     ) : ServerMessage
 

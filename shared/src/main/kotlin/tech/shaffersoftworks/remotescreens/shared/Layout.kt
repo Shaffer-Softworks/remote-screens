@@ -565,12 +565,17 @@ data class TopBar(
     /** A theme role or pastel key, as [NodeStyle.background]; null is the theme's header colour. */
     val background: String? = null,
     val clockBackground: String? = null,
-    /** The notification bell with its unread count; only on tablets with the shade. */
+    /**
+     * The notification bell with its unread count, or the pull tab in its place when the bell is not drawn; only on
+     * tablets with the shade. Off shows neither, with or without the bar; the swipe down from the top edge stays.
+     */
     val notifications: Boolean = true,
-    /** The notification pull tab while the bar is hidden. Off leaves only the swipe down from the top edge. */
+    /** Retired: the hidden bar's own tab switch, now folded into [notifications] by [validated]. */
     val tabWhenHidden: Boolean = true,
 ) {
     fun validated(): TopBar = copy(
+        notifications = notifications && tabWhenHidden,
+        tabWhenHidden = true,
         height = height?.coerceIn(MIN_HEIGHT, MAX_HEIGHT),
         clockWidth = clockWidth?.coerceIn(MIN_CLOCK_WIDTH, MAX_CLOCK_WIDTH),
         background = background?.takeIf { it.length <= Theme.MAX_ID },

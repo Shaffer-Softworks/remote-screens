@@ -55,9 +55,9 @@ data folder for 7 days by default (1–90 in its settings).
 - **Tablet:** a shade lists that tablet's notifications (Needs you, Today, Earlier) with their buttons,
   Acknowledge, a × per row, Mark read and Clear all. Swipe down from the top edge to open it, or tap
   the notification bell in the top bar (with the unread count, red while an alert still needs
-  someone). On a screen without a top bar, or with **Notifications** off in its top bar settings,
-  a pull tab at the top right takes the bell's place. To show neither on a screen without a top bar,
-  turn off **Show the notification tab** in its top bar settings; the swipe still works. Tablets need a player app with the shade; older
+  someone). On a screen without a top bar, a pull tab at the top right takes the bell's place. Turn
+  off **Notifications** in a screen's top bar settings to show neither, with or without the top bar;
+  the swipe still works. Tablets need a player app with the shade; older
   apps keep banners and alerts only, and an app with the shade but without the top bar bell keeps the pull tab
   (turning the tab off there turns the swipe off too).
 
