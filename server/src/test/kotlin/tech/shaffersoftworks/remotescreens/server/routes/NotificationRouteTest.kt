@@ -504,7 +504,7 @@ class NotificationRouteTest {
 
     @Test
     fun aHiddenTopBarCanHideThePullTabAndKeepTheSwipe() = withHub { client, dependencies ->
-        dependencies.useTopBar(TopBar(show = false, tabWhenHidden = false))
+        dependencies.useTopBar(TopBar(show = false, notifications = false))
 
         client.webSocket("/player") {
             hello(shade = true, bar = true)
@@ -521,7 +521,7 @@ class NotificationRouteTest {
 
     @Test
     fun aPlayerThatIgnoresShowTabGetsNoTabAtAll() = withHub { client, dependencies ->
-        dependencies.useTopBar(TopBar(show = false, tabWhenHidden = false))
+        dependencies.useTopBar(TopBar(show = false, notifications = false))
 
         client.webSocket("/player") {
             hello(shade = true)
@@ -533,16 +533,23 @@ class NotificationRouteTest {
     }
 
     @Test
-    fun aShownTopBarIgnoresTheHiddenBarTabSetting() = withHub { client, dependencies ->
-        dependencies.useTopBar(TopBar(show = true, notifications = false, tabWhenHidden = false))
+    fun notificationsOffHideTheTabWithTheTopBarShown() = withHub { client, dependencies ->
+        dependencies.useTopBar(TopBar(show = true, notifications = false))
 
         client.webSocket("/player") {
             hello(shade = true, bar = true)
 
             val tab = untilMessage { it is ServerMessage.NotificationTab } as ServerMessage.NotificationTab
 
-            assertTrue(tab.showTab)
+            assertTrue(tab.visible)
+            assertFalse(tab.showTab)
         }
+    }
+
+    @Test
+    fun theRetiredHiddenBarSwitchFoldsIntoNotifications() {
+        assertFalse(TopBar(show = false, tabWhenHidden = false).validated().notifications)
+        assertTrue(TopBar(show = false).validated().notifications)
     }
 
     @Test

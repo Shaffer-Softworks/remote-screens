@@ -99,6 +99,10 @@ export function open(screen: Screen | null): void {
   if (editing.value) {
     editing.value.navBar ??= {}
     editing.value.drawer ??= {}
+    // The hidden bar's own tab switch is now the one Notifications switch.
+    const topBar = editing.value.topBar
+    if (topBar.tabWhenHidden === false) topBar.notifications = false
+    delete topBar.tabWhenHidden
     // A retired or unknown drawer style falls back to none and brings back the bottom bar it stood in for.
     // "off" with the bar hidden is a screen with no navigation, so it is kept.
     const style = editing.value.drawer.style

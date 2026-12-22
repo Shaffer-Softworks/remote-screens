@@ -284,9 +284,12 @@ export interface TopBar {
   /** Theme role or pastel key; absent is the theme's header colour. */
   background?: string
   clockBackground?: string
-  /** The notification bell and unread count on tablets with the shade; absent is shown. */
+  /**
+   * The notification bell and unread count on tablets with the shade, or the pull tab where there is no bell; absent
+   * is shown. False shows neither, with or without the bar.
+   */
   notifications?: boolean
-  /** The notification pull tab while the bar is hidden; absent is shown. */
+  /** Retired: folded into `notifications` when the screen is opened. */
   tabWhenHidden?: boolean
 }
 

@@ -55,9 +55,9 @@ internal class SessionShade(
         get() = link.capabilities.notificationBar &&
             shownScreen.screen()?.topBar?.let { it.show && it.notifications } == true
 
-    /** Whether this screen has no top bar and wants no pull tab in its place. */
+    /** Whether this screen turned notifications off: no bell and no pull tab, with or without the top bar. */
     private val isTabTurnedOff: Boolean
-        get() = shownScreen.screen()?.topBar?.let { !it.show && !it.tabWhenHidden } == true
+        get() = shownScreen.screen()?.topBar?.let { !it.notifications || !it.tabWhenHidden } == true
 
     /** The top bar bell's values: hidden without a shade, the unread count (empty at 0), and the red bell. */
     fun barVars(): List<VarValue> {
