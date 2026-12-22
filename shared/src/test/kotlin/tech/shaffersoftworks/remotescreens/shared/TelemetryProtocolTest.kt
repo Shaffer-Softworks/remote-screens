@@ -17,6 +17,7 @@ class TelemetryProtocolTest {
                 system = SystemTelemetry(storageFreeBytes = 11_000_000_000L, model = "Tab M10"),
                 environment = EnvironmentTelemetry(illuminanceLux = 182f, isNear = false),
                 motion = MotionTelemetry(isMoving = true, orientation = "landscape", lastMotionAt = 1L),
+                thermal = ThermalTelemetry(cpuTemperatureC = 45.7f, isFanOn = true),
                 location = LocationTelemetry(latitude = 52.1, longitude = 4.3, accuracyM = 20f, fixedAt = 2L),
             ),
         )
@@ -33,6 +34,7 @@ class TelemetryProtocolTest {
         assertTrue(encoded.contains("\"type\":\"telemetry\""))
         assertFalse(encoded.contains("location"))
         assertFalse(encoded.contains("battery"))
+        assertFalse(encoded.contains("thermal"))
     }
 
     @Test

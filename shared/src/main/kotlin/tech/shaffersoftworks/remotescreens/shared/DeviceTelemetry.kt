@@ -15,6 +15,8 @@ data class DeviceTelemetry(
     val system: SystemTelemetry? = null,
     val environment: EnvironmentTelemetry? = null,
     val motion: MotionTelemetry? = null,
+    /** Only from a device that lets the player read its thermal files, such as a Raspberry Pi. */
+    val thermal: ThermalTelemetry? = null,
     /** Only while [ScreenSettings.shareLocation] is on and the tablet has a fix. */
     val location: LocationTelemetry? = null,
     /** Current grants, keyed by Android permission name; false includes permissions never requested. */
@@ -31,6 +33,8 @@ object TelemetryHardware {
     const val ACCELEROMETER = "accelerometer"
     const val SIGNIFICANT_MOTION = "significant_motion"
     const val GPS = "gps"
+    const val CPU_TEMPERATURE = "cpu_temp"
+    const val FAN = "fan"
 }
 
 @Serializable
@@ -89,6 +93,12 @@ data class MotionTelemetry(
     val orientation: String? = null,
     /** Epoch milliseconds of the last movement, or null when none was seen since the player started. */
     val lastMotionAt: Long? = null,
+)
+
+@Serializable
+data class ThermalTelemetry(
+    val cpuTemperatureC: Float? = null,
+    val isFanOn: Boolean? = null,
 )
 
 @Serializable

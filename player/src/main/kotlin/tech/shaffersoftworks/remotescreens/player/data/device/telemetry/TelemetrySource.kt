@@ -25,6 +25,7 @@ interface TelemetrySource {
 @Singleton
 class DeviceTelemetrySource @Inject constructor(
     private val diagnosticsReader: DiagnosticsReader,
+    private val thermalReader: ThermalReader,
     private val environmentSensorMonitor: EnvironmentSensorMonitor,
     private val motionMonitor: MotionMonitor,
     private val locationMonitor: LocationMonitor,
@@ -52,8 +53,10 @@ class DeviceTelemetrySource @Inject constructor(
     override fun hasLocationPermission(): Boolean = locationMonitor.hasPermission()
 
     override fun snapshot(isLocationShared: Boolean): DeviceTelemetry = DeviceTelemetry(
-        hardware = environmentSensorMonitor.hardware + motionMonitor.hardware + locationMonitor.hardware,
+        hardware = environmentSensorMonitor.hardware + motionMonitor.hardware + locationMonitor.hardware +
+            thermalReader.hardware,
         battery = diagnosticsReader.readBattery(),
+        thermal = thermalReader.read(),
         network = diagnosticsReader.readNetwork(),
         system = diagnosticsReader.readSystem(),
         environment = environmentSensorMonitor.readings.value.takeIf { it != EMPTY_ENVIRONMENT },
