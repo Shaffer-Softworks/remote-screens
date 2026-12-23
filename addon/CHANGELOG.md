@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.77
+
+### What's Changed
+* chore(release): sync 0.6.77 on main by @github-actions[bot] in https://github.com/Shaffer-Softworks/remote-screens/pull/293
+* Fold the hidden-bar tab switch into the one Notifications switch by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/294
+* Add CPU temperature and fan telemetry for the Raspberry Pi player by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/295
+* Add the Stage design beside the current web UI by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/296
+
+
+**Full Changelog**: https://github.com/Shaffer-Softworks/remote-screens/compare/v0.6.77...v0.7.77
+
 ## 0.6.77
 
 ### Upgrade note
