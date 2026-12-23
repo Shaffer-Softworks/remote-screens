@@ -36,9 +36,13 @@ const props = defineProps<{
   thumbnail?: boolean
   /** A fixed scale, where 1 is one dp to a pixel; unset fits the device in the room. */
   zoom?: number | null
+  /** Puts the fitted device in the middle of the room rather than at its top left. */
+  centered?: boolean
 }>()
 const emit = defineEmits<{
   select: [id: string | null]
+  /** An empty cell was clicked, besides the [select] of nothing. */
+  pickCell: [cell: { col: number; row: number }]
   move: [id: string, col: number, row: number]
   add: [source: TileSource, at: { col: number; row: number }]
 }>()
@@ -81,6 +85,17 @@ const scale = computed(() => {
     props.thumbnail ? 0.01 : 0.1,
     Math.min((room.value.w - inset) / props.device.w, (room.value.h - inset) / props.device.h),
   )
+})
+/** The device's own margin, which leaves room for the frame drawn around it. */
+const FRAME = 10
+/** Where the device sits in the room; unset leaves it at the top left. */
+const offset = computed(() => {
+  if (!props.thumbnail && !props.centered) return undefined
+  const margin = props.thumbnail ? 0 : FRAME
+  const left = (room.value.w - props.device.w * scale.value) / 2 - margin
+  const top = (room.value.h - props.device.h * scale.value) / 2 - margin
+  // A thumbnail always fits. A zoomed device can be larger than the room, and must stay reachable by scrolling.
+  return props.thumbnail ? { left, top } : { left: Math.max(0, left), top: Math.max(0, top) }
 })
 const placed = computed(() => reflow(props.page.tiles, props.screen.grid))
 const visiblePages = computed(() => props.screen.pages.filter(page => !page.hidden))
@@ -485,6 +500,11 @@ function pick(event: MouseEvent, id: string): void {
   else emit('select', id)
 }
 
+function pickCell(cell: { col: number; row: number }): void {
+  emit('select', null)
+  emit('pickCell', cell)
+}
+
 /** A free-form page draws its own components (the default slot) in the content area instead of the grid. */
 const free = computed(() => props.page.root !== undefined)
 
@@ -514,8 +534,8 @@ const highlight = computed(() => {
         width: `${device.w}px`,
         height: `${device.h}px`,
         transform: `scale(${scale})`,
-        left: thumbnail ? `${(room.w - device.w * scale) / 2}px` : undefined,
-        top: thumbnail ? `${(room.h - device.h * scale) / 2}px` : undefined,
+        left: offset ? `${offset.left}px` : undefined,
+        top: offset ? `${offset.top}px` : undefined,
         backgroundImage: wallpaper,
         backgroundSize: wallpaper ? 'cover' : undefined,
         backgroundPosition: wallpaper ? 'center' : undefined,
@@ -617,7 +637,7 @@ const highlight = computed(() => {
         :style="rect(cell.col, cell.row, 1, 1)"
         @dragover="over($event, cell.col, cell.row)"
         @drop.prevent="drop(cell.col, cell.row)"
-        @click="emit('select', null)"
+        @click="pickCell(cell)"
       />
 
       <div v-if="highlight" class="landing" :class="{ bad: !highlight.ok }" :style="highlight" />

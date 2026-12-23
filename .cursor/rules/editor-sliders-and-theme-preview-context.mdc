@@ -1,6 +1,6 @@
 ---
 description: Editor range sliders (v-range) and the Day/Dark theme preview toggle
-globs: editor/src/range.ts,editor/src/main.ts,editor/src/style.css,editor/src/components/ScreenPanel.vue,editor/src/components/ScreenEditor.vue,editor/src/components/EditorToolbar.vue,editor/src/components/ColorInput.vue
+globs: editor/src/range.ts,editor/src/main.ts,editor/src/style.css,editor/src/components/ScreenPanel.vue,editor/src/components/ScreenEditor.vue,editor/src/components/useScreenEditor.ts,editor/src/components/EditorToolbar.vue,editor/src/components/stage/StageToolbar.vue,editor/src/components/ColorInput.vue
 alwaysApply: false
 ---
 
@@ -8,9 +8,9 @@ alwaysApply: false
 
 ## Day/Dark preview
 
-- The toggle only previews. `ScreenEditor.vue` sets `activeThemeId` from `settings.theme` or `settings.darkTheme`, each falling back to `DEFAULT_THEME` (`rpi`). It does not change the screen's `darkMode`.
+- The toggle only previews. `useScreenEditor.ts` sets `activeThemeId` from `settings.theme` or `settings.darkTheme`, each falling back to `DEFAULT_THEME` (`rpi`). It does not change the screen's `darkMode`.
 - With neither theme picked, both resolve to RPI dark, so Day and Dark look the same. The tablet does the same: both default to `"rpi"` in `shared/.../Layout.kt`.
-- `sameTheme` is true when both ids match. `EditorToolbar.vue` shows an info icon beside the toggle; clicking it opens Screen settings (`chooseDarkTheme` sets `railTool` to `'screen'`).
+- `sameTheme` is true when both ids match. `EditorToolbar.vue` and `StageToolbar.vue` show an info icon beside the toggle; clicking it opens Screen settings (`chooseDarkTheme`).
 - The default day theme is itself dark. Changing that default would change existing tablets.
 
 ## Range sliders

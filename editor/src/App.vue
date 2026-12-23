@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted } from 'vue'
 import AlternateDashboard from './components/AlternateDashboard.vue'
 import ScreensView from './components/ScreensView.vue'
 import ScreenEditor from './components/ScreenEditor.vue'
+import StageView from './components/stage/StageView.vue'
 import { dashboardLayout } from './model/dashboardLayout'
 import { dirty, editing, load, open, pollPlayers, state } from './store'
 import type { Screen } from './model/types'
@@ -32,6 +33,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
       <button class="primary" @click="load">Try again</button>
     </div>
     <p v-else-if="!state.layout" class="muted loading">Loading…</p>
+    <StageView v-else-if="dashboardLayout === 'stage'" />
     <ScreenEditor v-else-if="editing" :key="editing.id" @close="edit(null)" />
     <AlternateDashboard v-else-if="dashboardLayout === 'new'" @edit="edit" />
     <ScreensView v-else @edit="edit" />

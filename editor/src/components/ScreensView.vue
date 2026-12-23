@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { chooseDashboardLayout } from '../model/dashboardLayout'
 import { playerReleaseUrl } from '../model/playerRelease'
 import type { Screen } from '../model/types'
 import { playersOf, state } from '../store'
@@ -30,6 +31,7 @@ const copyrightYear = new Date().getFullYear()
 const {
   mainTab,
   themesOpened,
+  confirmLeaveThemes,
   showScreens,
   showThemes,
   showNotifications,
@@ -78,6 +80,10 @@ const { entries: notificationEntries, unseen: unseenNotifications, markAllSeen, 
 watch([mainTab, notificationEntries], () => {
   if (mainTab.value === 'notifications') markAllSeen()
 })
+
+function tryStage(): void {
+  if (confirmLeaveThemes()) chooseDashboardLayout('stage')
+}
 
 function closeComposer(): void {
   notificationTargets.value = null
@@ -128,6 +134,7 @@ function closeComposer(): void {
         <span>{{ state.info?.connected ? 'Connected to' : 'Not connected to' }} {{ state.info?.locationName || 'Home Assistant' }}</span>
       </div>
       <span v-if="state.info?.demo" class="demo-badge">Demo</span>
+      <button class="try-stage" title="Your screens, the editor and your tablets on one page" @click="tryStage">Try the Stage design</button>
       <button class="settings-button" aria-label="Settings" title="Settings" @click="settingsOpen = true"><MdiIcon name="cog-outline" :size="24" /></button>
     </header>
 

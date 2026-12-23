@@ -1,14 +1,23 @@
 import { ref } from 'vue'
 
-/** Home page arrangement. The screen editor stays on the one preview-first shell. */
-export type DashboardLayout = 'current' | 'new'
+/**
+ * Which design of the web UI this browser shows. `current` and `new` are two home pages over the same screen editor;
+ * `stage` is the home page and the editor in one.
+ */
+export type DashboardLayout = 'current' | 'new' | 'stage'
 
+const LAYOUTS: readonly DashboardLayout[] = ['current', 'new', 'stage']
 const STORAGE_KEY = 'rs.dashboardLayout'
+
+/** The layout a stored [value] names, or `current` for none or one nobody knows. */
+export function layoutFrom(value: string | null): DashboardLayout {
+  return LAYOUTS.find(layout => layout === value) ?? 'current'
+}
 
 function storedLayout(): DashboardLayout {
   try {
     if (typeof localStorage === 'undefined') return 'current'
-    return localStorage.getItem(STORAGE_KEY) === 'new' ? 'new' : 'current'
+    return layoutFrom(localStorage.getItem(STORAGE_KEY))
   } catch {
     return 'current'
   }

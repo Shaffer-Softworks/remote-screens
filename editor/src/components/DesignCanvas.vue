@@ -13,6 +13,8 @@ defineProps<{
   device: { w: number; h: number }
   /** A fixed scale, or unset to fit the device in the canvas. */
   zoom?: number | null
+  /** Puts the fitted device in the middle of the canvas. */
+  centered?: boolean
 }>()
 const ctx = inject(DESIGN)!
 const NONE = new Set<string>()
@@ -26,6 +28,7 @@ const NONE = new Set<string>()
     :selected-id="null"
     :moved="NONE"
     :zoom="zoom"
+    :centered="centered"
     class="design"
     @select="ctx.select(null)"
   >

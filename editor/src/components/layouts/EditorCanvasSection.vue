@@ -5,6 +5,7 @@ import CodeView from '../CodeView.vue'
 import DesignCanvas from '../DesignCanvas.vue'
 import GridMockup from '../GridMockup.vue'
 import MdiIcon from '../MdiIcon.vue'
+import MovedNote from '../MovedNote.vue'
 
 withDefaults(
   defineProps<{
@@ -19,11 +20,15 @@ withDefaults(
     showViewToggle?: boolean
     showShortcutHint?: boolean
     showNote?: boolean
+    /** Says below a grid page that tiles were moved to fit it. */
+    showMoved?: boolean
+    centered?: boolean
   }>(),
   {
     showViewToggle: true,
     showShortcutHint: false,
     showNote: true,
+    showMoved: true,
   },
 )
 
@@ -32,6 +37,7 @@ const emit = defineEmits<{
   'update:selectedId': [id: string | null]
   move: [id: string, col: number, row: number]
   add: [source: TileSource, at?: { col: number; row: number }]
+  pickCell: [cell: { col: number; row: number }]
 }>()
 
 /** The free-form canvas's scale: fit to the canvas, or a fixed size to check small text or a big tablet. */
@@ -105,6 +111,7 @@ function onAdd(
           :page="page"
           :device="device"
           :zoom="zoom"
+          :centered="centered"
         />
         <CodeView v-if="view !== 'design'" :page="page" />
       </div>
@@ -119,20 +126,13 @@ function onAdd(
         :device="device"
         :selected-id="selectedId"
         :moved="movedIds"
+        :centered="centered"
         @select="emit('update:selectedId', $event)"
         @move="onMove"
         @add="onAdd"
+        @pick-cell="emit('pickCell', $event)"
       />
-      <p v-if="movedIds.size || movedDropped" class="warn">
-        <MdiIcon name="alert-outline" :size="16" />
-        <template v-if="movedDropped"
-          >{{ movedDropped }} tile(s) do not fit this grid and are not shown.
-        </template>
-        <template v-if="movedIds.size"
-          >{{ movedIds.size }} tile(s) were moved or shrunk to fit; drag them to place
-          them.</template
-        >
-      </p>
+      <MovedNote v-if="showMoved" :moved="movedIds.size" :dropped="movedDropped" />
     </template>
   </section>
 </template>
@@ -194,14 +194,6 @@ function onAdd(
 .note {
   margin: 0;
   font-size: 12px;
-}
-
-.warn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  color: #9a6b00;
 }
 
 @media (max-width: 1200px) {
