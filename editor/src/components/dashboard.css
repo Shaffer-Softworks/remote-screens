@@ -1,5 +1,6 @@
 /* The dashboard shell has its own palette; saved screen previews keep their --rc-* themes. */
-.dashboard {
+.dashboard,
+.stage {
   --bg: #141516;
   --card: #202123;
   --ink: #f5f5f7;
@@ -9,6 +10,8 @@
   --accent-ink: #071422;
   --danger: #ff8b86;
   --shadow: 0 2px 6px rgb(0 0 0 / 24%), 0 8px 20px rgb(0 0 0 / 30%);
+}
+.dashboard {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
@@ -100,6 +103,7 @@
 .dashboard .dot { width: 11px; height: 11px; border-radius: 50%; background: #9da0a5; display: inline-block; flex: none; }
 .dashboard .dot.on { background: #94efbd; }
 .dashboard button.settings-button { padding: 8px; border: none; background: transparent; }
+.dashboard button.try-stage { white-space: nowrap; }
 .dashboard .demo-badge { font-size: 11px; border: 1px solid var(--line); border-radius: 4px; padding: 3px 6px; color: var(--muted); }
 .dashboard-content { flex: 1; width: 100%; max-width: 1760px; margin: 0 auto; padding: 28px 32px 36px; box-sizing: border-box; }
 .dashboard-footer {

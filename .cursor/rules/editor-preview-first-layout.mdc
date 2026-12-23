@@ -1,27 +1,46 @@
 ---
-description: Editor uses Preview-first shell only (rail + large canvas + overlay inspector)
-globs: editor/src/components/ScreenEditor.vue,editor/src/components/EditorToolbar.vue,editor/src/components/layouts/**/*
+description: The two web UI designs - Preview first (current, the default) and Stage - the switch between them, and what they share
+globs: editor/src/components/ScreenEditor.vue,editor/src/components/useScreenEditor.ts,editor/src/components/EditorToolbar.vue,editor/src/components/layouts/**/*,editor/src/components/stage/**/*,editor/src/components/DashboardLayoutSwitch.vue,editor/src/model/dashboardLayout.ts,editor/src/model/editorSession.ts,editor/src/model/stage.ts
 alwaysApply: false
 ---
 
-# Editor layout: Preview first
+# Editor layout: Preview first, and Stage beside it
 
 ## Decision
 
-The screen editor ships **one** shell: Preview first (canvas-first). Do **not** reintroduce a layout switcher or parallel Classic / Insert-Layers / Side-activities shells unless the user explicitly asks to experiment again.
+Mike asked for a button that switches between the current design and Stage (Dec 2026), so the web UI has two:
 
-## Structure
+- **Current** (the default): the home page (`ScreensView`) and the Preview-first screen editor.
+- **Stage**: one page with the open screen large in the middle, every screen in a strip along the bottom, and all settings in one panel on the right.
+
+`new` (`AlternateDashboard`) is an older trial of the home page; it keeps its own switch. Do **not** add another design, or bring back the Classic / Insert-Layers / Side-activities shells, unless the user explicitly asks. A change to how editing works goes in the shared parts, so that both designs get it.
+
+## The switch
+
+- `model/dashboardLayout.ts` keeps the choice in this browser under `rs.dashboardLayout`: `current`, `new` or `stage`. Anything else reads as `current`.
+- "Try the Stage design" is on the home page and in the editor toolbar. "Current design" is in Stage's top bar.
+- Switching never loses unsaved edits: `editing` and `saved` live in `store.ts`, and `model/editorSession.ts` hands the undo history, page, preview and size to the other design (`carryOver`). Unsaved theme edits still ask first (`confirmLeaveThemes`).
+
+## Shared by both designs
 
 | Piece | Role |
 |-------|------|
-| [`ScreenEditor.vue`](editor/src/components/ScreenEditor.vue) | State: history, device, save/preview, page CRUD, selection, `railTool` |
-| [`EditorToolbar.vue`](editor/src/components/EditorToolbar.vue) | Back, name, undo/redo, Day/Dark, device, grid size, Preview, Save |
-| [`layouts/EditorLayoutCanvas.vue`](editor/src/components/layouts/EditorLayoutCanvas.vue) | Left rail (Add / Tree / Page / Screen), page picker, canvas, selection overlay |
+| [`useScreenEditor.ts`](editor/src/components/useScreenEditor.ts) | State: history, device, save/preview, page CRUD, selection, shortcuts |
+| [`SelectionFields.vue`](editor/src/components/SelectionFields.vue) | Settings of the selection: component, tile, or several tiles |
+| `DeviceSizePicker`, `GridSizeStepper`, `MovedNote` | Tablet size, columns × rows, the "tiles moved" warning |
 | [`layouts/EditorCanvasSection.vue`](editor/src/components/layouts/EditorCanvasSection.vue) | Free-form Design/Split/Code + `DesignCanvas`/`CodeView`, or grid `GridMockup` |
 
 Panels stay as shared children: `ComponentPalette`, `ComponentTree`, `EntityLibrary`, `PagePanel`, `ScreenPanel`, `AttributesPanel`, `TileDrawer`.
 
-## UX rules for this shell
+## Preview first: structure
+
+| Piece | Role |
+|-------|------|
+| [`ScreenEditor.vue`](editor/src/components/ScreenEditor.vue) | Puts the toolbar and the canvas together around `useScreenEditor`; `railTool` |
+| [`EditorToolbar.vue`](editor/src/components/EditorToolbar.vue) | Back, name, undo/redo, Day/Dark, device, grid size, Preview, Save |
+| [`layouts/EditorLayoutCanvas.vue`](editor/src/components/layouts/EditorLayoutCanvas.vue) | Left rail (Add / Tree / Page / Screen), page picker, canvas, selection overlay |
+
+## Preview first: UX rules
 
 - **Rail** opens a labeled flyout (title + short blurb + close). Toggle the same button to collapse.
 - **Tree** is free-form only; disabled on grid pages with a clear title.
@@ -29,6 +48,27 @@ Panels stay as shared children: `ComponentPalette`, `ComponentTree`, `EntityLibr
 - **Selection** opens a right overlay over the preview (“Selected …” + close). Esc clears selection.
 - When nothing is selected and no flyout is open, show the canvas tip pointing at Add / click-to-select.
 - Page chrome: “Editing” dropdown + Free-form/Grid badge; buttons to add free-form or grid pages.
+
+## Stage: structure (`components/stage/`)
+
+| Piece | Role |
+|-------|------|
+| `StageView.vue` | Top bar (tabs, connection, settings, switch), right panel and its tabs, strip, dialogs |
+| `StageWorkspace.vue` | The open screen: canvas, Layers, and the Add / Selected / Page / Screen fields, teleported into the panel |
+| `StageToolbar.vue` | Name, undo/redo, Day/Dark, preview states, bigger preview, Preview, Save |
+| `StageStrip.vue` | Every screen with a dot per tablet; the open one shows its pages; New screen and Import |
+| `StageTablets.vue` | Tablets tab: pairing, what each shows, Identify, notify, rename, unpair, Intercom, ADB, enroll |
+| `ShowItAs.vue`, `ResizeGrips.vue` | Free-form only: turn an entity's component into another control, and drag its edges |
+
+## Stage: UX rules
+
+- The whole tablet always fits, and no panel or message covers it. The page itself does not scroll; the right panel scrolls alone and keeps its 340 px.
+- Clicking something on the tablet opens **Selected**. Clicking an empty cell opens **Add** and aims the next tile at that cell.
+- Dragging a tablet from the Tablets tab onto a screen in the strip shows that screen on it.
+- A free-form page has its tree on the left as Layers. A portrait screen shows its other pages beside the open one when they fit.
+- The Tablets tab is hidden with `v-show`, not removed, so an intercom call goes on while another tab is open.
+- Keep the workspace outside `.dashboard`: its `:where(...)` styles would restyle the drawn tablet.
+- `model/showAs.ts` lists which domains a slider and a gauge work for. Keep it in step with `sliderVerb` and `EntityPresenter.levelOf` on the server.
 
 ## Removed on purpose
 
@@ -40,6 +80,14 @@ These were A/B prototypes and should stay gone unless revived deliberately:
 - `InspectorDock` / pinned Page-Screen strip / `EditorStatusBar` layout hints
 
 ## Local run (layout work)
+
+Without a server, and without a real tablet seeing it (writes are refused, so Save and Show here do nothing):
+
+```sh
+cd editor && npx vite --mode mock --host 127.0.0.1
+```
+
+With the demo API:
 
 ```sh
 ./gradlew :server:installDist
@@ -55,5 +103,4 @@ cd editor && npm run dev
 
 ## Follow-ups (not done yet)
 
-- Commit the Preview-first editor changes when asked.
 - Refresh wiki / `docs/screenshots/editor*.png` after the UI settles (see docs-wiki-screenshots-context).

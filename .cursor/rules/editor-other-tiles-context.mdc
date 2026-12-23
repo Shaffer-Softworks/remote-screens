@@ -16,9 +16,9 @@ When you add a new panel (a page of its own), add it to "Other tiles" in the sam
 
 ## Full-page adds
 
-- `TileSource` (`types.ts`: `entityId`, `kind`, `full`) is the one shape for a new tile, from the library through `EditorLayoutCanvas`, `EditorCanvasSection`, `GridMockup`, `ScreenEditor.add` and `design.addEntity`. Don't reintroduce inline `{ entityId?, kind? }`.
+- `TileSource` (`types.ts`: `entityId`, `kind`, `full`) is the one shape for a new tile, from the library through `EditorLayoutCanvas`, `EditorCanvasSection`, `GridMockup`, `add` in `useScreenEditor.ts` and `design.addEntity`. Don't reintroduce inline `{ entityId?, kind? }`.
 - `newTile` picks the `full` size when `source.full` is set and the catalogue allows it, else the first small size. A drag carries `full` on `Dragged` (`drag.ts`), and `GridMockup.drop` passes it on.
-- `ScreenEditor.add` refuses a full tile on a page that already has tiles ("A full-page tile needs a page of its own").
+- `add` in `useScreenEditor.ts` refuses a full tile on a page that already has tiles ("A full-page tile needs a page of its own").
 - On a free-form page, `design.addEntity` ignores `full` and adds the entity as a tile node.
 
 ## Verified (Oct 24, 2026)

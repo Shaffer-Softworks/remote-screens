@@ -3,15 +3,25 @@ import { computed, provide, ref } from 'vue'
 import { DESIGN, type DesignContext } from '../model/design'
 import { PREVIEW_THEME, themeById, themeVars } from '../model/palette'
 import { previewDevice, previewPage, previewThemeId } from '../model/screenPreview'
+import { TILE_GROUP } from '../model/tileSelection'
 import type { Screen } from '../model/types'
 import { state } from '../store'
 import GridMockup from './GridMockup.vue'
 import NodeView from './NodeView.vue'
 
-const props = defineProps<{ screen: Screen }>()
-const page = computed(() => previewPage(props.screen))
-const device = computed(() => previewDevice(props.screen, state.players))
-const theme = computed(() => themeById(previewThemeId(props.screen)))
+const props = defineProps<{
+  screen: Screen
+  /** The page to draw, or unset for the home page. */
+  pageId?: string
+  /** The size and theme to draw it with, or unset for the screen's own. */
+  device?: { w: number; h: number }
+  themeId?: string
+}>()
+const page = computed(
+  () => props.screen.pages.find(entry => entry.id === props.pageId) ?? previewPage(props.screen),
+)
+const shownDevice = computed(() => props.device ?? previewDevice(props.screen, state.players))
+const theme = computed(() => themeById(props.themeId ?? previewThemeId(props.screen)))
 provide(PREVIEW_THEME, theme)
 
 // Thumbnails render saved data only. They must never attach the editor's mutating designer.
@@ -26,6 +36,7 @@ const context: DesignContext = {
   duplicateSelected: noop, wrapSelected: noop, step: noop, shift: noop,
 }
 provide(DESIGN, context)
+provide(TILE_GROUP, { ids: computed(() => new Set<string>()), toggle: noop })
 const moved = new Set<string>()
 </script>
 
@@ -36,7 +47,7 @@ const moved = new Set<string>()
       class="thumbnail"
       :screen="screen"
       :page="page"
-      :device="device"
+      :device="shownDevice"
       :selected-id="null"
       :moved="moved"
       thumbnail

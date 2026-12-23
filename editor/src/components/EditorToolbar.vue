@@ -1,17 +1,11 @@
 <script setup lang="ts">
-import { DENSITIES } from '../model/devices'
-import { MAX_CELLS, MIN_CELLS } from '../model/grid'
+import type { DevicePreset } from '../model/devices'
 import { PREVIEW_STATES } from '../model/previewStates'
 import { previewStates } from '../store'
 import type { Screen } from '../model/types'
+import DeviceSizePicker from './DeviceSizePicker.vue'
+import GridSizeStepper from './GridSizeStepper.vue'
 import MdiIcon from './MdiIcon.vue'
-
-export interface ToolbarDevice {
-  key: string
-  label: string
-  w: number
-  h: number
-}
 
 defineProps<{
   screen: Screen
@@ -21,9 +15,9 @@ defineProps<{
   sameTheme: boolean
   free: boolean
   deviceKey: string
-  devices: ToolbarDevice[]
+  devices: DevicePreset[]
   customDpi: number
-  device: ToolbarDevice
+  device: DevicePreset
   shownSize: (dp: number) => number
   online: { deviceId: string; name: string }[]
   previewOn: string
@@ -44,9 +38,8 @@ const emit = defineEmits<{
   'update:previewOn': [value: string]
   preview: []
   save: []
+  tryStage: []
 }>()
-
-const CUSTOM = 'custom'
 </script>
 
 <template>
@@ -63,6 +56,14 @@ const CUSTOM = 'custom'
         <MdiIcon name="redo" :size="18" />
       </button>
     </span>
+    <button
+      type="button"
+      class="try-stage"
+      title="Open this screen in the Stage design. Unsaved edits come along."
+      @click="emit('tryStage')"
+    >
+      Try the Stage design
+    </button>
     <span class="grow" />
     <div class="segments" title="Preview the screen's day theme or its dark theme">
       <button :class="{ active: !previewDark }" @click="emit('update:previewDark', false)">
@@ -91,83 +92,22 @@ const CUSTOM = 'custom'
     >
       <MdiIcon name="information-outline" :size="18" />
     </button>
-    <label class="row muted">
-      <MdiIcon name="tablet" :size="18" />
-      <select
-        :value="deviceKey"
-        aria-label="Device"
-        @change="emit('pickDevice', ($event.target as HTMLSelectElement).value)"
-      >
-        <option v-for="d in devices" :key="d.key" :value="d.key">
-          {{ d.label }} ({{ d.w }} × {{ d.h }})
-        </option>
-      </select>
-    </label>
-    <span
-      v-if="deviceKey === CUSTOM"
-      class="row custom-size"
-      title="Width × height, in dp or in pixels at a density"
-    >
-      <input
-        type="number"
-        aria-label="Width"
-        step="10"
-        :value="shownSize(device.w)"
-        @change="emit('setCustom', 'widthDp', Number(($event.target as HTMLInputElement).value))"
-      />
-      ×
-      <input
-        type="number"
-        aria-label="Height"
-        step="10"
-        :value="shownSize(device.h)"
-        @change="emit('setCustom', 'heightDp', Number(($event.target as HTMLInputElement).value))"
-      />
-      <select
-        :value="customDpi"
-        aria-label="Units"
-        @change="emit('update:customDpi', Number(($event.target as HTMLSelectElement).value))"
-      >
-        <option :value="0">dp</option>
-        <option v-for="d in DENSITIES" :key="d" :value="d">px at {{ d }} dpi</option>
-      </select>
-      <button class="icon" title="Swap width and height" @click="emit('rotateCustom')">
-        <MdiIcon name="phone-rotate-landscape" :size="18" />
-      </button>
-    </span>
-    <span v-if="!free" class="row stepper" title="Columns × rows">
-      <button
-        class="icon"
-        :disabled="screen.grid.cols <= MIN_CELLS"
-        @click="emit('resize', screen.grid.cols - 1, screen.grid.rows)"
-      >
-        −
-      </button>
-      {{ screen.grid.cols }}
-      <button
-        class="icon"
-        :disabled="screen.grid.cols >= MAX_CELLS"
-        @click="emit('resize', screen.grid.cols + 1, screen.grid.rows)"
-      >
-        +
-      </button>
-      ×
-      <button
-        class="icon"
-        :disabled="screen.grid.rows <= MIN_CELLS"
-        @click="emit('resize', screen.grid.cols, screen.grid.rows - 1)"
-      >
-        −
-      </button>
-      {{ screen.grid.rows }}
-      <button
-        class="icon"
-        :disabled="screen.grid.rows >= MAX_CELLS"
-        @click="emit('resize', screen.grid.cols, screen.grid.rows + 1)"
-      >
-        +
-      </button>
-    </span>
+    <DeviceSizePicker
+      :device-key="deviceKey"
+      :devices="devices"
+      :custom-dpi="customDpi"
+      :device="device"
+      :shown-size="shownSize"
+      @pick-device="emit('pickDevice', $event)"
+      @update:custom-dpi="emit('update:customDpi', $event)"
+      @set-custom="(dim, value) => emit('setCustom', dim, value)"
+      @rotate-custom="emit('rotateCustom')"
+    />
+    <GridSizeStepper
+      v-if="!free"
+      :grid="screen.grid"
+      @resize="(cols, rows) => emit('resize', cols, rows)"
+    />
     <span class="row">
       <select
         v-if="online.length > 1"
@@ -212,16 +152,8 @@ const CUSTOM = 'custom'
   border-color: var(--line);
 }
 
-.custom-size input {
-  width: 76px;
-}
-
-.stepper button {
-  width: 26px;
-  height: 26px;
-  justify-content: center;
-  align-items: center;
-  padding: 0;
+.try-stage {
+  white-space: nowrap;
 }
 
 .segments {

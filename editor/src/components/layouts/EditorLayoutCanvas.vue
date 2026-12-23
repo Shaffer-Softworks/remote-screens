@@ -1,18 +1,16 @@
 <script setup lang="ts">
 import { computed, inject } from 'vue'
 import { DESIGN } from '../../model/design'
-import { componentOf, parentOf } from '../../model/nodes'
+import { componentOf } from '../../model/nodes'
 import { TILE_GROUP } from '../../model/tileSelection'
 import type { Node, Page, Screen, Tile, TileSource } from '../../model/types'
-import AttributesPanel from '../AttributesPanel.vue'
 import ComponentPalette from '../ComponentPalette.vue'
 import ComponentTree from '../ComponentTree.vue'
 import EntityLibrary from '../EntityLibrary.vue'
 import MdiIcon from '../MdiIcon.vue'
 import PagePanel from '../PagePanel.vue'
 import ScreenPanel from '../ScreenPanel.vue'
-import TileDrawer from '../TileDrawer.vue'
-import GroupDrawer from '../GroupDrawer.vue'
+import SelectionFields from '../SelectionFields.vue'
 import EditorCanvasSection from './EditorCanvasSection.vue'
 
 type RailTool = 'insert' | 'layers' | 'page' | 'screen'
@@ -270,27 +268,14 @@ function onLibraryAdd(source: TileSource): void {
             </button>
           </header>
           <div class="panel-body">
-            <AttributesPanel
-              v-if="node"
+            <SelectionFields
               :node="node"
-              :screen="screen"
-              :is-root="node.id === page.root?.id"
-              :parent-type="page.root ? parentOf(page.root, node.id)?.parent.type : undefined"
-            />
-            <GroupDrawer
-              v-else-if="groupTiles.length"
+              :tile="selected"
               :tiles="groupTiles"
               :page="page"
               :screen="screen"
               @close="clearSelection"
-            />
-            <TileDrawer
-              v-else-if="selected"
-              :tile="selected"
-              :page="page"
-              :screen="screen"
-              @close="clearSelection"
-              @remove="emit('removeTile', selected.id)"
+              @remove="id => emit('removeTile', id)"
             />
           </div>
         </aside>
