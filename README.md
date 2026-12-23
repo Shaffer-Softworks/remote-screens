@@ -73,9 +73,21 @@ How to pair a tablet and lay out a screen is in [addon/DOCS.md](addon/DOCS.md) a
 [wiki](https://github.com/Shaffer-Softworks/remote-screens/wiki). Without the Supervisor, see
 [docker/compose.yaml](docker/compose.yaml).
 
-**Installed the integration from this repository before?** It moved. In HACS, remove the old Remote Screens
-integration repository, add [remote-screens-ha](https://github.com/Shaffer-Softworks/remote-screens-ha), download it
-and restart Home Assistant. Do not delete Remote Screens under Devices & services; its setup carries over.
+**Installed the integration from this repository before?** It moved to
+[remote-screens-ha](https://github.com/Shaffer-Softworks/remote-screens-ha). Home Assistant won't uninstall the old
+repository while the integration is set up, so the order matters:
+
+1. Back up Home Assistant.
+2. Delete Remote Screens under **Settings → Devices & services**. Leave the add-on installed and running.
+3. In HACS, uninstall the old Remote Screens integration.
+4. Add [remote-screens-ha](https://github.com/Shaffer-Softworks/remote-screens-ha) as a custom repository of type
+   *Integration* and download it.
+5. Restart Home Assistant.
+6. Under **Settings → Devices & services**, set up Remote Screens again. It should be listed as discovered.
+
+Do this in one go: Remote Screens entities and actions don't work between steps 2 and 6. Your screens stay in the
+add-on. Home Assistant keeps deleted entities for 30 days and restores their IDs, names and areas when you set the
+integration up again.
 
 ## Notifications
 
