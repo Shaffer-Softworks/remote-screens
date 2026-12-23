@@ -2,6 +2,20 @@
 
 ## 0.7.77
 
+### Highlights
+* **Stage, a second design for the web editor.** The open screen sits large in the middle, every screen is in a strip along the bottom, and settings and tablets share one panel on the right. Choose **Try the Stage design** on the home page or in the editor toolbar, and **Current design** in Stage's top bar to go back. The current design stays the default. The choice is kept per browser, and switching keeps the open screen with its unsaved edits.
+  * On free-form pages, drag the grips on a selected component to resize it, or use **Show it as** to turn an entity's component into a tile, button, switch, slider or gauge.
+  * On grid pages, click an empty cell to choose where the next tile goes.
+  * Drag a tablet from the **Tablets** tab onto a screen in the strip to show that screen on it.
+* **CPU temperature and fan state in Home Assistant.** Tablets that let apps read these values, such as the Raspberry Pi 4 player, now report them. Most Android tablets block access and report neither.
+
+### Other changes
+* One **Notifications** switch in a screen's top bar settings now covers both the bell and the pull tab, with or without the top bar. It replaces **Show the notification tab**. Swiping down from the top edge still opens the notifications.
+
+### Upgrade note
+* On screens that show the top bar with **Notifications** off, the pull tab no longer appears in place of the bell. Turn **Notifications** on to get the bell back. Screens that had **Show the notification tab** off now have **Notifications** off, which also hides the bell if they show the top bar.
+* The CPU temperature and fan sensors need this version's player app on the tablet and a [Remote Screens integration](https://github.com/Shaffer-Softworks/remote-screens-ha/releases) release newer than 0.2.54.
+
 ### What's Changed
 * chore(release): sync 0.6.77 on main by @github-actions[bot] in https://github.com/Shaffer-Softworks/remote-screens/pull/293
 * Fold the hidden-bar tab switch into the one Notifications switch by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/294
