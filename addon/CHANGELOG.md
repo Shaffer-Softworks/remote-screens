@@ -28,7 +28,16 @@
 ## 0.6.77
 
 ### Upgrade note
-**The Home Assistant integration has moved** to [remote-screens-ha](https://github.com/Shaffer-Softworks/remote-screens-ha), with its own versions and releases. If you installed it from this repository: in HACS, remove the old Remote Screens integration repository, add `https://github.com/Shaffer-Softworks/remote-screens-ha` as a custom repository of type *Integration*, download it and restart Home Assistant. Do not delete Remote Screens under Devices & services; its setup carries over.
+**The Home Assistant integration has moved** to [remote-screens-ha](https://github.com/Shaffer-Softworks/remote-screens-ha), with its own versions and releases. If you installed it from this repository, switch in this order:
+
+1. Back up Home Assistant.
+2. Delete Remote Screens under **Settings → Devices & services**. Leave the add-on installed and running. Home Assistant won't uninstall the old repository while the integration is set up.
+3. In HACS, uninstall the old Remote Screens integration.
+4. Add `https://github.com/Shaffer-Softworks/remote-screens-ha` as a custom repository of type *Integration* and download it.
+5. Restart Home Assistant.
+6. Under **Settings → Devices & services**, set up Remote Screens again. It should be listed as discovered.
+
+Do this in one go: Remote Screens entities and actions don't work between steps 2 and 6. Your screens stay in the add-on. Home Assistant keeps deleted entities for 30 days and restores their IDs, names and areas when you set the integration up again.
 
 ### Highlights
 * **Connect tablets over USB.** Plug a tablet with USB debugging on into the Home Assistant machine and it appears in the editor under **Tablets → ADB**. **Switch to network** moves it to Wi-Fi or Ethernet so you can unplug the cable. Unless the tablet is rooted, this lasts until it restarts.
