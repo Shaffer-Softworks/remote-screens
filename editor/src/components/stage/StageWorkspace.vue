@@ -36,6 +36,7 @@ const emit = defineEmits<{
   duplicate: []
   export: []
   remove: []
+  showTablets: []
 }>()
 
 const {
@@ -171,6 +172,7 @@ defineExpose({
       @update:bigger="emit('update:bigger', $event)"
       @preview="preview"
       @save="save"
+      @show-tablets="emit('showTablets')"
     />
     <MovedNote v-if="!free" class="moved" :moved="moved.ids.size" :dropped="moved.dropped" />
     <div class="work">

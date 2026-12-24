@@ -1,7 +1,8 @@
 <script setup lang="ts">
-// The Stage design: the open screen in the middle, every screen along the bottom, and its settings and the tablets
-// in a panel on the right. It is the home page and the editor in one, so nothing has to be opened or closed.
-import { computed, ref, watch } from 'vue'
+// The Stage design: the open screen in the middle with its settings on the right, and every screen along the bottom.
+// It is the home page and the editor in one. The tablets, which show those screens, have a page of their own,
+// and so do the tools.
+import { ref, watch } from 'vue'
 import { chooseDashboardLayout } from '../../model/dashboardLayout'
 import type { StageTab } from '../../model/stage'
 import type { Screen } from '../../model/types'
@@ -20,6 +21,7 @@ import brandIcon from '../../../../addon/icon.png'
 import '../dashboard.css'
 import StageStrip from './StageStrip.vue'
 import StageTablets from './StageTablets.vue'
+import StageTools from './StageTools.vue'
 import StageWorkspace from './StageWorkspace.vue'
 
 const TABS: { id: StageTab; label: string }[] = [
@@ -27,7 +29,6 @@ const TABS: { id: StageTab; label: string }[] = [
   { id: 'selected', label: 'Selected' },
   { id: 'page', label: 'Page' },
   { id: 'screen', label: 'Screen' },
-  { id: 'tablets', label: 'Tablets' },
 ]
 const PANEL_ID = 'stage-screen-settings'
 
@@ -39,6 +40,8 @@ const {
   themesOpened,
   confirmLeaveThemes,
   showScreens,
+  showTablets,
+  showTools,
   showThemes,
   showNotifications,
   screens,
@@ -81,13 +84,30 @@ function closeComposer(): void {
 
 const workspace = ref<InstanceType<typeof StageWorkspace> | null>(null)
 const tab = ref<StageTab>('add')
-/** With no screen open there is nothing but the tablets to show. */
-const shownTab = computed<StageTab>(() => (editing.value ? tab.value : 'tablets'))
 const bigger = ref(false)
 
 function openScreen(screen: Screen): void {
-  if (dirty.value && !confirm('Leave without saving?')) return
-  open(screen)
+  if (screen.id !== editing.value?.id) {
+    if (dirty.value && !confirm('Leave without saving?')) return
+    open(screen)
+  }
+  showScreens()
+}
+
+function openPage(pageId: string): void {
+  showScreens()
+  workspace.value?.showPage(pageId)
+}
+
+function addPage(kind: 'free' | 'grid'): void {
+  showScreens()
+  workspace.value?.addPage(kind)
+}
+
+/** The form is beside the open screen, so it is brought into view first. */
+function toggleCreate(): void {
+  creating.value = mainTab.value === 'screens' ? !creating.value : true
+  showScreens()
 }
 
 // One screen is always open: the one brought from the other design, or the first. Another takes over when it is deleted.
@@ -144,6 +164,20 @@ function showCurrent(): void {
           </button>
           <button
             class="nav-tab"
+            :class="{ selected: mainTab === 'tablets' }"
+            :aria-current="mainTab === 'tablets' ? 'page' : undefined"
+            @click="showTablets"
+          >
+            Tablets
+            <span
+              v-if="waiting.length"
+              class="nav-badge"
+              :aria-label="`${waiting.length} waiting to pair`"
+              >{{ waiting.length }}</span
+            >
+          </button>
+          <button
+            class="nav-tab"
             :class="{ selected: mainTab === 'themes' }"
             :aria-current="mainTab === 'themes' ? 'page' : undefined"
             @click="showThemes"
@@ -163,6 +197,14 @@ function showCurrent(): void {
               :aria-label="`${unseen} new`"
               >{{ unseen }}</span
             >
+          </button>
+          <button
+            class="nav-tab"
+            :class="{ selected: mainTab === 'tools' }"
+            :aria-current="mainTab === 'tools' ? 'page' : undefined"
+            @click="showTools"
+          >
+            Tools
           </button>
         </nav>
         <div class="connection" role="status">
@@ -191,8 +233,14 @@ function showCurrent(): void {
       </header>
     </div>
 
-    <div v-show="mainTab === 'screens'" class="body">
-      <div class="main">
+    <div v-show="mainTab === 'screens' || mainTab === 'tablets'" class="body">
+      <StageTablets
+        v-show="mainTab === 'tablets'"
+        :dashboard="dashboard"
+        @open-screen="openScreen"
+        @show-tools="showTools"
+      />
+      <div v-show="mainTab === 'screens'" class="main">
         <StageWorkspace
           v-if="editing"
           :key="editing.id"
@@ -204,6 +252,7 @@ function showCurrent(): void {
           @duplicate="withSaved(duplicate)"
           @export="withSaved(exportScreen)"
           @remove="withSaved(remove)"
+          @show-tablets="showTablets"
         />
         <section v-else class="none">
           <h1>No screens yet</h1>
@@ -211,7 +260,7 @@ function showCurrent(): void {
           <button class="primary" @click="creating = true">New screen</button>
         </section>
 
-        <aside v-show="!bigger" class="panel" aria-label="Settings">
+        <aside v-show="!bigger && (editing || creating)" class="panel" aria-label="Settings">
           <form v-if="creating" class="create" @submit.prevent="create">
             <h2>New screen</h2>
             <label class="field">Name<input v-model="newName" placeholder="Kitchen" /></label>
@@ -245,46 +294,33 @@ function showCurrent(): void {
               <button type="button" @click="creating = false">Cancel</button>
             </div>
           </form>
-          <div class="tabs" role="group" aria-label="Settings for">
+          <div v-show="editing" class="tabs" role="group" aria-label="Settings for">
             <button
               v-for="entry in TABS"
               :key="entry.id"
-              :aria-pressed="shownTab === entry.id"
-              :disabled="!editing && entry.id !== 'tablets'"
+              :aria-pressed="tab === entry.id"
               @click="tab = entry.id"
             >
               {{ entry.label }}
-              <span
-                v-if="entry.id === 'tablets' && waiting.length"
-                class="waiting-dot"
-                role="img"
-                aria-label="A tablet is waiting to pair"
-              />
             </button>
           </div>
           <div class="panel-body">
-            <div v-show="shownTab !== 'tablets'" :id="PANEL_ID" />
-            <!-- Kept while hidden, so an intercom call goes on. -->
-            <StageTablets
-              v-show="shownTab === 'tablets'"
-              :dashboard="dashboard"
-              :screen="editing"
-            />
+            <div :id="PANEL_ID" />
           </div>
         </aside>
       </div>
       <StageStrip
-        v-show="!bigger"
+        v-show="!bigger || mainTab === 'tablets'"
         :screens="screens"
-        :open="editing"
+        :open="mainTab === 'tablets' ? null : editing"
         :open-page-id="editing ? workspace?.openPageId : undefined"
         :creating="creating"
         :status-of="status"
         @open-screen="openScreen"
-        @open-page="id => workspace?.showPage(id)"
-        @add-page="kind => workspace?.addPage(kind)"
+        @open-page="openPage"
+        @add-page="addPage"
         @assign="move"
-        @create="creating = !creating"
+        @create="toggleCreate"
         @import="chooseFile"
       />
       <input
@@ -296,7 +332,10 @@ function showCurrent(): void {
       />
     </div>
 
-    <div v-show="mainTab !== 'screens'" class="dashboard other">
+    <!-- Kept while hidden, so an intercom call goes on. -->
+    <StageTools v-show="mainTab === 'tools'" :dashboard="dashboard" />
+
+    <div v-show="mainTab === 'themes' || mainTab === 'notifications'" class="dashboard other">
       <main class="dashboard-content">
         <NotificationsView
           v-if="mainTab === 'notifications'"
@@ -435,15 +474,6 @@ function showCurrent(): void {
 .tabs button[aria-pressed='true'] {
   color: var(--accent);
   box-shadow: inset 0 -3px 0 var(--accent);
-}
-
-.waiting-dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-left: 4px;
-  border-radius: 50%;
-  background: var(--accent);
 }
 
 .panel-body {

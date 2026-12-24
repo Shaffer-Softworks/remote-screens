@@ -10,7 +10,7 @@ import ScreenPreview from '../ScreenPreview.vue'
 
 const props = defineProps<{
   screens: Screen[]
-  /** The open screen as it is being edited. */
+  /** The open screen as it is being edited, or null to show every screen by its home page. */
   open: Screen | null
   openPageId?: string
   creating: boolean
@@ -55,6 +55,13 @@ function drop(screen: Screen): void {
   if (player) emit('assign', player, screen.id)
 }
 
+/** Names the tablet on a screen; with several, the first and how many more. */
+function tabletsLabel(screen: Screen): string {
+  const [first, ...others] = playersOf(screen.id)
+  if (!first) return 'No tablet'
+  return others.length ? `${first.name} +${others.length}` : first.name
+}
+
 const strip = ref<HTMLElement>()
 watch(
   () => [props.open?.id, props.openPageId],
@@ -82,6 +89,7 @@ watch(
       >
         <button class="title" :aria-expanded="entry.id === open?.id" @click="pick(entry)">
           <span class="text">{{ shown(entry).name }}</span>
+          <MdiIcon class="tablet-icon" name="tablet" :size="13" />
           <span
             v-for="player in playersOf(entry.id)"
             :key="player.deviceId"
@@ -91,7 +99,7 @@ watch(
             :aria-label="`${player.name}: ${statusOf(player)}`"
             :title="`${player.name}: ${statusOf(player)}`"
           />
-          <small v-if="!playersOf(entry.id).length" class="muted">No tablet</small>
+          <small class="muted text">{{ tabletsLabel(entry) }}</small>
         </button>
         <div class="thumbs">
           <div
@@ -189,6 +197,12 @@ watch(
 .title:hover,
 .open .title {
   color: var(--ink);
+}
+
+.tablet-icon {
+  flex: none;
+  margin-left: 4px;
+  color: var(--muted);
 }
 
 .title small {

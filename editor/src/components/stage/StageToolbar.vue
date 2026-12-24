@@ -1,11 +1,12 @@
 <script setup lang="ts">
 // What you do to the open screen, above it: its name, undo, how the preview looks, and save.
+import { computed } from 'vue'
 import { PREVIEW_STATES } from '../../model/previewStates'
 import type { Screen } from '../../model/types'
-import { previewStates } from '../../store'
+import { playersOf, previewStates } from '../../store'
 import MdiIcon from '../MdiIcon.vue'
 
-defineProps<{
+const props = defineProps<{
   screen: Screen
   canUndo: boolean
   canRedo: boolean
@@ -26,12 +27,29 @@ const emit = defineEmits<{
   'update:bigger': [value: boolean]
   preview: []
   save: []
+  showTablets: []
 }>()
+
+/** Which tablets show this screen, in words. */
+const shownOn = computed(() => {
+  const names = playersOf(props.screen.id).map(player => player.name)
+  if (!names.length) return 'Not on a tablet yet'
+  return names.length > 2 ? `Shown on ${names.length} tablets` : `Shown on ${names.join(' and ')}`
+})
 </script>
 
 <template>
   <div class="stage-toolbar">
-    <input v-model="screen.name" class="name" aria-label="Screen name" />
+    <div class="title">
+      <input v-model="screen.name" class="name" aria-label="Screen name" title="Screen name" />
+      <button
+        class="shown-on"
+        :title="`${shownOn}. Open the tablets.`"
+        @click="emit('showTablets')"
+      >
+        {{ shownOn }}
+      </button>
+    </div>
     <button class="icon" title="Undo (Ctrl+Z)" :disabled="!canUndo" @click="emit('undo')">
       <MdiIcon name="undo" :size="18" />
     </button>
@@ -100,10 +118,34 @@ const emit = defineEmits<{
   flex: none;
 }
 
+.title {
+  flex: 0 1 230px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.shown-on {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.shown-on:hover {
+  color: #9acaff;
+}
+
 .name {
-  flex: 0 1 200px;
+  width: 100%;
   margin-left: -8px;
-  padding: 4px 8px;
+  padding: 1px 8px;
   border-color: transparent;
   background: transparent;
   font-size: 20px;

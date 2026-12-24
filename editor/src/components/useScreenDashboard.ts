@@ -24,7 +24,7 @@ export function useScreenDashboard(
   themesView: { value: { isDirty: boolean } | null },
   fileInput: { value: HTMLInputElement | null },
 ) {
-  type MainTab = 'screens' | 'themes' | 'notifications'
+  type MainTab = 'screens' | 'tablets' | 'tools' | 'themes' | 'notifications'
   const mainTab = ref<MainTab>('screens')
   /** Mount Themes once opened so draft/selection survive tab switches without SSR cost on the Screens home. */
   const themesOpened = ref(false)
@@ -38,6 +38,20 @@ export function useScreenDashboard(
     if (mainTab.value === 'screens') return
     if (!confirmLeaveThemes()) return
     mainTab.value = 'screens'
+  }
+
+  /** The Stage design's page of tablets. The other designs list them on the home page. */
+  function showTablets(): void {
+    if (mainTab.value === 'tablets') return
+    if (mainTab.value === 'themes' && !confirmLeaveThemes()) return
+    mainTab.value = 'tablets'
+  }
+
+  /** The Stage design's page of tools: the intercom, notifications, ADB and the player app. */
+  function showTools(): void {
+    if (mainTab.value === 'tools') return
+    if (mainTab.value === 'themes' && !confirmLeaveThemes()) return
+    mainTab.value = 'tools'
   }
 
   function showThemes(): void {
@@ -280,6 +294,8 @@ export function useScreenDashboard(
     themesOpened,
     confirmLeaveThemes,
     showScreens,
+    showTablets,
+    showTools,
     showThemes,
     showNotifications,
     screens,
