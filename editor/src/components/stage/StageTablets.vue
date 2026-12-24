@@ -1,21 +1,15 @@
 <script setup lang="ts">
-// The tablets, beside the open screen: pair one, see which show this screen, and move the others here.
-import { computed } from 'vue'
-import { playerReleaseUrl } from '../../model/playerRelease'
+// The tablets on the wall: pair one, see which screen each shows, and give it another.
 import { draggedTablet, tabletState } from '../../model/stage'
 import type { PlayerStatus, Screen } from '../../model/types'
-import { state } from '../../store'
-import AdbPanel from '../AdbPanel.vue'
-import BootAnimationPanel from '../BootAnimationPanel.vue'
-import IntercomDesk from '../IntercomDesk.vue'
 import MdiIcon from '../MdiIcon.vue'
+import ScreenPreview from '../ScreenPreview.vue'
 import type { useScreenDashboard } from '../useScreenDashboard'
 
 const props = defineProps<{
   dashboard: ReturnType<typeof useScreenDashboard>
-  /** The open screen, or null when there is none yet. */
-  screen: Screen | null
 }>()
+const emit = defineEmits<{ openScreen: [screen: Screen]; showTools: [] }>()
 
 // The dashboard is made once by StageView and never replaced.
 const {
@@ -28,30 +22,19 @@ const {
   rename,
   identify,
   forget,
-  menu,
   status,
   screenName,
   infoDeviceId,
-  intercomOpen,
-  adbOpen,
   enrolling,
-  notificationTargets,
   notifyTablet,
 } = props.dashboard
 
-const groups = computed(() => {
-  const isHere = (player: PlayerStatus) => player.screenId === props.screen?.id
-  const here = { isHere: true, title: `Showing ${props.screen?.name}`, tablets: adopted.value.filter(isHere) }
-  const others = adopted.value.filter(player => !isHere(player))
-  return [
-    ...(props.screen ? [here] : []),
-    ...(others.length ? [{ isHere: false, title: 'Other tablets', tablets: others }] : []),
-  ]
-})
+const shownScreen = (player: PlayerStatus) =>
+  screens.value.find(entry => entry.id === player.screenId)
 
-/** The screen a waiting tablet gets: the one chosen for it, or else the open one. */
+/** The screen a waiting tablet gets: the one chosen for it, or else the first. */
 const chosenFor = (player: PlayerStatus) =>
-  assign.value[player.deviceId] || props.screen?.id || screens.value[0]?.id || ''
+  assign.value[player.deviceId] || screens.value[0]?.id || ''
 
 function pair(player: PlayerStatus): void {
   assign.value[player.deviceId] = chosenFor(player)
@@ -70,7 +53,19 @@ function kioskNote(player: PlayerStatus): string {
 </script>
 
 <template>
-  <div class="tablets">
+  <main class="tablets" aria-label="Tablets">
+    <header class="intro">
+      <div class="grow">
+        <h1>Tablets</h1>
+        <p class="muted">
+          Each tablet on your wall shows one screen. Choose it here, or drag a tablet onto a screen
+          below.
+        </p>
+      </div>
+      <button aria-haspopup="dialog" :aria-expanded="enrolling" @click="enrolling = true">
+        <MdiIcon name="qrcode-scan" :size="18" /> Enroll a tablet
+      </button>
+    </header>
     <section v-for="player in waiting" :key="player.deviceId" class="pairing">
       <strong>{{ player.name }} wants to pair</strong>
       <small class="muted">{{ player.widthDp }} × {{ player.heightDp }} dp</small>
@@ -91,33 +86,19 @@ function kioskNote(player: PlayerStatus): string {
       <button class="primary" :disabled="!screens.length" @click="pair(player)">Pair</button>
     </section>
 
-    <section v-for="group in groups" :key="group.title">
-      <h2>{{ group.title }}</h2>
-      <p v-if="!group.tablets.length" class="muted note">No tablet shows this screen yet.</p>
+    <section v-if="adopted.length" class="cards">
       <article
-        v-for="player in group.tablets"
+        v-for="player in adopted"
         :key="player.deviceId"
         class="tablet"
         draggable="true"
-        title="Drag onto a screen below to show it there"
+        title="Drag onto a screen below to show it on this tablet"
         @dragstart="drag($event, player)"
         @dragend="draggedTablet = null"
       >
-        <div class="line">
-          <span class="tablet-dot" :class="tabletState(player)" />
-          <button
-            class="tablet-name"
-            :aria-expanded="menu === player.deviceId"
-            @click.stop="menu = menu === player.deviceId ? null : player.deviceId"
-          >
-            <span>{{ player.name }}</span>
-            <small class="muted">
-              {{ status(player)
-              }}<template v-if="player.battery != null">
-                · {{ player.battery }}%{{ player.charging ? ', charging' : '' }}</template
-              ><template v-if="!group.isHere"> · {{ screenName(player.screenId) }}</template>
-            </small>
-          </button>
+        <header>
+          <MdiIcon name="tablet" :size="20" />
+          <h2>{{ player.name }}</h2>
           <MdiIcon
             v-if="kioskNote(player)"
             :name="player.kiosk === 'locked' ? 'lock' : 'pin'"
@@ -125,24 +106,30 @@ function kioskNote(player: PlayerStatus): string {
             role="img"
             :aria-label="kioskNote(player)"
           />
-          <button
-            v-if="group.isHere"
-            :disabled="!player.online"
-            title="Flash this tablet's name on its display"
-            @click="identify(player)"
+        </header>
+        <small class="state muted">
+          <span class="tablet-dot" :class="tabletState(player)" />
+          {{ status(player)
+          }}<template v-if="player.battery != null">
+            · {{ player.battery }}%{{ player.charging ? ', charging' : '' }}</template
           >
-            Identify
+          · {{ player.widthDp }} × {{ player.heightDp }} dp
+        </small>
+        <div class="showing">
+          <button
+            v-if="shownScreen(player)"
+            class="picture"
+            :aria-label="`Edit the screen ${shownScreen(player)!.name}`"
+            title="Edit this screen"
+            @click="emit('openScreen', shownScreen(player)!)"
+          >
+            <ScreenPreview
+              :screen="shownScreen(player)!"
+              :device="{ w: player.widthDp, h: player.heightDp }"
+            />
           </button>
-          <button v-else-if="screen" @click="move(player, screen.id)">Show here</button>
-        </div>
-        <div v-if="menu === player.deviceId" class="more" @click.stop>
-          <small class="muted">
-            {{ player.widthDp }} × {{ player.heightDp }} dp{{
-              kioskNote(player) ? ` · ${kioskNote(player)}` : ''
-            }}
-          </small>
           <label class="field">
-            Shows
+            Shows the screen
             <select
               :value="player.screenId"
               @change="move(player, ($event.target as HTMLSelectElement).value)"
@@ -150,69 +137,73 @@ function kioskNote(player: PlayerStatus): string {
               <option v-for="entry in screens" :key="entry.id" :value="entry.id">
                 {{ entry.name }}
               </option>
-              <option v-if="!screens.some(entry => entry.id === player.screenId)" :value="player.screenId">
+              <option v-if="!shownScreen(player)" :value="player.screenId">
                 {{ screenName(player.screenId) }}
               </option>
             </select>
           </label>
-          <div class="actions">
-            <button @click="infoDeviceId = player.deviceId">Details</button>
-            <button :disabled="!player.online" @click="identify(player)">Identify</button>
-            <button @click="notifyTablet(player)">Notify</button>
-            <button @click="rename(player)">Rename</button>
-            <button class="danger" @click="forget(player)">Unpair</button>
-          </div>
+        </div>
+        <div class="actions">
+          <button
+            :disabled="!player.online"
+            title="Flash this tablet's name on its display"
+            @click="identify(player)"
+          >
+            Identify
+          </button>
+          <button @click="notifyTablet(player)">Notify</button>
+          <button @click="infoDeviceId = player.deviceId">Details</button>
+          <button @click="rename(player)">Rename</button>
+          <button class="danger" @click="forget(player)">Unpair</button>
         </div>
       </article>
     </section>
     <p v-if="!adopted.length" class="muted note">
-      No paired tablets yet. Install the player app on a tablet to get started.
+      No paired tablets yet. Enroll one, or get the player app in
+      <button class="link" @click="emit('showTools')">Tools</button>.
     </p>
-
-    <section>
-      <h2>Tools</h2>
-      <div class="tools">
-        <button :aria-expanded="intercomOpen" @click="intercomOpen = !intercomOpen">
-          <MdiIcon name="microphone-outline" :size="18" /> Intercom
-        </button>
-        <button :disabled="!adopted.length" @click="notificationTargets = []">
-          <MdiIcon name="bell-outline" :size="18" /> Notify
-        </button>
-        <button :aria-expanded="adbOpen" @click="adbOpen = !adbOpen">
-          <MdiIcon name="console" :size="18" /> ADB
-        </button>
-        <button aria-haspopup="dialog" :aria-expanded="enrolling" @click="enrolling = true">
-          <MdiIcon name="qrcode-scan" :size="18" /> Enroll
-        </button>
-      </div>
-      <a v-if="state.info?.playerApp" class="download" href="api/player.apk">
-        Download the player app ({{ state.info.playerApp }})
-      </a>
-      <a
-        v-else
-        class="download"
-        :href="playerReleaseUrl(state.info?.version)"
-        target="_blank"
-        rel="noopener"
-      >
-        Download the player app from GitHub
-      </a>
-    </section>
-    <IntercomDesk v-if="intercomOpen" class="desk" />
-    <AdbPanel v-if="adbOpen" />
-    <BootAnimationPanel v-if="adbOpen" />
-  </div>
+  </main>
 </template>
 
 <style scoped>
 .tablets {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
   display: flex;
   flex-direction: column;
   gap: 20px;
+  padding: 20px 24px;
+  scrollbar-width: thin;
+  scrollbar-color: #4c4e52 transparent;
+}
+
+.tablets > * {
+  flex: none;
+}
+
+.intro {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.intro button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.intro h1 {
+  font-size: 24px;
+}
+
+.intro p {
+  margin: 4px 0 0;
 }
 
 h2 {
-  margin-bottom: 8px;
   font-size: 15px;
 }
 
@@ -224,6 +215,7 @@ h2 {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  max-width: 400px;
   padding: 14px;
   border-radius: 10px;
   background: #1b2a3a;
@@ -242,16 +234,39 @@ h2 {
   letter-spacing: 0.08em;
 }
 
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+  gap: 12px;
+}
+
 .tablet {
-  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
   cursor: grab;
 }
 
-.line {
+.tablet header {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 0;
+  gap: 8px;
+}
+
+.tablet h2 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.state {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .tablet-dot {
@@ -270,33 +285,30 @@ h2 {
   background: #ffe18c;
 }
 
-.tablet-name {
+.showing {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.showing .field {
   flex: 1;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+}
+
+.picture {
+  flex: none;
+  width: 132px;
+  height: 84px;
   padding: 0;
-  border: 0;
+  overflow: hidden;
+  border-color: transparent;
   background: transparent;
-  text-align: left;
-  font-weight: 500;
 }
 
-.tablet-name:hover {
-  color: #9acaff;
-}
-
-.tablet-name small {
-  font-weight: 400;
-}
-
-.more {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 2px 0 14px 19px;
-  cursor: default;
+.picture :deep(.screen-preview) {
+  height: 100%;
+  pointer-events: none;
 }
 
 .actions {
@@ -309,70 +321,11 @@ h2 {
   padding: 5px 10px;
 }
 
-.tools {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.tools button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-}
-
-.tools button[aria-expanded='true'] {
-  background: #203853;
-  color: #9acaff;
-}
-
-.download {
-  display: inline-block;
-  margin-top: 12px;
+.link {
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: #86bbff;
-}
-
-/* A file input is wider than the panel on its own. */
-.tablets :deep(.field:has(> input[type='file'])) {
-  min-width: 0;
-}
-
-.tablets :deep(input[type='file']) {
-  max-width: 100%;
-}
-
-/* The desk is made for a wide page; here its stations go under its keys. */
-.desk {
-  flex-direction: column;
-  height: auto;
-  flex: none;
-  border-radius: 10px;
-  overflow: hidden;
-}
-
-.desk :deep(.side) {
-  flex: none;
-  gap: 10px;
-  padding: 16px;
-}
-
-.desk :deep(.side button) {
-  width: 100%;
-  height: 40px;
-}
-
-.desk :deep(.stations) {
-  padding: 12px;
-}
-
-.desk :deep(.station) {
-  min-height: 64px;
-  padding: 0 12px;
-}
-
-.desk :deep(.station button) {
-  width: 72px;
-  height: 40px;
+  text-decoration: underline;
 }
 </style>

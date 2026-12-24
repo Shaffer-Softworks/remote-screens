@@ -11,7 +11,7 @@ alwaysApply: false
 Mike asked for a button that switches between the current design and Stage (Dec 2026), so the web UI has two:
 
 - **Current** (the default): the home page (`ScreensView`) and the Preview-first screen editor.
-- **Stage**: one page with the open screen large in the middle, every screen in a strip along the bottom, and all settings in one panel on the right.
+- **Stage**: one page with the open screen large in the middle, every screen in a strip along the bottom, and its settings in one panel on the right. The tablets and the tools have pages of their own.
 
 `new` (`AlternateDashboard`) is an older trial of the home page; it keeps its own switch. Do **not** add another design, or bring back the Classic / Insert-Layers / Side-activities shells, unless the user explicitly asks. A change to how editing works goes in the shared parts, so that both designs get it.
 
@@ -56,17 +56,19 @@ Panels stay as shared children: `ComponentPalette`, `ComponentTree`, `EntityLibr
 | `StageView.vue` | Top bar (tabs, connection, settings, switch), right panel and its tabs, strip, dialogs |
 | `StageWorkspace.vue` | The open screen: canvas, Layers, and the Add / Selected / Page / Screen fields, teleported into the panel |
 | `StageToolbar.vue` | Name, undo/redo, Day/Dark, preview states, bigger preview, Preview, Save |
-| `StageStrip.vue` | Every screen with a dot per tablet; the open one shows its pages; New screen and Import |
-| `StageTablets.vue` | Tablets tab: pairing, what each shows, Identify, notify, rename, unpair, Intercom, ADB, enroll |
+| `StageStrip.vue` | Every screen with the tablets that show it, by name; the open one shows its pages; New screen and Import |
+| `StageTablets.vue` | Tablets page: a card per tablet with a picture of its screen, pairing, what each shows, Identify, notify, rename, unpair, and Enroll |
+| `StageTools.vue` | Tools page: the list on the left, the chosen tool on the right (Intercom, Send a notification, ADB, Boot animation, Player app) |
 | `ShowItAs.vue`, `ResizeGrips.vue` | Free-form only: turn an entity's component into another control, and drag its edges |
 
 ## Stage: UX rules
 
 - The whole tablet always fits, and no panel or message covers it. The page itself does not scroll; the right panel scrolls alone and keeps its 340 px.
 - Clicking something on the tablet opens **Selected**. Clicking an empty cell opens **Add** and aims the next tile at that cell.
-- Dragging a tablet from the Tablets tab onto a screen in the strip shows that screen on it.
+- Screens (what is designed) and tablets (what shows it) stay apart: the right panel is only about the open screen, and everything about one tablet is on the Tablets page. What is not about one tablet goes on the Tools page. Where a screen names its tablets, use their names, not dots alone.
+- Dragging a tablet's card onto a screen in the strip shows that screen on it. The strip stays on the Tablets page for that, with one picture per screen.
 - A free-form page has its tree on the left as Layers. A portrait screen shows its other pages beside the open one when they fit.
-- The Tablets tab is hidden with `v-show`, not removed, so an intercom call goes on while another tab is open.
+- The Tools page is hidden with `v-show`, not removed, so an intercom call goes on while another page is open. Choosing Intercom does not start it; its button does.
 - Keep the workspace outside `.dashboard`: its `:where(...)` styles would restyle the drawn tablet.
 - `model/showAs.ts` lists which domains a slider and a gauge work for. Keep it in step with `sliderVerb` and `EntityPresenter.levelOf` on the server.
 

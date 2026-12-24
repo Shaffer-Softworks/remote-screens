@@ -3,7 +3,7 @@
 import { shallowRef } from 'vue'
 import type { PlayerStatus } from './types'
 
-export type StageTab = 'add' | 'selected' | 'page' | 'screen' | 'tablets'
+export type StageTab = 'add' | 'selected' | 'page' | 'screen'
 
 /** The paired tablet being dragged onto a screen. Kept apart from `dragged`, which is about what goes on a page. */
 export const draggedTablet = shallowRef<PlayerStatus | null>(null)
