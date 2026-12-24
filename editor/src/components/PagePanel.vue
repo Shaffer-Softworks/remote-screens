@@ -5,13 +5,15 @@ import type { Page, Screen } from '../model/types'
 import { attempt } from '../store'
 import IconPicker from './IconPicker.vue'
 import MdiIcon from './MdiIcon.vue'
+import type { NewPageKind } from '../model/starterPages'
+import StarterPagePicker from './StarterPagePicker.vue'
 
 const props = defineProps<{ screen: Screen; page: Page }>()
 const emit = defineEmits<{
   delete: []
   convert: []
   duplicate: []
-  addPage: [kind: 'free' | 'grid']
+  addPage: [kind: NewPageKind]
 }>()
 
 const index = computed(() => props.screen.pages.indexOf(props.page))
@@ -115,6 +117,7 @@ const isHome = computed({
           <MdiIcon name="vector-square" :size="16" />
           Free-form
         </button>
+        <StarterPagePicker @pick="kind => emit('addPage', kind)" />
       </div>
     </div>
     <div class="row">

@@ -15,6 +15,12 @@ internal object MusicMetrics {
     const val CHIP_GAP_DP = 6f
     /** Album art on the now-playing card (RPI `NowPlayingSection`). */
     const val ART_DP = 120f
+    /** With a panel style: larger art, up to a share of the column so the words beside it keep their room. */
+    const val PANEL_ART_DP = 160f
+    const val PANEL_ART_SHARE = 0.4f
+    /** With a panel style: the filled play key, and the inset of the chosen tab in its track. */
+    const val PANEL_PLAY_DP = 52f
+    const val PANEL_SEGMENT_INSET_DP = 3f
     const val TRANSPORT_DP = 40f
     const val TRANSPORT_ICON_DP = 24f
     const val ART_CORNER_DP = 8f

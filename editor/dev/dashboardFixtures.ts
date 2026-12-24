@@ -45,6 +45,7 @@ export const dashboardScreens: Screen[] = ['Kitchen', 'Living room', 'Bedroom'].
       id: 'as1', kind: 'assist', name: 'Assist', col: 0, row: 0, w: 4, h: 2, full: true,
       tap: { type: 'none' }, hold: { type: 'none' }, options: {},
     }] },
+    { id: 'music', title: 'Music', icon: 'music', tiles: [{ ...tile('ma1', 'music', 'Music', 0, 0), w: 4, h: 2, full: true }] },
   ],
 }))
 export const dashboardPlayers: PlayerStatus[] = dashboardScreens.map((screen, i) => ({
@@ -94,6 +95,23 @@ export const dashboardThemes: ResolvedTheme[] = [
   { id: 'preview-warm', name: 'Preview warm', base: 'rpi', builtin: false, dark: true,
     roles: { ...roles, page: '#2B2423', card: '#40322E', accent: '#D89C78' },
     pastels, overrides: { roles: {}, pastels: {} } },
+  // Slate as the add-on serves it (Color.kt), to see a theme with a panel style.
+  { id: 'slate', name: 'Slate', base: 'slate', builtin: true, dark: true,
+    roles: {
+      page: '#0F1316', card: '#181C1F', card_header: '#252B30', card_edge: '#2C3338', header: '#0F1316',
+      header_dark: '#181C1F', nav: '#0F1316', nav_on: '#077C6A', nav_line: '#2C3338', ink: '#F1F4F5',
+      ink_soft: '#A4ADB3', ink_dim: '#818B92', ink_faint: '#545E65', ink_dark: '#0F1316', divider: '#2C3338',
+      track: '#0B0E10', accent: '#14C4A8', accent_dark: '#077C6A', accent_soft: '#5AD8C3', blue: '#3D8FE0',
+      home: '#12211F', home_strip: '#F1F4F5', weather_title: '#FFC46B', strip: '#1F2428', ok: '#2E9E4F',
+      warn: '#F59E42', danger: '#D04545', scrim: '#CC05080A', key: '#252B30', key_on: '#14C4A8',
+      key_on_ink: '#06201B',
+    },
+    pastels: {
+      yellow: '#FFCB5C', orange: '#FFA24C', red: '#FF7B7B', pink: '#F493B8', purple: '#B6A4F0',
+      blue: '#5AA9F2', teal: '#14C4A8', green: '#62CF7A', grey: '#A4ADB3',
+    },
+    overrides: { roles: {}, pastels: {} },
+    panels: { corner: 16, border: 1, fill: 'accent_dark', fillInk: 'ink' } },
 ]
 
 /** A sample notification log for the UI preview: an open leak alert, a doorbell with buttons, speech and a banner. */

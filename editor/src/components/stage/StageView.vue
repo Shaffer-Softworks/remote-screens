@@ -23,6 +23,7 @@ import StageStrip from './StageStrip.vue'
 import StageTablets from './StageTablets.vue'
 import StageTools from './StageTools.vue'
 import StageWorkspace from './StageWorkspace.vue'
+import type { NewPageKind } from '../../model/starterPages'
 
 const TABS: { id: StageTab; label: string }[] = [
   { id: 'add', label: 'Add' },
@@ -99,7 +100,7 @@ function openPage(pageId: string): void {
   workspace.value?.showPage(pageId)
 }
 
-function addPage(kind: 'free' | 'grid'): void {
+function addPage(kind: NewPageKind): void {
   showScreens()
   workspace.value?.addPage(kind)
 }

@@ -141,6 +141,8 @@ internal object Metrics {
     const val MARKDOWN_NATURAL_W = 280f
     const val MARKDOWN_LINE_H = 22f
     const val TABS_STRIP_H = 36f
+    /** What the strip takes up when drawn: a line of text over its underline. */
+    const val TABS_STRIP_DRAWN_H = 24f
     const val TABS_UNDERLINE_H = 3f
     const val TABS_UNDERLINE_GAP_DP = 4f
     const val TABS_CHAR_W_DP = 9f

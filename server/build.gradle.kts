@@ -68,6 +68,7 @@ tasks.register<JavaExec>("generatePreviews") {
     args(destination.asFile.absolutePath, filter)
     inputs.property("previewFilter", filter)
     inputs.files(sourceSets.main.get().allSource, preview.allSource)
+    inputs.file(rootProject.file("tests/fixtures/starter_pages.json"))
     outputs.dir(destination)
 }
 

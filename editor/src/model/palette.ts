@@ -204,13 +204,25 @@ export function pastel(
   return { key: k, color: cssColor(theme?.pastels[k]) ?? '' }
 }
 
-/** A theme's colours as CSS variables: `--rc-card-header` for roles, `--rc-p-teal` for pastels. */
+/** TileChrome.kt's card corner and edge, for a theme without a panel style. */
+const PLAIN_CORNER = 10
+const PLAIN_EDGE = 2
+
+/**
+ * A theme's colours as CSS variables: `--rc-card-header` for roles, `--rc-p-teal` for pastels, and its panel style:
+ * the card corner and edge, and the fill and ink of a chosen key.
+ */
 export function themeVars(theme: ResolvedTheme | undefined): Record<string, string> {
   const out: Record<string, string> = {}
   if (!theme) return out
   for (const [key, value] of Object.entries(theme.roles))
     out[`--rc-${key.replace(/_/g, '-')}`] = cssColor(value)!
   for (const [key, value] of Object.entries(theme.pastels)) out[`--rc-p-${key}`] = cssColor(value)!
+  const panels = theme.panels
+  out['--rc-card-corner'] = `${panels?.corner ?? PLAIN_CORNER}px`
+  out['--rc-card-edge-width'] = `${panels?.border ?? PLAIN_EDGE}px`
+  out['--rc-fill'] = colorOf(panels?.fill ?? 'key_on', theme) ?? ''
+  out['--rc-fill-ink'] = colorOf(panels?.fillInk ?? 'key_on_ink', theme) ?? ''
   return out
 }
 

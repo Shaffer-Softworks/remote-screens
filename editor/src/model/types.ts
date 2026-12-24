@@ -264,6 +264,16 @@ export interface ResolvedTheme {
   pastels: Record<string, string>
   /** The custom theme's own overrides; empty for built-ins. */
   overrides: { roles: Record<string, string>; pastels: Record<string, string> }
+  /** How it draws cards and panels; absent or null for the plain RPI cards. */
+  panels?: PanelStyle | null
+}
+
+/** Sizes in dp, and the keys of the roles that fill a chosen tab or option and ink it. */
+export interface PanelStyle {
+  corner: number
+  border: number
+  fill: string
+  fillInk: string
 }
 
 export interface TopBar {
@@ -295,6 +305,7 @@ export interface TopBar {
 
 export type NavLabels = 'both' | 'icons' | 'text'
 export type NavLayout = 'spread' | 'center' | 'fill'
+export type NavPosition = 'bottom' | 'left'
 
 export interface NavBar {
   /**
@@ -302,7 +313,9 @@ export interface NavBar {
    * long press on the top bar.
    */
   show?: boolean
-  /** dp; absent is the default, smaller on a narrow device. */
+  /** Absent is the bottom. Left is a column of icons over names; a narrow device draws it at the bottom. */
+  position?: NavPosition
+  /** dp; absent is the default, smaller on a narrow device. For the bottom only, as is [layout]. */
   height?: number
   labels?: NavLabels
   layout?: NavLayout

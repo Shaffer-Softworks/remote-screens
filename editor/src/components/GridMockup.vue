@@ -11,6 +11,7 @@ import {
   fitsAt,
   navBar,
   navBarHeight,
+  navRailWidth,
   reflow,
   spec,
   topBarHeight,
@@ -18,7 +19,7 @@ import {
 import { intercomStacks } from '../model/intercomLayout'
 import { blindsRoomRows } from '../model/blindsOpenCount'
 import { lightsRoomRows } from '../model/lightsOnCount'
-import { accentStyleOf, usePreviewPalette } from '../model/palette'
+import { PREVIEW_THEME, accentStyleOf, activeTheme, usePreviewPalette } from '../model/palette'
 import { iconOf, nameOf, stateOf } from '../model/tiles'
 import type { Page, Screen, Tile, TileSource } from '../model/types'
 import { domainOf, kindOf } from '../model/types'
@@ -48,6 +49,7 @@ const emit = defineEmits<{
 }>()
 
 const { colorOf, pastel } = usePreviewPalette()
+const previewTheme = inject(PREVIEW_THEME, activeTheme)
 
 const wallpaper = computed(() => {
   const token = props.page.backgroundImage
@@ -75,6 +77,7 @@ const gridLayout = computed(() =>
     props.device.h,
     topBarHeight(props.screen.topBar),
     navBarHeight(props.screen.navBar, props.device.w),
+    navRailWidth(props.screen.navBar, props.device.w),
   ),
 )
 // Dashboard thumbnails use the whole available area; the designer keeps its device frame.
@@ -147,7 +150,7 @@ const WEATHER_FORECAST = [
   { day: 'Sunday', condition: 'sunny', label: 'Sunny', high: '22°', low: '13°' },
 ]
 const weatherContent = computed(() => ({
-  w: props.device.w,
+  w: gridLayout.value.contentW,
   h: props.device.h - gridLayout.value.topBar - gridLayout.value.navBar,
 }))
 const weatherIsPortrait = computed(() => weatherContent.value.h > weatherContent.value.w)
@@ -158,6 +161,8 @@ const weatherHeroIcon = computed(() => {
   return 96
 })
 const isThermostatPanel = (tile: Tile) => kindOf(tile) === 'climate' && tile.full === true
+/** A theme with a panel style draws the Music page with solid cards, larger art and a filled play key. */
+const hasPanelStyle = computed(() => !!previewTheme.value?.panels)
 const isMusicPanel = (tile: Tile) => kindOf(tile) === 'music' && tile.full === true
 /** RPI's alarm page (AlarmPanel.kt): status and zones on the left, the pin keypad on the right. */
 const isAlarmPanel = (tile: Tile) => kindOf(tile) === 'alarm_control_panel' && tile.full === true
@@ -176,7 +181,7 @@ const ALARM_SCALE_MAX = 1.5
 const alarmLayout = computed(() => {
   const contentH = props.device.h - gridLayout.value.topBar - gridLayout.value.navBar
   const scale = Math.min(
-    Math.max(Math.min(props.device.w / ALARM_BASE_W, contentH / ALARM_BASE_H), ALARM_SCALE_MIN),
+    Math.max(Math.min(gridLayout.value.contentW / ALARM_BASE_W, contentH / ALARM_BASE_H), ALARM_SCALE_MIN),
     ALARM_SCALE_MAX,
   )
   const dp = (value: number) => `${value * scale}px`
@@ -247,10 +252,10 @@ const blindsRooms = computed(() => blindsRoomRows(state.areas, canvasEntities.va
 const isCamerasPanel = (tile: Tile) => kindOf(tile) === 'cameras' && tile.full === true
 const isIntercomPanel = (tile: Tile) => kindOf(tile) === 'intercom' && tile.full === true
 const isAssistPanel = (tile: Tile) => kindOf(tile) === 'assist' && tile.full === true
-const assistIsStacked = computed(() => props.device.w < 700)
+const assistIsStacked = computed(() => gridLayout.value.contentW < 700)
 const isEnergyDashboardPanel = (tile: Tile) => kindOf(tile) === 'energy_dashboard' && tile.full === true
 const intercomPage = computed(() => ({
-  w: props.device.w,
+  w: gridLayout.value.contentW,
   h: props.device.h - gridLayout.value.topBar - gridLayout.value.navBar,
 }))
 const intercomIsStacked = computed(() => intercomStacks(intercomPage.value.w, intercomPage.value.h))
@@ -301,9 +306,9 @@ function place(placement: { tile: Tile; col: number; row: number; w: number; h: 
     isCalendarPanel(placement)
   ) {
     return {
-      left: '0px',
+      left: `${gridLayout.value.navRail}px`,
       top: `${gridLayout.value.topBar}px`,
-      width: `${props.device.w}px`,
+      width: `${gridLayout.value.contentW}px`,
       height: `${props.device.h - gridLayout.value.topBar - gridLayout.value.navBar}px`,
       ...accentStyleOf(placement.tile.color, domainOf(placement.tile) ?? kindOf(placement.tile)),
     }
@@ -383,6 +388,19 @@ const nav = computed(() => {
     background: colorOf(bar.background),
     line: colorOf(bar.line),
     active: colorOf(bar.active),
+  }
+})
+// The left bar as NavRail.kt draws it.
+const RAIL_BUTTON = 88
+const RAIL_BUTTON_MIN = 64
+const rail = computed(() => {
+  const count = navButtons.value.length
+  const height = props.device.h - gridLayout.value.topBar
+  return {
+    height,
+    buttonH: Math.min(Math.max(height / count, RAIL_BUTTON_MIN), RAIL_BUTTON),
+    iconSize: nav.value.labels === 'icons' ? 34 : 28,
+    fontSize: nav.value.labels === 'text' ? 15 : 13,
   }
 })
 /** A button per visible page, then Settings for the bottom bar and modal drawer. */
@@ -621,9 +639,9 @@ const highlight = computed(() => {
         v-if="free"
         class="free"
         :style="{
-          left: '0px',
+          left: `${gridLayout.navRail}px`,
           top: `${gridLayout.topBar}px`,
-          width: `${device.w}px`,
+          width: `${gridLayout.contentW}px`,
           height: `${device.h - gridLayout.topBar - gridLayout.navBar}px`,
         }"
       >
@@ -654,6 +672,7 @@ const highlight = computed(() => {
           'weather-narrow': isWeatherPanel(placement.tile) && weatherContent.w < WEATHER_NARROW_DP,
           'thermostat-panel': isThermostatPanel(placement.tile),
           'music-panel': isMusicPanel(placement.tile),
+          'panel-style': isMusicPanel(placement.tile) && hasPanelStyle,
           'alarm-panel': isAlarmPanel(placement.tile),
           'lights-panel': isLightsPanel(placement.tile),
           'blinds-panel': isBlindsPanel(placement.tile),
@@ -720,7 +739,7 @@ const highlight = computed(() => {
                   <span class="ma-progress" />
                   <span class="ma-transport">
                     <MdiIcon name="skip-previous" :size="22" />
-                    <MdiIcon name="pause" :size="22" />
+                    <span class="ma-play"><MdiIcon name="pause" :size="22" /></span>
                     <MdiIcon name="skip-next" :size="22" />
                     <MdiIcon name="volume-minus" :size="22" />
                     <MdiIcon name="volume-plus" :size="22" />
@@ -1130,7 +1149,7 @@ const highlight = computed(() => {
             <span
               v-for="day in WEATHER_FORECAST.slice(
                 0,
-                Math.min(7, Math.floor((device.w - 20) / 120)),
+                Math.min(7, Math.floor((weatherContent.w - 20) / 120)),
               )"
               :key="day.day"
               class="wx-day"
@@ -1188,7 +1207,30 @@ const highlight = computed(() => {
       </p>
 
       <div
-        v-if="navShown"
+        v-if="gridLayout.navRail > 0"
+        class="rail"
+        :style="{
+          top: `${gridLayout.topBar}px`,
+          width: `${gridLayout.navRail}px`,
+          height: `${rail.height}px`,
+          background: nav.background,
+          borderRightColor: nav.line,
+          fontSize: `${rail.fontSize}px`,
+        }"
+      >
+        <span
+          v-for="b in navButtons"
+          :key="b.id"
+          class="button"
+          :class="{ on: b.on, settings: b.id === '_settings' }"
+          :style="{ height: `${rail.buttonH}px`, color: b.on ? nav.active : undefined }"
+        >
+          <MdiIcon v-if="nav.labels !== 'text'" :name="b.icon" :size="rail.iconSize" />
+          <span v-if="nav.labels !== 'icons'" class="name">{{ b.title }}</span>
+        </span>
+      </div>
+      <div
+        v-else-if="navShown"
         class="nav"
         :class="`labels-${nav.labels}`"
         :style="{
@@ -1223,7 +1265,7 @@ const highlight = computed(() => {
         title="Open the navigation drawer"
         :style="{
           top: `${PADDING}px`,
-          [drawerPanel.end ? 'right' : 'left']: `${PADDING}px`,
+          [drawerPanel.end ? 'right' : 'left']: `${PADDING + (drawerPanel.end ? 0 : gridLayout.navRail)}px`,
         }"
         @click.stop="drawerOpen = true"
         ><MdiIcon name="menu" :size="24"
@@ -1376,8 +1418,8 @@ const highlight = computed(() => {
 .tile {
   position: absolute;
   box-sizing: border-box;
-  border: 2px solid var(--rc-card-edge);
-  border-radius: 10px;
+  border: var(--rc-card-edge-width) solid var(--rc-card-edge);
+  border-radius: var(--rc-card-corner);
   background: var(--rc-card);
   display: flex;
   flex-direction: column;
@@ -1607,6 +1649,8 @@ const highlight = computed(() => {
   align-items: stretch;
   padding: 16px;
   background: var(--rc-page-fill, var(--rc-page));
+  border: none;
+  border-radius: 0;
 }
 
 .tile.alarm-panel {
@@ -2720,6 +2764,49 @@ const highlight = computed(() => {
   font-size: 14px;
 }
 
+.panel-style .ma-now,
+.panel-style .ma-card {
+  border: var(--rc-card-edge-width) solid var(--rc-card-edge);
+  border-radius: var(--rc-card-corner);
+  background: var(--rc-card);
+}
+
+.panel-style .ma-art {
+  width: 160px;
+  height: 160px;
+}
+
+.panel-style .ma-transport {
+  align-items: center;
+}
+
+.panel-style .ma-play {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--rc-fill);
+  color: var(--rc-fill-ink);
+}
+
+.panel-style .ma-segments {
+  padding: 3px;
+  background: var(--rc-track);
+}
+
+.panel-style .ma-segments i {
+  border-radius: 17px;
+  background: none;
+  color: var(--rc-ink-soft);
+}
+
+.panel-style .ma-segments i.on,
+.panel-style .ma-chips i.on {
+  background: var(--rc-fill);
+  color: var(--rc-fill-ink);
+}
+
 .ma-hint {
   color: var(--rc-ink-soft);
   font-size: 13px;
@@ -3073,6 +3160,50 @@ const highlight = computed(() => {
   border-top: 2px solid var(--rc-nav-line);
   box-sizing: border-box;
   background: var(--rc-nav);
+}
+
+.rail {
+  position: absolute;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  border-right: 1px solid var(--rc-nav-line);
+  background: var(--rc-nav);
+  color: var(--rc-ink-soft);
+  font-weight: 500;
+  overflow: hidden;
+}
+
+.rail .button {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.rail .button.on {
+  color: var(--rc-accent);
+}
+
+/* Settings stays in sight over pages that scroll on the tablet. */
+.rail .button.settings {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: inherit;
+}
+
+.rail .name {
+  max-width: 95px;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .nav .buttons {

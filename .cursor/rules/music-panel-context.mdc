@@ -20,3 +20,7 @@ Do the same math. Reading the raw attribute each second leaves the bar frozen. A
 ## Layout (already shipped)
 
 `nowPlayingProgress` (`MusicPanel.kt`) is RPI's `NowPlayingTrackTime` row: elapsed left, duration right, full-width `levelBar` under. Seek still uses `media_duration * step / PROGRESS_STEPS`.
+
+## In a theme with a panel style (Slate)
+
+`musicFrame` sizes the art (120 to 160 dp, 40% of the column) and the 52 dp play key, so keep its height sums in step with the drawing. Cards are solid with an edge (`musicCard`), Search / Queue is one segmented track (`listenSegments`), and the current queue row is raised with an accent title. Themes without one keep the RPI look.

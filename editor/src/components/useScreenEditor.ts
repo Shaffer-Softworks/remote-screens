@@ -20,6 +20,7 @@ import { history } from '../model/history'
 import { DEFAULT_THEME, activeThemeId } from '../model/palette'
 import { fromGrid, newRoot } from '../model/nodes'
 import { copyPage, newPageId } from '../model/pages'
+import { starterPage, type NewPageKind } from '../model/starterPages'
 import { newTile } from '../model/tiles'
 import {
   TILE_GROUP,
@@ -382,12 +383,24 @@ export function useScreenEditor(options: ScreenEditorOptions) {
     selectedId.value = null
   }
 
-  function addPage(kind: 'free' | 'grid'): void {
-    const id = newPageId()
-    const newPage: Page = { id, title: `Page ${screen.value.pages.length + 1}`, tiles: [] }
+  function emptyPage(kind: 'free' | 'grid'): Page {
+    const newPage: Page = {
+      id: newPageId(),
+      title: `Page ${screen.value.pages.length + 1}`,
+      tiles: [],
+    }
     if (kind === 'free') newPage.root = newRoot()
+    return newPage
+  }
+
+  /** Adds an empty page or a starter page, laid out for the size the canvas draws the screen at, and opens it. */
+  function addPage(kind: NewPageKind): void {
+    const newPage =
+      kind === 'free' || kind === 'grid'
+        ? emptyPage(kind)
+        : starterPage(kind, device.value.w, screen.value.pages)
     screen.value.pages.push(newPage)
-    pageId.value = id
+    pageId.value = newPage.id
     options.onShowSettings('page')
   }
 

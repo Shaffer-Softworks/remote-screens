@@ -590,7 +590,7 @@ data class TopBar(
     }
 }
 
-/** The bottom navigation bar: one button per visible page, then Settings. */
+/** The navigation bar, along the bottom or down the left side: one button per visible page, then Settings. */
 @Serializable
 data class NavBar(
     /** Off for a drawer only, or with the drawer off for no navigation at all (see [Screen.hasNavigation]). */
@@ -605,6 +605,11 @@ data class NavBar(
     val background: String? = null,
     val line: String? = null,
     val active: String? = null,
+    /**
+     * `bottom`, or `left` for a column of icons over names. On a device narrower than [Grid.NARROW] the left bar is
+     * drawn at the bottom. [height] and [layout] are for the bottom only.
+     */
+    val position: String = BOTTOM,
 ) {
     fun validated(): NavBar = copy(
         height = height?.coerceIn(MIN_HEIGHT, MAX_HEIGHT),
@@ -613,9 +618,13 @@ data class NavBar(
         background = background?.takeIf { it.length <= Theme.MAX_ID },
         line = line?.takeIf { it.length <= Theme.MAX_ID },
         active = active?.takeIf { it.length <= Theme.MAX_ID },
+        position = position.takeIf { it in POSITIONS } ?: BOTTOM,
     )
 
     companion object {
+        const val BOTTOM = "bottom"
+        const val LEFT = "left"
+        val POSITIONS = setOf(BOTTOM, LEFT)
         const val MIN_HEIGHT = 48
         const val MAX_HEIGHT = 160
         val LABELS = setOf("both", "icons", "text")

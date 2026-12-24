@@ -87,6 +87,7 @@
         "cellH": 202.0,
         "topBar": 48.0,
         "navBar": 102.0,
+        "navRail": 0.0,
         "large": true,
         "x": [
           12.0,
@@ -125,6 +126,7 @@
         "cellH": 218.0,
         "topBar": 0.0,
         "navBar": 102.0,
+        "navRail": 0.0,
         "large": true,
         "x": [
           12.0,
@@ -163,6 +165,7 @@
         "cellH": 213.2,
         "topBar": 48.0,
         "navBar": 102.0,
+        "navRail": 0.0,
         "large": true,
         "x": [
           12.0,
@@ -203,6 +206,7 @@
         "cellH": 205.0,
         "topBar": 48.0,
         "navBar": 102.0,
+        "navRail": 0.0,
         "large": true,
         "x": [
           12.0,
@@ -247,6 +251,7 @@
         "cellH": 166.0,
         "topBar": 48.0,
         "navBar": 66.0,
+        "navRail": 0.0,
         "large": false,
         "x": [
           12.0,
@@ -279,6 +284,7 @@
         "cellH": 135.3,
         "topBar": 48.0,
         "navBar": 102.0,
+        "navRail": 0.0,
         "large": false,
         "x": [
           12.0,
@@ -323,6 +329,7 @@
         "cellH": 626.0,
         "topBar": 48.0,
         "navBar": 102.0,
+        "navRail": 0.0,
         "large": false,
         "x": [
           12.0,
@@ -365,6 +372,7 @@
         "cellH": 191.3,
         "topBar": 80.0,
         "navBar": 102.0,
+        "navRail": 0.0,
         "large": true,
         "x": [
           12.0,
@@ -404,6 +412,7 @@
         "cellH": 258.3,
         "topBar": 48.0,
         "navBar": 48.0,
+        "navRail": 0.0,
         "large": true,
         "x": [
           12.0,
@@ -439,6 +448,7 @@
         "cellH": 262.5,
         "topBar": 36.0,
         "navBar": 140.0,
+        "navRail": 0.0,
         "large": true,
         "x": [
           12.0,
@@ -461,6 +471,129 @@
           535.0,
           807.5,
           1080.0
+        ]
+      }
+    },
+    {
+      "cols": 4,
+      "rows": 3,
+      "width": 1280,
+      "height": 800,
+      "topBar": true,
+      "navBar": 0,
+      "navRail": 104,
+      "expect": {
+        "cols": 4,
+        "rows": 3,
+        "cellW": 280.5,
+        "cellH": 236.0,
+        "topBar": 48.0,
+        "navBar": 0.0,
+        "navRail": 104.0,
+        "large": true,
+        "x": [
+          116.0,
+          406.5,
+          697.0,
+          987.5
+        ],
+        "y": [
+          60.0,
+          306.0,
+          552.0
+        ],
+        "w": [
+          280.5,
+          571.0,
+          861.5,
+          1152.0
+        ],
+        "h": [
+          236.0,
+          482.0,
+          728.0
+        ]
+      }
+    },
+    {
+      "cols": 3,
+      "rows": 2,
+      "width": 1024,
+      "height": 600,
+      "topBar": 32,
+      "navBar": 0,
+      "navRail": 104,
+      "expect": {
+        "cols": 3,
+        "rows": 2,
+        "cellW": 292.0,
+        "cellH": 267.0,
+        "topBar": 32.0,
+        "navBar": 0.0,
+        "navRail": 104.0,
+        "large": true,
+        "x": [
+          116.0,
+          418.0,
+          720.0
+        ],
+        "y": [
+          44.0,
+          321.0
+        ],
+        "w": [
+          292.0,
+          594.0,
+          896.0
+        ],
+        "h": [
+          267.0,
+          544.0
+        ]
+      }
+    },
+    {
+      "cols": 5,
+      "rows": 4,
+      "width": 1366.5,
+      "height": 853.4,
+      "topBar": false,
+      "navBar": 0,
+      "navRail": 104,
+      "expect": {
+        "cols": 5,
+        "rows": 4,
+        "cellW": 239.7,
+        "cellH": 199.9,
+        "topBar": 0.0,
+        "navBar": 0.0,
+        "navRail": 104.0,
+        "large": true,
+        "x": [
+          116.0,
+          365.7,
+          615.4,
+          865.1,
+          1114.8
+        ],
+        "y": [
+          12.0,
+          221.9,
+          431.8,
+          641.69995
+        ],
+        "w": [
+          239.7,
+          489.4,
+          739.1,
+          988.8,
+          1238.5
+        ],
+        "h": [
+          199.9,
+          409.8,
+          619.69995,
+          829.6
         ]
       }
     }

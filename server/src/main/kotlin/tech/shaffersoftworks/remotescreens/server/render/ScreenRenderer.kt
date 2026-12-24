@@ -22,6 +22,7 @@ import tech.shaffersoftworks.remotescreens.server.render.chrome.bindSystem
 import tech.shaffersoftworks.remotescreens.server.render.chrome.floatingMenuKey
 import tech.shaffersoftworks.remotescreens.server.render.chrome.navBar
 import tech.shaffersoftworks.remotescreens.server.render.chrome.navItems
+import tech.shaffersoftworks.remotescreens.server.render.chrome.navRail
 import tech.shaffersoftworks.remotescreens.server.render.chrome.navigationDrawer
 import tech.shaffersoftworks.remotescreens.server.render.chrome.settingsCorner
 import tech.shaffersoftworks.remotescreens.server.render.chrome.topBar
@@ -189,6 +190,7 @@ object ScreenRenderer {
             heightDp = device.heightDp.toFloat(),
             topBar = topBar,
             navBar = navBar,
+            navRail = Grid.navRailWidth(screen.navBar, widthDp),
         )
 
         val (bytes, docContext) = DocContext.build(
@@ -253,9 +255,9 @@ object ScreenRenderer {
         if (root != null) {
             freeForm(
                 root = root,
-                xDp = 0f,
+                xDp = spec.navRail,
                 yDp = spec.topBar,
-                wDp = spec.widthDp,
+                wDp = spec.contentW,
                 hDp = contentH,
                 pageIndex = pageIndex,
             ) { id -> screen.pages.firstOrNull { it.id == id }?.title }
@@ -269,7 +271,11 @@ object ScreenRenderer {
 
         val items = navItems(screen = screen, visible = visible, current = index, home = home)
 
-        if (screen.navBar.show) navBar(bar = screen.navBar, spec = spec, items = items)
+        if (spec.navRail > 0f) {
+            navRail(bar = screen.navBar, spec = spec, items = items, pageNumber = index)
+        } else if (screen.navBar.show) {
+            navBar(bar = screen.navBar, spec = spec, items = items)
+        }
 
         overBarsLayers(placed = placed, spec = spec, contentH = contentH)
 
@@ -325,9 +331,9 @@ object ScreenRenderer {
 
     /** The message shown on a page with no tiles. */
     private fun DocContext.emptyPage(spec: GridSpec, contentH: Float) {
-        placeAt(0f, spec.topBar) {
+        placeAt(spec.navRail, spec.topBar) {
             rcScope.Box(
-                modifier = Modifier.size(units.px(spec.widthDp), units.px(contentH)),
+                modifier = Modifier.size(units.px(spec.contentW), units.px(contentH)),
                 horizontal = RcHorizontalPositioning.Center,
                 vertical = RcVerticalPositioning.Center,
             ) {
@@ -338,7 +344,7 @@ object ScreenRenderer {
                     align = RcTextAlign.Center,
                     lines = 3,
                     modifier = Modifier.width(
-                        this@emptyPage.units.px(spec.widthDp * TOP_BAR_MIN_SCALE),
+                        this@emptyPage.units.px(spec.contentW * TOP_BAR_MIN_SCALE),
                     ),
                 )
             }
@@ -351,7 +357,7 @@ object ScreenRenderer {
         val source = token?.let { BackgroundStore.pictureSource(screenId = screen.id, pageId = page.id, token = it) }
 
         if (source != null) {
-            val widthPx = units.px(spec.widthDp).toInt().coerceAtLeast(1)
+            val widthPx = units.px(spec.contentW).toInt().coerceAtLeast(1)
             val heightPx = units.px(contentH).toInt().coerceAtLeast(1)
             val slot = "bg.${page.id}"
 
@@ -368,7 +374,7 @@ object ScreenRenderer {
 
             rcScope.Box(
                 Modifier.fillMaxSize().padding(
-                    start = units.px(0f),
+                    start = units.px(spec.navRail),
                     top = units.px(spec.topBar),
                     end = 0f,
                     bottom = 0f,
@@ -377,7 +383,7 @@ object ScreenRenderer {
                 Image(
                     image = this@pageBackground.image(name = slot, width = widthPx, height = heightPx),
                     modifier = Modifier.size(
-                        this@pageBackground.units.px(spec.widthDp),
+                        this@pageBackground.units.px(spec.contentW),
                         this@pageBackground.units.px(contentH),
                     ),
                     contentScale = RcContentScale.Crop,
@@ -392,9 +398,9 @@ object ScreenRenderer {
 
         return if (tile.edgeToEdge()) {
             TileBox(
-                x = 0f,
+                x = spec.navRail,
                 y = spec.topBar,
-                w = spec.widthDp,
+                w = spec.contentW,
                 h = contentH,
                 cols = placement.w,
                 rows = placement.h,

@@ -67,6 +67,35 @@ describe('screen editor state', () => {
     expect(shown).toEqual(['page'])
   })
 
+  it('adds a starter page for the size on show, which undo takes away again', async () => {
+    const editor = await setUp()
+    editor.addPage('home')
+    editor.addPage('home')
+    expect(editor.screen.value.pages.map(page => page.title)).toEqual([
+      'Home',
+      'Lights',
+      'Home 2',
+      'Home 3',
+    ])
+    expect(editor.page.value.root?.type).toBe('row')
+    // Nothing watches for edits here, so the step is recorded by handing the screen over.
+    editor.carryOver()
+    const after = await setUp()
+    after.undo()
+    expect(after.screen.value.pages.map(page => page.id)).toEqual(['home', 'lights'])
+    expect(after.page.value.id).toBe('home')
+    after.redo()
+    expect(after.screen.value.pages).toHaveLength(4)
+  })
+
+  it('lays a starter page out in one column for a narrow screen', async () => {
+    const editor = await setUp()
+    editor.screen.value.designSize = { widthDp: 480, heightDp: 800 }
+    editor.deviceKey.value = 'custom'
+    editor.addPage('room')
+    expect(editor.page.value.root?.type).toBe('column')
+  })
+
   it('tells the design when something is picked by hand, not when the selection is cleared', async () => {
     const onPick = vi.fn()
     const editor = await setUp({ onPick })

@@ -11,10 +11,10 @@ alwaysApply: false
 | Package | Holds |
 |---|---|
 | `render` | Document session only: `ScreenRenderer`, `DocContext` (with `DocInputs`, what a document is drawn from, and `DocOutputs`, what it leaves for the session), `Binding`, `Rc`, `Vars`, `EntityPresenter`, `HaRenderFlags`, `Alerts`, `OverBarsLayer` (the layers full-page panels draw over the bars) |
-| `render.chrome` | What every page has around its content: `TopBar`, `NavBar`, `NavDrawer` (the menu keys and the native drawer's metadata) |
+| `render.chrome` | What every page has around its content: `TopBar`, `NavBar`, `NavRail` (the bar at the left), `NavDrawer` (the menu keys and the native drawer's metadata) |
 | `render.overlay` | `LiveOverlay`, sealed, and its kinds `LiveVideo`, `LiveMap`, `LiveSearch`, `LiveEnergyDashboard`, `LiveAssist`: native views the player draws over a box. They do not import `DocContext`; a renderer registers one with `outputs.addOverlay` |
-| `render.theme` | `Color` (`Rpi`, `Light`, `Oled`, `Contrast`), `ThemeModel` (`Role`, `Pastel`, `Palette`, `Units`), `Themes` |
-| `render.widgets` | Shared building blocks: `Widgets` (`Type`, `Weight`, `label`, `key`, `icon`, `gap`, ...), `Controls`, `Icons`, `HaWeatherIcons`, `QrBitmaps`, `MarkdownLines` |
+| `render.theme` | `Color` (`Rpi`, `Light`, `Oled`, `Contrast`, `Slate` and its three colour versions), `ThemeModel` (`Role`, `Pastel`, `Palette`, `Units`), `Themes` |
+| `render.widgets` | Shared building blocks: `Widgets` (`Type`, `Weight`, `label`, `key`, `icon`, `gap`, ...), `Controls`, `PanelSurface` (corner and edge of a theme with a panel style), `Icons`, `HaWeatherIcons`, `QrBitmaps`, `MarkdownLines` |
 | `render.panels.<feature>` | Full-page tiles (`alarm`, `blinds`, `calendar`, `cameras`, `energy`, `energydashboard`, `home`, `intercom`, `lights`, `music`, `security`, `thermostat`, `vacuum`, `weather`). Each keeps its `*Panel`, `*Bind`, `*Metrics` together. A card or diagram the page draws (`vacuumCard`, `energyFlow`) lives in that panel package |
 | `render.notifications` | `NotificationShadeRenderer`: the tablet's notification shade, drawn into the overlay slot from a `notifications.ShadeView` |
 | `render.freeform` | Free-form renderer: `FreeForm`, `FreeFormBlocks`, `FreeFormNodes`, `FreeFormLayout`, `FreeFormMedia`, ... |

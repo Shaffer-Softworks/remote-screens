@@ -18,6 +18,8 @@ A normal preview refresh only recompiles the Android preview file; it does not r
 | --- | --- |
 | [ServerPreviews.kt](src/main/kotlin/tech/shaffersoftworks/remotescreens/preview/ServerPreviews.kt) | Demo screens and an AndroidX tooling comparison |
 | [NavigationPreviews.kt](src/main/kotlin/tech/shaffersoftworks/remotescreens/preview/NavigationPreviews.kt) | Menu drawer key on each side and without the top or bottom bar |
+| [PanelStylePreviews.kt](src/main/kotlin/tech/shaffersoftworks/remotescreens/preview/PanelStylePreviews.kt) | The themes with a panel style: tiles and the Music page beside the left bar |
+| [StarterPagePreviews.kt](src/main/kotlin/tech/shaffersoftworks/remotescreens/preview/StarterPagePreviews.kt) | The editor's starter pages, new and linked to the demo home, wide and narrow |
 | [TilesPreviews.kt](src/main/kotlin/tech/shaffersoftworks/remotescreens/preview/TilesPreviews.kt) | Every catalogue tile in every advertised size |
 | [CardsPreviews.kt](src/main/kotlin/tech/shaffersoftworks/remotescreens/preview/CardsPreviews.kt) | Every entity card, plus history and energy |
 | [PanelsPreviews.kt](src/main/kotlin/tech/shaffersoftworks/remotescreens/preview/PanelsPreviews.kt) | Full-screen panels, selected camera, music modes, home with a person photo |

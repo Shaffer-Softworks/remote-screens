@@ -2,10 +2,8 @@
 
 package tech.shaffersoftworks.remotescreens.server.render
 
-import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
-import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
-import androidx.compose.remote.creation.dsl.RcComponentId
 import androidx.compose.remote.creation.dsl.Modifier
+import androidx.compose.remote.creation.dsl.RcComponentId
 import androidx.compose.remote.creation.dsl.RcContentScale
 import androidx.compose.remote.creation.dsl.RcHorizontalPositioning
 import androidx.compose.remote.creation.dsl.RcTextAlign
@@ -19,19 +17,23 @@ import androidx.compose.remote.creation.dsl.horizontalWeight
 import androidx.compose.remote.creation.dsl.padding
 import androidx.compose.remote.creation.dsl.size
 import androidx.compose.remote.creation.dsl.width
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
+import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
+import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
-import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
 import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
 import tech.shaffersoftworks.remotescreens.server.render.widgets.key
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
+import tech.shaffersoftworks.remotescreens.server.render.widgets.panelCornerDp
 import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
+import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
+import tech.shaffersoftworks.remotescreens.server.render.widgets.withPanelBorder
 import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Verb
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonObject
 
 /** A message sent to screens by the `remote_screens.show_alert` service or the `remote_screens_alert` event. */
 @Serializable
@@ -108,9 +110,11 @@ object AlertRenderer {
                 horizontal = RcHorizontalPositioning.Center,
                 vertical = RcVerticalPositioning.Center,
             ) {
-                val panel = Modifier.width(docContext.units.px(panelW))
-                    .clip(docContext.rounded(PANEL_CORNER_DP))
-                    .background(docContext.role(Role.CARD))
+                val panel = docContext.withPanelBorder(
+                    Modifier.width(docContext.units.px(panelW))
+                        .clip(docContext.rounded(docContext.panelCornerDp(PANEL_CORNER_DP)))
+                        .background(docContext.role(Role.CARD)),
+                )
 
                 Column(
                     docContext.withTapAction(
