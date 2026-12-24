@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.77
+
+### What's Changed
+* chore(release): sync 0.7.77 on main by @github-actions[bot] in https://github.com/Shaffer-Softworks/remote-screens/pull/297
+* Rewrite the integration move steps as a numbered order by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/298
+* Give the Stage design Tablets and Tools pages of their own by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/300
+* Add Slate themes, a left navigation bar and starter pages by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/301
+
+
+**Full Changelog**: https://github.com/Shaffer-Softworks/remote-screens/compare/v0.7.77...v0.8.77
+
 ## 0.7.77
 
 ### Highlights
