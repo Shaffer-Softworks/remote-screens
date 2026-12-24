@@ -8,7 +8,6 @@ import androidx.compose.remote.creation.dsl.RcColor
 import androidx.compose.remote.creation.dsl.RcContentScale
 import androidx.compose.remote.creation.dsl.RcFloat
 import androidx.compose.remote.creation.dsl.RcHorizontalPositioning
-import androidx.compose.remote.creation.dsl.RcInteger
 import androidx.compose.remote.creation.dsl.RcPaintStyle
 import androidx.compose.remote.creation.dsl.RcRowHorizontalPositioning
 import androidx.compose.remote.creation.dsl.RcStrokeCap
@@ -17,7 +16,6 @@ import androidx.compose.remote.creation.dsl.RcTextAlign
 import androidx.compose.remote.creation.dsl.RcVerticalPositioning
 import androidx.compose.remote.creation.dsl.background
 import androidx.compose.remote.creation.dsl.clip
-import androidx.compose.remote.creation.dsl.fillMaxSize
 import androidx.compose.remote.creation.dsl.fillMaxWidth
 import androidx.compose.remote.creation.dsl.height
 import androidx.compose.remote.creation.dsl.horizontalWeight
@@ -847,94 +845,5 @@ internal fun DocContext.markdownNode(node: Node, axis: Axis, pages: Pages) {
                 isStruckThrough = line.isStruckThrough,
             )
         }
-    }
-}
-
-/** Tab strip plus a StateLayout of children; the player keeps the selected index in `n.<id>.tab`. */
-internal fun DocContext.tabsNode(node: Node, self: Dims, axis: Axis, pages: Pages) {
-    val children = node.children.filter { !it.hidden }
-
-    val labels = node.props["labels"]?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
-        ?: children.mapIndexed { index, child -> child.props["label"] ?: child.props["text"] ?: "Tab ${index + 1}" }
-
-    val shown = labels.take(minOf(labels.size, children.size).coerceAtLeast(0))
-    val tabVar = "n.${node.id}.tab"
-    val selected = int(tabVar, 0)
-    val gap = node.props["gap"]?.toFloatOrNull()?.coerceAtLeast(0f) ?: Metrics.KEYS_GAP_DP
-    val stripH = Metrics.TABS_STRIP_H
-    val bodyH = (self.h - node.style.padY - stripH - gap).coerceAtLeast(1f)
-    val bodyW = (self.w - node.style.padX).coerceAtLeast(1f)
-
-    rcScope.Column(
-        styled(node = node, axis = axis, pages = pages, base = measured(node = node, axis = axis, self = self))
-    ) {
-        val doc = this@tabsNode
-        doc.tabStrip(shown = shown, tabVar = tabVar, selected = selected, stripH = stripH)
-        Spacer(Modifier.height(doc.units.px(gap)))
-
-        StateLayout(selected, Modifier.size(doc.units.px(bodyW), doc.units.px(bodyH))) {
-            for (child in children) {
-                Box(Modifier.fillMaxSize()) {
-                    doc.node(node = child, self = Dims(bodyW, bodyH), axis = Axis.BOX, pages = pages)
-                }
-            }
-        }
-    }
-}
-
-/** Mockup strip: "Note | Light" with a teal underline on the active label. */
-internal fun DocContext.tabStrip(
-    shown: List<String>,
-    tabVar: String,
-    selected: RcInteger,
-    stripH: Float,
-) {
-    rcScope.StateLayout(selected, Modifier.fillMaxWidth().height(units.px(stripH))) {
-        for (sel in shown.indices) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontal = RcRowHorizontalPositioning.Start,
-                vertical = RcVerticalPositioning.Center,
-            ) {
-                val doc = this@tabStrip
-
-                shown.forEachIndexed { index, label ->
-                    if (index > 0) {
-                        Spacer(Modifier.width(doc.units.px(Metrics.TABS_PIPE_GAP_DP)))
-                        doc.label(text = "|", sp = Type.BODY, color = doc.role(Role.INK_DIM))
-                        Spacer(Modifier.width(doc.units.px(Metrics.TABS_PIPE_GAP_DP)))
-                    }
-
-                    doc.tabLabel(
-                        label = label,
-                        active = index == sel,
-                        ref = ActionRef(tile = "_", verb = "set", arg = "$tabVar|$index")
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** One tab of a `tabs` strip: [label] over an accent underline while [active]. A tap sends [ref]. */
-internal fun DocContext.tabLabel(label: String, active: Boolean, ref: ActionRef) {
-    val underlineW = maxOf(label.length * Metrics.TABS_CHAR_W_DP, Metrics.TABS_UNDERLINE_MIN_W)
-
-    rcScope.Column(withTapAction(Modifier, ref), horizontal = RcHorizontalPositioning.Center) {
-        val doc = this@tabLabel
-
-        doc.label(
-            text = label,
-            sp = Type.BODY,
-            color = if (active) doc.role(Role.INK) else doc.role(Role.INK_DIM),
-            weight = if (active) Weight.SEMI_BOLD else Weight.NORMAL,
-        )
-
-        Spacer(Modifier.height(doc.units.px(Metrics.TABS_UNDERLINE_GAP_DP)))
-
-        Box(
-            Modifier.size(doc.units.px(underlineW), doc.units.px(Metrics.TABS_UNDERLINE_H))
-                .background(if (active) doc.role(Role.ACCENT) else doc.role(Role.PAGE)),
-        )
     }
 }

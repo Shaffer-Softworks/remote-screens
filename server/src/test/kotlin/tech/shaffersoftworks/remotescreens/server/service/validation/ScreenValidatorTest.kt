@@ -43,7 +43,7 @@ class ScreenValidatorTest {
                 "s",
                 "Wall",
                 topBar = TopBar(height = 999, clockWidth = 1, background = "x".repeat(99)),
-                navBar = NavBar(height = 2, labels = "huge", layout = "diagonal", active = "pink"),
+                navBar = NavBar(height = 2, labels = "huge", layout = "diagonal", active = "pink", position = "top"),
             ),
         )
 
@@ -54,6 +54,9 @@ class ScreenValidatorTest {
         assertEquals("both", s.navBar.labels)
         assertEquals("spread", s.navBar.layout)
         assertEquals("pink", s.navBar.active)
+        assertEquals("bottom", s.navBar.position)
+        val left = Screen("s", "Wall", navBar = NavBar(position = "left"))
+        assertEquals("left", ScreenValidator.validate(left).navBar.position)
         assertEquals(NavBar(), ScreenValidator.validate(Screen("s", "Wall")).navBar)
         val defaults = ScreenValidator.validate(Screen("s", "Wall")).topBar
         assertEquals(false, defaults.wifi)

@@ -6,6 +6,7 @@ import {
   fitsAt,
   navBar,
   navBarHeight,
+  navRailWidth,
   reflow,
   spec,
   suggest,
@@ -29,9 +30,10 @@ describe('the same grid as the add-on', () => {
   }
 
   for (const case_ of fixture.spec) {
-    // `topBar` is whether the default bar shows, or its height; `navBar`, when given, is the bottom bar's height;
+    // `topBar` is whether the default bar shows, or its height; `navBar`, when given, is the bottom bar's height,
+    // and `navRail` the left bar's width.
     const top = typeof case_.topBar === 'boolean' ? (case_.topBar ? TOP_BAR : 0) : case_.topBar
-    const bars = `${top === TOP_BAR ? '' : ` with a ${top} dp top bar`}${case_.navBar === undefined ? '' : ` and a ${case_.navBar} dp nav bar`}`
+    const bars = `${top === TOP_BAR ? '' : ` with a ${top} dp top bar`}${case_.navBar === undefined ? '' : ` and a ${case_.navBar} dp nav bar`}${case_.navRail ? ` beside a ${case_.navRail} dp left bar` : ''}`
     it(`measures ${case_.cols}x${case_.rows} on ${case_.width}x${case_.height}${bars}`, () => {
       const grid = spec(
         { cols: case_.cols, rows: case_.rows },
@@ -39,6 +41,7 @@ describe('the same grid as the add-on', () => {
         case_.height,
         top,
         case_.navBar ?? navBar(case_.width),
+        case_.navRail,
       )
       const expected = case_.expect
       expect([grid.cols, grid.rows, grid.large]).toEqual([
@@ -50,6 +53,7 @@ describe('the same grid as the add-on', () => {
       expect(grid.cellH).toBeCloseTo(expected.cellH, 3)
       expect(grid.topBar).toBeCloseTo(expected.topBar, 3)
       expect(grid.navBar).toBeCloseTo(expected.navBar, 3)
+      expect(grid.navRail).toBeCloseTo(expected.navRail, 3)
       expected.x.forEach((value: number, i: number) => expect(grid.x(i)).toBeCloseTo(value, 3))
       expected.y.forEach((value: number, i: number) => expect(grid.y(i)).toBeCloseTo(value, 3))
       expected.w.forEach((value: number, i: number) => expect(grid.w(i + 1)).toBeCloseTo(value, 3))
@@ -82,6 +86,16 @@ describe('bar heights', () => {
     expect(navBarHeight({}, 400)).toBe(navBar(400))
     expect(navBarHeight({ height: 80 }, 1280)).toBe(80)
     expect(navBarHeight({ show: false, height: 80 }, 1280)).toBe(0)
+  })
+
+  it('go to the left bar when the device is wide enough for it', () => {
+    expect(navRailWidth({ position: 'left' }, 1280)).toBe(104)
+    expect(navBarHeight({ position: 'left', height: 80 }, 1280)).toBe(0)
+    expect(navRailWidth({ position: 'left' }, 599)).toBe(0)
+    expect(navBarHeight({ position: 'left' }, 599)).toBe(navBar(599))
+    expect(navRailWidth({ position: 'left', show: false }, 1280)).toBe(0)
+    expect(navRailWidth({ position: 'bottom' }, 1280)).toBe(0)
+    expect(navRailWidth(undefined, 1280)).toBe(0)
   })
 
 })

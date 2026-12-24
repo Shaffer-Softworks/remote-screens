@@ -21,10 +21,14 @@ data class GridSpec(
     val navBar: Float,
     val cellW: Float,
     val cellH: Float,
+    /** The navigation bar as a column at the left, under the top bar; 0 with the bar at the bottom. */
+    val navRail: Float = 0f,
 ) {
+    /** The width the page has, right of [navRail]. */
+    val contentW: Float get() = widthDp - navRail
     val large: Boolean get() = cellW >= 170f && cellH >= 170f
 
-    fun x(col: Int): Float = padding + col * (cellW + gap)
+    fun x(col: Int): Float = navRail + padding + col * (cellW + gap)
     fun y(row: Int): Float = topBar + padding + row * (cellH + gap)
     fun w(span: Int): Float = span * cellW + (span - 1) * gap
     fun h(span: Int): Float = span * cellH + (span - 1) * gap
@@ -40,6 +44,7 @@ object Grid {
     const val TOP_BAR = 48f
     const val NAV_BAR = 102f
     const val COMPACT_NAV_BAR = 66f
+    const val NAV_RAIL = 104f
     const val MODAL_DRAWER = 300f
 
     /** Narrower than this is a phone or a small wall panel: a compact navigation bar and no date in the header. */
@@ -50,8 +55,13 @@ object Grid {
     /** The height [bar] takes: none when hidden, else its own or the default. */
     fun topBarHeight(bar: TopBar): Float = if (!bar.show) 0f else bar.height?.toFloat() ?: TOP_BAR
 
+    /** The height [bar] takes at the bottom: none when hidden or at the left. */
     fun navBarHeight(bar: NavBar, widthDp: Float): Float =
-        if (!bar.show) 0f else bar.height?.toFloat() ?: navBar(widthDp)
+        if (!bar.show || navRailWidth(bar, widthDp) > 0f) 0f else bar.height?.toFloat() ?: navBar(widthDp)
+
+    /** The width [bar] takes at the left; none when hidden, at the bottom, or on a device too narrow to spare it. */
+    fun navRailWidth(bar: NavBar, widthDp: Float): Float =
+        if (bar.show && bar.position == NavBar.LEFT && widthDp >= NARROW) NAV_RAIL else 0f
 
     /** The grid a device of this size gets when it is adopted. */
     fun suggest(widthDp: Float, heightDp: Float): GridSize {
@@ -65,16 +75,20 @@ object Grid {
         return GridSize(fit(availableWidth), fit(availableHeight))
     }
 
-    /** The geometry of [size] on a device of [widthDp] by [heightDp], between bars [topBar] and [navBar] dp tall. */
+    /**
+     * The geometry of [size] on a device of [widthDp] by [heightDp], between bars [topBar] and [navBar] dp tall and
+     * right of a [navRail] dp wide one.
+     */
     fun spec(
         size: GridSize,
         widthDp: Float,
         heightDp: Float,
         topBar: Float = TOP_BAR,
         navBar: Float = navBar(widthDp),
+        navRail: Float = 0f,
     ): GridSpec {
         val (availableWidth, availableHeight) = available(
-            widthDp = widthDp,
+            widthDp = widthDp - navRail,
             heightDp = heightDp,
             topBar = topBar,
             navBar = navBar,
@@ -96,6 +110,7 @@ object Grid {
             navBar = navBar,
             cellW = cellW,
             cellH = cellH,
+            navRail = navRail,
         )
     }
 

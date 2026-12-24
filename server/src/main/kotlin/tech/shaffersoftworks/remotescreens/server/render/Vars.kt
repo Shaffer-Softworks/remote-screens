@@ -173,7 +173,10 @@ private fun DocContext.iconArgb(isAvailable: Boolean, on: Boolean, tint: Int): I
     else -> Role.INK_DIM.argb
 }
 
-/** A row of choices (modes, options, speeds): the chosen one is teal; icon and label stay page ink. */
+/**
+ * A row of choices (modes, options, speeds): the chosen one is teal; icon and label stay page ink. A theme with a
+ * panel style names its own fill and ink for the chosen one.
+ */
 fun DocContext.bindChoices(
     scopeId: String,
     group: String,
@@ -183,6 +186,8 @@ fun DocContext.bindChoices(
 ) {
     bindValues(entityId) { states ->
         val current = states[entityId]?.let(chosen)
+        val onFill = palette.panels?.fill ?: Role.KEY_ON
+        val onInk = palette.panels?.fillInk ?: Role.INK
 
         choices.flatMapIndexed { index, choice ->
             val on = choice == current
@@ -190,11 +195,11 @@ fun DocContext.bindChoices(
             listOf(
                 VarValue.color(
                     Vars.option(scope = scopeId, group = group, index = index, key = Vars.KEY_BG),
-                    (if (on) Role.KEY_ON else Role.KEY).argb,
+                    (if (on) onFill else Role.KEY).argb,
                 ),
                 VarValue.color(
                     Vars.option(scope = scopeId, group = group, index = index, key = Vars.KEY_INK),
-                    Role.INK.argb,
+                    (if (on) onInk else Role.INK).argb,
                 ),
             )
         }

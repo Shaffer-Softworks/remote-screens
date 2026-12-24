@@ -90,8 +90,22 @@ enum class Pastel(val key: String) {
     }
 }
 
-/** Every role and pastel of one theme, as ARGB. */
-class Palette(private val roles: IntArray, private val pastels: IntArray) {
+/**
+ * How a theme draws its cards and panels beyond their colours. A theme without one keeps the square-ish RPI cards, so
+ * their documents stay as they are.
+ */
+data class PanelStyle(
+    /** The corner of a card or panel, in dp. */
+    val cornerDp: Float = 16f,
+    /** The line around a card or panel in [Role.CARD_EDGE], in dp. */
+    val borderDp: Float = 1f,
+    /** What fills a chosen tab or option and the play key, and the ink on it. */
+    val fill: Role = Role.ACCENT_DARK,
+    val fillInk: Role = Role.INK,
+)
+
+/** Every role and pastel of one theme, as ARGB, and its [PanelStyle] if it has one. */
+class Palette(private val roles: IntArray, private val pastels: IntArray, val panels: PanelStyle? = null) {
     init {
         require(roles.size == Role.entries.size && pastels.size == Pastel.entries.size)
     }
@@ -104,11 +118,15 @@ class Palette(private val roles: IntArray, private val pastels: IntArray) {
     /** Whether the page is dark, so pictures such as the map pick a matching style. */
     val dark: Boolean get() = luminance(get(Role.PAGE)) < 0.5f
 
-    /** This palette with the given roles and pastels replaced; the rest stay. */
+    /** This palette with the given roles and pastels replaced; the rest, and the panel style, stay. */
     fun with(roles: Map<Role, Int>, pastels: Map<Pastel, Int>): Palette = Palette(
         IntArray(this.roles.size) { i -> roles[Role.entries[i]] ?: this.roles[i] },
         IntArray(this.pastels.size) { i -> pastels[Pastel.entries[i]] ?: this.pastels[i] },
+        panels,
     )
+
+    /** This palette drawing its cards and panels as [style] says. */
+    fun styled(style: PanelStyle): Palette = Palette(roles, pastels, style)
 
     private fun luminance(argb: Int): Float {
         val r = (argb shr RED_SHIFT) and CHANNEL_MASK

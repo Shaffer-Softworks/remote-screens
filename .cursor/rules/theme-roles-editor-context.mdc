@@ -26,3 +26,10 @@ Authors edit colours on **Themes**; each role needs a one-line “where it appli
 - `ok` is picker-only today (no player `Role.OK` path) — blurb must say so.
 - `key_on_ink` ≠ nav ink; nav stays `ink` on teal.
 - When adding a Kotlin `Role`, add a section entry + CSS var via `themeVars` (`role_key` → `--rc-role-key`).
+
+## Panel style
+
+- `Palette.panels` (`PanelStyle`: corner, border, `fill`, `fillInk`) is null for the first four built-ins, so their documents stay byte for byte the same (`GoldenRenderTest`). A theme based on one that has it inherits it.
+- With it: `panelCornerDp()` and `withPanelBorder()` on tiles, card pop-ups and alerts, `bindChoices` and the Music page's tabs, chips and play key in `fill` / `fillInk`. `ResolvedTheme.panels` carries it to the editor as `--rc-card-corner`, `--rc-card-edge-width`, `--rc-fill` and `--rc-fill-ink`.
+- On **Themes**, a theme with a panel style is drawn by `ThemePanelPreview.vue` (left bar, panels, tabs, room rows) and the others by the preview in `ThemesView.vue`. A new role belongs in both. The left bar has no fill behind the current page, so the panel preview shows `nav_on` in a small bottom bar, as a narrow screen draws it. `ThemesView.test.ts` checks which theme gets which.
+- `ThemesTest.panelThemesKeepTheirInksReadable` checks every ink against the fills it is drawn on. Add a pair there when a renderer combines two roles in a new way.

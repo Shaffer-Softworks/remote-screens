@@ -47,7 +47,7 @@ internal fun DocContext.menuKey(drawer: Drawer, end: Boolean, sizeDp: Float, gap
 
 /** A menu button for screens without a top bar. */
 internal fun DocContext.floatingMenuKey(drawer: Drawer, spec: GridSpec) {
-    val x = if (drawer.end) spec.widthDp - spec.padding - FLOATING_MENU_KEY_DP else spec.padding
+    val x = if (drawer.end) spec.widthDp - spec.padding - FLOATING_MENU_KEY_DP else spec.navRail + spec.padding
 
     placeAt(x, spec.padding) {
         key(

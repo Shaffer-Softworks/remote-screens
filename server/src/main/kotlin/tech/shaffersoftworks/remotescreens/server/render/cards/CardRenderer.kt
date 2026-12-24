@@ -2,21 +2,26 @@
 
 package tech.shaffersoftworks.remotescreens.server.render.cards
 
+import androidx.compose.remote.creation.dsl.Modifier
+import androidx.compose.remote.creation.dsl.RcHorizontalPositioning
+import androidx.compose.remote.creation.dsl.RcVerticalPositioning
+import androidx.compose.remote.creation.dsl.background
+import androidx.compose.remote.creation.dsl.clip
+import androidx.compose.remote.creation.dsl.fillMaxSize
+import androidx.compose.remote.creation.dsl.fillMaxWidth
+import androidx.compose.remote.creation.dsl.height
+import androidx.compose.remote.creation.dsl.padding
+import androidx.compose.remote.creation.dsl.size
+import androidx.compose.remote.creation.dsl.verticalWeight
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityId
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.feature.vacuum.VacuumUiState
 import tech.shaffersoftworks.remotescreens.server.render.Device
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
-import tech.shaffersoftworks.remotescreens.server.render.freeform.accent
-import tech.shaffersoftworks.remotescreens.server.render.withTileAccent
-import tech.shaffersoftworks.remotescreens.server.render.theme.Pastel
 import tech.shaffersoftworks.remotescreens.server.render.RenderInput
 import tech.shaffersoftworks.remotescreens.server.render.RenderedDoc
-import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.bindEntity
 import tech.shaffersoftworks.remotescreens.server.render.bindTileColors
-import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
-import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
-import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.server.render.cards.alarm.alarmCard
 import tech.shaffersoftworks.remotescreens.server.render.cards.calendar.calendarCard
 import tech.shaffersoftworks.remotescreens.server.render.cards.camera.cameraCard
@@ -43,24 +48,21 @@ import tech.shaffersoftworks.remotescreens.server.render.cards.toggle.toggleCard
 import tech.shaffersoftworks.remotescreens.server.render.cards.valve.valveCard
 import tech.shaffersoftworks.remotescreens.server.render.cards.waterheater.waterHeaterCard
 import tech.shaffersoftworks.remotescreens.server.render.cards.weather.weatherCard
+import tech.shaffersoftworks.remotescreens.server.render.freeform.accent
+import tech.shaffersoftworks.remotescreens.server.render.keptVerticalScroll
 import tech.shaffersoftworks.remotescreens.server.render.panels.energy.energyFlow
 import tech.shaffersoftworks.remotescreens.server.render.panels.vacuum.vacuumCard
 import tech.shaffersoftworks.remotescreens.server.render.panels.vacuum.vacuumRoomsLayer
-import androidx.compose.remote.creation.dsl.Modifier
-import androidx.compose.remote.creation.dsl.RcHorizontalPositioning
-import androidx.compose.remote.creation.dsl.RcVerticalPositioning
-import androidx.compose.remote.creation.dsl.height
-import androidx.compose.remote.creation.dsl.background
-import androidx.compose.remote.creation.dsl.clip
-import androidx.compose.remote.creation.dsl.fillMaxSize
-import androidx.compose.remote.creation.dsl.fillMaxWidth
-import androidx.compose.remote.creation.dsl.padding
-import androidx.compose.remote.creation.dsl.size
-import tech.shaffersoftworks.remotescreens.server.render.keptVerticalScroll
-import androidx.compose.remote.creation.dsl.verticalWeight
+import tech.shaffersoftworks.remotescreens.server.render.theme.Pastel
+import tech.shaffersoftworks.remotescreens.server.render.theme.Role
+import tech.shaffersoftworks.remotescreens.server.render.widgets.panelCornerDp
+import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
+import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
+import tech.shaffersoftworks.remotescreens.server.render.widgets.withPanelBorder
+import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
+import tech.shaffersoftworks.remotescreens.server.render.withTileAccent
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Catalogue
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityId
 
 /**
  * The card a long press opens: the whole of one entity, on a panel over the page. A card is its own document in the
@@ -164,9 +166,11 @@ object CardRenderer {
     ) {
         rcScope.Column(
             withTapAction(
-                Modifier.size(units.px(panelW), units.px(panelH))
-                    .clip(rounded(CardChrome.PANEL_CORNER_DP))
-                    .background(role(Role.CARD)),
+                withPanelBorder(
+                    Modifier.size(units.px(panelW), units.px(panelH))
+                        .clip(rounded(panelCornerDp(CardChrome.PANEL_CORNER_DP)))
+                        .background(role(Role.CARD)),
+                ),
                 ActionRef("_", "noop"),
             ).padding(units.px(CardChrome.PANEL_PAD_DP)),
         ) {

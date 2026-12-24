@@ -13,6 +13,7 @@ export const GAP = 10
 export const TOP_BAR = 48
 export const NAV_BAR = 102
 export const COMPACT_NAV_BAR = 66
+export const NAV_RAIL = 104
 export const MODAL_DRAWER = 300
 
 /** Narrower than this is a phone or a small wall panel: a compact navigation bar and no date in the header. */
@@ -27,9 +28,15 @@ export function topBarHeight(bar: TopBar): number {
   return bar.show ? (bar.height ?? TOP_BAR) : 0
 }
 
+/** The height [bar] takes at the bottom: none when hidden or at the left. */
 export function navBarHeight(bar: NavBar | undefined, widthDp: number): number {
-  if (bar?.show === false) return 0
+  if (bar?.show === false || navRailWidth(bar, widthDp) > 0) return 0
   return bar?.height ?? navBar(widthDp)
+}
+
+/** The width [bar] takes at the left; none when hidden, at the bottom, or on a device too narrow to spare it. */
+export function navRailWidth(bar: NavBar | undefined, widthDp: number): number {
+  return bar?.show !== false && bar?.position === 'left' && widthDp >= NARROW ? NAV_RAIL : 0
 }
 
 export interface GridSpec {
@@ -41,6 +48,10 @@ export interface GridSpec {
   gap: number
   topBar: number
   navBar: number
+  /** The navigation bar as a column at the left; 0 with the bar at the bottom. */
+  navRail: number
+  /** The width the page has, right of [navRail]. */
+  contentW: number
   cellW: number
   cellH: number
   large: boolean
@@ -85,7 +96,8 @@ export function suggest(widthDp: number, heightDp: number): GridSize {
 }
 
 /**
- * The geometry of [size] on a device of [widthDp] by [heightDp], under a [topBar] and over a [nav] of these heights,
+ * The geometry of [size] on a device of [widthDp] by [heightDp], under a [topBar] and over a [nav] of these heights
+ * and right of a [rail] of this width.
  */
 export function spec(
   size: GridSize,
@@ -93,10 +105,12 @@ export function spec(
   heightDp: number,
   topBar = TOP_BAR,
   nav = navBar(widthDp),
+  rail = 0,
 ): GridSpec {
   topBar = fround(topBar)
   nav = fround(nav)
-  const [availW, availH] = available(widthDp, heightDp, topBar, nav)
+  const contentW = fround(widthDp - rail)
+  const [availW, availH] = available(contentW, heightDp, topBar, nav)
   const cols = clamp(size.cols, 1, MAX_CELLS)
   const rows = clamp(size.rows, 1, MAX_CELLS)
   const cellW = round1(fround(fround(availW - fround(GAP * (cols - 1))) / cols))
@@ -110,10 +124,12 @@ export function spec(
     gap: GAP,
     topBar,
     navBar: nav,
+    navRail: rail,
+    contentW,
     cellW,
     cellH,
     large: cellW >= 170 && cellH >= 170,
-    x: col => fround(PADDING + fround(col * fround(cellW + GAP))),
+    x: col => fround(fround(rail + PADDING) + fround(col * fround(cellW + GAP))),
     y: row => fround(fround(topBar + PADDING) + fround(row * fround(cellH + GAP))),
     w: span => fround(fround(span * cellW) + fround((span - 1) * GAP)),
     h: span => fround(fround(span * cellH) + fround((span - 1) * GAP)),

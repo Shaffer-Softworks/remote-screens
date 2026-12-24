@@ -1,6 +1,5 @@
 package tech.shaffersoftworks.remotescreens.server.preview
 
-import java.io.File
 import kotlinx.coroutines.runBlocking
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoHome
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoLayout
@@ -11,6 +10,7 @@ import tech.shaffersoftworks.remotescreens.shared.Catalogue
 import tech.shaffersoftworks.remotescreens.shared.NodeTypes
 import tech.shaffersoftworks.remotescreens.shared.Page
 import tech.shaffersoftworks.remotescreens.shared.Tile
+import java.io.File
 
 /** Runs only in the JVM preview source set, never inside the add-on or Android player. */
 fun main(args: Array<String>) = runBlocking {
@@ -75,7 +75,23 @@ fun main(args: Array<String>) = runBlocking {
         session.people()
     }
 
+    panelThemes(output, environment)
     output.finish()
+}
+
+/** The themes with a panel style have a few scenarios of their own instead of the whole catalogue again. */
+private fun panelThemes(output: PreviewOutput, environment: PreviewEnvironment) {
+    for ((themeName, palette) in Themes.BUILTIN.values.filter { it.second.panels != null }) {
+        val session = PreviewSession(
+            output = output,
+            themeName = themeName,
+            palette = palette,
+            environment = environment,
+        )
+
+        session.panelStyles()
+        session.starterPages()
+    }
 }
 
 internal fun validateCoverage(covered: Set<String>) {

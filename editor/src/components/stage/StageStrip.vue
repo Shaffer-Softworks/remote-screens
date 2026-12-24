@@ -7,6 +7,8 @@ import { previewDevice, previewPage } from '../../model/screenPreview'
 import { playersOf, state } from '../../store'
 import MdiIcon from '../MdiIcon.vue'
 import ScreenPreview from '../ScreenPreview.vue'
+import type { NewPageKind } from '../../model/starterPages'
+import StarterPagePicker from '../StarterPagePicker.vue'
 
 const props = defineProps<{
   screens: Screen[]
@@ -19,7 +21,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   openScreen: [screen: Screen]
   openPage: [pageId: string]
-  addPage: [kind: 'free' | 'grid']
+  addPage: [kind: NewPageKind]
   assign: [player: PlayerStatus, screenId: string]
   create: []
   import: []
@@ -126,6 +128,7 @@ watch(
             <button title="Add a free-form page" @click="emit('addPage', 'free')">
               <MdiIcon name="vector-square" :size="16" /> Free-form
             </button>
+            <StarterPagePicker @pick="kind => emit('addPage', kind)" />
           </div>
         </div>
       </div>

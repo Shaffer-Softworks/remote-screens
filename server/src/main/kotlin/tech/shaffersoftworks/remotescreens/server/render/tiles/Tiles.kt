@@ -2,49 +2,6 @@
 
 package tech.shaffersoftworks.remotescreens.server.render.tiles
 
-import tech.shaffersoftworks.remotescreens.server.render.DocContext
-import tech.shaffersoftworks.remotescreens.server.render.theme.Pastel
-import tech.shaffersoftworks.remotescreens.server.render.theme.Role
-import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
-import tech.shaffersoftworks.remotescreens.server.render.Vars
-import tech.shaffersoftworks.remotescreens.server.render.freeform.accent
-import tech.shaffersoftworks.remotescreens.server.render.withTileAccent
-import tech.shaffersoftworks.remotescreens.server.render.panels.alarm.alarmPanel
-import tech.shaffersoftworks.remotescreens.server.render.panels.assist.assistPanel
-import tech.shaffersoftworks.remotescreens.server.render.widgets.placeAt
-import tech.shaffersoftworks.remotescreens.server.render.bindEntity
-import tech.shaffersoftworks.remotescreens.server.render.bindTileColors
-import tech.shaffersoftworks.remotescreens.server.render.KEY_SHOWN
-import tech.shaffersoftworks.remotescreens.server.render.shownWhen
-import tech.shaffersoftworks.remotescreens.server.render.panels.calendar.calendarPanel
-import tech.shaffersoftworks.remotescreens.server.render.panels.home.homeTile
-import tech.shaffersoftworks.remotescreens.server.render.panels.cameras.camerasPanel
-import tech.shaffersoftworks.remotescreens.server.render.panels.energy.energyPanel
-import tech.shaffersoftworks.remotescreens.server.render.panels.energydashboard.energyDashboardPanel
-import tech.shaffersoftworks.remotescreens.server.render.panels.intercom.intercomPanel
-import tech.shaffersoftworks.remotescreens.server.render.panels.blinds.blindsPanel
-import tech.shaffersoftworks.remotescreens.server.render.panels.lights.lightsPanel
-import tech.shaffersoftworks.remotescreens.server.render.panels.security.securityPanel
-import tech.shaffersoftworks.remotescreens.server.render.panels.vacuum.vacuumPanel
-import tech.shaffersoftworks.remotescreens.server.render.cards.calendar.calendarTile
-import tech.shaffersoftworks.remotescreens.server.render.cards.camera.cameraTile
-import tech.shaffersoftworks.remotescreens.server.render.cards.climate.climateTile
-import tech.shaffersoftworks.remotescreens.server.render.cards.history.historyTile
-import tech.shaffersoftworks.remotescreens.server.render.cards.map.mapTile
-import tech.shaffersoftworks.remotescreens.server.render.cards.media.mediaTile
-import tech.shaffersoftworks.remotescreens.server.render.cards.weather.weatherTile
-import tech.shaffersoftworks.remotescreens.server.render.panels.energy.energyFlow
-import tech.shaffersoftworks.remotescreens.server.render.tiles.bedside.bedsideTile
-import tech.shaffersoftworks.remotescreens.server.render.tiles.clock.clockTile
-import tech.shaffersoftworks.remotescreens.server.render.tiles.favourite.favouriteTile
-import tech.shaffersoftworks.remotescreens.server.render.tiles.nav.navTile
-import tech.shaffersoftworks.remotescreens.server.render.tiles.person.personTile
-import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
-import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
-import tech.shaffersoftworks.remotescreens.server.render.panels.music.musicPanel
-import tech.shaffersoftworks.remotescreens.server.render.panels.thermostat.thermostatPanel
-import tech.shaffersoftworks.remotescreens.server.render.panels.weather.weatherPanel
-
 import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcVerticalPositioning
 import androidx.compose.remote.creation.dsl.background
@@ -55,6 +12,49 @@ import androidx.compose.remote.creation.dsl.height
 import androidx.compose.remote.creation.dsl.padding
 import androidx.compose.remote.creation.dsl.size
 import androidx.compose.remote.creation.dsl.visibility
+import tech.shaffersoftworks.remotescreens.server.render.DocContext
+import tech.shaffersoftworks.remotescreens.server.render.KEY_SHOWN
+import tech.shaffersoftworks.remotescreens.server.render.Vars
+import tech.shaffersoftworks.remotescreens.server.render.bindEntity
+import tech.shaffersoftworks.remotescreens.server.render.bindTileColors
+import tech.shaffersoftworks.remotescreens.server.render.cards.calendar.calendarTile
+import tech.shaffersoftworks.remotescreens.server.render.cards.camera.cameraTile
+import tech.shaffersoftworks.remotescreens.server.render.cards.climate.climateTile
+import tech.shaffersoftworks.remotescreens.server.render.cards.history.historyTile
+import tech.shaffersoftworks.remotescreens.server.render.cards.map.mapTile
+import tech.shaffersoftworks.remotescreens.server.render.cards.media.mediaTile
+import tech.shaffersoftworks.remotescreens.server.render.cards.weather.weatherTile
+import tech.shaffersoftworks.remotescreens.server.render.freeform.accent
+import tech.shaffersoftworks.remotescreens.server.render.panels.alarm.alarmPanel
+import tech.shaffersoftworks.remotescreens.server.render.panels.assist.assistPanel
+import tech.shaffersoftworks.remotescreens.server.render.panels.blinds.blindsPanel
+import tech.shaffersoftworks.remotescreens.server.render.panels.calendar.calendarPanel
+import tech.shaffersoftworks.remotescreens.server.render.panels.cameras.camerasPanel
+import tech.shaffersoftworks.remotescreens.server.render.panels.energy.energyFlow
+import tech.shaffersoftworks.remotescreens.server.render.panels.energy.energyPanel
+import tech.shaffersoftworks.remotescreens.server.render.panels.energydashboard.energyDashboardPanel
+import tech.shaffersoftworks.remotescreens.server.render.panels.home.homeTile
+import tech.shaffersoftworks.remotescreens.server.render.panels.intercom.intercomPanel
+import tech.shaffersoftworks.remotescreens.server.render.panels.lights.lightsPanel
+import tech.shaffersoftworks.remotescreens.server.render.panels.music.musicPanel
+import tech.shaffersoftworks.remotescreens.server.render.panels.security.securityPanel
+import tech.shaffersoftworks.remotescreens.server.render.panels.thermostat.thermostatPanel
+import tech.shaffersoftworks.remotescreens.server.render.panels.vacuum.vacuumPanel
+import tech.shaffersoftworks.remotescreens.server.render.panels.weather.weatherPanel
+import tech.shaffersoftworks.remotescreens.server.render.shownWhen
+import tech.shaffersoftworks.remotescreens.server.render.theme.Pastel
+import tech.shaffersoftworks.remotescreens.server.render.theme.Role
+import tech.shaffersoftworks.remotescreens.server.render.tiles.bedside.bedsideTile
+import tech.shaffersoftworks.remotescreens.server.render.tiles.clock.clockTile
+import tech.shaffersoftworks.remotescreens.server.render.tiles.favourite.favouriteTile
+import tech.shaffersoftworks.remotescreens.server.render.tiles.nav.navTile
+import tech.shaffersoftworks.remotescreens.server.render.tiles.person.personTile
+import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
+import tech.shaffersoftworks.remotescreens.server.render.widgets.panelCornerDp
+import tech.shaffersoftworks.remotescreens.server.render.widgets.placeAt
+import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
+import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
+import tech.shaffersoftworks.remotescreens.server.render.withTileAccent
 import tech.shaffersoftworks.remotescreens.shared.Catalogue
 import tech.shaffersoftworks.remotescreens.shared.Tile
 import tech.shaffersoftworks.remotescreens.shared.TileKind
@@ -144,7 +144,9 @@ fun DocContext.tile(tile: Tile, box: TileBox, pageIndex: (String) -> Int?) {
         return
     }
 
-    val inner = box.copy(w = box.w - 2 * C.CARD_EDGE, h = box.h - 2 * C.CARD_EDGE)
+    val edgeDp = palette.panels?.borderDp ?: C.CARD_EDGE
+    val innerCornerDp = palette.panels?.let { it.cornerDp - it.borderDp } ?: C.PAD_SM_DP
+    val inner = box.copy(w = box.w - 2 * edgeDp, h = box.h - 2 * edgeDp)
 
     val asMap = kind == TileKind.MAP || (kind in setOf(
         TileKind.PERSON,
@@ -168,7 +170,7 @@ fun DocContext.tile(tile: Tile, box: TileBox, pageIndex: (String) -> Int?) {
     val modifier = Modifier.size(
         units.px(box.w),
         units.px(box.h),
-    ).clip(rounded(C.CARD_CORNER_DP)).background(edgeOf(tile)).padding(units.px(C.CARD_EDGE))
+    ).clip(rounded(panelCornerDp(C.CARD_CORNER_DP))).background(edgeOf(tile)).padding(units.px(edgeDp))
 
     withTileAccent(colorKey = tile.color, fallback = Pastel.forDomain(tile.domain ?: kindWire)) { placeAt(
         box.x,
@@ -178,7 +180,7 @@ fun DocContext.tile(tile: Tile, box: TileBox, pageIndex: (String) -> Int?) {
 
         Column(
             Modifier.fillMaxSize().clip(
-                docContext.rounded(C.PAD_SM_DP),
+                docContext.rounded(innerCornerDp),
             ).background(docContext.role(Role.CARD)),
         ) {
             if (hasHeader) {

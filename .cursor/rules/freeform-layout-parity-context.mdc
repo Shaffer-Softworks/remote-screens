@@ -26,6 +26,19 @@ A page that looks right in the editor and wrong on the device means CSS and Comp
 
 Children that `fill` or take a `weight:N` along a scroller's main axis get the exact dp share `childSizes` gives them (`sharedOut`), not a weight. Compose ignores the weight there, so the first filling child took the whole viewport and pushed the rest out (Dec 14 2026: two cards on the master bedroom keypad's page, whose root column scrolls). Test: `FreeFormTest.cardsThatFillAScrollingColumnShareItsHeight`.
 
+A child container with a dp height keeps it only while nothing inside it fills its height. A `fill` graph in a `dp:260` card in a scrolling column stretched the card to the whole viewport on the tablet (Dec 2026), so give such parts a dp height.
+
+## Tabs
+
+A `StateLayout` draws its states at its parent's corner, so until Dec 2026 the chosen tab's content covered the tab strip on the tablet, while the editor showed it below. `FreeFormTabs.kt` now gives the content a Box of its own under the strip. `IS_BODY_ALWAYS_BELOW` turns that on for all `tabs`; with it off, only those with the prop `body: below` (the starter pages) have it.
+
+- The Box has an exact height, what the strip (`TABS_STRIP_DRAWN_H`) and the gap leave. A `verticalWeight` there stretches `tabs` with a dp height over their whole column.
+- `tabs` keep their outer size whatever is in them: `wrap` is `TABS_NATURAL_H` on the tablet and in `NodeView.vue`, and a taller tab is cut off. Making `wrap` follow the content would push what comes after it off saved pages that do not scroll.
+
+## Starter pages
+
+`editor/src/model/starterPages.ts` builds Home, Room and Climate, in two columns, or one scrolling column under 600 dp. `starterPages.test.ts` writes them to `tests/fixtures/starter_pages.json` with `UPDATE_FIXTURES=1`; `StarterPagesTest` validates and draws that file, and the "Starter page" previews show it.
+
 ## A padded spacer
 
 The editor's CSS is border-box, so a `wrap`×`wrap` spacer (8 dp) with `paddingEnd: 274` is 274 dp wide. In Compose, `size(8).padding(end = 274)` stays 8 dp. `spacerSize` and `natural()` take the larger of the default and the padding on each axis. Test: `FreeFormTest.aPaddedSpacerIsAsWideAsItsPadding`.

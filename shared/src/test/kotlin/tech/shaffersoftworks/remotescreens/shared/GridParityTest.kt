@@ -80,7 +80,8 @@ class GridParityTest {
 
     private fun specAnswers(fixture: JsonObject): JsonArray = buildJsonArray {
         for (case in fixture.getValue("spec").jsonArray.map { it.jsonObject }) {
-            // `topBar` is whether the default bar shows, or its height; `navBar`, if given, the bottom bar's.
+            // `topBar` is whether the default bar shows, or its height; `navBar`, if given, the bottom bar's;
+            // `navRail`, if given, the left bar's width.
             val topBarValue = case.getValue("topBar").jsonPrimitive
 
             val topBarHeight = topBarValue.booleanOrNull?.let { if (it) Grid.TOP_BAR else 0f }
@@ -98,6 +99,7 @@ class GridParityTest {
                 heightDp = case.floatAt("height"),
                 topBar = topBarHeight,
                 navBar = navBarHeight,
+                navRail = case["navRail"]?.jsonPrimitive?.float ?: 0f,
             )
 
             add(inputs(case) + ("expect" to buildJsonObject {
@@ -107,6 +109,7 @@ class GridParityTest {
                 put("cellH", spec.cellH)
                 put("topBar", spec.topBar)
                 put("navBar", spec.navBar)
+                put("navRail", spec.navRail)
                 put("large", spec.large)
                 put("x", floats((0 until spec.cols).map { col -> spec.x(col) }))
                 put("y", floats((0 until spec.rows).map { row -> spec.y(row) }))

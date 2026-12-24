@@ -298,7 +298,12 @@ const style = computed<CSSProperties>(() => {
       break
     case 'tabs':
       if (viewNode.value.size.width === 'wrap') css.width = '320px'
-      if (viewNode.value.size.height === 'wrap') css.height = '160px'
+      // The add-on gives wrapped tabs a height of their own (TABS_NATURAL_H), whatever is in them.
+      if (viewNode.value.size.height === 'wrap') {
+        css.height = '200px'
+        if (props.axis === 'column') css.flexShrink = 0
+      }
+      css.gap = `${Number(nodeProps.gap ?? 10)}px`
       break
     case 'timerkeys':
       if (viewNode.value.size.width === 'wrap') css.width = '320px'
@@ -797,6 +802,7 @@ function end(): void {
         root: isRoot,
         [`drop-${hint}`]: hint,
         dragging: dragged?.type === 'node' && dragged.id === node.id,
+        'scrolls-down': node.type === 'column' && node.props.scroll === 'true',
       },
     ]"
     :style="style"
@@ -821,7 +827,7 @@ function end(): void {
           {{ label }}
         </button>
       </div>
-      <NodeView v-if="tabChild" :node="tabChild" axis="box" />
+      <div v-if="tabChild" class="tab-body"><NodeView :node="tabChild" axis="box" /></div>
       <span v-else class="placeholder">Drop a panel into each tab</span>
     </template>
     <template v-else-if="isContainer(node)">
@@ -1388,6 +1394,11 @@ function end(): void {
   grid-area: 1 / 1;
 }
 
+/* What does not fit scrolls, as on the tablet, instead of being squeezed. */
+.scrolls-down > .node {
+  flex-shrink: 0;
+}
+
 .empty:not(.root) {
   min-width: 60px;
   min-height: 44px;
@@ -1849,8 +1860,8 @@ function end(): void {
   height: 100%;
   display: flex;
   flex-direction: column;
-  border: 2px solid var(--rc-card-edge);
-  border-radius: 10px;
+  border: var(--rc-card-edge-width) solid var(--rc-card-edge);
+  border-radius: var(--rc-card-corner);
   background: var(--rc-card);
   overflow: hidden;
 }
@@ -1999,13 +2010,24 @@ function end(): void {
 .t-tabs {
   display: flex;
   flex-direction: column;
-  gap: 8px;
   min-height: 0;
 }
 
+.tab-body {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  align-items: start;
+  justify-items: start;
+  overflow: hidden;
+}
+
+/* As tall as TABS_STRIP_DRAWN_H, so a tab starts at the same height as on the tablet. */
 .tab-strip {
   display: flex;
   flex: none;
+  box-sizing: border-box;
+  height: 24px;
   align-items: flex-end;
   gap: 12px;
 }

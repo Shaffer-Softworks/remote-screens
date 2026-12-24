@@ -2,18 +2,9 @@
 
 package tech.shaffersoftworks.remotescreens.server.render.panels.music
 
-import tech.shaffersoftworks.remotescreens.server.feature.music.MusicListRow
-import tech.shaffersoftworks.remotescreens.server.feature.music.MusicUiState
-import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
-import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
-import tech.shaffersoftworks.remotescreens.server.render.DocContext
-import tech.shaffersoftworks.remotescreens.server.render.surfaceColor
-import tech.shaffersoftworks.remotescreens.server.render.Vars
-import tech.shaffersoftworks.remotescreens.server.render.theme.Role
-import tech.shaffersoftworks.remotescreens.server.render.tiles.TileBox
-import androidx.compose.remote.creation.dsl.RcComponentId
 import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcColor
+import androidx.compose.remote.creation.dsl.RcComponentId
 import androidx.compose.remote.creation.dsl.RcContentScale
 import androidx.compose.remote.creation.dsl.RcHorizontalPositioning
 import androidx.compose.remote.creation.dsl.RcRowHorizontalPositioning
@@ -24,30 +15,38 @@ import androidx.compose.remote.creation.dsl.clip
 import androidx.compose.remote.creation.dsl.componentId
 import androidx.compose.remote.creation.dsl.fillMaxWidth
 import androidx.compose.remote.creation.dsl.height
-import tech.shaffersoftworks.remotescreens.server.render.keptHorizontalScroll
 import androidx.compose.remote.creation.dsl.horizontalWeight
 import androidx.compose.remote.creation.dsl.padding
 import androidx.compose.remote.creation.dsl.requiredHeightIn
 import androidx.compose.remote.creation.dsl.size
-import tech.shaffersoftworks.remotescreens.server.render.keptVerticalScroll
 import androidx.compose.remote.creation.dsl.verticalWeight
 import androidx.compose.remote.creation.dsl.visibility
 import androidx.compose.remote.creation.dsl.width
+import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
+import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
+import tech.shaffersoftworks.remotescreens.server.feature.music.MusicListRow
+import tech.shaffersoftworks.remotescreens.server.feature.music.MusicUiState
+import tech.shaffersoftworks.remotescreens.server.render.DocContext
+import tech.shaffersoftworks.remotescreens.server.render.Vars
+import tech.shaffersoftworks.remotescreens.server.render.keptHorizontalScroll
+import tech.shaffersoftworks.remotescreens.server.render.keptVerticalScroll
+import tech.shaffersoftworks.remotescreens.server.render.surfaceColor
+import tech.shaffersoftworks.remotescreens.server.render.theme.Role
+import tech.shaffersoftworks.remotescreens.server.render.tiles.TileBox
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
-import tech.shaffersoftworks.remotescreens.server.render.widgets.placeAt
-import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
 import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
 import tech.shaffersoftworks.remotescreens.server.render.widgets.key
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
 import tech.shaffersoftworks.remotescreens.server.render.widgets.levelBar
+import tech.shaffersoftworks.remotescreens.server.render.widgets.placeAt
 import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
+import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
 import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Tile
-import kotlin.math.max
-import kotlin.math.roundToInt
 import tech.shaffersoftworks.remotescreens.shared.Verb
+import kotlin.math.roundToInt
 
 /**
  * Wide Music Assistant page: now playing over Browse on the left, Search / Queue on the right.
@@ -61,7 +60,7 @@ fun DocContext.musicPanel(tile: Tile, box: TileBox) {
     val queueRows = queue?.rows.orEmpty().take(MusicMetrics.MAX_QUEUE_ROWS)
     val browseHasMore = data.musicBrowseHasMore[tile.id] == true
     val configured = data.musicConfigEntry[tile.id]?.isNotBlank() == true
-    val frame = musicFrame(box)
+    val frame = musicFrame(box, palette.panels)
     bindMusicNowPlaying(tile.id, entityId)
 
     // Structure follows MusicUiStore / browse rows only. Do not key off media_title — that rebuilt the
@@ -84,6 +83,7 @@ fun DocContext.musicPanel(tile: Tile, box: TileBox) {
         queueRows = queueRows,
         queueMore = queue?.moreCount ?: 0,
         configured = configured,
+        artDp = frame.art,
         progressWidthDp = frame.progressW,
         searchSlot = frame.search,
         browseListDp = frame.browseList,
@@ -104,94 +104,6 @@ fun DocContext.musicPanel(tile: Tile, box: TileBox) {
     }
 }
 
-/**
- * Same rectangles as the wide Music Assistant page: now playing over Browse on the left,
- * Search / Queue filling the right. Sizes are explicit so the search field lands in that column.
- */
-private data class MusicFrame(
-    val pad: Float,
-    val colW: Float,
-    val innerH: Float,
-    val sectionGap: Float,
-    val columnGap: Float,
-    val progressW: Float,
-    val search: SearchSlot,
-    val browseList: Float,
-    val queueList: Float,
-)
-
-private fun musicFrame(box: TileBox): MusicFrame {
-    val pad = MusicMetrics.PAD_DP
-    val bottom = MusicMetrics.BOTTOM_PAD_DP
-    val columnGap = MusicMetrics.COLUMN_GAP_DP
-    val sectionGap = MusicMetrics.SECTION_GAP_DP
-    val cardPad = MusicMetrics.CARD_PAD_DP
-    val innerW = (box.w - pad * 2f).coerceAtLeast(1f)
-    val innerH = (box.h - pad - bottom).coerceAtLeast(1f)
-    val colW = ((innerW - columnGap) / 2f).coerceAtLeast(1f)
-
-    val progressW = (
-        colW - cardPad * 2f - MusicMetrics.ART_DP - columnGap
-        ).coerceAtLeast(MusicMetrics.PROGRESS_BAR_MIN_W_DP)
-
-    val searchChrome = cardPad * 2f + MusicMetrics.SEGMENT_H_DP + MusicMetrics.LISTEN_SEGMENT_GAP_DP
-    val line = MusicMetrics.TEXT_LINE_FACTOR
-
-    val nowMeta = Type.TITLE * line +
-        Type.BODY * line +
-        Type.CAPTION * line +
-        MusicMetrics.CHIP_GAP_DP +
-        Type.CAPTION * line +
-        MusicMetrics.PROGRESS_TIME_GAP_DP +
-        MusicMetrics.PROGRESS_H_DP +
-        MusicMetrics.CHIP_GAP_DP +
-        MusicMetrics.TRANSPORT_DP
-
-    val nowCard = max(MusicMetrics.ART_DP, nowMeta) + cardPad * 2f
-
-    val browseHeader = Type.TITLE * line +
-        MusicMetrics.BROWSE_TITLE_GAP_DP +
-        MusicMetrics.CHIP_H_DP +
-        MusicMetrics.CHIP_GAP_DP
-
-    val browseList = (
-        innerH - nowCard - sectionGap - cardPad * 2f - browseHeader - MusicMetrics.LIST_SHORTFALL_DP
-        ).coerceAtLeast(MusicMetrics.ROW_H_DP)
-
-    val queueList = (
-        innerH - cardPad * 2f -
-            MusicMetrics.SEGMENT_H_DP - MusicMetrics.LISTEN_SEGMENT_GAP_DP -
-            MusicMetrics.CHIP_H_DP - MusicMetrics.CHIP_GAP_DP -
-            MusicMetrics.LIST_SHORTFALL_DP
-        ).coerceAtLeast(MusicMetrics.ROW_H_DP)
-
-    val search = SearchSlot(
-        xDp = box.x + pad + colW + columnGap + cardPad,
-        yDp = box.y + pad + cardPad + MusicMetrics.SEGMENT_H_DP + MusicMetrics.LISTEN_SEGMENT_GAP_DP,
-        widthDp = (colW - cardPad * 2f).coerceAtLeast(1f),
-        heightDp = (innerH - searchChrome).coerceAtLeast(1f),
-    )
-
-    return MusicFrame(
-        pad = pad,
-        colW = colW,
-        innerH = innerH,
-        sectionGap = sectionGap,
-        columnGap = columnGap,
-        progressW = progressW,
-        search = search,
-        browseList = browseList,
-        queueList = queueList,
-    )
-}
-
-private data class SearchSlot(
-    val xDp: Float,
-    val yDp: Float,
-    val widthDp: Float,
-    val heightDp: Float,
-)
-
 private data class MusicPanelLayout(
     val tileId: String,
     val entityId: String,
@@ -201,6 +113,7 @@ private data class MusicPanelLayout(
     val queueRows: List<MusicListRow>,
     val queueMore: Int,
     val configured: Boolean,
+    val artDp: Float,
     val progressWidthDp: Float,
     val searchSlot: SearchSlot,
     val browseListDp: Float,
@@ -233,12 +146,8 @@ private fun DocContext.musicPlaced(layout: MusicPanelLayout, frame: MusicFrame) 
 }
 
 private fun DocContext.nowPlayingCard(layout: MusicPanelLayout, modifier: Modifier) {
-    val cardBg = constantColor(withAlpha(roleArgb(Role.CARD), MusicMetrics.NOW_PLAYING_FILL_ALPHA))
-
     rcScope.Column(
-        modifier
-            .clip(rounded(MusicMetrics.CARD_CORNER_DP))
-            .background(cardBg)
+        musicCard(modifier, MusicMetrics.NOW_PLAYING_FILL_ALPHA)
             .padding(units.px(MusicMetrics.CARD_PAD_DP)),
     ) {
         val doc = this@nowPlayingCard
@@ -249,7 +158,7 @@ private fun DocContext.nowPlayingCard(layout: MusicPanelLayout, modifier: Modifi
 private fun DocContext.nowPlayingSection(layout: MusicPanelLayout) {
     rcScope.Row(Modifier.fillMaxWidth(), vertical = RcVerticalPositioning.Center) {
         val doc = this@nowPlayingSection
-        doc.nowPlayingArt(layout.tileId, layout.entityId)
+        doc.nowPlayingArt(tileId = layout.tileId, entityId = layout.entityId, art = layout.artDp)
         Spacer(Modifier.width(doc.units.px(MusicMetrics.COLUMN_GAP_DP)))
 
         Column(Modifier.horizontalWeight(1f)) {
@@ -258,8 +167,7 @@ private fun DocContext.nowPlayingSection(layout: MusicPanelLayout) {
     }
 }
 
-private fun DocContext.nowPlayingArt(tileId: String, entityId: String) {
-    val art = MusicMetrics.ART_DP
+private fun DocContext.nowPlayingArt(tileId: String, entityId: String, art: Float) {
     val px = units.px(art).toInt()
 
     requestPicture(
@@ -367,27 +275,25 @@ private fun DocContext.nowPlayingTransport(tileId: String, entityId: String) {
         vertical = RcVerticalPositioning.Center,
     ) {
         val doc = this@nowPlayingTransport
+        val playInk = doc.role(doc.palette.panels?.fillInk ?: Role.INK)
         doc.transportIcon(ref = ActionRef(tileId, "previous"), name = "skip-previous", hitDp = hit, iconDp = glyph)
 
         Box(
-            modifier = doc.withTapAction(
-                Modifier.size(doc.units.px(hit), doc.units.px(hit)),
-                ActionRef(tileId, "play_pause"),
-            ),
+            modifier = doc.withTapAction(doc.playKey(hit), ActionRef(tileId, "play_pause")),
             horizontal = RcHorizontalPositioning.Center,
             vertical = RcVerticalPositioning.Center,
         ) {
             doc.icon(
                 name = "pause",
                 sizeDp = glyph,
-                color = doc.role(Role.INK),
+                color = playInk,
                 visible = doc.int(Vars.entity(entityId, "playing")),
             )
 
             doc.icon(
                 name = "play",
                 sizeDp = glyph,
-                color = doc.role(Role.INK),
+                color = playInk,
                 visible = doc.int(Vars.entity(entityId, "notplaying")),
             )
         }
@@ -422,14 +328,9 @@ private fun DocContext.transportIcon(ref: ActionRef, name: String, hitDp: Float,
 }
 
 private fun DocContext.browseCard(layout: MusicPanelLayout, modifier: Modifier) {
-    val cardBg = constantColor(withAlpha(roleArgb(Role.CARD), MusicMetrics.CARD_FILL_ALPHA))
     val pad = units.px(MusicMetrics.CARD_PAD_DP)
 
-    rcScope.Column(
-        modifier.clip(rounded(MusicMetrics.CARD_CORNER_DP))
-            .background(cardBg)
-            .padding(pad),
-    ) {
+    rcScope.Column(musicCard(modifier, MusicMetrics.CARD_FILL_ALPHA).padding(pad)) {
         val doc = this@browseCard
         val tileId = layout.tileId
         val ui = layout.ui
@@ -448,8 +349,8 @@ private fun DocContext.browseCard(layout: MusicPanelLayout, modifier: Modifier) 
                 doc.key(
                     ref = ActionRef(tile = tileId, verb = Verb.BROWSE_TYPE, arg = type),
                     text = type.replaceFirstChar { it.uppercase() },
-                    bg = if (selected) doc.role(Role.KEY_ON) else doc.role(Role.KEY),
-                    ink = if (selected) doc.role(Role.KEY_ON_INK) else doc.role(Role.INK),
+                    bg = doc.role(if (selected) doc.palette.panels?.fill ?: Role.KEY_ON else Role.KEY),
+                    ink = doc.role(if (selected) doc.palette.panels?.fillInk ?: Role.KEY_ON_INK else Role.INK),
                     heightDp = MusicMetrics.CHIP_H_DP,
                 )
             }
@@ -504,14 +405,9 @@ private fun DocContext.browseList(layout: MusicPanelLayout) {
 }
 
 private fun DocContext.listenCard(layout: MusicPanelLayout, modifier: Modifier) {
-    val cardBg = constantColor(withAlpha(roleArgb(Role.CARD), MusicMetrics.CARD_FILL_ALPHA))
     val pad = units.px(MusicMetrics.CARD_PAD_DP)
 
-    rcScope.Column(
-        modifier.clip(rounded(MusicMetrics.CARD_CORNER_DP))
-            .background(cardBg)
-            .padding(pad),
-    ) {
+    rcScope.Column(musicCard(modifier, MusicMetrics.CARD_FILL_ALPHA).padding(pad)) {
         val doc = this@listenCard
         doc.listenModeStrip(layout.tileId, layout.ui)
         doc.spacer(MusicMetrics.LISTEN_SEGMENT_GAP_DP)
@@ -536,13 +432,18 @@ private fun DocContext.listenCard(layout: MusicPanelLayout, modifier: Modifier) 
 }
 
 private fun DocContext.listenModeStrip(tileId: String, ui: MusicUiState) {
+    val style = palette.panels
+
+    if (style != null) {
+        listenSegments(tileId = tileId, ui = ui, style = style)
+
+        return
+    }
+
     rcScope.Row(Modifier.fillMaxWidth()) {
         val doc = this@listenModeStrip
 
-        listOf(
-            MusicUiState.LISTEN_SEARCH to "Search",
-            MusicUiState.LISTEN_QUEUE to "Queue",
-        ).forEachIndexed { index, (mode, label) ->
+        LISTEN_MODES.forEachIndexed { index, (mode, label) ->
             if (index > 0) Spacer(Modifier.width(doc.units.px(MusicMetrics.CHIP_GAP_DP)))
 
             val selected = ui.listenMode == mode
@@ -655,7 +556,11 @@ private fun DocContext.musicRow(tileId: String, row: MusicListRow, showEnqueue: 
         MusicMetrics.ROW_OTHER_ALPHA
     }
 
-    val rowBg = constantColor(withAlpha(roleArgb(Role.CARD), bgAlpha))
+    // On a panel style's solid card a wash of the card's own colour shows nothing, so the current row is raised.
+    val isHighlighted = palette.panels != null && row.isCurrentPlayback
+
+    val rowBg = if (isHighlighted) role(Role.KEY) else constantColor(withAlpha(roleArgb(Role.CARD), bgAlpha))
+    val titleInk = role(if (isHighlighted) Role.ACCENT else Role.INK)
     val thumb = MusicMetrics.THUMB_DP
 
     rcScope.Row(
@@ -683,7 +588,7 @@ private fun DocContext.musicRow(tileId: String, row: MusicListRow, showEnqueue: 
             Spacer(Modifier.width(doc.units.px(MusicMetrics.ROW_THUMB_GAP_DP)))
 
             Column(Modifier.horizontalWeight(1f)) {
-                doc.label(text = row.title, sp = Type.BODY, color = doc.role(Role.INK), lines = 1)
+                doc.label(text = row.title, sp = Type.BODY, color = titleInk, lines = 1)
 
                 row.subtitle?.let {
                     doc.label(text = it, sp = Type.CAPTION, color = doc.role(Role.INK_SOFT), lines = 1)
@@ -729,7 +634,7 @@ private fun DocContext.musicRowThumb(tileId: String, row: MusicListRow, thumb: F
         rcScope.Box(
             modifier = Modifier.size(units.px(thumb), units.px(thumb))
                 .clip(rounded(MusicMetrics.THUMB_CORNER_DP))
-                .background(surfaceColor(Role.ACCENT_SOFT)),
+                .background(if (palette.panels == null) surfaceColor(Role.ACCENT_SOFT) else role(Role.TRACK)),
             horizontal = RcHorizontalPositioning.Center,
             vertical = RcVerticalPositioning.Center,
         ) {
@@ -742,13 +647,4 @@ private fun DocContext.musicRowThumb(tileId: String, row: MusicListRow, thumb: F
             )
         }
     }
-}
-
-/** ARGB from a theme role, for alpha fills. */
-private fun DocContext.roleArgb(role: Role): Int = palette[role]
-
-private fun withAlpha(argb: Int, alpha: Float): Int {
-    val a = (alpha.coerceIn(0f, 1f) * MusicMetrics.ALPHA_BYTE_MAX).toInt()
-
-    return (argb and MusicMetrics.RGB_MASK) or (a shl MusicMetrics.ALPHA_SHIFT)
 }

@@ -1,0 +1,5899 @@
+[
+ {
+  "widthDp": 1280,
+  "heightDp": 800,
+  "page": {
+   "id": "home-1280",
+   "title": "Home",
+   "icon": "home",
+   "tiles": [],
+   "root": {
+    "id": "home-1280-0",
+    "type": "row",
+    "children": [
+     {
+      "id": "home-1280-1",
+      "type": "column",
+      "children": [
+       {
+        "id": "home-1280-2",
+        "type": "column",
+        "children": [
+         {
+          "id": "home-1280-3",
+          "type": "clock",
+          "children": [],
+          "props": {
+           "show": "both",
+           "fontSize": "56"
+          },
+          "size": {
+           "width": "fill",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "home-1280-4",
+          "type": "weather",
+          "children": [],
+          "props": {
+           "text": "Temperature outside now"
+          },
+          "size": {
+           "width": "fill",
+           "height": "dp:104"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "home-1280-5",
+          "type": "text",
+          "children": [],
+          "props": {
+           "text": "Link your weather here, above and below",
+           "fontSize": "13",
+           "color": "ink_soft"
+          },
+          "size": {
+           "width": "fill",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "home-1280-6",
+          "type": "forecast",
+          "children": [],
+          "props": {
+           "days": "4"
+          },
+          "size": {
+           "width": "fill",
+           "height": "dp:72"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         }
+        ],
+        "props": {
+         "gap": "8",
+         "label": "Clock and weather"
+        },
+        "size": {
+         "width": "fill",
+         "height": "dp:352"
+        },
+        "style": {
+         "padding": 16,
+         "corner": 16,
+         "background": "card",
+         "border": 1,
+         "borderColor": "card_edge"
+        }
+       },
+       {
+        "id": "home-1280-7",
+        "type": "column",
+        "children": [
+         {
+          "id": "home-1280-8",
+          "type": "text",
+          "children": [],
+          "props": {
+           "text": "Next up",
+           "fontSize": "18",
+           "weight": "600"
+          },
+          "size": {
+           "width": "fill",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "home-1280-9",
+          "type": "nextevent",
+          "children": [],
+          "props": {},
+          "size": {
+           "width": "fill",
+           "height": "dp:180"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         }
+        ],
+        "props": {
+         "gap": "8",
+         "label": "Next up"
+        },
+        "size": {
+         "width": "fill",
+         "height": "dp:244"
+        },
+        "style": {
+         "padding": 16,
+         "corner": 16,
+         "background": "card",
+         "border": 1,
+         "borderColor": "card_edge"
+        }
+       }
+      ],
+      "props": {
+       "gap": "12",
+       "scroll": "true"
+      },
+      "size": {
+       "width": "weight:2",
+       "height": "fill"
+      },
+      "style": {
+       "padding": 0,
+       "corner": 0
+      }
+     },
+     {
+      "id": "home-1280-10",
+      "type": "column",
+      "children": [
+       {
+        "id": "home-1280-11",
+        "type": "tabs",
+        "children": [
+         {
+          "id": "home-1280-12",
+          "type": "column",
+          "children": [
+           {
+            "id": "home-1280-13",
+            "type": "row",
+            "children": [
+             {
+              "id": "home-1280-14",
+              "type": "icon",
+              "children": [],
+              "props": {
+               "icon": "sofa",
+               "size": "28",
+               "color": "ink_soft"
+              },
+              "size": {
+               "width": "wrap",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "home-1280-15",
+              "type": "column",
+              "children": [
+               {
+                "id": "home-1280-16",
+                "type": "text",
+                "children": [],
+                "props": {
+                 "text": "Room 1",
+                 "fontSize": "16",
+                 "weight": "500"
+                },
+                "size": {
+                 "width": "fill",
+                 "height": "wrap"
+                },
+                "style": {
+                 "padding": 0,
+                 "corner": 0
+                }
+               },
+               {
+                "id": "home-1280-17",
+                "type": "text",
+                "children": [],
+                "props": {
+                 "text": "Link a light",
+                 "fontSize": "13",
+                 "color": "ink_soft"
+                },
+                "size": {
+                 "width": "fill",
+                 "height": "wrap"
+                },
+                "style": {
+                 "padding": 0,
+                 "corner": 0
+                }
+               }
+              ],
+              "props": {
+               "gap": "2"
+              },
+              "size": {
+               "width": "weight:1",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "home-1280-18",
+              "type": "slider",
+              "children": [],
+              "props": {},
+              "size": {
+               "width": "weight:1",
+               "height": "dp:28"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 14,
+               "background": "track"
+              }
+             },
+             {
+              "id": "home-1280-19",
+              "type": "switch",
+              "children": [],
+              "props": {},
+              "size": {
+               "width": "wrap",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             }
+            ],
+            "props": {
+             "gap": "12",
+             "alignment": "center",
+             "label": "Room 1"
+            },
+            "size": {
+             "width": "fill",
+             "height": "dp:76"
+            },
+            "style": {
+             "padding": 12,
+             "corner": 16,
+             "background": "card",
+             "border": 1,
+             "borderColor": "card_edge"
+            }
+           },
+           {
+            "id": "home-1280-20",
+            "type": "row",
+            "children": [
+             {
+              "id": "home-1280-21",
+              "type": "icon",
+              "children": [],
+              "props": {
+               "icon": "sofa",
+               "size": "28",
+               "color": "ink_soft"
+              },
+              "size": {
+               "width": "wrap",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "home-1280-22",
+              "type": "column",
+              "children": [
+               {
+                "id": "home-1280-23",
+                "type": "text",
+                "children": [],
+                "props": {
+                 "text": "Room 2",
+                 "fontSize": "16",
+                 "weight": "500"
+                },
+                "size": {
+                 "width": "fill",
+                 "height": "wrap"
+                },
+                "style": {
+                 "padding": 0,
+                 "corner": 0
+                }
+               },
+               {
+                "id": "home-1280-24",
+                "type": "text",
+                "children": [],
+                "props": {
+                 "text": "Link a light",
+                 "fontSize": "13",
+                 "color": "ink_soft"
+                },
+                "size": {
+                 "width": "fill",
+                 "height": "wrap"
+                },
+                "style": {
+                 "padding": 0,
+                 "corner": 0
+                }
+               }
+              ],
+              "props": {
+               "gap": "2"
+              },
+              "size": {
+               "width": "weight:1",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "home-1280-25",
+              "type": "slider",
+              "children": [],
+              "props": {},
+              "size": {
+               "width": "weight:1",
+               "height": "dp:28"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 14,
+               "background": "track"
+              }
+             },
+             {
+              "id": "home-1280-26",
+              "type": "switch",
+              "children": [],
+              "props": {},
+              "size": {
+               "width": "wrap",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             }
+            ],
+            "props": {
+             "gap": "12",
+             "alignment": "center",
+             "label": "Room 2"
+            },
+            "size": {
+             "width": "fill",
+             "height": "dp:76"
+            },
+            "style": {
+             "padding": 12,
+             "corner": 16,
+             "background": "card",
+             "border": 1,
+             "borderColor": "card_edge"
+            }
+           },
+           {
+            "id": "home-1280-27",
+            "type": "row",
+            "children": [
+             {
+              "id": "home-1280-28",
+              "type": "icon",
+              "children": [],
+              "props": {
+               "icon": "sofa",
+               "size": "28",
+               "color": "ink_soft"
+              },
+              "size": {
+               "width": "wrap",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "home-1280-29",
+              "type": "column",
+              "children": [
+               {
+                "id": "home-1280-30",
+                "type": "text",
+                "children": [],
+                "props": {
+                 "text": "Room 3",
+                 "fontSize": "16",
+                 "weight": "500"
+                },
+                "size": {
+                 "width": "fill",
+                 "height": "wrap"
+                },
+                "style": {
+                 "padding": 0,
+                 "corner": 0
+                }
+               },
+               {
+                "id": "home-1280-31",
+                "type": "text",
+                "children": [],
+                "props": {
+                 "text": "Link a light",
+                 "fontSize": "13",
+                 "color": "ink_soft"
+                },
+                "size": {
+                 "width": "fill",
+                 "height": "wrap"
+                },
+                "style": {
+                 "padding": 0,
+                 "corner": 0
+                }
+               }
+              ],
+              "props": {
+               "gap": "2"
+              },
+              "size": {
+               "width": "weight:1",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "home-1280-32",
+              "type": "slider",
+              "children": [],
+              "props": {},
+              "size": {
+               "width": "weight:1",
+               "height": "dp:28"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 14,
+               "background": "track"
+              }
+             },
+             {
+              "id": "home-1280-33",
+              "type": "switch",
+              "children": [],
+              "props": {},
+              "size": {
+               "width": "wrap",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             }
+            ],
+            "props": {
+             "gap": "12",
+             "alignment": "center",
+             "label": "Room 3"
+            },
+            "size": {
+             "width": "fill",
+             "height": "dp:76"
+            },
+            "style": {
+             "padding": 12,
+             "corner": 16,
+             "background": "card",
+             "border": 1,
+             "borderColor": "card_edge"
+            }
+           }
+          ],
+          "props": {
+           "gap": "10",
+           "label": "Rooms",
+           "scroll": "true"
+          },
+          "size": {
+           "width": "fill",
+           "height": "fill"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "home-1280-34",
+          "type": "column",
+          "children": [
+           {
+            "id": "home-1280-35",
+            "type": "text",
+            "children": [],
+            "props": {
+             "text": "Link each button to a scene",
+             "fontSize": "13",
+             "color": "ink_soft"
+            },
+            "size": {
+             "width": "fill",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "home-1280-36",
+            "type": "row",
+            "children": [
+             {
+              "id": "home-1280-37",
+              "type": "button",
+              "children": [],
+              "props": {
+               "text": "Scene 1",
+               "icon": "palette-outline"
+              },
+              "size": {
+               "width": "weight:1",
+               "height": "fill"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "home-1280-38",
+              "type": "button",
+              "children": [],
+              "props": {
+               "text": "Scene 2",
+               "icon": "palette-outline"
+              },
+              "size": {
+               "width": "weight:1",
+               "height": "fill"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             }
+            ],
+            "props": {
+             "gap": "10",
+             "alignment": "center"
+            },
+            "size": {
+             "width": "fill",
+             "height": "dp:52"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "home-1280-39",
+            "type": "row",
+            "children": [
+             {
+              "id": "home-1280-40",
+              "type": "button",
+              "children": [],
+              "props": {
+               "text": "Scene 3",
+               "icon": "palette-outline"
+              },
+              "size": {
+               "width": "weight:1",
+               "height": "fill"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "home-1280-41",
+              "type": "button",
+              "children": [],
+              "props": {
+               "text": "Scene 4",
+               "icon": "palette-outline"
+              },
+              "size": {
+               "width": "weight:1",
+               "height": "fill"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             }
+            ],
+            "props": {
+             "gap": "10",
+             "alignment": "center"
+            },
+            "size": {
+             "width": "fill",
+             "height": "dp:52"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           }
+          ],
+          "props": {
+           "gap": "10",
+           "label": "Scenes",
+           "scroll": "true"
+          },
+          "size": {
+           "width": "fill",
+           "height": "fill"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "home-1280-42",
+          "type": "column",
+          "children": [
+           {
+            "id": "home-1280-43",
+            "type": "text",
+            "children": [],
+            "props": {
+             "text": "Link each picture to a camera",
+             "fontSize": "13",
+             "color": "ink_soft"
+            },
+            "size": {
+             "width": "fill",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "home-1280-44",
+            "type": "row",
+            "children": [
+             {
+              "id": "home-1280-45",
+              "type": "image",
+              "children": [],
+              "props": {},
+              "size": {
+               "width": "weight:1",
+               "height": "fill"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 12
+              }
+             },
+             {
+              "id": "home-1280-46",
+              "type": "image",
+              "children": [],
+              "props": {},
+              "size": {
+               "width": "weight:1",
+               "height": "fill"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 12
+              }
+             }
+            ],
+            "props": {
+             "gap": "10",
+             "alignment": "center"
+            },
+            "size": {
+             "width": "fill",
+             "height": "dp:180"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           }
+          ],
+          "props": {
+           "gap": "10",
+           "label": "Cameras",
+           "scroll": "true"
+          },
+          "size": {
+           "width": "fill",
+           "height": "fill"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         }
+        ],
+        "props": {
+         "labels": "Rooms,Scenes,Cameras",
+         "gap": "12",
+         "body": "below"
+        },
+        "size": {
+         "width": "fill",
+         "height": "fill"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "home-1280-47",
+        "type": "row",
+        "children": [
+         {
+          "id": "home-1280-48",
+          "type": "text",
+          "children": [],
+          "props": {
+           "text": "Give All off an action, such as light.turn_off",
+           "fontSize": "13",
+           "color": "ink_soft"
+          },
+          "size": {
+           "width": "fill",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "home-1280-49",
+          "type": "button",
+          "children": [],
+          "props": {
+           "text": "All off",
+           "icon": "power"
+          },
+          "size": {
+           "width": "wrap",
+           "height": "dp:48"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         }
+        ],
+        "props": {
+         "gap": "12",
+         "alignment": "center",
+         "label": "All off"
+        },
+        "size": {
+         "width": "fill",
+         "height": "dp:52"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       }
+      ],
+      "props": {
+       "gap": "12"
+      },
+      "size": {
+       "width": "weight:3",
+       "height": "fill"
+      },
+      "style": {
+       "padding": 0,
+       "corner": 0
+      }
+     }
+    ],
+    "props": {
+     "gap": "16"
+    },
+    "size": {
+     "width": "fill",
+     "height": "fill"
+    },
+    "style": {
+     "padding": 16,
+     "corner": 0
+    }
+   }
+  }
+ },
+ {
+  "widthDp": 480,
+  "heightDp": 800,
+  "page": {
+   "id": "home-480",
+   "title": "Home",
+   "icon": "home",
+   "tiles": [],
+   "root": {
+    "id": "home-480-0",
+    "type": "column",
+    "children": [
+     {
+      "id": "home-480-1",
+      "type": "column",
+      "children": [
+       {
+        "id": "home-480-2",
+        "type": "clock",
+        "children": [],
+        "props": {
+         "show": "both",
+         "fontSize": "56"
+        },
+        "size": {
+         "width": "fill",
+         "height": "wrap"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "home-480-3",
+        "type": "weather",
+        "children": [],
+        "props": {
+         "text": "Temperature outside now"
+        },
+        "size": {
+         "width": "fill",
+         "height": "dp:104"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "home-480-4",
+        "type": "text",
+        "children": [],
+        "props": {
+         "text": "Link your weather here, above and below",
+         "fontSize": "13",
+         "color": "ink_soft"
+        },
+        "size": {
+         "width": "fill",
+         "height": "wrap"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "home-480-5",
+        "type": "forecast",
+        "children": [],
+        "props": {
+         "days": "4"
+        },
+        "size": {
+         "width": "fill",
+         "height": "dp:72"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       }
+      ],
+      "props": {
+       "gap": "8",
+       "label": "Clock and weather"
+      },
+      "size": {
+       "width": "fill",
+       "height": "dp:352"
+      },
+      "style": {
+       "padding": 16,
+       "corner": 16,
+       "background": "card",
+       "border": 1,
+       "borderColor": "card_edge"
+      }
+     },
+     {
+      "id": "home-480-6",
+      "type": "column",
+      "children": [
+       {
+        "id": "home-480-7",
+        "type": "text",
+        "children": [],
+        "props": {
+         "text": "Next up",
+         "fontSize": "18",
+         "weight": "600"
+        },
+        "size": {
+         "width": "fill",
+         "height": "wrap"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "home-480-8",
+        "type": "nextevent",
+        "children": [],
+        "props": {},
+        "size": {
+         "width": "fill",
+         "height": "dp:180"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       }
+      ],
+      "props": {
+       "gap": "8",
+       "label": "Next up"
+      },
+      "size": {
+       "width": "fill",
+       "height": "dp:244"
+      },
+      "style": {
+       "padding": 16,
+       "corner": 16,
+       "background": "card",
+       "border": 1,
+       "borderColor": "card_edge"
+      }
+     },
+     {
+      "id": "home-480-9",
+      "type": "tabs",
+      "children": [
+       {
+        "id": "home-480-10",
+        "type": "column",
+        "children": [
+         {
+          "id": "home-480-11",
+          "type": "row",
+          "children": [
+           {
+            "id": "home-480-12",
+            "type": "icon",
+            "children": [],
+            "props": {
+             "icon": "sofa",
+             "size": "28",
+             "color": "ink_soft"
+            },
+            "size": {
+             "width": "wrap",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "home-480-13",
+            "type": "column",
+            "children": [
+             {
+              "id": "home-480-14",
+              "type": "text",
+              "children": [],
+              "props": {
+               "text": "Room 1",
+               "fontSize": "16",
+               "weight": "500"
+              },
+              "size": {
+               "width": "fill",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "home-480-15",
+              "type": "text",
+              "children": [],
+              "props": {
+               "text": "Link a light",
+               "fontSize": "13",
+               "color": "ink_soft"
+              },
+              "size": {
+               "width": "fill",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             }
+            ],
+            "props": {
+             "gap": "2"
+            },
+            "size": {
+             "width": "weight:1",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "home-480-16",
+            "type": "slider",
+            "children": [],
+            "props": {},
+            "size": {
+             "width": "weight:1",
+             "height": "dp:28"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 14,
+             "background": "track"
+            }
+           },
+           {
+            "id": "home-480-17",
+            "type": "switch",
+            "children": [],
+            "props": {},
+            "size": {
+             "width": "wrap",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           }
+          ],
+          "props": {
+           "gap": "12",
+           "alignment": "center",
+           "label": "Room 1"
+          },
+          "size": {
+           "width": "fill",
+           "height": "dp:76"
+          },
+          "style": {
+           "padding": 12,
+           "corner": 16,
+           "background": "card",
+           "border": 1,
+           "borderColor": "card_edge"
+          }
+         },
+         {
+          "id": "home-480-18",
+          "type": "row",
+          "children": [
+           {
+            "id": "home-480-19",
+            "type": "icon",
+            "children": [],
+            "props": {
+             "icon": "sofa",
+             "size": "28",
+             "color": "ink_soft"
+            },
+            "size": {
+             "width": "wrap",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "home-480-20",
+            "type": "column",
+            "children": [
+             {
+              "id": "home-480-21",
+              "type": "text",
+              "children": [],
+              "props": {
+               "text": "Room 2",
+               "fontSize": "16",
+               "weight": "500"
+              },
+              "size": {
+               "width": "fill",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "home-480-22",
+              "type": "text",
+              "children": [],
+              "props": {
+               "text": "Link a light",
+               "fontSize": "13",
+               "color": "ink_soft"
+              },
+              "size": {
+               "width": "fill",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             }
+            ],
+            "props": {
+             "gap": "2"
+            },
+            "size": {
+             "width": "weight:1",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "home-480-23",
+            "type": "slider",
+            "children": [],
+            "props": {},
+            "size": {
+             "width": "weight:1",
+             "height": "dp:28"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 14,
+             "background": "track"
+            }
+           },
+           {
+            "id": "home-480-24",
+            "type": "switch",
+            "children": [],
+            "props": {},
+            "size": {
+             "width": "wrap",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           }
+          ],
+          "props": {
+           "gap": "12",
+           "alignment": "center",
+           "label": "Room 2"
+          },
+          "size": {
+           "width": "fill",
+           "height": "dp:76"
+          },
+          "style": {
+           "padding": 12,
+           "corner": 16,
+           "background": "card",
+           "border": 1,
+           "borderColor": "card_edge"
+          }
+         },
+         {
+          "id": "home-480-25",
+          "type": "row",
+          "children": [
+           {
+            "id": "home-480-26",
+            "type": "icon",
+            "children": [],
+            "props": {
+             "icon": "sofa",
+             "size": "28",
+             "color": "ink_soft"
+            },
+            "size": {
+             "width": "wrap",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "home-480-27",
+            "type": "column",
+            "children": [
+             {
+              "id": "home-480-28",
+              "type": "text",
+              "children": [],
+              "props": {
+               "text": "Room 3",
+               "fontSize": "16",
+               "weight": "500"
+              },
+              "size": {
+               "width": "fill",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "home-480-29",
+              "type": "text",
+              "children": [],
+              "props": {
+               "text": "Link a light",
+               "fontSize": "13",
+               "color": "ink_soft"
+              },
+              "size": {
+               "width": "fill",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             }
+            ],
+            "props": {
+             "gap": "2"
+            },
+            "size": {
+             "width": "weight:1",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "home-480-30",
+            "type": "slider",
+            "children": [],
+            "props": {},
+            "size": {
+             "width": "weight:1",
+             "height": "dp:28"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 14,
+             "background": "track"
+            }
+           },
+           {
+            "id": "home-480-31",
+            "type": "switch",
+            "children": [],
+            "props": {},
+            "size": {
+             "width": "wrap",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           }
+          ],
+          "props": {
+           "gap": "12",
+           "alignment": "center",
+           "label": "Room 3"
+          },
+          "size": {
+           "width": "fill",
+           "height": "dp:76"
+          },
+          "style": {
+           "padding": 12,
+           "corner": 16,
+           "background": "card",
+           "border": 1,
+           "borderColor": "card_edge"
+          }
+         }
+        ],
+        "props": {
+         "gap": "10",
+         "label": "Rooms"
+        },
+        "size": {
+         "width": "fill",
+         "height": "fill"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "home-480-32",
+        "type": "column",
+        "children": [
+         {
+          "id": "home-480-33",
+          "type": "text",
+          "children": [],
+          "props": {
+           "text": "Link each button to a scene",
+           "fontSize": "13",
+           "color": "ink_soft"
+          },
+          "size": {
+           "width": "fill",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "home-480-34",
+          "type": "row",
+          "children": [
+           {
+            "id": "home-480-35",
+            "type": "button",
+            "children": [],
+            "props": {
+             "text": "Scene 1",
+             "icon": "palette-outline"
+            },
+            "size": {
+             "width": "weight:1",
+             "height": "fill"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "home-480-36",
+            "type": "button",
+            "children": [],
+            "props": {
+             "text": "Scene 2",
+             "icon": "palette-outline"
+            },
+            "size": {
+             "width": "weight:1",
+             "height": "fill"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           }
+          ],
+          "props": {
+           "gap": "10",
+           "alignment": "center"
+          },
+          "size": {
+           "width": "fill",
+           "height": "dp:52"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "home-480-37",
+          "type": "row",
+          "children": [
+           {
+            "id": "home-480-38",
+            "type": "button",
+            "children": [],
+            "props": {
+             "text": "Scene 3",
+             "icon": "palette-outline"
+            },
+            "size": {
+             "width": "weight:1",
+             "height": "fill"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "home-480-39",
+            "type": "button",
+            "children": [],
+            "props": {
+             "text": "Scene 4",
+             "icon": "palette-outline"
+            },
+            "size": {
+             "width": "weight:1",
+             "height": "fill"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           }
+          ],
+          "props": {
+           "gap": "10",
+           "alignment": "center"
+          },
+          "size": {
+           "width": "fill",
+           "height": "dp:52"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         }
+        ],
+        "props": {
+         "gap": "10",
+         "label": "Scenes"
+        },
+        "size": {
+         "width": "fill",
+         "height": "fill"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "home-480-40",
+        "type": "column",
+        "children": [
+         {
+          "id": "home-480-41",
+          "type": "text",
+          "children": [],
+          "props": {
+           "text": "Link each picture to a camera",
+           "fontSize": "13",
+           "color": "ink_soft"
+          },
+          "size": {
+           "width": "fill",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "home-480-42",
+          "type": "row",
+          "children": [
+           {
+            "id": "home-480-43",
+            "type": "image",
+            "children": [],
+            "props": {},
+            "size": {
+             "width": "weight:1",
+             "height": "fill"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 12
+            }
+           },
+           {
+            "id": "home-480-44",
+            "type": "image",
+            "children": [],
+            "props": {},
+            "size": {
+             "width": "weight:1",
+             "height": "fill"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 12
+            }
+           }
+          ],
+          "props": {
+           "gap": "10",
+           "alignment": "center"
+          },
+          "size": {
+           "width": "fill",
+           "height": "dp:180"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         }
+        ],
+        "props": {
+         "gap": "10",
+         "label": "Cameras"
+        },
+        "size": {
+         "width": "fill",
+         "height": "fill"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       }
+      ],
+      "props": {
+       "labels": "Rooms,Scenes,Cameras",
+       "gap": "12",
+       "body": "below"
+      },
+      "size": {
+       "width": "fill",
+       "height": "dp:296"
+      },
+      "style": {
+       "padding": 0,
+       "corner": 0
+      }
+     },
+     {
+      "id": "home-480-45",
+      "type": "row",
+      "children": [
+       {
+        "id": "home-480-46",
+        "type": "text",
+        "children": [],
+        "props": {
+         "text": "Give All off an action, such as light.turn_off",
+         "fontSize": "13",
+         "color": "ink_soft"
+        },
+        "size": {
+         "width": "fill",
+         "height": "wrap"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "home-480-47",
+        "type": "button",
+        "children": [],
+        "props": {
+         "text": "All off",
+         "icon": "power"
+        },
+        "size": {
+         "width": "wrap",
+         "height": "dp:48"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       }
+      ],
+      "props": {
+       "gap": "12",
+       "alignment": "center",
+       "label": "All off"
+      },
+      "size": {
+       "width": "fill",
+       "height": "dp:52"
+      },
+      "style": {
+       "padding": 0,
+       "corner": 0
+      }
+     }
+    ],
+    "props": {
+     "gap": "12",
+     "scroll": "true"
+    },
+    "size": {
+     "width": "fill",
+     "height": "fill"
+    },
+    "style": {
+     "padding": 12,
+     "corner": 0
+    }
+   }
+  }
+ },
+ {
+  "widthDp": 1280,
+  "heightDp": 800,
+  "page": {
+   "id": "room-1280",
+   "title": "Room",
+   "icon": "sofa",
+   "tiles": [],
+   "root": {
+    "id": "room-1280-0",
+    "type": "row",
+    "children": [
+     {
+      "id": "room-1280-1",
+      "type": "column",
+      "children": [
+       {
+        "id": "room-1280-2",
+        "type": "column",
+        "children": [
+         {
+          "id": "room-1280-3",
+          "type": "text",
+          "children": [],
+          "props": {
+           "text": "Heating",
+           "fontSize": "18",
+           "weight": "600"
+          },
+          "size": {
+           "width": "fill",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "room-1280-4",
+          "type": "text",
+          "children": [],
+          "props": {
+           "text": "Link a thermostat",
+           "fontSize": "13",
+           "color": "ink_soft"
+          },
+          "size": {
+           "width": "fill",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "room-1280-5",
+          "type": "dial",
+          "children": [],
+          "props": {
+           "size": "180",
+           "color": "accent",
+           "place": "center"
+          },
+          "size": {
+           "width": "wrap",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         }
+        ],
+        "props": {
+         "gap": "8",
+         "label": "Heating"
+        },
+        "size": {
+         "width": "fill",
+         "height": "dp:324"
+        },
+        "style": {
+         "padding": 16,
+         "corner": 16,
+         "background": "card",
+         "border": 1,
+         "borderColor": "card_edge"
+        }
+       },
+       {
+        "id": "room-1280-6",
+        "type": "column",
+        "children": [
+         {
+          "id": "room-1280-7",
+          "type": "text",
+          "children": [],
+          "props": {
+           "text": "Link a media player",
+           "fontSize": "13",
+           "color": "ink_soft"
+          },
+          "size": {
+           "width": "fill",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "room-1280-8",
+          "type": "mediabar",
+          "children": [],
+          "props": {},
+          "size": {
+           "width": "fill",
+           "height": "dp:124"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         }
+        ],
+        "props": {
+         "gap": "8",
+         "label": "Now playing"
+        },
+        "size": {
+         "width": "fill",
+         "height": "dp:188"
+        },
+        "style": {
+         "padding": 16,
+         "corner": 16,
+         "background": "card",
+         "border": 1,
+         "borderColor": "card_edge"
+        }
+       }
+      ],
+      "props": {
+       "gap": "12",
+       "scroll": "true"
+      },
+      "size": {
+       "width": "weight:2",
+       "height": "fill"
+      },
+      "style": {
+       "padding": 0,
+       "corner": 0
+      }
+     },
+     {
+      "id": "room-1280-9",
+      "type": "column",
+      "children": [
+       {
+        "id": "room-1280-10",
+        "type": "text",
+        "children": [],
+        "props": {
+         "text": "Room",
+         "fontSize": "28",
+         "weight": "600"
+        },
+        "size": {
+         "width": "fill",
+         "height": "wrap"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "room-1280-11",
+        "type": "tabs",
+        "children": [
+         {
+          "id": "room-1280-12",
+          "type": "column",
+          "children": [
+           {
+            "id": "room-1280-13",
+            "type": "row",
+            "children": [
+             {
+              "id": "room-1280-14",
+              "type": "icon",
+              "children": [],
+              "props": {
+               "icon": "lightbulb-outline",
+               "size": "28",
+               "color": "ink_soft"
+              },
+              "size": {
+               "width": "wrap",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "room-1280-15",
+              "type": "column",
+              "children": [
+               {
+                "id": "room-1280-16",
+                "type": "text",
+                "children": [],
+                "props": {
+                 "text": "Light 1",
+                 "fontSize": "16",
+                 "weight": "500"
+                },
+                "size": {
+                 "width": "fill",
+                 "height": "wrap"
+                },
+                "style": {
+                 "padding": 0,
+                 "corner": 0
+                }
+               },
+               {
+                "id": "room-1280-17",
+                "type": "text",
+                "children": [],
+                "props": {
+                 "text": "Link a light",
+                 "fontSize": "13",
+                 "color": "ink_soft"
+                },
+                "size": {
+                 "width": "fill",
+                 "height": "wrap"
+                },
+                "style": {
+                 "padding": 0,
+                 "corner": 0
+                }
+               }
+              ],
+              "props": {
+               "gap": "2"
+              },
+              "size": {
+               "width": "weight:1",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "room-1280-18",
+              "type": "slider",
+              "children": [],
+              "props": {},
+              "size": {
+               "width": "weight:1",
+               "height": "dp:28"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 14,
+               "background": "track"
+              }
+             },
+             {
+              "id": "room-1280-19",
+              "type": "switch",
+              "children": [],
+              "props": {},
+              "size": {
+               "width": "wrap",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             }
+            ],
+            "props": {
+             "gap": "12",
+             "alignment": "center",
+             "label": "Light 1"
+            },
+            "size": {
+             "width": "fill",
+             "height": "dp:76"
+            },
+            "style": {
+             "padding": 12,
+             "corner": 16,
+             "background": "card",
+             "border": 1,
+             "borderColor": "card_edge"
+            }
+           },
+           {
+            "id": "room-1280-20",
+            "type": "row",
+            "children": [
+             {
+              "id": "room-1280-21",
+              "type": "icon",
+              "children": [],
+              "props": {
+               "icon": "lightbulb-outline",
+               "size": "28",
+               "color": "ink_soft"
+              },
+              "size": {
+               "width": "wrap",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "room-1280-22",
+              "type": "column",
+              "children": [
+               {
+                "id": "room-1280-23",
+                "type": "text",
+                "children": [],
+                "props": {
+                 "text": "Light 2",
+                 "fontSize": "16",
+                 "weight": "500"
+                },
+                "size": {
+                 "width": "fill",
+                 "height": "wrap"
+                },
+                "style": {
+                 "padding": 0,
+                 "corner": 0
+                }
+               },
+               {
+                "id": "room-1280-24",
+                "type": "text",
+                "children": [],
+                "props": {
+                 "text": "Link a light",
+                 "fontSize": "13",
+                 "color": "ink_soft"
+                },
+                "size": {
+                 "width": "fill",
+                 "height": "wrap"
+                },
+                "style": {
+                 "padding": 0,
+                 "corner": 0
+                }
+               }
+              ],
+              "props": {
+               "gap": "2"
+              },
+              "size": {
+               "width": "weight:1",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "room-1280-25",
+              "type": "slider",
+              "children": [],
+              "props": {},
+              "size": {
+               "width": "weight:1",
+               "height": "dp:28"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 14,
+               "background": "track"
+              }
+             },
+             {
+              "id": "room-1280-26",
+              "type": "switch",
+              "children": [],
+              "props": {},
+              "size": {
+               "width": "wrap",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             }
+            ],
+            "props": {
+             "gap": "12",
+             "alignment": "center",
+             "label": "Light 2"
+            },
+            "size": {
+             "width": "fill",
+             "height": "dp:76"
+            },
+            "style": {
+             "padding": 12,
+             "corner": 16,
+             "background": "card",
+             "border": 1,
+             "borderColor": "card_edge"
+            }
+           },
+           {
+            "id": "room-1280-27",
+            "type": "row",
+            "children": [
+             {
+              "id": "room-1280-28",
+              "type": "icon",
+              "children": [],
+              "props": {
+               "icon": "lightbulb-outline",
+               "size": "28",
+               "color": "ink_soft"
+              },
+              "size": {
+               "width": "wrap",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "room-1280-29",
+              "type": "column",
+              "children": [
+               {
+                "id": "room-1280-30",
+                "type": "text",
+                "children": [],
+                "props": {
+                 "text": "Light 3",
+                 "fontSize": "16",
+                 "weight": "500"
+                },
+                "size": {
+                 "width": "fill",
+                 "height": "wrap"
+                },
+                "style": {
+                 "padding": 0,
+                 "corner": 0
+                }
+               },
+               {
+                "id": "room-1280-31",
+                "type": "text",
+                "children": [],
+                "props": {
+                 "text": "Link a light",
+                 "fontSize": "13",
+                 "color": "ink_soft"
+                },
+                "size": {
+                 "width": "fill",
+                 "height": "wrap"
+                },
+                "style": {
+                 "padding": 0,
+                 "corner": 0
+                }
+               }
+              ],
+              "props": {
+               "gap": "2"
+              },
+              "size": {
+               "width": "weight:1",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "room-1280-32",
+              "type": "slider",
+              "children": [],
+              "props": {},
+              "size": {
+               "width": "weight:1",
+               "height": "dp:28"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 14,
+               "background": "track"
+              }
+             },
+             {
+              "id": "room-1280-33",
+              "type": "switch",
+              "children": [],
+              "props": {},
+              "size": {
+               "width": "wrap",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             }
+            ],
+            "props": {
+             "gap": "12",
+             "alignment": "center",
+             "label": "Light 3"
+            },
+            "size": {
+             "width": "fill",
+             "height": "dp:76"
+            },
+            "style": {
+             "padding": 12,
+             "corner": 16,
+             "background": "card",
+             "border": 1,
+             "borderColor": "card_edge"
+            }
+           }
+          ],
+          "props": {
+           "gap": "10",
+           "label": "Lights",
+           "scroll": "true"
+          },
+          "size": {
+           "width": "fill",
+           "height": "fill"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "room-1280-34",
+          "type": "column",
+          "children": [
+           {
+            "id": "room-1280-35",
+            "type": "row",
+            "children": [
+             {
+              "id": "room-1280-36",
+              "type": "icon",
+              "children": [],
+              "props": {
+               "icon": "blinds",
+               "size": "28",
+               "color": "ink_soft"
+              },
+              "size": {
+               "width": "wrap",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "room-1280-37",
+              "type": "column",
+              "children": [
+               {
+                "id": "room-1280-38",
+                "type": "text",
+                "children": [],
+                "props": {
+                 "text": "Blind 1",
+                 "fontSize": "16",
+                 "weight": "500"
+                },
+                "size": {
+                 "width": "fill",
+                 "height": "wrap"
+                },
+                "style": {
+                 "padding": 0,
+                 "corner": 0
+                }
+               },
+               {
+                "id": "room-1280-39",
+                "type": "text",
+                "children": [],
+                "props": {
+                 "text": "Link a blind",
+                 "fontSize": "13",
+                 "color": "ink_soft"
+                },
+                "size": {
+                 "width": "fill",
+                 "height": "wrap"
+                },
+                "style": {
+                 "padding": 0,
+                 "corner": 0
+                }
+               }
+              ],
+              "props": {
+               "gap": "2"
+              },
+              "size": {
+               "width": "weight:1",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "room-1280-40",
+              "type": "keys",
+              "children": [],
+              "props": {
+               "size": "40"
+              },
+              "size": {
+               "width": "wrap",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             }
+            ],
+            "props": {
+             "gap": "12",
+             "alignment": "center",
+             "label": "Blind 1"
+            },
+            "size": {
+             "width": "fill",
+             "height": "dp:76"
+            },
+            "style": {
+             "padding": 12,
+             "corner": 16,
+             "background": "card",
+             "border": 1,
+             "borderColor": "card_edge"
+            }
+           },
+           {
+            "id": "room-1280-41",
+            "type": "row",
+            "children": [
+             {
+              "id": "room-1280-42",
+              "type": "icon",
+              "children": [],
+              "props": {
+               "icon": "blinds",
+               "size": "28",
+               "color": "ink_soft"
+              },
+              "size": {
+               "width": "wrap",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "room-1280-43",
+              "type": "column",
+              "children": [
+               {
+                "id": "room-1280-44",
+                "type": "text",
+                "children": [],
+                "props": {
+                 "text": "Blind 2",
+                 "fontSize": "16",
+                 "weight": "500"
+                },
+                "size": {
+                 "width": "fill",
+                 "height": "wrap"
+                },
+                "style": {
+                 "padding": 0,
+                 "corner": 0
+                }
+               },
+               {
+                "id": "room-1280-45",
+                "type": "text",
+                "children": [],
+                "props": {
+                 "text": "Link a blind",
+                 "fontSize": "13",
+                 "color": "ink_soft"
+                },
+                "size": {
+                 "width": "fill",
+                 "height": "wrap"
+                },
+                "style": {
+                 "padding": 0,
+                 "corner": 0
+                }
+               }
+              ],
+              "props": {
+               "gap": "2"
+              },
+              "size": {
+               "width": "weight:1",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "room-1280-46",
+              "type": "keys",
+              "children": [],
+              "props": {
+               "size": "40"
+              },
+              "size": {
+               "width": "wrap",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             }
+            ],
+            "props": {
+             "gap": "12",
+             "alignment": "center",
+             "label": "Blind 2"
+            },
+            "size": {
+             "width": "fill",
+             "height": "dp:76"
+            },
+            "style": {
+             "padding": 12,
+             "corner": 16,
+             "background": "card",
+             "border": 1,
+             "borderColor": "card_edge"
+            }
+           }
+          ],
+          "props": {
+           "gap": "10",
+           "label": "Blinds",
+           "scroll": "true"
+          },
+          "size": {
+           "width": "fill",
+           "height": "fill"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "room-1280-47",
+          "type": "column",
+          "children": [
+           {
+            "id": "room-1280-48",
+            "type": "row",
+            "children": [
+             {
+              "id": "room-1280-49",
+              "type": "icon",
+              "children": [],
+              "props": {
+               "icon": "power-socket-eu",
+               "size": "28",
+               "color": "ink_soft"
+              },
+              "size": {
+               "width": "wrap",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "room-1280-50",
+              "type": "column",
+              "children": [
+               {
+                "id": "room-1280-51",
+                "type": "text",
+                "children": [],
+                "props": {
+                 "text": "Device 1",
+                 "fontSize": "16",
+                 "weight": "500"
+                },
+                "size": {
+                 "width": "fill",
+                 "height": "wrap"
+                },
+                "style": {
+                 "padding": 0,
+                 "corner": 0
+                }
+               },
+               {
+                "id": "room-1280-52",
+                "type": "text",
+                "children": [],
+                "props": {
+                 "text": "Link a switch",
+                 "fontSize": "13",
+                 "color": "ink_soft"
+                },
+                "size": {
+                 "width": "fill",
+                 "height": "wrap"
+                },
+                "style": {
+                 "padding": 0,
+                 "corner": 0
+                }
+               }
+              ],
+              "props": {
+               "gap": "2"
+              },
+              "size": {
+               "width": "weight:1",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "room-1280-53",
+              "type": "switch",
+              "children": [],
+              "props": {},
+              "size": {
+               "width": "wrap",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             }
+            ],
+            "props": {
+             "gap": "12",
+             "alignment": "center",
+             "label": "Device 1"
+            },
+            "size": {
+             "width": "fill",
+             "height": "dp:76"
+            },
+            "style": {
+             "padding": 12,
+             "corner": 16,
+             "background": "card",
+             "border": 1,
+             "borderColor": "card_edge"
+            }
+           },
+           {
+            "id": "room-1280-54",
+            "type": "row",
+            "children": [
+             {
+              "id": "room-1280-55",
+              "type": "icon",
+              "children": [],
+              "props": {
+               "icon": "power-socket-eu",
+               "size": "28",
+               "color": "ink_soft"
+              },
+              "size": {
+               "width": "wrap",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "room-1280-56",
+              "type": "column",
+              "children": [
+               {
+                "id": "room-1280-57",
+                "type": "text",
+                "children": [],
+                "props": {
+                 "text": "Device 2",
+                 "fontSize": "16",
+                 "weight": "500"
+                },
+                "size": {
+                 "width": "fill",
+                 "height": "wrap"
+                },
+                "style": {
+                 "padding": 0,
+                 "corner": 0
+                }
+               },
+               {
+                "id": "room-1280-58",
+                "type": "text",
+                "children": [],
+                "props": {
+                 "text": "Link a switch",
+                 "fontSize": "13",
+                 "color": "ink_soft"
+                },
+                "size": {
+                 "width": "fill",
+                 "height": "wrap"
+                },
+                "style": {
+                 "padding": 0,
+                 "corner": 0
+                }
+               }
+              ],
+              "props": {
+               "gap": "2"
+              },
+              "size": {
+               "width": "weight:1",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "room-1280-59",
+              "type": "switch",
+              "children": [],
+              "props": {},
+              "size": {
+               "width": "wrap",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             }
+            ],
+            "props": {
+             "gap": "12",
+             "alignment": "center",
+             "label": "Device 2"
+            },
+            "size": {
+             "width": "fill",
+             "height": "dp:76"
+            },
+            "style": {
+             "padding": 12,
+             "corner": 16,
+             "background": "card",
+             "border": 1,
+             "borderColor": "card_edge"
+            }
+           },
+           {
+            "id": "room-1280-60",
+            "type": "row",
+            "children": [
+             {
+              "id": "room-1280-61",
+              "type": "icon",
+              "children": [],
+              "props": {
+               "icon": "power-socket-eu",
+               "size": "28",
+               "color": "ink_soft"
+              },
+              "size": {
+               "width": "wrap",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "room-1280-62",
+              "type": "column",
+              "children": [
+               {
+                "id": "room-1280-63",
+                "type": "text",
+                "children": [],
+                "props": {
+                 "text": "Device 3",
+                 "fontSize": "16",
+                 "weight": "500"
+                },
+                "size": {
+                 "width": "fill",
+                 "height": "wrap"
+                },
+                "style": {
+                 "padding": 0,
+                 "corner": 0
+                }
+               },
+               {
+                "id": "room-1280-64",
+                "type": "text",
+                "children": [],
+                "props": {
+                 "text": "Link a switch",
+                 "fontSize": "13",
+                 "color": "ink_soft"
+                },
+                "size": {
+                 "width": "fill",
+                 "height": "wrap"
+                },
+                "style": {
+                 "padding": 0,
+                 "corner": 0
+                }
+               }
+              ],
+              "props": {
+               "gap": "2"
+              },
+              "size": {
+               "width": "weight:1",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "room-1280-65",
+              "type": "switch",
+              "children": [],
+              "props": {},
+              "size": {
+               "width": "wrap",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             }
+            ],
+            "props": {
+             "gap": "12",
+             "alignment": "center",
+             "label": "Device 3"
+            },
+            "size": {
+             "width": "fill",
+             "height": "dp:76"
+            },
+            "style": {
+             "padding": 12,
+             "corner": 16,
+             "background": "card",
+             "border": 1,
+             "borderColor": "card_edge"
+            }
+           }
+          ],
+          "props": {
+           "gap": "10",
+           "label": "Devices",
+           "scroll": "true"
+          },
+          "size": {
+           "width": "fill",
+           "height": "fill"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         }
+        ],
+        "props": {
+         "labels": "Lights,Blinds,Devices",
+         "gap": "12",
+         "body": "below"
+        },
+        "size": {
+         "width": "fill",
+         "height": "fill"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "room-1280-66",
+        "type": "text",
+        "children": [],
+        "props": {
+         "text": "Link each button to a scene",
+         "fontSize": "13",
+         "color": "ink_soft"
+        },
+        "size": {
+         "width": "fill",
+         "height": "wrap"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "room-1280-67",
+        "type": "row",
+        "children": [
+         {
+          "id": "room-1280-68",
+          "type": "button",
+          "children": [],
+          "props": {
+           "text": "Scene 1",
+           "icon": "palette-outline"
+          },
+          "size": {
+           "width": "weight:1",
+           "height": "fill"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "room-1280-69",
+          "type": "button",
+          "children": [],
+          "props": {
+           "text": "Scene 2",
+           "icon": "palette-outline"
+          },
+          "size": {
+           "width": "weight:1",
+           "height": "fill"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "room-1280-70",
+          "type": "button",
+          "children": [],
+          "props": {
+           "text": "Scene 3",
+           "icon": "palette-outline"
+          },
+          "size": {
+           "width": "weight:1",
+           "height": "fill"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         }
+        ],
+        "props": {
+         "gap": "10",
+         "alignment": "center"
+        },
+        "size": {
+         "width": "fill",
+         "height": "dp:52"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       }
+      ],
+      "props": {
+       "gap": "12"
+      },
+      "size": {
+       "width": "weight:3",
+       "height": "fill"
+      },
+      "style": {
+       "padding": 0,
+       "corner": 0
+      }
+     }
+    ],
+    "props": {
+     "gap": "16"
+    },
+    "size": {
+     "width": "fill",
+     "height": "fill"
+    },
+    "style": {
+     "padding": 16,
+     "corner": 0
+    }
+   }
+  }
+ },
+ {
+  "widthDp": 480,
+  "heightDp": 800,
+  "page": {
+   "id": "room-480",
+   "title": "Room",
+   "icon": "sofa",
+   "tiles": [],
+   "root": {
+    "id": "room-480-0",
+    "type": "column",
+    "children": [
+     {
+      "id": "room-480-1",
+      "type": "column",
+      "children": [
+       {
+        "id": "room-480-2",
+        "type": "text",
+        "children": [],
+        "props": {
+         "text": "Heating",
+         "fontSize": "18",
+         "weight": "600"
+        },
+        "size": {
+         "width": "fill",
+         "height": "wrap"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "room-480-3",
+        "type": "text",
+        "children": [],
+        "props": {
+         "text": "Link a thermostat",
+         "fontSize": "13",
+         "color": "ink_soft"
+        },
+        "size": {
+         "width": "fill",
+         "height": "wrap"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "room-480-4",
+        "type": "dial",
+        "children": [],
+        "props": {
+         "size": "180",
+         "color": "accent",
+         "place": "center"
+        },
+        "size": {
+         "width": "wrap",
+         "height": "wrap"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       }
+      ],
+      "props": {
+       "gap": "8",
+       "label": "Heating"
+      },
+      "size": {
+       "width": "fill",
+       "height": "dp:324"
+      },
+      "style": {
+       "padding": 16,
+       "corner": 16,
+       "background": "card",
+       "border": 1,
+       "borderColor": "card_edge"
+      }
+     },
+     {
+      "id": "room-480-5",
+      "type": "column",
+      "children": [
+       {
+        "id": "room-480-6",
+        "type": "text",
+        "children": [],
+        "props": {
+         "text": "Link a media player",
+         "fontSize": "13",
+         "color": "ink_soft"
+        },
+        "size": {
+         "width": "fill",
+         "height": "wrap"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "room-480-7",
+        "type": "mediabar",
+        "children": [],
+        "props": {},
+        "size": {
+         "width": "fill",
+         "height": "dp:124"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       }
+      ],
+      "props": {
+       "gap": "8",
+       "label": "Now playing"
+      },
+      "size": {
+       "width": "fill",
+       "height": "dp:188"
+      },
+      "style": {
+       "padding": 16,
+       "corner": 16,
+       "background": "card",
+       "border": 1,
+       "borderColor": "card_edge"
+      }
+     },
+     {
+      "id": "room-480-8",
+      "type": "text",
+      "children": [],
+      "props": {
+       "text": "Room",
+       "fontSize": "28",
+       "weight": "600"
+      },
+      "size": {
+       "width": "fill",
+       "height": "wrap"
+      },
+      "style": {
+       "padding": 0,
+       "corner": 0
+      }
+     },
+     {
+      "id": "room-480-9",
+      "type": "tabs",
+      "children": [
+       {
+        "id": "room-480-10",
+        "type": "column",
+        "children": [
+         {
+          "id": "room-480-11",
+          "type": "row",
+          "children": [
+           {
+            "id": "room-480-12",
+            "type": "icon",
+            "children": [],
+            "props": {
+             "icon": "lightbulb-outline",
+             "size": "28",
+             "color": "ink_soft"
+            },
+            "size": {
+             "width": "wrap",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "room-480-13",
+            "type": "column",
+            "children": [
+             {
+              "id": "room-480-14",
+              "type": "text",
+              "children": [],
+              "props": {
+               "text": "Light 1",
+               "fontSize": "16",
+               "weight": "500"
+              },
+              "size": {
+               "width": "fill",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "room-480-15",
+              "type": "text",
+              "children": [],
+              "props": {
+               "text": "Link a light",
+               "fontSize": "13",
+               "color": "ink_soft"
+              },
+              "size": {
+               "width": "fill",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             }
+            ],
+            "props": {
+             "gap": "2"
+            },
+            "size": {
+             "width": "weight:1",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "room-480-16",
+            "type": "slider",
+            "children": [],
+            "props": {},
+            "size": {
+             "width": "weight:1",
+             "height": "dp:28"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 14,
+             "background": "track"
+            }
+           },
+           {
+            "id": "room-480-17",
+            "type": "switch",
+            "children": [],
+            "props": {},
+            "size": {
+             "width": "wrap",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           }
+          ],
+          "props": {
+           "gap": "12",
+           "alignment": "center",
+           "label": "Light 1"
+          },
+          "size": {
+           "width": "fill",
+           "height": "dp:76"
+          },
+          "style": {
+           "padding": 12,
+           "corner": 16,
+           "background": "card",
+           "border": 1,
+           "borderColor": "card_edge"
+          }
+         },
+         {
+          "id": "room-480-18",
+          "type": "row",
+          "children": [
+           {
+            "id": "room-480-19",
+            "type": "icon",
+            "children": [],
+            "props": {
+             "icon": "lightbulb-outline",
+             "size": "28",
+             "color": "ink_soft"
+            },
+            "size": {
+             "width": "wrap",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "room-480-20",
+            "type": "column",
+            "children": [
+             {
+              "id": "room-480-21",
+              "type": "text",
+              "children": [],
+              "props": {
+               "text": "Light 2",
+               "fontSize": "16",
+               "weight": "500"
+              },
+              "size": {
+               "width": "fill",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "room-480-22",
+              "type": "text",
+              "children": [],
+              "props": {
+               "text": "Link a light",
+               "fontSize": "13",
+               "color": "ink_soft"
+              },
+              "size": {
+               "width": "fill",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             }
+            ],
+            "props": {
+             "gap": "2"
+            },
+            "size": {
+             "width": "weight:1",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "room-480-23",
+            "type": "slider",
+            "children": [],
+            "props": {},
+            "size": {
+             "width": "weight:1",
+             "height": "dp:28"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 14,
+             "background": "track"
+            }
+           },
+           {
+            "id": "room-480-24",
+            "type": "switch",
+            "children": [],
+            "props": {},
+            "size": {
+             "width": "wrap",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           }
+          ],
+          "props": {
+           "gap": "12",
+           "alignment": "center",
+           "label": "Light 2"
+          },
+          "size": {
+           "width": "fill",
+           "height": "dp:76"
+          },
+          "style": {
+           "padding": 12,
+           "corner": 16,
+           "background": "card",
+           "border": 1,
+           "borderColor": "card_edge"
+          }
+         },
+         {
+          "id": "room-480-25",
+          "type": "row",
+          "children": [
+           {
+            "id": "room-480-26",
+            "type": "icon",
+            "children": [],
+            "props": {
+             "icon": "lightbulb-outline",
+             "size": "28",
+             "color": "ink_soft"
+            },
+            "size": {
+             "width": "wrap",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "room-480-27",
+            "type": "column",
+            "children": [
+             {
+              "id": "room-480-28",
+              "type": "text",
+              "children": [],
+              "props": {
+               "text": "Light 3",
+               "fontSize": "16",
+               "weight": "500"
+              },
+              "size": {
+               "width": "fill",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "room-480-29",
+              "type": "text",
+              "children": [],
+              "props": {
+               "text": "Link a light",
+               "fontSize": "13",
+               "color": "ink_soft"
+              },
+              "size": {
+               "width": "fill",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             }
+            ],
+            "props": {
+             "gap": "2"
+            },
+            "size": {
+             "width": "weight:1",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "room-480-30",
+            "type": "slider",
+            "children": [],
+            "props": {},
+            "size": {
+             "width": "weight:1",
+             "height": "dp:28"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 14,
+             "background": "track"
+            }
+           },
+           {
+            "id": "room-480-31",
+            "type": "switch",
+            "children": [],
+            "props": {},
+            "size": {
+             "width": "wrap",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           }
+          ],
+          "props": {
+           "gap": "12",
+           "alignment": "center",
+           "label": "Light 3"
+          },
+          "size": {
+           "width": "fill",
+           "height": "dp:76"
+          },
+          "style": {
+           "padding": 12,
+           "corner": 16,
+           "background": "card",
+           "border": 1,
+           "borderColor": "card_edge"
+          }
+         }
+        ],
+        "props": {
+         "gap": "10",
+         "label": "Lights"
+        },
+        "size": {
+         "width": "fill",
+         "height": "fill"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "room-480-32",
+        "type": "column",
+        "children": [
+         {
+          "id": "room-480-33",
+          "type": "row",
+          "children": [
+           {
+            "id": "room-480-34",
+            "type": "icon",
+            "children": [],
+            "props": {
+             "icon": "blinds",
+             "size": "28",
+             "color": "ink_soft"
+            },
+            "size": {
+             "width": "wrap",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "room-480-35",
+            "type": "column",
+            "children": [
+             {
+              "id": "room-480-36",
+              "type": "text",
+              "children": [],
+              "props": {
+               "text": "Blind 1",
+               "fontSize": "16",
+               "weight": "500"
+              },
+              "size": {
+               "width": "fill",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "room-480-37",
+              "type": "text",
+              "children": [],
+              "props": {
+               "text": "Link a blind",
+               "fontSize": "13",
+               "color": "ink_soft"
+              },
+              "size": {
+               "width": "fill",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             }
+            ],
+            "props": {
+             "gap": "2"
+            },
+            "size": {
+             "width": "weight:1",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "room-480-38",
+            "type": "keys",
+            "children": [],
+            "props": {
+             "size": "40"
+            },
+            "size": {
+             "width": "wrap",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           }
+          ],
+          "props": {
+           "gap": "12",
+           "alignment": "center",
+           "label": "Blind 1"
+          },
+          "size": {
+           "width": "fill",
+           "height": "dp:76"
+          },
+          "style": {
+           "padding": 12,
+           "corner": 16,
+           "background": "card",
+           "border": 1,
+           "borderColor": "card_edge"
+          }
+         },
+         {
+          "id": "room-480-39",
+          "type": "row",
+          "children": [
+           {
+            "id": "room-480-40",
+            "type": "icon",
+            "children": [],
+            "props": {
+             "icon": "blinds",
+             "size": "28",
+             "color": "ink_soft"
+            },
+            "size": {
+             "width": "wrap",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "room-480-41",
+            "type": "column",
+            "children": [
+             {
+              "id": "room-480-42",
+              "type": "text",
+              "children": [],
+              "props": {
+               "text": "Blind 2",
+               "fontSize": "16",
+               "weight": "500"
+              },
+              "size": {
+               "width": "fill",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "room-480-43",
+              "type": "text",
+              "children": [],
+              "props": {
+               "text": "Link a blind",
+               "fontSize": "13",
+               "color": "ink_soft"
+              },
+              "size": {
+               "width": "fill",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             }
+            ],
+            "props": {
+             "gap": "2"
+            },
+            "size": {
+             "width": "weight:1",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "room-480-44",
+            "type": "keys",
+            "children": [],
+            "props": {
+             "size": "40"
+            },
+            "size": {
+             "width": "wrap",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           }
+          ],
+          "props": {
+           "gap": "12",
+           "alignment": "center",
+           "label": "Blind 2"
+          },
+          "size": {
+           "width": "fill",
+           "height": "dp:76"
+          },
+          "style": {
+           "padding": 12,
+           "corner": 16,
+           "background": "card",
+           "border": 1,
+           "borderColor": "card_edge"
+          }
+         }
+        ],
+        "props": {
+         "gap": "10",
+         "label": "Blinds"
+        },
+        "size": {
+         "width": "fill",
+         "height": "fill"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "room-480-45",
+        "type": "column",
+        "children": [
+         {
+          "id": "room-480-46",
+          "type": "row",
+          "children": [
+           {
+            "id": "room-480-47",
+            "type": "icon",
+            "children": [],
+            "props": {
+             "icon": "power-socket-eu",
+             "size": "28",
+             "color": "ink_soft"
+            },
+            "size": {
+             "width": "wrap",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "room-480-48",
+            "type": "column",
+            "children": [
+             {
+              "id": "room-480-49",
+              "type": "text",
+              "children": [],
+              "props": {
+               "text": "Device 1",
+               "fontSize": "16",
+               "weight": "500"
+              },
+              "size": {
+               "width": "fill",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "room-480-50",
+              "type": "text",
+              "children": [],
+              "props": {
+               "text": "Link a switch",
+               "fontSize": "13",
+               "color": "ink_soft"
+              },
+              "size": {
+               "width": "fill",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             }
+            ],
+            "props": {
+             "gap": "2"
+            },
+            "size": {
+             "width": "weight:1",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "room-480-51",
+            "type": "switch",
+            "children": [],
+            "props": {},
+            "size": {
+             "width": "wrap",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           }
+          ],
+          "props": {
+           "gap": "12",
+           "alignment": "center",
+           "label": "Device 1"
+          },
+          "size": {
+           "width": "fill",
+           "height": "dp:76"
+          },
+          "style": {
+           "padding": 12,
+           "corner": 16,
+           "background": "card",
+           "border": 1,
+           "borderColor": "card_edge"
+          }
+         },
+         {
+          "id": "room-480-52",
+          "type": "row",
+          "children": [
+           {
+            "id": "room-480-53",
+            "type": "icon",
+            "children": [],
+            "props": {
+             "icon": "power-socket-eu",
+             "size": "28",
+             "color": "ink_soft"
+            },
+            "size": {
+             "width": "wrap",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "room-480-54",
+            "type": "column",
+            "children": [
+             {
+              "id": "room-480-55",
+              "type": "text",
+              "children": [],
+              "props": {
+               "text": "Device 2",
+               "fontSize": "16",
+               "weight": "500"
+              },
+              "size": {
+               "width": "fill",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "room-480-56",
+              "type": "text",
+              "children": [],
+              "props": {
+               "text": "Link a switch",
+               "fontSize": "13",
+               "color": "ink_soft"
+              },
+              "size": {
+               "width": "fill",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             }
+            ],
+            "props": {
+             "gap": "2"
+            },
+            "size": {
+             "width": "weight:1",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "room-480-57",
+            "type": "switch",
+            "children": [],
+            "props": {},
+            "size": {
+             "width": "wrap",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           }
+          ],
+          "props": {
+           "gap": "12",
+           "alignment": "center",
+           "label": "Device 2"
+          },
+          "size": {
+           "width": "fill",
+           "height": "dp:76"
+          },
+          "style": {
+           "padding": 12,
+           "corner": 16,
+           "background": "card",
+           "border": 1,
+           "borderColor": "card_edge"
+          }
+         },
+         {
+          "id": "room-480-58",
+          "type": "row",
+          "children": [
+           {
+            "id": "room-480-59",
+            "type": "icon",
+            "children": [],
+            "props": {
+             "icon": "power-socket-eu",
+             "size": "28",
+             "color": "ink_soft"
+            },
+            "size": {
+             "width": "wrap",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "room-480-60",
+            "type": "column",
+            "children": [
+             {
+              "id": "room-480-61",
+              "type": "text",
+              "children": [],
+              "props": {
+               "text": "Device 3",
+               "fontSize": "16",
+               "weight": "500"
+              },
+              "size": {
+               "width": "fill",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "room-480-62",
+              "type": "text",
+              "children": [],
+              "props": {
+               "text": "Link a switch",
+               "fontSize": "13",
+               "color": "ink_soft"
+              },
+              "size": {
+               "width": "fill",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             }
+            ],
+            "props": {
+             "gap": "2"
+            },
+            "size": {
+             "width": "weight:1",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "room-480-63",
+            "type": "switch",
+            "children": [],
+            "props": {},
+            "size": {
+             "width": "wrap",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           }
+          ],
+          "props": {
+           "gap": "12",
+           "alignment": "center",
+           "label": "Device 3"
+          },
+          "size": {
+           "width": "fill",
+           "height": "dp:76"
+          },
+          "style": {
+           "padding": 12,
+           "corner": 16,
+           "background": "card",
+           "border": 1,
+           "borderColor": "card_edge"
+          }
+         }
+        ],
+        "props": {
+         "gap": "10",
+         "label": "Devices"
+        },
+        "size": {
+         "width": "fill",
+         "height": "fill"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       }
+      ],
+      "props": {
+       "labels": "Lights,Blinds,Devices",
+       "gap": "12",
+       "body": "below"
+      },
+      "size": {
+       "width": "fill",
+       "height": "dp:296"
+      },
+      "style": {
+       "padding": 0,
+       "corner": 0
+      }
+     },
+     {
+      "id": "room-480-64",
+      "type": "text",
+      "children": [],
+      "props": {
+       "text": "Link each button to a scene",
+       "fontSize": "13",
+       "color": "ink_soft"
+      },
+      "size": {
+       "width": "fill",
+       "height": "wrap"
+      },
+      "style": {
+       "padding": 0,
+       "corner": 0
+      }
+     },
+     {
+      "id": "room-480-65",
+      "type": "row",
+      "children": [
+       {
+        "id": "room-480-66",
+        "type": "button",
+        "children": [],
+        "props": {
+         "text": "Scene 1",
+         "icon": "palette-outline"
+        },
+        "size": {
+         "width": "weight:1",
+         "height": "fill"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "room-480-67",
+        "type": "button",
+        "children": [],
+        "props": {
+         "text": "Scene 2",
+         "icon": "palette-outline"
+        },
+        "size": {
+         "width": "weight:1",
+         "height": "fill"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "room-480-68",
+        "type": "button",
+        "children": [],
+        "props": {
+         "text": "Scene 3",
+         "icon": "palette-outline"
+        },
+        "size": {
+         "width": "weight:1",
+         "height": "fill"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       }
+      ],
+      "props": {
+       "gap": "10",
+       "alignment": "center"
+      },
+      "size": {
+       "width": "fill",
+       "height": "dp:52"
+      },
+      "style": {
+       "padding": 0,
+       "corner": 0
+      }
+     }
+    ],
+    "props": {
+     "gap": "12",
+     "scroll": "true"
+    },
+    "size": {
+     "width": "fill",
+     "height": "fill"
+    },
+    "style": {
+     "padding": 12,
+     "corner": 0
+    }
+   }
+  }
+ },
+ {
+  "widthDp": 1280,
+  "heightDp": 800,
+  "page": {
+   "id": "climate-1280",
+   "title": "Climate",
+   "icon": "thermostat",
+   "tiles": [],
+   "root": {
+    "id": "climate-1280-0",
+    "type": "row",
+    "children": [
+     {
+      "id": "climate-1280-1",
+      "type": "column",
+      "children": [
+       {
+        "id": "climate-1280-2",
+        "type": "column",
+        "children": [
+         {
+          "id": "climate-1280-3",
+          "type": "text",
+          "children": [],
+          "props": {
+           "text": "Thermostat",
+           "fontSize": "18",
+           "weight": "600"
+          },
+          "size": {
+           "width": "fill",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "climate-1280-4",
+          "type": "text",
+          "children": [],
+          "props": {
+           "text": "Link a thermostat, in the dial and the mode bar",
+           "fontSize": "13",
+           "color": "ink_soft"
+          },
+          "size": {
+           "width": "fill",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "climate-1280-5",
+          "type": "dial",
+          "children": [],
+          "props": {
+           "size": "220",
+           "color": "accent",
+           "place": "center"
+          },
+          "size": {
+           "width": "wrap",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "climate-1280-6",
+          "type": "choices",
+          "children": [],
+          "props": {
+           "label": "Heat, cool or off"
+          },
+          "size": {
+           "width": "fill",
+           "height": "dp:44"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         }
+        ],
+        "props": {
+         "gap": "8",
+         "label": "Thermostat"
+        },
+        "size": {
+         "width": "fill",
+         "height": "dp:420"
+        },
+        "style": {
+         "padding": 16,
+         "corner": 16,
+         "background": "card",
+         "border": 1,
+         "borderColor": "card_edge"
+        }
+       },
+       {
+        "id": "climate-1280-7",
+        "type": "row",
+        "children": [
+         {
+          "id": "climate-1280-8",
+          "type": "icon",
+          "children": [],
+          "props": {
+           "icon": "water-percent",
+           "size": "28",
+           "color": "ink_soft"
+          },
+          "size": {
+           "width": "wrap",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "climate-1280-9",
+          "type": "column",
+          "children": [
+           {
+            "id": "climate-1280-10",
+            "type": "text",
+            "children": [],
+            "props": {
+             "text": "Humidity",
+             "fontSize": "16",
+             "weight": "500"
+            },
+            "size": {
+             "width": "fill",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "climate-1280-11",
+            "type": "text",
+            "children": [],
+            "props": {
+             "text": "Link a humidity sensor",
+             "fontSize": "13",
+             "color": "ink_soft"
+            },
+            "size": {
+             "width": "fill",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           }
+          ],
+          "props": {
+           "gap": "2"
+          },
+          "size": {
+           "width": "weight:1",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         }
+        ],
+        "props": {
+         "gap": "12",
+         "alignment": "center",
+         "label": "Humidity"
+        },
+        "size": {
+         "width": "fill",
+         "height": "dp:76"
+        },
+        "style": {
+         "padding": 12,
+         "corner": 16,
+         "background": "card",
+         "border": 1,
+         "borderColor": "card_edge"
+        }
+       },
+       {
+        "id": "climate-1280-12",
+        "type": "row",
+        "children": [
+         {
+          "id": "climate-1280-13",
+          "type": "icon",
+          "children": [],
+          "props": {
+           "icon": "thermometer",
+           "size": "28",
+           "color": "ink_soft"
+          },
+          "size": {
+           "width": "wrap",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "climate-1280-14",
+          "type": "column",
+          "children": [
+           {
+            "id": "climate-1280-15",
+            "type": "text",
+            "children": [],
+            "props": {
+             "text": "Outside",
+             "fontSize": "16",
+             "weight": "500"
+            },
+            "size": {
+             "width": "fill",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "climate-1280-16",
+            "type": "text",
+            "children": [],
+            "props": {
+             "text": "Link a temperature sensor",
+             "fontSize": "13",
+             "color": "ink_soft"
+            },
+            "size": {
+             "width": "fill",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           }
+          ],
+          "props": {
+           "gap": "2"
+          },
+          "size": {
+           "width": "weight:1",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         }
+        ],
+        "props": {
+         "gap": "12",
+         "alignment": "center",
+         "label": "Outside"
+        },
+        "size": {
+         "width": "fill",
+         "height": "dp:76"
+        },
+        "style": {
+         "padding": 12,
+         "corner": 16,
+         "background": "card",
+         "border": 1,
+         "borderColor": "card_edge"
+        }
+       },
+       {
+        "id": "climate-1280-17",
+        "type": "row",
+        "children": [
+         {
+          "id": "climate-1280-18",
+          "type": "icon",
+          "children": [],
+          "props": {
+           "icon": "fan",
+           "size": "28",
+           "color": "ink_soft"
+          },
+          "size": {
+           "width": "wrap",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "climate-1280-19",
+          "type": "column",
+          "children": [
+           {
+            "id": "climate-1280-20",
+            "type": "text",
+            "children": [],
+            "props": {
+             "text": "Fan",
+             "fontSize": "16",
+             "weight": "500"
+            },
+            "size": {
+             "width": "fill",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "climate-1280-21",
+            "type": "text",
+            "children": [],
+            "props": {
+             "text": "Link a fan",
+             "fontSize": "13",
+             "color": "ink_soft"
+            },
+            "size": {
+             "width": "fill",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           }
+          ],
+          "props": {
+           "gap": "2"
+          },
+          "size": {
+           "width": "weight:1",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "climate-1280-22",
+          "type": "switch",
+          "children": [],
+          "props": {},
+          "size": {
+           "width": "wrap",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         }
+        ],
+        "props": {
+         "gap": "12",
+         "alignment": "center",
+         "label": "Fan"
+        },
+        "size": {
+         "width": "fill",
+         "height": "dp:76"
+        },
+        "style": {
+         "padding": 12,
+         "corner": 16,
+         "background": "card",
+         "border": 1,
+         "borderColor": "card_edge"
+        }
+       }
+      ],
+      "props": {
+       "gap": "12",
+       "scroll": "true"
+      },
+      "size": {
+       "width": "weight:2",
+       "height": "fill"
+      },
+      "style": {
+       "padding": 0,
+       "corner": 0
+      }
+     },
+     {
+      "id": "climate-1280-23",
+      "type": "column",
+      "children": [
+       {
+        "id": "climate-1280-24",
+        "type": "column",
+        "children": [
+         {
+          "id": "climate-1280-25",
+          "type": "text",
+          "children": [],
+          "props": {
+           "text": "Temperature today",
+           "fontSize": "18",
+           "weight": "600"
+          },
+          "size": {
+           "width": "fill",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "climate-1280-26",
+          "type": "text",
+          "children": [],
+          "props": {
+           "text": "Link a temperature sensor",
+           "fontSize": "13",
+           "color": "ink_soft"
+          },
+          "size": {
+           "width": "fill",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "climate-1280-27",
+          "type": "graph",
+          "children": [],
+          "props": {
+           "hours": "24",
+           "color": "accent"
+          },
+          "size": {
+           "width": "fill",
+           "height": "dp:170"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         }
+        ],
+        "props": {
+         "gap": "8",
+         "label": "Temperature today"
+        },
+        "size": {
+         "width": "fill",
+         "height": "dp:260"
+        },
+        "style": {
+         "padding": 16,
+         "corner": 16,
+         "background": "card",
+         "border": 1,
+         "borderColor": "card_edge"
+        }
+       },
+       {
+        "id": "climate-1280-28",
+        "type": "row",
+        "children": [
+         {
+          "id": "climate-1280-29",
+          "type": "icon",
+          "children": [],
+          "props": {
+           "icon": "home-thermometer-outline",
+           "size": "28",
+           "color": "ink_soft"
+          },
+          "size": {
+           "width": "wrap",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "climate-1280-30",
+          "type": "column",
+          "children": [
+           {
+            "id": "climate-1280-31",
+            "type": "text",
+            "children": [],
+            "props": {
+             "text": "Room 1",
+             "fontSize": "16",
+             "weight": "500"
+            },
+            "size": {
+             "width": "fill",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "climate-1280-32",
+            "type": "text",
+            "children": [],
+            "props": {
+             "text": "Link a thermostat",
+             "fontSize": "13",
+             "color": "ink_soft"
+            },
+            "size": {
+             "width": "fill",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           }
+          ],
+          "props": {
+           "gap": "2"
+          },
+          "size": {
+           "width": "weight:1",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "climate-1280-33",
+          "type": "stepper",
+          "children": [],
+          "props": {},
+          "size": {
+           "width": "wrap",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         }
+        ],
+        "props": {
+         "gap": "12",
+         "alignment": "center",
+         "label": "Room 1"
+        },
+        "size": {
+         "width": "fill",
+         "height": "dp:76"
+        },
+        "style": {
+         "padding": 12,
+         "corner": 16,
+         "background": "card",
+         "border": 1,
+         "borderColor": "card_edge"
+        }
+       },
+       {
+        "id": "climate-1280-34",
+        "type": "row",
+        "children": [
+         {
+          "id": "climate-1280-35",
+          "type": "icon",
+          "children": [],
+          "props": {
+           "icon": "home-thermometer-outline",
+           "size": "28",
+           "color": "ink_soft"
+          },
+          "size": {
+           "width": "wrap",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "climate-1280-36",
+          "type": "column",
+          "children": [
+           {
+            "id": "climate-1280-37",
+            "type": "text",
+            "children": [],
+            "props": {
+             "text": "Room 2",
+             "fontSize": "16",
+             "weight": "500"
+            },
+            "size": {
+             "width": "fill",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "climate-1280-38",
+            "type": "text",
+            "children": [],
+            "props": {
+             "text": "Link a thermostat",
+             "fontSize": "13",
+             "color": "ink_soft"
+            },
+            "size": {
+             "width": "fill",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           }
+          ],
+          "props": {
+           "gap": "2"
+          },
+          "size": {
+           "width": "weight:1",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "climate-1280-39",
+          "type": "stepper",
+          "children": [],
+          "props": {},
+          "size": {
+           "width": "wrap",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         }
+        ],
+        "props": {
+         "gap": "12",
+         "alignment": "center",
+         "label": "Room 2"
+        },
+        "size": {
+         "width": "fill",
+         "height": "dp:76"
+        },
+        "style": {
+         "padding": 12,
+         "corner": 16,
+         "background": "card",
+         "border": 1,
+         "borderColor": "card_edge"
+        }
+       },
+       {
+        "id": "climate-1280-40",
+        "type": "row",
+        "children": [
+         {
+          "id": "climate-1280-41",
+          "type": "icon",
+          "children": [],
+          "props": {
+           "icon": "home-thermometer-outline",
+           "size": "28",
+           "color": "ink_soft"
+          },
+          "size": {
+           "width": "wrap",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "climate-1280-42",
+          "type": "column",
+          "children": [
+           {
+            "id": "climate-1280-43",
+            "type": "text",
+            "children": [],
+            "props": {
+             "text": "Room 3",
+             "fontSize": "16",
+             "weight": "500"
+            },
+            "size": {
+             "width": "fill",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "climate-1280-44",
+            "type": "text",
+            "children": [],
+            "props": {
+             "text": "Link a thermostat",
+             "fontSize": "13",
+             "color": "ink_soft"
+            },
+            "size": {
+             "width": "fill",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           }
+          ],
+          "props": {
+           "gap": "2"
+          },
+          "size": {
+           "width": "weight:1",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "climate-1280-45",
+          "type": "stepper",
+          "children": [],
+          "props": {},
+          "size": {
+           "width": "wrap",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         }
+        ],
+        "props": {
+         "gap": "12",
+         "alignment": "center",
+         "label": "Room 3"
+        },
+        "size": {
+         "width": "fill",
+         "height": "dp:76"
+        },
+        "style": {
+         "padding": 12,
+         "corner": 16,
+         "background": "card",
+         "border": 1,
+         "borderColor": "card_edge"
+        }
+       }
+      ],
+      "props": {
+       "gap": "12",
+       "scroll": "true"
+      },
+      "size": {
+       "width": "weight:3",
+       "height": "fill"
+      },
+      "style": {
+       "padding": 0,
+       "corner": 0
+      }
+     }
+    ],
+    "props": {
+     "gap": "16"
+    },
+    "size": {
+     "width": "fill",
+     "height": "fill"
+    },
+    "style": {
+     "padding": 16,
+     "corner": 0
+    }
+   }
+  }
+ },
+ {
+  "widthDp": 480,
+  "heightDp": 800,
+  "page": {
+   "id": "climate-480",
+   "title": "Climate",
+   "icon": "thermostat",
+   "tiles": [],
+   "root": {
+    "id": "climate-480-0",
+    "type": "column",
+    "children": [
+     {
+      "id": "climate-480-1",
+      "type": "column",
+      "children": [
+       {
+        "id": "climate-480-2",
+        "type": "text",
+        "children": [],
+        "props": {
+         "text": "Thermostat",
+         "fontSize": "18",
+         "weight": "600"
+        },
+        "size": {
+         "width": "fill",
+         "height": "wrap"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "climate-480-3",
+        "type": "text",
+        "children": [],
+        "props": {
+         "text": "Link a thermostat, in the dial and the mode bar",
+         "fontSize": "13",
+         "color": "ink_soft"
+        },
+        "size": {
+         "width": "fill",
+         "height": "wrap"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "climate-480-4",
+        "type": "dial",
+        "children": [],
+        "props": {
+         "size": "220",
+         "color": "accent",
+         "place": "center"
+        },
+        "size": {
+         "width": "wrap",
+         "height": "wrap"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "climate-480-5",
+        "type": "choices",
+        "children": [],
+        "props": {
+         "label": "Heat, cool or off"
+        },
+        "size": {
+         "width": "fill",
+         "height": "dp:44"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       }
+      ],
+      "props": {
+       "gap": "8",
+       "label": "Thermostat"
+      },
+      "size": {
+       "width": "fill",
+       "height": "dp:420"
+      },
+      "style": {
+       "padding": 16,
+       "corner": 16,
+       "background": "card",
+       "border": 1,
+       "borderColor": "card_edge"
+      }
+     },
+     {
+      "id": "climate-480-6",
+      "type": "row",
+      "children": [
+       {
+        "id": "climate-480-7",
+        "type": "icon",
+        "children": [],
+        "props": {
+         "icon": "water-percent",
+         "size": "28",
+         "color": "ink_soft"
+        },
+        "size": {
+         "width": "wrap",
+         "height": "wrap"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "climate-480-8",
+        "type": "column",
+        "children": [
+         {
+          "id": "climate-480-9",
+          "type": "text",
+          "children": [],
+          "props": {
+           "text": "Humidity",
+           "fontSize": "16",
+           "weight": "500"
+          },
+          "size": {
+           "width": "fill",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "climate-480-10",
+          "type": "text",
+          "children": [],
+          "props": {
+           "text": "Link a humidity sensor",
+           "fontSize": "13",
+           "color": "ink_soft"
+          },
+          "size": {
+           "width": "fill",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         }
+        ],
+        "props": {
+         "gap": "2"
+        },
+        "size": {
+         "width": "weight:1",
+         "height": "wrap"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       }
+      ],
+      "props": {
+       "gap": "12",
+       "alignment": "center",
+       "label": "Humidity"
+      },
+      "size": {
+       "width": "fill",
+       "height": "dp:76"
+      },
+      "style": {
+       "padding": 12,
+       "corner": 16,
+       "background": "card",
+       "border": 1,
+       "borderColor": "card_edge"
+      }
+     },
+     {
+      "id": "climate-480-11",
+      "type": "row",
+      "children": [
+       {
+        "id": "climate-480-12",
+        "type": "icon",
+        "children": [],
+        "props": {
+         "icon": "thermometer",
+         "size": "28",
+         "color": "ink_soft"
+        },
+        "size": {
+         "width": "wrap",
+         "height": "wrap"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "climate-480-13",
+        "type": "column",
+        "children": [
+         {
+          "id": "climate-480-14",
+          "type": "text",
+          "children": [],
+          "props": {
+           "text": "Outside",
+           "fontSize": "16",
+           "weight": "500"
+          },
+          "size": {
+           "width": "fill",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "climate-480-15",
+          "type": "text",
+          "children": [],
+          "props": {
+           "text": "Link a temperature sensor",
+           "fontSize": "13",
+           "color": "ink_soft"
+          },
+          "size": {
+           "width": "fill",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         }
+        ],
+        "props": {
+         "gap": "2"
+        },
+        "size": {
+         "width": "weight:1",
+         "height": "wrap"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       }
+      ],
+      "props": {
+       "gap": "12",
+       "alignment": "center",
+       "label": "Outside"
+      },
+      "size": {
+       "width": "fill",
+       "height": "dp:76"
+      },
+      "style": {
+       "padding": 12,
+       "corner": 16,
+       "background": "card",
+       "border": 1,
+       "borderColor": "card_edge"
+      }
+     },
+     {
+      "id": "climate-480-16",
+      "type": "row",
+      "children": [
+       {
+        "id": "climate-480-17",
+        "type": "icon",
+        "children": [],
+        "props": {
+         "icon": "fan",
+         "size": "28",
+         "color": "ink_soft"
+        },
+        "size": {
+         "width": "wrap",
+         "height": "wrap"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "climate-480-18",
+        "type": "column",
+        "children": [
+         {
+          "id": "climate-480-19",
+          "type": "text",
+          "children": [],
+          "props": {
+           "text": "Fan",
+           "fontSize": "16",
+           "weight": "500"
+          },
+          "size": {
+           "width": "fill",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "climate-480-20",
+          "type": "text",
+          "children": [],
+          "props": {
+           "text": "Link a fan",
+           "fontSize": "13",
+           "color": "ink_soft"
+          },
+          "size": {
+           "width": "fill",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         }
+        ],
+        "props": {
+         "gap": "2"
+        },
+        "size": {
+         "width": "weight:1",
+         "height": "wrap"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "climate-480-21",
+        "type": "switch",
+        "children": [],
+        "props": {},
+        "size": {
+         "width": "wrap",
+         "height": "wrap"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       }
+      ],
+      "props": {
+       "gap": "12",
+       "alignment": "center",
+       "label": "Fan"
+      },
+      "size": {
+       "width": "fill",
+       "height": "dp:76"
+      },
+      "style": {
+       "padding": 12,
+       "corner": 16,
+       "background": "card",
+       "border": 1,
+       "borderColor": "card_edge"
+      }
+     },
+     {
+      "id": "climate-480-22",
+      "type": "column",
+      "children": [
+       {
+        "id": "climate-480-23",
+        "type": "text",
+        "children": [],
+        "props": {
+         "text": "Temperature today",
+         "fontSize": "18",
+         "weight": "600"
+        },
+        "size": {
+         "width": "fill",
+         "height": "wrap"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "climate-480-24",
+        "type": "text",
+        "children": [],
+        "props": {
+         "text": "Link a temperature sensor",
+         "fontSize": "13",
+         "color": "ink_soft"
+        },
+        "size": {
+         "width": "fill",
+         "height": "wrap"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "climate-480-25",
+        "type": "graph",
+        "children": [],
+        "props": {
+         "hours": "24",
+         "color": "accent"
+        },
+        "size": {
+         "width": "fill",
+         "height": "dp:130"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       }
+      ],
+      "props": {
+       "gap": "8",
+       "label": "Temperature today"
+      },
+      "size": {
+       "width": "fill",
+       "height": "dp:220"
+      },
+      "style": {
+       "padding": 16,
+       "corner": 16,
+       "background": "card",
+       "border": 1,
+       "borderColor": "card_edge"
+      }
+     },
+     {
+      "id": "climate-480-26",
+      "type": "row",
+      "children": [
+       {
+        "id": "climate-480-27",
+        "type": "icon",
+        "children": [],
+        "props": {
+         "icon": "home-thermometer-outline",
+         "size": "28",
+         "color": "ink_soft"
+        },
+        "size": {
+         "width": "wrap",
+         "height": "wrap"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "climate-480-28",
+        "type": "column",
+        "children": [
+         {
+          "id": "climate-480-29",
+          "type": "text",
+          "children": [],
+          "props": {
+           "text": "Room 1",
+           "fontSize": "16",
+           "weight": "500"
+          },
+          "size": {
+           "width": "fill",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "climate-480-30",
+          "type": "text",
+          "children": [],
+          "props": {
+           "text": "Link a thermostat",
+           "fontSize": "13",
+           "color": "ink_soft"
+          },
+          "size": {
+           "width": "fill",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         }
+        ],
+        "props": {
+         "gap": "2"
+        },
+        "size": {
+         "width": "weight:1",
+         "height": "wrap"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "climate-480-31",
+        "type": "stepper",
+        "children": [],
+        "props": {},
+        "size": {
+         "width": "wrap",
+         "height": "wrap"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       }
+      ],
+      "props": {
+       "gap": "12",
+       "alignment": "center",
+       "label": "Room 1"
+      },
+      "size": {
+       "width": "fill",
+       "height": "dp:76"
+      },
+      "style": {
+       "padding": 12,
+       "corner": 16,
+       "background": "card",
+       "border": 1,
+       "borderColor": "card_edge"
+      }
+     },
+     {
+      "id": "climate-480-32",
+      "type": "row",
+      "children": [
+       {
+        "id": "climate-480-33",
+        "type": "icon",
+        "children": [],
+        "props": {
+         "icon": "home-thermometer-outline",
+         "size": "28",
+         "color": "ink_soft"
+        },
+        "size": {
+         "width": "wrap",
+         "height": "wrap"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "climate-480-34",
+        "type": "column",
+        "children": [
+         {
+          "id": "climate-480-35",
+          "type": "text",
+          "children": [],
+          "props": {
+           "text": "Room 2",
+           "fontSize": "16",
+           "weight": "500"
+          },
+          "size": {
+           "width": "fill",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "climate-480-36",
+          "type": "text",
+          "children": [],
+          "props": {
+           "text": "Link a thermostat",
+           "fontSize": "13",
+           "color": "ink_soft"
+          },
+          "size": {
+           "width": "fill",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         }
+        ],
+        "props": {
+         "gap": "2"
+        },
+        "size": {
+         "width": "weight:1",
+         "height": "wrap"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "climate-480-37",
+        "type": "stepper",
+        "children": [],
+        "props": {},
+        "size": {
+         "width": "wrap",
+         "height": "wrap"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       }
+      ],
+      "props": {
+       "gap": "12",
+       "alignment": "center",
+       "label": "Room 2"
+      },
+      "size": {
+       "width": "fill",
+       "height": "dp:76"
+      },
+      "style": {
+       "padding": 12,
+       "corner": 16,
+       "background": "card",
+       "border": 1,
+       "borderColor": "card_edge"
+      }
+     },
+     {
+      "id": "climate-480-38",
+      "type": "row",
+      "children": [
+       {
+        "id": "climate-480-39",
+        "type": "icon",
+        "children": [],
+        "props": {
+         "icon": "home-thermometer-outline",
+         "size": "28",
+         "color": "ink_soft"
+        },
+        "size": {
+         "width": "wrap",
+         "height": "wrap"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "climate-480-40",
+        "type": "column",
+        "children": [
+         {
+          "id": "climate-480-41",
+          "type": "text",
+          "children": [],
+          "props": {
+           "text": "Room 3",
+           "fontSize": "16",
+           "weight": "500"
+          },
+          "size": {
+           "width": "fill",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         },
+         {
+          "id": "climate-480-42",
+          "type": "text",
+          "children": [],
+          "props": {
+           "text": "Link a thermostat",
+           "fontSize": "13",
+           "color": "ink_soft"
+          },
+          "size": {
+           "width": "fill",
+           "height": "wrap"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         }
+        ],
+        "props": {
+         "gap": "2"
+        },
+        "size": {
+         "width": "weight:1",
+         "height": "wrap"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "climate-480-43",
+        "type": "stepper",
+        "children": [],
+        "props": {},
+        "size": {
+         "width": "wrap",
+         "height": "wrap"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       }
+      ],
+      "props": {
+       "gap": "12",
+       "alignment": "center",
+       "label": "Room 3"
+      },
+      "size": {
+       "width": "fill",
+       "height": "dp:76"
+      },
+      "style": {
+       "padding": 12,
+       "corner": 16,
+       "background": "card",
+       "border": 1,
+       "borderColor": "card_edge"
+      }
+     }
+    ],
+    "props": {
+     "gap": "12",
+     "scroll": "true"
+    },
+    "size": {
+     "width": "fill",
+     "height": "fill"
+    },
+    "style": {
+     "padding": 12,
+     "corner": 0
+    }
+   }
+  }
+ }
+]

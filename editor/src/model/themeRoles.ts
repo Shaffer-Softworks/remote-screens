@@ -32,7 +32,7 @@ export const THEME_ROLE_SECTIONS: ThemeRoleSection[] = [
         applies: 'Clock and date block on the left of the top bar',
       },
       { key: 'nav', title: 'Nav', applies: 'Bottom navigation bar background' },
-      { key: 'nav_on', title: 'Nav on', applies: 'Active bottom-nav pill fill' },
+      { key: 'nav_on', title: 'Nav on', applies: 'Fill behind the current page in the bottom bar' },
       { key: 'nav_line', title: 'Nav line', applies: 'Thin accent strip above the nav bar' },
     ],
   },

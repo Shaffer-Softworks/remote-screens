@@ -7,6 +7,7 @@ import type { ResolvedTheme, Theme } from '../model/types'
 import { attempt, refreshThemes, state, toast } from '../store'
 import ColorInput from './ColorInput.vue'
 import MdiIcon from './MdiIcon.vue'
+import ThemePanelPreview from './ThemePanelPreview.vue'
 
 const builtins = computed(() => themes.value.filter(theme => theme.builtin))
 const selectedId = ref(themes.value[0]?.id ?? '')
@@ -210,7 +211,14 @@ const vars = computed(() => themeVars(shown.value))
           Worn by {{ usedBy(shown.id).join(', ') }}
         </p>
 
-        <div class="preview-wrap">
+        <div v-if="shown.panels" class="preview-wrap">
+          <ThemePanelPreview :style="vars" />
+          <p class="muted pv-note">
+            Shown with the navigation bar on the left. Each screen chooses left or bottom in its own
+            settings.
+          </p>
+        </div>
+        <div v-else class="preview-wrap">
           <div class="preview" :style="vars">
             <div class="pv-top">
               <span class="pv-when">12:34</span>
@@ -468,6 +476,11 @@ const vars = computed(() => themeVars(shown.value))
   margin: 6px;
 }
 
+.pv-note {
+  margin: 12px 4px 0;
+  font-size: 12px;
+}
+
 .preview {
   position: relative;
   border-radius: 14px;
@@ -519,8 +532,8 @@ const vars = computed(() => themeVars(shown.value))
 }
 
 .pv-card {
-  border: 2px solid var(--rc-card-edge);
-  border-radius: 10px;
+  border: var(--rc-card-edge-width) solid var(--rc-card-edge);
+  border-radius: var(--rc-card-corner);
   background: var(--rc-card);
   overflow: hidden;
   min-height: 110px;
@@ -571,8 +584,8 @@ const vars = computed(() => themeVars(shown.value))
 }
 
 .pv-key.on {
-  background: var(--rc-key-on);
-  color: var(--rc-key-on-ink);
+  background: var(--rc-fill);
+  color: var(--rc-fill-ink);
 }
 
 .pv-track {

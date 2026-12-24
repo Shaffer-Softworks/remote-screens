@@ -105,8 +105,8 @@ Android Studio's **Split** or **Design** view. See [the preview guide](../previe
 
 - `Modifier.onClick { hostAction(id, metadataText) }` reaches the player's `addIdActionListener { id, metadata -> }`.
 - The metadata is a static text `tile|verb|arg` (`ActionRef` in `shared`). A slider is a row of steps, each its
-  own action with its value, rather than a drag with a dynamic value. Free-form dials use the same stepped taps;
-  continuous drag value reporting is still unavailable on alpha25.
+  own action with its value. Free-form dials use the same stepped taps. A drag that reports its value is possible on
+  alpha25 but not built yet: see [TODO: sliders that drag](#todo-sliders-that-drag).
 - `addIdActionListener` can only be added after a document is set, so the player adds it on every new document.
 - **`Image` taps stay on a `Box`.** `imageOnClickIsWrittenOnTheImage` reads a click back on `ImageLayout`, and
   the same document already had that click on alpha23. The image writer is unchanged through alpha24. A tablet
@@ -118,6 +118,37 @@ Android Studio's **Split** or **Design** view. See [the preview guide](../previe
   is applied, then padding.
 - **Live video must not take touches.** The HLS overlay uses a non-interactive `TextureView` in `AndroidView`.
   It sits above its owning document, below later slots, so card/alert/text taps still reach the document.
+
+## TODO: sliders that drag
+
+On hold since 24 Dec 2026. A trial on the emulator worked on alpha25: the knob follows the finger and the value is sent
+on release.
+
+**Design**
+
+- `onTouchDown` stores the finger's start and sets a `held` float to 1; `onTouchUp` and `onTouchCancel` set it to 0. The
+  bar draws the finger's position while held, otherwise the entity's level.
+- On release, `setValue(out, expression)` works out the value, then `hostAction("tile|verb|", out)` sends it. The player
+  reads it with `document.addActionCallback`, so this needs a new capability. Other players keep the stepped bar.
+- Tap metadata built from the live value also works on player 0.7.77, but it is one frame old: quick flicks were up to
+  14% off.
+- A finger that moved more down than across is scrolling the page: keep the level and send nothing.
+
+**Traps**
+
+- A scroller passes every release to its last child bar. A bar that is not held must send nothing.
+- On a page without a scroller, the held component needs an `addTouch`, or nothing is redrawn during the drag.
+- If Home Assistant refuses the change, the player skips the resent old level because it is unchanged, so the bar stays
+  wrong. Not solved.
+- A document rebuild waits for the finger, but the add-on then ignores the release as a tap on an old revision. Not
+  solved.
+
+**Steps**
+
+- [ ] `levelBar`: free-form sliders, entity tiles, cards and music volume.
+- [ ] Lights page, its dialog, the blinds page and `segmentedLevelBar`, which draw their own.
+- [ ] Thermostat dial and colour wheel. Not tried.
+- [ ] Check the feel on a real tablet, and two fingers at once.
 
 ## Player layout ownership
 

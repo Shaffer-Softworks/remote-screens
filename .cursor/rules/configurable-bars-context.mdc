@@ -9,7 +9,7 @@ alwaysApply: false
 ## Model (`shared/.../Layout.kt`, mirrored in `editor/src/model/types.ts`)
 
 - `TopBar`: `date` (default true), `wifi` and `battery` (default false), `notifications` (default true; the notification bell, or the pull tab without the bar; off shows neither, see `notification-center-context.mdc`; the checkbox shows with the bar on or off), `tabWhenHidden` (retired, folded into `notifications` by `validated()` and `store.open()`), `height` (null is 48 dp, clamped 32–120), `clockWidth` (percent of the screen width; null is `min(350, 42%)`, clamped 15–60), `background` / `clockBackground`.
-- `Screen.navBar`: `show` (default true), `height` (null is 102 dp, or 66 dp under 600 dp wide, clamped 48–160), `labels` (`both` | `icons` | `text`), `layout` (`spread` | `center` | `fill`), colours `background`, `line`, `active`.
+- `Screen.navBar`: `show` (default true), `position` (`bottom` | `left`, default bottom; `height` and `layout` are for the bottom only), `height` (null is 102 dp, or 66 dp under 600 dp wide, clamped 48–160), `labels` (`both` | `icons` | `text`), `layout` (`spread` | `center` | `fill`), colours `background`, `line`, `active`.
 - `Screen.drawer`: `style` (`off` | `modal`), `side` (`start` | `end`), `width` (null is `Grid.MODAL_DRAWER` 300 dp, clamped 200–480), colours `background`, `active`. Unsupported saved styles fall back to `off`, and `ScreenValidator` and `store.open()` then show the bottom bar again (before the editor's initial snapshot).
 - No navigation: `navBar.show` false with the drawer `off` (`Screen.hasNavigation` false). Pages change by swiping or by page buttons on the page. Settings stays reachable: a long press anywhere on the top bar sends `_|settings` (on every screen, as `addon/DOCS.md` says), and with the top bar hidden too `settingsCorner` puts an empty 48 dp long-press target in the page's top-start corner. `ScreenPanel.vue` lets the bottom bar be unticked without a drawer and explains this. The player needs nothing new: it already handles `_|settings`.
 - Colour fields take a theme role, a pastel key, or `#RRGGBB` / `#AARRGGBB`. The server resolves them with `DocContext.colorForKey()` in `FreeForm.kt`.
@@ -18,7 +18,8 @@ alwaysApply: false
 ## Grid math (keep Kotlin and TypeScript in step)
 
 - `Grid.spec(size, w, h, topBar, navBar)` takes bar heights in dp. `Grid.topBarHeight` and `Grid.navBarHeight` return 0 when the bar is hidden. `Grid.navBarHeight` uses the width-based default when height is null. The modal drawer takes no space from the grid. `suggest()` (used on adoption) still uses the defaults.
-- `editor/src/model/grid.ts` mirrors it with `Math.fround`. Its `spec` takes `(size, w, h, topBar, nav)`.
+- `Grid.navRailWidth` is `NAV_RAIL` (104 dp) with the bar at the left on a device at least `NARROW` wide, else 0; `navBarHeight` is then 0. `GridSpec.navRail` moves `x()` over and `GridSpec.contentW` is the width left for the page.
+- `editor/src/model/grid.ts` mirrors it with `Math.fround`. Its `spec` takes `(size, w, h, topBar, nav, rail)`.
 - `tests/fixtures/grid_parity.json` is the shared answer key. Regenerate with `./gradlew :shared:test -PupdateFixtures` and review the resulting diff.
 
 ## Renderer (`render/chrome/`: `TopBar.kt`, `NavBar.kt`, `NavDrawer.kt`)
@@ -29,14 +30,16 @@ alwaysApply: false
 - With `notifications` on and a tablet with `notification_bar`, the notification bell follows the mic (`bell-outline`, accent, or red `bell-alert`, same 26 dp, then the unread count). Its values are live; see `notification-center-context.mdc`. `GridMockup.vue` shows it in that place with a sample count.
 - Bottom bar scale is the bar height against that width's default bar, so the defaults draw as before. `navArrangement()` picks the row arrangement. `fill` makes each button `width / count` wide; the other layouts use square buttons.
 - `GridMockup.vue` repeats this sizing. Change the renderer and the mockup together. Sliders need `v-range` (see `editor-sliders-and-theme-preview-context.mdc`).
-- Content that spans the page (free-form root, edge-to-edge panels, page photo, empty-page message) uses `spec.widthDp`, below the top bar and above the bottom bar. Full-screen dialogs (the lights dialog) use the whole screen.
-- `navItems()` builds the bottom bar's buttons (visible pages, then Settings). `render/chrome/NavDrawer.kt` builds the native drawer metadata separately. `ScreenRenderer.page` only calls `topBar`, `navBar` and the menu keys.
+- Content that spans the page (free-form root, edge-to-edge panels, page photo, empty-page message) starts at `spec.navRail` and is `spec.contentW` wide, below the top bar and above the bottom bar. Full-screen dialogs (the lights dialog) use the whole screen.
+- Left bar (`NavRail.kt`): the same `navItems()`, icon over name in title case, the current page in `active` or `ACCENT` with no fill. `RailLayout` shrinks the buttons from 88 to 64 dp, then the pages scroll above a fixed Settings.
+- `navItems()` builds the bar's buttons (visible pages, then Settings). `render/chrome/NavDrawer.kt` builds the native drawer metadata separately. `ScreenRenderer.page` only calls `topBar`, `navBar` and the menu keys.
 - Modal drawer: the menu key sits in the top bar on the drawer's side (`menuKey`), or in the page's top corner when the top bar is hidden (`floatingMenuKey`). It sends `_|set|drawer|1`. The Android player renders `ModalNavigationDrawer`, `ModalDrawerSheet` and `NavigationDrawerItem` in `PlayerNavigationDrawer.kt`; the remote document contains no drawer panel or scrim. `RenderedDoc.navigationDrawer` carries the title, visible page indices, localized Settings label, SVG icon paths, width, side and resolved theme colors through `ServerMessage.Document.navigationDrawer`. Drawer gestures update the same local integer; choosing a row uses the existing local page/Settings actions. The player suspends the drawer while overlays, dialogs or standby are shown. Metadata changes force a document send even when the remote bytes match.
 - Player: `RemoteScreenState.withDrawerClosed()` runs on every `showPage` and on Settings. `onBack` closes an open drawer after an overlay and before going home.
 
 ## Tests
 
 - `RenderTest.barsTakeTheirOwnSizeLabelsLayoutAndColours`
+- `NavRailRenderTest` (the page beside the left bar, narrow fallback, labels, colours, scrolling)
 - `NavDrawerRenderTest` (modal both sides with and without the top bar, no navigation reaching Settings, native metadata updates)
 - `ScreenValidatorTest.barSettingsAreKeptInRange`, `drawerSettingsAreKeptInRange`, `theBottomBarStaysWithoutADrawer`, `aScreenCanHaveNoNavigation`
 - `PlayerViewModelTest` "a page from the drawer or back closes it", `RemoteScreenStateTest` drawer close

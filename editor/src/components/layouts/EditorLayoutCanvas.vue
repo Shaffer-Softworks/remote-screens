@@ -12,6 +12,8 @@ import PagePanel from '../PagePanel.vue'
 import ScreenPanel from '../ScreenPanel.vue'
 import SelectionFields from '../SelectionFields.vue'
 import EditorCanvasSection from './EditorCanvasSection.vue'
+import type { NewPageKind } from '../../model/starterPages'
+import StarterPagePicker from '../StarterPagePicker.vue'
 
 type RailTool = 'insert' | 'layers' | 'page' | 'screen'
 
@@ -40,7 +42,7 @@ const emit = defineEmits<{
   duplicatePage: []
   convert: []
   removeTile: [id: string]
-  addPage: [kind: 'free' | 'grid']
+  addPage: [kind: NewPageKind]
 }>()
 
 const design = inject(DESIGN)
@@ -233,6 +235,7 @@ function onLibraryAdd(source: TileSource): void {
           <MdiIcon name="view-grid-outline" :size="16" />
           Add grid
         </button>
+        <StarterPagePicker @pick="kind => emit('addPage', kind)" />
       </div>
 
       <div class="canvas-wrap">

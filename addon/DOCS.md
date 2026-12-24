@@ -156,15 +156,21 @@ battery level. Turn each on in the editor under the screen’s settings.
 
 ## Navigation
 
-Each screen has a button per visible page, then Settings. They can be in the bottom bar, a navigation drawer, or
-both. Choose under the screen’s settings, **Navigation drawer**:
+Each screen has a button per visible page, then Settings. They can be in the navigation bar, a navigation drawer, or
+both.
+
+The bar is along the bottom, or down the left side: choose **Position** under the screen’s settings, **Navigation
+bar**. On the left, each page is an icon over its name with Settings at the bottom, the page you are on is in the accent
+colour, and the grid gets the height back. The buttons shrink to fit; with more pages than that holds, the list
+scrolls. A device under 600 dp wide, such as a phone or a small wall panel, shows the bar at the bottom either way.
+
+Choose a drawer under **Navigation drawer**:
 
 - **Menu that slides over the page**: a menu key in the top bar opens a panel from the left or right. It takes no
   room from the grid. Choosing a page, tapping outside the panel or pressing Back closes it. Without the top bar,
   the key sits in the page’s top corner.
 
-With a drawer on, **Show the bottom bar** can be turned off to give the grid its height. Without a drawer, the
-bottom bar always shows, as it is the only way to the other pages and Settings.
+With a drawer on, **Show the navigation bar** can be turned off to give the grid its room.
 
 Two page rules sit in the screen's settings. **On waking, open** shows a chosen page when the tablet wakes from
 standby or the screensaver, instead of the page it was on. **Home page by time of day** makes another page the
@@ -298,6 +304,11 @@ palette (columns, rows, dials, tabs, markdown, QR codes, thermostat, weather, an
 can use `showWhen` and `animate`. The wiki’s **Free-form components** page lists every type and its props. The
 demo screen includes a Compose page that shows several of them.
 
+**Add a starter page** adds a ready-made free-form page: Home, Room or Climate. It is laid out in two columns, or in one
+that scrolls when the size shown is under 600 dp wide. Nothing is linked yet: link each control where a caption says to.
+Link the caption too, and it shows that entity’s state in place of the words, or delete it. **Next up** shows every
+calendar until you choose some, and **All off** does nothing until you give it an action.
+
 A free-form **Text** that is not bound to an entity can show a **Home Assistant template** instead of fixed text,
 such as `{{ states('sensor.outdoor_temperature') }}°` or `{{ now().strftime('%H:%M') }}`. The add-on asks Home
 Assistant to render it and updates the text on the tablet whenever the result changes, without redrawing the page.
@@ -315,9 +326,14 @@ A page can have a JPEG or PNG behind its tiles. Exporting or duplicating a scree
 
 ## Themes
 
-A screen wears a theme: RPI dark (the default), Light, OLED black, High contrast, or one of your own. In the
-screen's settings, pick its **Theme** and its **Dark theme**; the dark theme is worn in dark mode and, with
-**Dark at night**, during the night hours. The editor's Day / Dark switch previews both.
+A screen wears a theme: RPI dark (the default), Light, OLED black, High contrast, Slate, Slate amber, Slate indigo,
+Slate light, or one of your own. In the screen's settings, pick its **Theme** and its **Dark theme**; the dark theme
+is worn in dark mode and, with **Dark at night**, during the night hours. The editor's Day / Dark switch previews
+both.
+
+The Slate themes draw tiles, pop-ups and the Music page as rounded panels with a thin edge, and so does a theme made
+from one. Slate is near-black with teal, Slate amber warm brown, Slate indigo deep blue, and Slate light white panels
+on a cool grey, which pairs with Slate as its dark theme.
 
 To make your own, open the **Themes** tab beside **Screens**, duplicate any theme and change its colours. Each
 colour you leave alone follows the theme it was made from. The Themes page groups roles (chrome, surfaces, ink,

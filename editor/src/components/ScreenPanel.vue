@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { api } from '../api'
-import { MODAL_DRAWER, navBar as defaultNavBar, TOP_BAR } from '../model/grid'
+import { MODAL_DRAWER, NARROW, navBar as defaultNavBar, TOP_BAR } from '../model/grid'
 import { BACKGROUND_SWATCHES, DEFAULT_THEME, INK_SWATCHES, themes } from '../model/palette'
-import type { Drawer, DrawerSide, DrawerStyle, NavBar, Screen, ScreensaverSettings } from '../model/types'
+import type { Drawer, DrawerSide, DrawerStyle, NavBar, NavPosition, Screen, ScreensaverSettings } from '../model/types'
 import { state } from '../store'
 import ColorSwatches from './ColorSwatches.vue'
 import PageRulesFields from './PageRulesFields.vue'
@@ -46,6 +46,16 @@ const navShown = computed({
     else nav.value.show = false
   },
 })
+
+const isLeft = computed(() => nav.value.position === 'left')
+/** A left bar on a device too narrow for it, which draws it at the bottom with the bottom bar's settings. */
+const isLeftTooNarrow = computed(() => isLeft.value && (props.deviceWidth ?? NARROW) < NARROW)
+
+/** The bottom is the default, so it is stored as nothing. */
+function setNavPosition(position: NavPosition): void {
+  if (position === 'bottom') delete nav.value.position
+  else nav.value.position = position
+}
 
 /** Start a newly enabled drawer at its default width. */
 function setDrawerStyle(style: DrawerStyle): void {
@@ -244,15 +254,30 @@ function pin(e: Event): string | null {
     </label>
     <p class="note muted">{{ notificationsNote }}</p>
 
-    <h3>Bottom bar</h3>
-    <label class="check"><input v-model="navShown" type="checkbox" /> Show the bottom bar</label>
+    <h3>Navigation bar</h3>
+    <label class="check"><input v-model="navShown" type="checkbox" /> Show the navigation bar</label>
     <p v-if="noNavigation" class="note muted">
       No navigation: pages change by swiping or by page buttons you put on them. A long press on the
       top bar opens Settings, or on the page's top-left corner when the top bar is hidden.
     </p>
     <template v-if="navShown">
-      <label class="check"><input v-model="navAuto" type="checkbox" /> Default height</label>
-      <label v-if="!navAuto" class="field">
+      <label class="field">
+        Position
+        <select
+          :value="nav.position ?? 'bottom'"
+          @change="setNavPosition(($event.target as HTMLSelectElement).value as NavPosition)"
+        >
+          <option value="bottom">Bottom</option>
+          <option value="left">Left</option>
+        </select>
+      </label>
+      <p v-if="isLeftTooNarrow" class="note muted">
+        This device is under 600 dp wide, so it shows the bar at the bottom.
+      </p>
+      <label v-if="!isLeft" class="check"
+        ><input v-model="navAuto" type="checkbox" /> Default height</label
+      >
+      <label v-if="!isLeft && !navAuto" class="field">
         Height {{ nav.height }} dp
         <input v-model.number="nav.height" v-range type="range" min="48" max="160" step="2" />
       </label>
@@ -267,7 +292,7 @@ function pin(e: Event): string | null {
           <option value="text">Names only</option>
         </select>
       </label>
-      <label class="field">
+      <label v-if="!isLeft" class="field">
         Layout
         <select
           :value="nav.layout ?? 'spread'"

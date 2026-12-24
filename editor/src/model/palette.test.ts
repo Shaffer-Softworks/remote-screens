@@ -90,4 +90,26 @@ describe('theme palette', () => {
     expect(vars['--rc-scrim']).toBe('#000000CC')
     expect(vars['--rc-p-teal']).toBe('#14E1BA')
   })
+
+  it('names the panel style, or the plain cards of a theme without one', () => {
+    const plain = theme('rpi', '#494949', '#14E1BA')
+    plain.roles = { ...plain.roles, key_on: '#14E1BA', key_on_ink: '#2F2E2E' }
+    expect(themeVars(plain)).toMatchObject({
+      '--rc-card-corner': '10px',
+      '--rc-card-edge-width': '2px',
+      '--rc-fill': '#14E1BA',
+      '--rc-fill-ink': '#2F2E2E',
+    })
+    const slate = {
+      ...plain,
+      roles: { ...plain.roles, accent_dark: '#077C6A', ink: '#F1F4F5' },
+      panels: { corner: 16, border: 1, fill: 'accent_dark', fillInk: 'ink' },
+    }
+    expect(themeVars(slate)).toMatchObject({
+      '--rc-card-corner': '16px',
+      '--rc-card-edge-width': '1px',
+      '--rc-fill': '#077C6A',
+      '--rc-fill-ink': '#F1F4F5',
+    })
+  })
 })
