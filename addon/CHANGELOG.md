@@ -2,6 +2,17 @@
 
 ## 0.8.77
 
+### Highlights
+* **Slate themes.** Four new themes draw tiles, pop-ups and the Music page as rounded panels with a thin edge: **Slate** (near-black with teal), **Slate amber** (warm brown), **Slate indigo** (deep blue) and **Slate light** (white on cool grey). A theme you duplicate from one keeps the panel look. Screens stay on their current theme until you choose another.
+* **Navigation bar on the left.** Set **Position** to **Left** under **Navigation bar** in a screen's settings. Each page is an icon over its name, with Settings at the bottom, and the page gets the height back. If the pages don't fit, the list scrolls. Devices under 600 dp wide keep the bar at the bottom.
+* **Starter pages.** **Add a starter page** adds a ready-made free-form Home, Room or Climate page. It has two columns, or one that scrolls on devices under 600 dp wide. Nothing is linked yet; captions on the page say what to link.
+* **Tablets and Tools pages in the Stage design.** **Tablets** has a card per paired tablet with a picture of its screen, its state, and buttons to identify, notify, rename or unpair it. Choose the screen it shows there, or drag the card onto a screen in the strip. **Tools** holds Intercom, Send a notification, ADB, Boot animation and Player app. The settings panel now covers only the open screen.
+
+### Other changes
+* On free-form pages, the content of **Tabs** now sits below the tab strip on the tablet, as it does in the editor. It used to cover the strip. Check pages where you added space to work around this.
+* In the Stage design, the strip names the tablet that shows each screen, and the toolbar names or counts the tablets that show the open one.
+* The upgrade note for 0.6.77 and the README have corrected steps for moving to the new integration repository.
+
 ### What's Changed
 * chore(release): sync 0.7.77 on main by @github-actions[bot] in https://github.com/Shaffer-Softworks/remote-screens/pull/297
 * Rewrite the integration move steps as a numbered order by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/298
