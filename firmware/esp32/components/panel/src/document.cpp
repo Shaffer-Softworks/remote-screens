@@ -1,9 +1,17 @@
 #include "panel_player.h"
 
+#include "expression.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <sstream>
+
+#ifdef ESP_PLATFORM
+#include "esp_log.h"
+#else
+#include <cstdio>
+#endif
 
 namespace {
 
@@ -98,6 +106,8 @@ constexpr int P_AUTOSIZE = 22;
 constexpr int P_MIN_FONT_SIZE = 25;
 constexpr int P_MAX_FONT_SIZE = 26;
 
+constexpr char PAGE_VARIABLE[] = "USER:page";
+
 constexpr int CHANNEL_MAX = 255;
 constexpr float TEXT_WIDTH_FACTOR = 0.55f;
 constexpr float TEXT_LINE_FACTOR = 1.2f;
@@ -136,18 +146,6 @@ bool isLayout(int op) {
         default:
             return false;
     }
-}
-
-bool isNan(float value) {
-    uint32_t bits = 0;
-    std::memcpy(&bits, &value, sizeof(bits));
-    return (bits & 0x7f800000u) == 0x7f800000u && (bits & 0x007fffffu) != 0;
-}
-
-int idFromNan(float value) {
-    uint32_t bits = 0;
-    std::memcpy(&bits, &value, sizeof(bits));
-    return static_cast<int>(bits & 0x3fffffu);
 }
 
 class Reader {
@@ -240,7 +238,7 @@ void readParameters(Reader* reader, int count, PanelNode* node) {
         switch (parameterKind(id)) {
             case PARAM_FLOAT: {
                 float value = reader->f32();
-                if (id == P_FONT_SIZE && !isNan(value)) node->fontSize = value;
+                if (id == P_FONT_SIZE && !isReference(value)) node->fontSize = value;
                 break;
             }
             case PARAM_BOOL:
@@ -393,21 +391,6 @@ void readHeader(Reader* reader, PanelDocument* document) {
     }
 }
 
-float literal(const PanelDocument* document, float value);
-bool readNode(Reader* reader, int op, PanelNode* node, PanelDocument* document);
-
-bool readChildren(Reader* reader, PanelNode* parent, PanelDocument* document) {
-    while (reader->ok() && reader->remaining()) {
-        int op = reader->u8();
-        if (op == OP_CONTAINER_END) return true;
-        PanelNode child;
-        if (!readNode(reader, op, &child, document)) return false;
-        parent->children.push_back(std::move(child));
-    }
-    reader->fail("unclosed container");
-    return false;
-}
-
 bool readNode(Reader* reader, int op, PanelNode* node, PanelDocument* document) {
     node->op = op;
     switch (op) {
@@ -452,7 +435,7 @@ bool readNode(Reader* reader, int op, PanelNode* node, PanelDocument* document) 
         case OP_ROUNDED_CLIP: {
             float corners[4] = {reader->f32(), reader->f32(), reader->f32(), reader->f32()};
             node->radius = 0;
-            for (float corner : corners) node->radius = std::max(node->radius, isNan(corner) ? 0 : corner);
+            for (float corner : corners) node->radius = std::max(node->radius, isReference(corner) ? 0 : corner);
             break;
         }
         case OP_VISIBILITY:
@@ -483,7 +466,9 @@ bool readNode(Reader* reader, int op, PanelNode* node, PanelDocument* document) 
         }
         case OP_INT: {
             int id = reader->i32();
-            document->ints[id] = reader->i32();
+            int value = reader->i32();
+            document->ints[id] = value;
+            document->floats[id] = static_cast<float>(value);
             node->id = id;
             break;
         }
@@ -502,13 +487,13 @@ bool readNode(Reader* reader, int op, PanelNode* node, PanelDocument* document) 
                 reader->fail("bad float expression");
                 break;
             }
-            float value = 0;
-            for (int index = 0; index < valueCount; index++) {
-                float item = reader->f32();
-                if (index == 0) value = literal(document, item);
-            }
+            PanelExpression expression;
+            expression.id = id;
+            expression.values.resize(static_cast<size_t>(valueCount));
+            for (float& item : expression.values) item = reader->f32();
+            // The panel draws no motion, so an animated value is the one it would settle on.
             for (int index = 0; index < animationCount; index++) reader->f32();
-            if (valueCount == 1) document->floats[id] = value;
+            document->expressions.push_back(std::move(expression));
             node->id = id;
             break;
         }
@@ -549,24 +534,24 @@ bool readNode(Reader* reader, int op, PanelNode* node, PanelDocument* document) 
         case OP_DRAW_RECT:
         case OP_DRAW_OVAL:
         case OP_DRAW_LINE:
-            node->boxLeft = literal(document, reader->f32());
-            node->boxTop = literal(document, reader->f32());
-            node->boxRight = literal(document, reader->f32());
-            node->boxBottom = literal(document, reader->f32());
+            node->boxLeft = reader->f32();
+            node->boxTop = reader->f32();
+            node->boxRight = reader->f32();
+            node->boxBottom = reader->f32();
             break;
         case OP_DRAW_CIRCLE:
-            node->boxLeft = literal(document, reader->f32());
-            node->boxTop = literal(document, reader->f32());
-            node->radiusX = literal(document, reader->f32());
+            node->boxLeft = reader->f32();
+            node->boxTop = reader->f32();
+            node->radiusX = reader->f32();
             node->radiusY = node->radiusX;
             break;
         case OP_DRAW_ROUND_RECT:
-            node->boxLeft = literal(document, reader->f32());
-            node->boxTop = literal(document, reader->f32());
-            node->boxRight = literal(document, reader->f32());
-            node->boxBottom = literal(document, reader->f32());
-            node->radiusX = literal(document, reader->f32());
-            node->radiusY = literal(document, reader->f32());
+            node->boxLeft = reader->f32();
+            node->boxTop = reader->f32();
+            node->boxRight = reader->f32();
+            node->boxBottom = reader->f32();
+            node->radiusX = reader->f32();
+            node->radiusY = reader->f32();
             break;
         case OP_HOST_META: {
             reader->i32();
@@ -651,15 +636,55 @@ bool readNode(Reader* reader, int op, PanelNode* node, PanelDocument* document) 
             reader->fail("opcode " + std::to_string(op));
             return false;
     }
-    if (!reader->ok()) return false;
-    if (isContainer(op)) return readChildren(reader, node, document);
-    return true;
+    return reader->ok();
 }
 
-float literal(const PanelDocument* document, float value) {
-    if (!isNan(value)) return value;
-    auto found = document->floats.find(idFromNan(value));
-    return found == document->floats.end() ? 0 : found->second;
+/** Reads every operation into a tree. A node still open is the last of its siblings, so the pointers in [open] hold. */
+void readTree(Reader* reader, PanelDocument* document) {
+    std::vector<PanelNode*> open;
+    while (reader->ok() && reader->remaining()) {
+        int op = reader->u8();
+        if (op == OP_CONTAINER_END && !open.empty()) {
+            open.pop_back();
+            continue;
+        }
+        std::vector<PanelNode>& siblings = open.empty() ? document->roots : open.back()->children;
+        siblings.emplace_back();
+        PanelNode* node = &siblings.back();
+        if (!readNode(reader, op, node, document)) return;
+        if (!isContainer(op)) continue;
+        if (open.size() >= PANEL_NESTING) {
+            reader->fail("nested too deep");
+            return;
+        }
+        open.push_back(node);
+    }
+    if (!open.empty()) reader->fail("unclosed container");
+}
+
+void logExpression(int id, int unknown) {
+#ifdef ESP_PLATFORM
+    ESP_LOGW("panel", "float %d keeps its last value: cannot work out its expression (0x%x)", id, unknown);
+#else
+    std::fprintf(stderr, "float %d keeps its last value: cannot work out its expression (0x%x)\n", id, unknown);
+#endif
+}
+
+/** Works out every expression, in document order, and adds the ids of the floats that changed to [changed]. */
+void evaluate(PanelDocument* document, std::vector<int>* changed) {
+    for (PanelExpression& expression : document->expressions) {
+        float value = 0;
+        int unknown = 0;
+        if (!evaluateExpression(expression.values, document->floats, &value, &unknown)) {
+            if (!expression.failed) logExpression(expression.id, unknown);
+            expression.failed = true;
+            continue;
+        }
+        auto held = document->floats.find(expression.id);
+        if (held != document->floats.end() && held->second == value) continue;
+        document->floats[expression.id] = value;
+        changed->push_back(expression.id);
+    }
 }
 
 bool fills(int type) {
@@ -770,7 +795,7 @@ void place(PanelDocument* document, PanelNode* node, Frame area);
 
 float along(const PanelDocument* document, PanelNode* node, float available, bool horizontal) {
     int type = horizontal ? node->widthType : node->heightType;
-    float value = literal(document, horizontal ? node->widthValue : node->heightValue);
+    float value = document->resolve(horizontal ? node->widthValue : node->heightValue);
     if (type == TYPE_EXACT) return value;
     if (type == TYPE_EXACT_DP) return value * document->density;
     if (type == TYPE_WRAP || (node->op == OP_CORE_TEXT && type < 0)) {
@@ -885,10 +910,10 @@ void place(PanelDocument* document, PanelNode* node, Frame area) {
         node->shown = false;
         return;
     }
-    float padLeft = literal(document, node->padLeft);
-    float padTop = literal(document, node->padTop);
-    float padRight = literal(document, node->padRight);
-    float padBottom = literal(document, node->padBottom);
+    float padLeft = document->resolve(node->padLeft);
+    float padTop = document->resolve(node->padTop);
+    float padRight = document->resolve(node->padRight);
+    float padBottom = document->resolve(node->padBottom);
     node->x = area.x;
     node->y = area.y;
     node->w = std::max(0.f, area.w);
@@ -902,33 +927,80 @@ void place(PanelDocument* document, PanelNode* node, Frame area) {
     placeKids(document, node, inner);
 }
 
-void mark(PanelNode* node, int id, PanelRect* rect) {
-    bool uses = node->textId == id || node->textColorId == id || node->backgroundColorId == id || node->visibilityId == id || node->indexId == id;
-    if (uses && node->w > 0 && node->h > 0) {
-        int left = static_cast<int>(std::floor(node->x));
-        int top = static_cast<int>(std::floor(node->y));
-        int right = static_cast<int>(std::ceil(node->x + node->w));
-        int bottom = static_cast<int>(std::ceil(node->y + node->h));
-        if (rect->w <= 0) {
-            rect->x = left;
-            rect->y = top;
-            rect->w = right - left;
-            rect->h = bottom - top;
-        } else {
-            int farX = std::max(rect->x + rect->w, right);
-            int farY = std::max(rect->y + rect->h, bottom);
-            rect->x = std::min(rect->x, left);
-            rect->y = std::min(rect->y, top);
-            rect->w = farX - rect->x;
-            rect->h = farY - rect->y;
-        }
+bool contains(const std::vector<int>& ids, int id) {
+    return std::find(ids.begin(), ids.end(), id) != ids.end();
+}
+
+bool names(const std::vector<int>& ids, float value) {
+    return isReference(value) && contains(ids, referenceId(value));
+}
+
+/** Whether a change to one of [ids] can move or resize [node], and so its neighbours. */
+bool sizedBy(const PanelNode* node, const std::vector<int>& ids) {
+    return (node->hasVisibility && contains(ids, node->visibilityId)) || names(ids, node->widthValue) ||
+        names(ids, node->heightValue) || names(ids, node->padLeft) || names(ids, node->padTop) ||
+        names(ids, node->padRight) || names(ids, node->padBottom);
+}
+
+bool drawnWith(const PanelNode* node, const std::vector<int>& ids) {
+    return contains(ids, node->textId) || contains(ids, node->textColorId) || contains(ids, node->indexId) ||
+        (node->backgroundIsRef && contains(ids, node->backgroundColorId)) ||
+        (node->paintIsRef && contains(ids, node->paintColorId)) || names(ids, node->boxLeft) ||
+        names(ids, node->boxTop) || names(ids, node->boxRight) || names(ids, node->boxBottom) ||
+        names(ids, node->radiusX) || names(ids, node->radiusY) || names(ids, node->anchorX) ||
+        names(ids, node->anchorY) || names(ids, node->panX) || names(ids, node->panY);
+}
+
+bool anyUses(const PanelNode* node, const std::vector<int>& ids) {
+    if (sizedBy(node, ids) || drawnWith(node, ids)) return true;
+    for (const PanelNode& child : node->children) {
+        if (anyUses(&child, ids)) return true;
     }
-    for (PanelNode& child : node->children) mark(&child, id, rect);
+    return false;
+}
+
+void include(PanelRect* rect, const PanelRect& more) {
+    if (more.w <= 0 || more.h <= 0) return;
+    if (rect->w <= 0) {
+        *rect = more;
+        return;
+    }
+    int farX = std::max(rect->x + rect->w, more.x + more.w);
+    int farY = std::max(rect->y + rect->h, more.y + more.h);
+    rect->x = std::min(rect->x, more.x);
+    rect->y = std::min(rect->y, more.y);
+    rect->w = farX - rect->x;
+    rect->h = farY - rect->y;
+}
+
+PanelRect areaOf(const PanelNode* node) {
+    int left = static_cast<int>(std::floor(node->x));
+    int top = static_cast<int>(std::floor(node->y));
+    int right = static_cast<int>(std::ceil(node->x + node->w));
+    int bottom = static_cast<int>(std::ceil(node->y + node->h));
+    return PanelRect{left, top, right - left, bottom - top};
+}
+
+/**
+ * Adds to [rect] what changes on screen with [ids]. A drawing has no size of its own, so it marks its canvas; what
+ * can move its neighbours marks [parent], the closest placed node around it. A page that is not on show is skipped.
+ */
+void mark(const PanelNode* node, const std::vector<int>& ids, const PanelRect& parent, PanelRect* rect) {
+    if (sizedBy(node, ids)) include(rect, parent);
+    if (!node->shown) return;
+    PanelRect area = node->w > 0 && node->h > 0 ? areaOf(node) : parent;
+    if (node->op == OP_FIT_BOX && anyUses(node, ids)) {
+        include(rect, area);
+        return;
+    }
+    if (drawnWith(node, ids)) include(rect, area);
+    for (const PanelNode& child : node->children) mark(&child, ids, area, rect);
 }
 
 std::string hitAt(const PanelNode* node, float x, float y, float* bestArea) {
+    if (!node->shown) return {};
     std::string found;
-    if (node->shown && !node->action.empty() && x >= node->x && y >= node->y && x < node->x + node->w && y < node->y + node->h) {
+    if (!node->action.empty() && x >= node->x && y >= node->y && x < node->x + node->w && y < node->y + node->h) {
         float area = node->w * node->h;
         if (area > 0 && area < *bestArea) {
             *bestArea = area;
@@ -948,12 +1020,7 @@ bool PanelDocument::load(const uint8_t* bytes, size_t size, std::string* error) 
     *this = PanelDocument{};
     byteSize = static_cast<int>(size);
     Reader reader(bytes, size);
-    while (reader.ok() && reader.remaining()) {
-        int op = reader.u8();
-        PanelNode node;
-        if (!readNode(&reader, op, &node, this)) break;
-        roots.push_back(std::move(node));
-    }
+    readTree(&reader, this);
     if (!reader.ok()) {
         if (error != nullptr) *error = reader.error();
         return false;
@@ -963,6 +1030,8 @@ bool PanelDocument::load(const uint8_t* bytes, size_t size, std::string* error) 
         bindActions(this, &root);
         pullAction(&root);
     }
+    std::vector<int> changed;
+    evaluate(this, &changed);
     if (width <= 0) width = 320;
     if (height <= 0) height = 240;
     layout();
@@ -972,6 +1041,19 @@ bool PanelDocument::load(const uint8_t* bytes, size_t size, std::string* error) 
 const std::string* PanelDocument::text(int id) const {
     auto found = texts.find(id);
     return found == texts.end() ? nullptr : &found->second;
+}
+
+float PanelDocument::resolve(float value) const {
+    if (!isReference(value)) return value;
+    auto found = floats.find(referenceId(value));
+    return found == floats.end() ? 0 : found->second;
+}
+
+int PanelDocument::page() const {
+    auto name = names.find(PAGE_VARIABLE);
+    if (name == names.end()) return 0;
+    auto value = ints.find(name->second);
+    return value == ints.end() ? 0 : value->second;
 }
 
 uint32_t PanelDocument::colorOf(int id, uint32_t fallback) const {
@@ -994,6 +1076,7 @@ bool PanelDocument::setVar(const std::string& name, const std::string& type, con
         int parsed = std::atoi(value.c_str());
         changed = ints[id] != parsed;
         ints[id] = parsed;
+        floats[id] = static_cast<float>(parsed);
     } else if (type == "f" || type == "float") {
         float parsed = std::strtof(value.c_str(), nullptr);
         changed = floats[id] != parsed;
@@ -1004,19 +1087,12 @@ bool PanelDocument::setVar(const std::string& name, const std::string& type, con
         colors[id] = parsed;
     }
     if (!changed) return false;
+    std::vector<int> ids{id};
+    evaluate(this, &ids);
+    PanelRect page{0, 0, width, height};
     PanelRect next;
-        for (PanelNode& root : roots) mark(&root, id, &next);
-    if (next.w <= 0) return true;
-    if (dirty.w <= 0) {
-        dirty = next;
-        return true;
-    }
-    int farX = std::max(dirty.x + dirty.w, next.x + next.w);
-    int farY = std::max(dirty.y + dirty.h, next.y + next.h);
-    dirty.x = std::min(dirty.x, next.x);
-    dirty.y = std::min(dirty.y, next.y);
-    dirty.w = farX - dirty.x;
-    dirty.h = farY - dirty.y;
+    for (const PanelNode& root : roots) mark(&root, ids, page, &next);
+    include(&dirty, next);
     return true;
 }
 

@@ -8,7 +8,7 @@ The painter is upstream ThorVG v1.1.4 (MIT), fetched and not committed:
 git clone --depth 1 --branch v1.1.4 https://github.com/thorvg/thorvg.git firmware/esp32/third_party/thorvg
 ```
 
-Host check, without a board or ESP-IDF. It decodes `testdata/panel.rc`, paints it, and prints the document size and frame time:
+Host check, without a board. It decodes `testdata/panel.rc`, paints it, and prints the document size and frame time. Then it checks the message parser, page turns, nesting limit, clear colours and the level bar, with two 720×720 pages from the add-on: `level.rc` and `pages.rc`. It uses the cJSON of a loaded ESP-IDF; without one, CMake prints the clone command. Add `-DPANEL_SANITIZE=ON` for the address and undefined behaviour sanitizers:
 
 ```sh
 cmake -S firmware/esp32/host -B firmware/esp32/host/build

@@ -6,6 +6,9 @@
 #include <unordered_map>
 #include <vector>
 
+/** The containers that may be open at once. Layout and paint recurse through them on the paint task's stack. */
+constexpr int PANEL_NESTING = 64;
+
 struct PanelRect {
     int x = 0;
     int y = 0;
@@ -62,6 +65,7 @@ struct PanelNode {
     float y = 0;
     float w = 0;
     float h = 0;
+    // Where a drawing goes, inside its canvas. Like the anchors above, each may name a float; see resolve().
     float boxLeft = 0;
     float boxTop = 0;
     float boxRight = 0;
@@ -70,6 +74,13 @@ struct PanelNode {
     float radiusY = 0;
     bool shown = true;
     bool takesSpace = true;
+};
+
+/** A float worked out from others, in postfix order. [failed] is set once it has been logged as unreadable. */
+struct PanelExpression {
+    int id = 0;
+    std::vector<float> values;
+    bool failed = false;
 };
 
 struct PanelDocument {
@@ -82,6 +93,7 @@ struct PanelDocument {
     std::unordered_map<int, uint32_t> colors;
     std::unordered_map<int, int> ints;
     std::unordered_map<int, float> floats;
+    std::vector<PanelExpression> expressions;
     std::unordered_map<int, std::vector<float>> paths;
     std::unordered_map<std::string, int> names;
     std::unordered_map<int, int> nameTypes;
@@ -92,6 +104,12 @@ struct PanelDocument {
     void layout();
     std::string hit(float x, float y) const;
     const std::string* text(int id) const;
+
+    /** [value], or what the float it names holds now. */
+    float resolve(float value) const;
+
+    /** The page on show, or 0 when the document has no pages. */
+    int page() const;
     uint32_t colorOf(int id, uint32_t fallback) const;
 };
 
@@ -133,7 +151,11 @@ std::string panelHello(
     const std::string& token = ""
 );
 
-std::string panelAction(int revision, const std::string& metadata);
+/** A tap on [page], from document [revision]. */
+std::string panelAction(int revision, const std::string& metadata, int page);
+
+/** Tells the add-on that the panel turned to page [index]. */
+std::string panelPage(int index);
 
 bool panelTakeMessage(
     const std::string& json,

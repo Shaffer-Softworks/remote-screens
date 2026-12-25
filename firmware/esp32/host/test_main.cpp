@@ -1,5 +1,9 @@
 #include "panel_player.h"
 
+#include "expression.h"
+
+#include <cmath>
+#include <cstring>
 #include <fstream>
 #include <iostream>
 #include <string>
@@ -49,6 +53,354 @@ std::string hitSomewhere(const PanelDocument& document) {
         }
     }
     return {};
+}
+
+using Vars = std::vector<std::tuple<std::string, std::string, std::string>>;
+
+bool check(bool passed, const std::string& what) {
+    if (!passed) std::cerr << "FAILED: " << what << "\n";
+    return passed;
+}
+
+/** One message from the add-on, taken apart. */
+struct Taken {
+    bool read = false;
+    std::string type;
+    std::string code;
+    std::string slot;
+    int revision = 0;
+    std::string data;
+    Vars vars;
+};
+
+Taken take(const std::string& json) {
+    Taken taken;
+    taken.read = panelTakeMessage(json, &taken.type, &taken.code, &taken.slot, &taken.revision, &taken.data, &taken.vars);
+    return taken;
+}
+
+std::vector<uint8_t> readFile(const std::string& path) {
+    std::ifstream input(path, std::ios::binary);
+    return std::vector<uint8_t>((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
+}
+
+/** Writes Remote Compose operations, high byte first. */
+struct Writer {
+    std::vector<uint8_t> bytes;
+
+    Writer& op(int code) {
+        bytes.push_back(static_cast<uint8_t>(code));
+        return *this;
+    }
+
+    Writer& word(uint32_t value) {
+        for (int shift = 24; shift >= 0; shift -= 8) bytes.push_back(static_cast<uint8_t>((value >> shift) & 0xFF));
+        return *this;
+    }
+
+    Writer& number(float value) {
+        uint32_t bits = 0;
+        std::memcpy(&bits, &value, sizeof(bits));
+        return word(bits);
+    }
+
+    Writer& header(int width, int height) {
+        return op(0).word(1).word(0).word(0).word(static_cast<uint32_t>(width)).word(static_cast<uint32_t>(height)).word(0).word(0);
+    }
+
+    Writer& named(int id, int type, const std::string& name) {
+        op(137).word(static_cast<uint32_t>(id)).word(static_cast<uint32_t>(type)).word(static_cast<uint32_t>(name.size()));
+        bytes.insert(bytes.end(), name.begin(), name.end());
+        return *this;
+    }
+
+    Writer& text(int id, const std::string& words) {
+        op(102).word(static_cast<uint32_t>(id)).word(static_cast<uint32_t>(words.size()));
+        bytes.insert(bytes.end(), words.begin(), words.end());
+        return *this;
+    }
+};
+
+/** A float that carries [id], as the add-on writes a variable, or an operator. */
+float reference(int id) {
+    uint32_t bits = 0xFF800000u | static_cast<uint32_t>(id);
+    float value = 0;
+    std::memcpy(&value, &bits, sizeof(value));
+    return value;
+}
+
+float operation(int number) {
+    return reference(0x310000 + number);
+}
+
+struct Painted {
+    std::vector<uint32_t> pixels;
+    PanelFrame frame;
+
+    uint32_t at(const PanelDocument& document, int x, int y) const {
+        return pixels[static_cast<size_t>(y) * static_cast<size_t>(document.width) + static_cast<size_t>(x)];
+    }
+};
+
+Painted paint(PanelDocument* document) {
+    Painted painted;
+    painted.pixels.assign(static_cast<size_t>(document->width) * static_cast<size_t>(document->height), 0);
+    document->layout();
+    panelPaint(document, painted.pixels.data(), document->width, document->height, PANEL_FONT_PATH, &painted.frame);
+    return painted;
+}
+
+/** The pixels that changed outside the area the panel would send to the display. */
+int missed(const PanelDocument& document, const Painted& before, const Painted& after) {
+    int count = 0;
+    const PanelRect& dirty = after.frame.dirty;
+    for (int y = 0; y < document.height; y++) {
+        for (int x = 0; x < document.width; x++) {
+            bool sent = x >= dirty.x && y >= dirty.y && x < dirty.x + dirty.w && y < dirty.y + dirty.h;
+            if (!sent && before.at(document, x, y) != after.at(document, x, y)) count++;
+        }
+    }
+    return count;
+}
+
+const PanelNode* findOp(const std::vector<PanelNode>& nodes, int op) {
+    for (const PanelNode& node : nodes) {
+        if (node.op == op) return &node;
+        const PanelNode* nested = findOp(node.children, op);
+        if (nested != nullptr) return nested;
+    }
+    return nullptr;
+}
+
+/** The canvas that holds an operation [op]. */
+const PanelNode* canvasWith(const std::vector<PanelNode>& nodes, int op) {
+    for (const PanelNode& node : nodes) {
+        const PanelNode* nested = canvasWith(node.children, op);
+        if (nested != nullptr) return nested;
+        if (node.op == 205 && findOp(node.children, op) != nullptr) return &node;
+    }
+    return nullptr;
+}
+
+/** Only the message's own `vars` count, escapes are read, and what goes out is valid JSON. */
+bool testMessages() {
+    bool passed = true;
+    Taken vars = take(
+        "{\"type\":\"vars\",\"predictions\":{\"lamp|toggle|\":[{\"name\":\"on\",\"type\":\"i\",\"value\":\"1\"}]},"
+        "\"vars\":[{\"name\":\"t\",\"type\":\"s\",\"value\":\"21\\u00b0C\\n\\ud83d\\ude00 \\\"x\\\" vars\"}]}");
+    passed &= check(vars.read && vars.vars.size() == 1, "predictions before vars are not state");
+    passed &= check(!vars.vars.empty() && std::get<2>(vars.vars[0]) == "21\xC2\xB0""C\n\xF0\x9F\x98\x80 \"x\" vars", "escapes are read");
+    Taken document = take(
+        "{\"type\":\"document\",\"slot\":\"main\",\"rev\":9,\"data\":\"QUJD\",\"vars\":[{\"name\":\"on\",\"type\":\"i\",\"value\":\"0\"}],"
+        "\"predictions\":{\"a|b|\":[{\"name\":\"on\",\"type\":\"i\",\"value\":\"1\"},{\"name\":\"x\",\"type\":\"s\",\"value\":\"y\"}]}}");
+    passed &= check(document.vars.size() == 1 && std::get<2>(document.vars[0]) == "0", "predictions after vars are not state");
+    passed &= check(document.slot == "main" && document.revision == 9 && document.data == "QUJD", "document fields");
+    passed &= check(take("{\"type\":\"vars\",\"predictions\":{\"a\":[{\"name\":\"on\",\"type\":\"i\",\"value\":\"1\"}]}}").vars.empty(), "no vars at all");
+    passed &= check(!take("{\"type\":\"vars\",\"vars\":[").read && !take("").read && !take("[1]").read, "broken messages are refused");
+    std::string action = panelAction(7, "a|b|\"\\\n\x01", 2);
+    passed &= check(action.find("\\\"\\\\\\n\\u0001") != std::string::npos, "control characters are escaped: " + action);
+    return passed;
+}
+
+/** The page follows the document and local turns, goes out with taps, and hidden pages take no taps. */
+bool testPages() {
+    bool passed = true;
+    passed &= check(panelAction(7, "a|b|", 2) == "{\"type\":\"action\",\"slot\":\"main\",\"rev\":7,\"metadata\":\"a|b|\",\"page\":2}", "action names its page");
+    passed &= check(panelPage(3) == "{\"type\":\"page\",\"index\":3}", "page message");
+    std::vector<uint8_t> bytes = readFile(PANEL_PAGES_PATH);
+    PanelDocument document;
+    std::string error;
+    if (!check(document.load(bytes.data(), bytes.size(), &error), "pages.rc: " + error)) return false;
+    passed &= check(document.page() == 0, "starts on the document's page");
+    auto lampTakesTaps = [&document]() {
+        for (int row = 0; row < document.height; row += 4) {
+            for (int column = 0; column < document.width; column += 4) {
+                if (document.hit(static_cast<float>(column), static_cast<float>(row)).rfind("lamp|", 0) == 0) return true;
+            }
+        }
+        return false;
+    };
+    passed &= check(lampTakesTaps(), "the lamp takes taps on its own page");
+    paint(&document);
+    passed &= check(document.setVar("page", "int", "1") && document.page() == 1, "a local turn changes the page");
+    paint(&document);
+    passed &= check(!lampTakesTaps(), "the hidden page's lamp takes no taps");
+    return passed;
+}
+
+std::vector<uint8_t> nested(int depth) {
+    Writer writer;
+    writer.header(100, 100);
+    for (int level = 0; level < depth; level++) writer.op(200).word(1);
+    for (int level = 0; level < depth; level++) writer.op(214);
+    return writer.bytes;
+}
+
+bool testNesting() {
+    bool passed = true;
+    PanelDocument document;
+    std::string error;
+    std::vector<uint8_t> deepest = nested(PANEL_NESTING);
+    passed &= check(document.load(deepest.data(), deepest.size(), &error), "the deepest allowed document: " + error);
+    std::vector<uint8_t> deeper = nested(PANEL_NESTING + 1);
+    passed &= check(!document.load(deeper.data(), deeper.size(), &error) && error.find("nested too deep") == 0, "one level more is refused: " + error);
+    std::vector<uint8_t> hostile = nested(200000);
+    passed &= check(!document.load(hostile.data(), hostile.size(), &error), "200000 levels are refused");
+    std::vector<uint8_t> open = nested(3);
+    open.pop_back();
+    passed &= check(!document.load(open.data(), open.size(), &error) && error.find("unclosed") == 0, "an open container is refused");
+    return passed;
+}
+
+/** A red page background with a canvas on it that fills [shape] and writes a word, both in [argb]. */
+Painted paintAlpha(uint32_t argb) {
+    Writer writer;
+    writer.header(100, 100).text(50, "MMMM");
+    writer.op(200).word(1);
+    writer.op(55).word(0).word(0).word(0).word(0).number(1).number(0).number(0).number(1).word(0);
+    writer.op(205).word(2).word(0);
+    writer.op(40).word(4).word(1).number(30).word(4).word(argb);
+    writer.op(42).number(0).number(0).number(40).number(40);
+    writer.op(133).word(50).number(50).number(70).number(0).number(0).word(0);
+    writer.op(214).op(214);
+    PanelDocument document;
+    std::string error;
+    if (!document.load(writer.bytes.data(), writer.bytes.size(), &error)) std::cerr << error << "\n";
+    return paint(&document);
+}
+
+bool testAlpha() {
+    bool passed = true;
+    auto differing = [](const Painted& painted, bool words) {
+        int count = 0;
+        for (int y = words ? 41 : 0; y < (words ? 100 : 40); y++) {
+            for (int x = 0; x < (words ? 100 : 40); x++) {
+                if (painted.pixels[static_cast<size_t>(y * 100 + x)] != 0xFF0000FFu) count++;
+            }
+        }
+        return count;
+    };
+    auto brightest = [](const Painted& painted) {
+        uint32_t most = 0;
+        for (int y = 41; y < 100; y++) {
+            for (int x = 0; x < 100; x++) most = std::max(most, (painted.pixels[static_cast<size_t>(y * 100 + x)] >> 8) & 0xFFu);
+        }
+        return static_cast<int>(most);
+    };
+    Painted clear = paintAlpha(0x00FFFFFFu);
+    passed &= check(differing(clear, false) == 0 && differing(clear, true) == 0, "alpha 0 draws nothing");
+    Painted half = paintAlpha(0x80FFFFFFu);
+    int shape = static_cast<int>((half.pixels[2020] >> 8) & 0xFFu);
+    passed &= check(std::abs(shape - 128) < 4, "a half clear shape: " + std::to_string(shape));
+    passed &= check(std::abs(brightest(half) - 128) < 8, "half clear text: " + std::to_string(brightest(half)));
+    passed &= check(brightest(paintAlpha(0xFFFFFFFFu)) > 240, "solid text");
+    return passed;
+}
+
+bool evaluates(const std::vector<float>& values, float expected) {
+    std::unordered_map<int, float> variables{{60, 0.5f}, {61, 8.f}};
+    float result = NAN;
+    int unknown = 0;
+    return evaluateExpression(values, variables, &result, &unknown) && std::fabs(result - expected) < 0.001f;
+}
+
+bool testExpressions() {
+    bool passed = true;
+    passed &= check(evaluates({reference(60), 100, operation(3), 7, operation(1)}, 57), "multiply, add");
+    passed &= check(evaluates({10, 4, operation(2)}, 6) && evaluates({10, 4, operation(4)}, 2.5f), "subtract, divide keep their order");
+    passed &= check(evaluates({-7, 4, operation(5)}, -3), "remainder keeps the sign");
+    passed &= check(evaluates({3, 4, 5, operation(25)}, 17), "mad is c + b * a");
+    passed &= check(evaluates({1, 2, 1, operation(26)}, 2) && evaluates({1, 2, 0, operation(26)}, 1), "if else");
+    passed &= check(evaluates({9, 5, 1, operation(27)}, 5) && evaluates({-9, 5, 1, operation(27)}, 1), "clamp takes max, then min");
+    passed &= check(evaluates({-2.5f, operation(17)}, -2) && evaluates({5, operation(46), operation(3)}, 25), "round, dup");
+    passed &= check(evaluates({2, 6, 0.25f, operation(49)}, 3) && evaluates({7, 5, operation(54)}, 3), "lerp, ping pong");
+    passed &= check(evaluates({3, 8, operation(48), operation(2)}, 5) && evaluates({-2.25f, operation(53)}, -0.25f), "swap, fract");
+    float result = 42;
+    int unknown = 0;
+    std::unordered_map<int, float> none;
+    auto refused = [&](const std::vector<float>& values) {
+        return !evaluateExpression(values, none, &result, &unknown) && result == 42;
+    };
+    passed &= check(refused({1, operation(200)}) && unknown == 0x310000 + 200, "an unknown operator");
+    passed &= check(refused({1, 2, operation(38)}) && refused({reference(0x200000 + 42), operation(33)}), "arrays");
+    passed &= check(refused({operation(1)}) && refused({}) && refused({1, 2}), "malformed expressions");
+    passed &= check(refused({1, 0, operation(4)}) && refused({reference(1), 6, operation(3)}), "no finite answer, no clock");
+    return passed;
+}
+
+/** A real 720x720 page from the add-on: a light tile with a level bar, over a temperature tile. */
+bool testLevelBar() {
+    bool passed = true;
+    std::vector<uint8_t> bytes = readFile(PANEL_LEVEL_PATH);
+    PanelDocument document;
+    std::string error;
+    if (!check(document.load(bytes.data(), bytes.size(), &error), "level.rc: " + error)) return false;
+    std::string level;
+    for (const auto& named : document.names) {
+        if (named.first.size() > 6 && named.first.compare(named.first.size() - 6, 6, ".level") == 0) level = named.first;
+        // The colours arrive as vars with the document; until then they are clear.
+        auto kind = document.nameTypes.find(named.second);
+        if (kind != document.nameTypes.end() && kind->second == 2) document.setVar(named.first, "c", "ff14e1ba");
+    }
+    const PanelNode* canvas = canvasWith(document.roots, 51);
+    if (!check(!level.empty() && canvas != nullptr, "level.rc has a level bar")) return false;
+    const PanelNode* fill = findOp(canvas->children, 51);
+    Painted before = paint(&document);
+    float empty = document.resolve(fill->boxRight);
+    passed &= check(document.setVar(level, "f", "0.5"), "the level changes");
+    const PanelRect dirty = document.dirty;
+    passed &= check(dirty.x <= canvas->x && dirty.y <= canvas->y && dirty.x + dirty.w >= canvas->x + canvas->w && dirty.y + dirty.h >= canvas->y + canvas->h, "the bar is marked");
+    passed &= check(dirty.w < document.width || dirty.h < document.height, "but not the whole page");
+    Painted half = paint(&document);
+    float middle = document.resolve(fill->boxRight);
+    passed &= check(missed(document, before, half) == 0, "every changed pixel is sent");
+    document.setVar(level, "f", "1.0");
+    Painted full = paint(&document);
+    float end = document.resolve(fill->boxRight);
+    passed &= check(missed(document, half, full) == 0, "every changed pixel is sent when full");
+    passed &= check(std::fabs(middle - (empty + end) / 2.f) < 0.1f && std::fabs(end - canvas->w) < 0.5f, "the fill follows the level");
+    int row = static_cast<int>(canvas->y + canvas->h / 2.f);
+    int quarter = static_cast<int>(canvas->x + canvas->w / 4.f);
+    int late = static_cast<int>(canvas->x + canvas->w * 3.f / 4.f);
+    uint32_t ink = 0xFFBAE114u;
+    passed &= check(before.at(document, quarter, row) != ink && half.at(document, quarter, row) == ink, "a quarter along fills at half");
+    passed &= check(half.at(document, late, row) != ink && full.at(document, late, row) == ink, "three quarters along fills when full");
+    writePpm(PANEL_LEVEL_PPM_PATH, half.pixels, document.width, document.height);
+    std::cout << "bar " << empty << " -> " << middle << " -> " << end << " of " << canvas->w << "\n";
+    return passed;
+}
+
+/** An expression that stops working out keeps the drawing where it was. */
+bool testUnknownExpression() {
+    bool passed = true;
+    Writer writer;
+    writer.header(100, 100).op(80).word(60).number(10).named(60, 1, "USER:level");
+    writer.op(200).word(1).op(205).word(2).word(0);
+    writer.op(81).word(61).word(3).number(100).number(reference(60)).number(operation(4));
+    writer.op(81).word(62).word(2).number(1).number(operation(60));
+    writer.op(42).number(0).number(0).number(reference(61)).number(reference(62));
+    writer.op(214).op(214);
+    PanelDocument document;
+    std::string error;
+    if (!check(document.load(writer.bytes.data(), writer.bytes.size(), &error), error)) return false;
+    const PanelNode* rect = findOp(document.roots, 42);
+    passed &= check(document.resolve(rect->boxRight) == 10 && document.resolve(rect->boxBottom) == 0, "worked out at load");
+    document.setVar("level", "f", "0");
+    passed &= check(document.resolve(rect->boxRight) == 10, "dividing by zero keeps the last value");
+    document.setVar("level", "f", "5");
+    passed &= check(document.resolve(rect->boxRight) == 20, "and it goes on after");
+    return passed;
+}
+
+bool testFixes() {
+    bool passed = testMessages();
+    passed &= testPages();
+    passed &= testNesting();
+    passed &= testAlpha();
+    passed &= testExpressions();
+    passed &= testLevelBar();
+    passed &= testUnknownExpression();
+    return passed;
 }
 
 }  // namespace
@@ -121,7 +473,7 @@ int main() {
         std::cerr << "lamp tile did not return an action\n";
         return 1;
     }
-    std::string wire = panelAction(7, action);
+    std::string wire = panelAction(7, action, 0);
     if (wire.find(action) == std::string::npos) {
         std::cerr << "action was not encoded\n";
         return 1;
@@ -179,6 +531,8 @@ int main() {
         std::cerr << "ppm was not written\n";
         return 1;
     }
+    if (!testFixes()) return 1;
+    std::cout << "fixes ok\n";
     std::cout << "var " << renamed << " updated without a new document\n";
     return 0;
 }

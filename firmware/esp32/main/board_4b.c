@@ -23,8 +23,6 @@
 
 #define TAG "panel-board"
 
-#define PANEL_WIDTH 720
-#define PANEL_HEIGHT 720
 #define LANE_BITRATE_MBPS 480
 #define DSI_LANES 2
 #define MIPI_LDO_CHAN 3
@@ -186,8 +184,8 @@ static esp_err_t touch_panel(void) {
     ESP_RETURN_ON_ERROR(esp_lcd_new_panel_io_i2c(bus, &io_cfg, &io), TAG, "touch io");
 
     const esp_lcd_touch_config_t cfg = {
-        .x_max = PANEL_WIDTH,
-        .y_max = PANEL_HEIGHT,
+        .x_max = BOARD_WIDTH,
+        .y_max = BOARD_HEIGHT,
         .rst_gpio_num = GPIO_NUM_NC,
         .int_gpio_num = GPIO_NUM_NC,
         .levels.reset = 0,
@@ -203,7 +201,7 @@ void board_bringup(void) {
         panel = NULL;
         return;
     }
-    size_t bytes = (size_t)PANEL_WIDTH * (size_t)PANEL_HEIGHT * sizeof(uint16_t);
+    size_t bytes = (size_t)BOARD_WIDTH * (size_t)BOARD_HEIGHT * sizeof(uint16_t);
     rgb565 = heap_caps_aligned_alloc(CACHE_ALIGN, bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (rgb565 == NULL) {
         ESP_LOGE(TAG, "no rgb565 buffer");
@@ -212,11 +210,14 @@ void board_bringup(void) {
         ESP_LOGW(TAG, "touch did not start");
         touch = NULL;
     }
-    ESP_LOGI(TAG, "Waveshare 4B %dx%d", PANEL_WIDTH, PANEL_HEIGHT);
+    ESP_LOGI(TAG, "Waveshare 4B %dx%d", BOARD_WIDTH, BOARD_HEIGHT);
 }
 
 void panel_present_frame(const uint32_t* pixels, int x, int y, int width, int height, int stride) {
-    if (panel == NULL || rgb565 == NULL || pixels == NULL || width <= 0 || height <= 0) return;
+    if (panel == NULL || rgb565 == NULL || pixels == NULL || x < 0 || y < 0) return;
+    if (width > BOARD_WIDTH - x) width = BOARD_WIDTH - x;
+    if (height > BOARD_HEIGHT - y) height = BOARD_HEIGHT - y;
+    if (width <= 0 || height <= 0) return;
     for (int row = 0; row < height; row++) {
         const uint32_t* src = pixels + (size_t)(y + row) * (size_t)stride + (size_t)x;
         uint16_t* dst = rgb565 + (size_t)row * (size_t)width;

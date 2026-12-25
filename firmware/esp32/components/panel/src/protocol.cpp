@@ -1,14 +1,15 @@
 #include "panel_player.h"
 
+#include <cJSON.h>
+
 #include <cctype>
-#include <cstdlib>
-#include <sstream>
 
 namespace {
 
 constexpr int GLYPH_WIDTH = 5;
 constexpr int GLYPH_HEIGHT = 7;
 constexpr int CHANNEL_MASK = 0xFF;
+constexpr int PROTOCOL_VERSION = 1;
 
 const uint8_t* glyph(char letter) {
     static const uint8_t DIGITS[][GLYPH_HEIGHT] = {
@@ -58,43 +59,31 @@ const uint8_t* glyph(char letter) {
     return nullptr;
 }
 
-std::string jsonEscape(const std::string& text) {
-    std::string out;
-    for (char letter : text) {
-        if (letter == '"' || letter == '\\') out.push_back('\\');
-        out.push_back(letter);
-    }
+/** Owns a cJSON tree, so every return frees it. */
+struct Json {
+    explicit Json(cJSON* root) : root(root) {}
+    ~Json() { cJSON_Delete(root); }
+    Json(const Json&) = delete;
+    Json& operator=(const Json&) = delete;
+
+    cJSON* root;
+};
+
+/** [message] as one line. cJSON escapes quotes, backslashes and control characters. */
+std::string printed(const Json& message) {
+    char* text = cJSON_PrintUnformatted(message.root);
+    if (text == nullptr) return {};
+    std::string out(text);
+    cJSON_free(text);
     return out;
 }
 
-const char* findKey(const std::string& json, const char* key, size_t from = 0) {
-    std::string pattern = std::string("\"") + key + "\"";
-    size_t at = json.find(pattern, from);
-    if (at == std::string::npos) return nullptr;
-    at = json.find(':', at + pattern.size());
-    if (at == std::string::npos) return nullptr;
-    return json.c_str() + at + 1;
-}
-
-void skipSpace(const char** cursor) {
-    while (**cursor != '\0' && std::isspace(static_cast<unsigned char>(**cursor))) (*cursor)++;
-}
-
-bool readJsonString(const char* cursor, std::string* out) {
-    skipSpace(&cursor);
-    if (*cursor != '"') return false;
-    cursor++;
-    out->clear();
-    while (*cursor != '\0' && *cursor != '"') {
-        if (*cursor == '\\' && cursor[1] != '\0') {
-            cursor++;
-            out->push_back(*cursor);
-        } else {
-            out->push_back(*cursor);
-        }
-        cursor++;
-    }
-    return *cursor == '"';
+/** Copies the string at [key] of [object] itself, never of anything inside it. */
+bool readString(const cJSON* object, const char* key, std::string* out) {
+    const cJSON* item = cJSON_GetObjectItemCaseSensitive(object, key);
+    if (!cJSON_IsString(item) || item->valuestring == nullptr) return false;
+    if (out != nullptr) *out = item->valuestring;
+    return true;
 }
 
 int base64Value(char letter) {
@@ -141,22 +130,36 @@ std::string panelHello(
     float density,
     const std::string& token
 ) {
-    std::ostringstream out;
-    out << "{\"type\":\"hello\",\"protocol\":1,\"deviceId\":\"" << jsonEscape(deviceId)
-        << "\",\"deviceName\":\"" << jsonEscape(deviceName) << "\"";
-    if (!token.empty()) out << ",\"token\":\"" << jsonEscape(token) << "\"";
-    out << ",\"widthDp\":" << widthDp
-        << ",\"heightDp\":" << heightDp
-        << ",\"density\":" << density
-        << ",\"appVersion\":1,\"capabilities\":[\"panel\"]}";
-    return out.str();
+    Json message(cJSON_CreateObject());
+    cJSON_AddStringToObject(message.root, "type", "hello");
+    cJSON_AddNumberToObject(message.root, "protocol", PROTOCOL_VERSION);
+    cJSON_AddStringToObject(message.root, "deviceId", deviceId.c_str());
+    cJSON_AddStringToObject(message.root, "deviceName", deviceName.c_str());
+    if (!token.empty()) cJSON_AddStringToObject(message.root, "token", token.c_str());
+    cJSON_AddNumberToObject(message.root, "widthDp", widthDp);
+    cJSON_AddNumberToObject(message.root, "heightDp", heightDp);
+    cJSON_AddNumberToObject(message.root, "density", density);
+    cJSON_AddNumberToObject(message.root, "appVersion", 1);
+    cJSON* capabilities = cJSON_AddArrayToObject(message.root, "capabilities");
+    cJSON_AddItemToArray(capabilities, cJSON_CreateString("panel"));
+    return printed(message);
 }
 
-std::string panelAction(int revision, const std::string& metadata) {
-    std::ostringstream out;
-    out << "{\"type\":\"action\",\"slot\":\"main\",\"rev\":" << revision
-        << ",\"metadata\":\"" << jsonEscape(metadata) << "\",\"page\":0}";
-    return out.str();
+std::string panelAction(int revision, const std::string& metadata, int page) {
+    Json message(cJSON_CreateObject());
+    cJSON_AddStringToObject(message.root, "type", "action");
+    cJSON_AddStringToObject(message.root, "slot", "main");
+    cJSON_AddNumberToObject(message.root, "rev", revision);
+    cJSON_AddStringToObject(message.root, "metadata", metadata.c_str());
+    cJSON_AddNumberToObject(message.root, "page", page);
+    return printed(message);
+}
+
+std::string panelPage(int index) {
+    Json message(cJSON_CreateObject());
+    cJSON_AddStringToObject(message.root, "type", "page");
+    cJSON_AddNumberToObject(message.root, "index", index);
+    return printed(message);
 }
 
 bool panelDecodeBase64(const std::string& text, std::vector<uint8_t>* out) {
@@ -187,43 +190,28 @@ bool panelTakeMessage(
     std::vector<std::tuple<std::string, std::string, std::string>>* vars,
     std::string* token
 ) {
-    const char* typeAt = findKey(json, "type");
-    if (typeAt == nullptr || !readJsonString(typeAt, type)) return false;
+    Json message(cJSON_ParseWithLength(json.c_str(), json.size()));
+    if (!readString(message.root, "type", type)) return false;
     if (*type == "welcome") {
-        if (pairingCode != nullptr) {
-            const char* codeAt = findKey(json, "pairingCode");
-            if (codeAt != nullptr) readJsonString(codeAt, pairingCode);
-        }
-        if (token != nullptr) {
-            const char* tokenAt = findKey(json, "token");
-            if (tokenAt != nullptr) readJsonString(tokenAt, token);
-        }
+        readString(message.root, "pairingCode", pairingCode);
+        readString(message.root, "token", token);
     }
     if (*type == "document") {
-        const char* slotAt = findKey(json, "slot");
-        if (slotAt != nullptr && slot != nullptr) readJsonString(slotAt, slot);
-        const char* revAt = findKey(json, "rev");
-        if (revAt != nullptr && revision != nullptr) *revision = std::atoi(revAt);
-        const char* dataAt = findKey(json, "data");
-        if (dataAt != nullptr && documentBase64 != nullptr) readJsonString(dataAt, documentBase64);
+        readString(message.root, "slot", slot);
+        const cJSON* rev = cJSON_GetObjectItemCaseSensitive(message.root, "rev");
+        if (cJSON_IsNumber(rev) && revision != nullptr) *revision = rev->valueint;
+        readString(message.root, "data", documentBase64);
     }
     if ((*type == "vars" || *type == "document") && vars != nullptr) {
-        const char* list = findKey(json, "vars");
-        if (list == nullptr) return true;
-        const std::string body(list);
-        size_t cursor = 0;
-        while ((cursor = body.find("\"name\"", cursor)) != std::string::npos) {
+        // Only the message's own list: `predictions` holds more of them, for taps that have not happened.
+        const cJSON* list = cJSON_GetObjectItemCaseSensitive(message.root, "vars");
+        const cJSON* item = nullptr;
+        cJSON_ArrayForEach(item, list) {
             std::string name;
             std::string varType;
             std::string value;
-            const char* nameAt = findKey(body, "name", cursor);
-            const char* typeAtVar = findKey(body, "type", cursor);
-            const char* valueAt = findKey(body, "value", cursor);
-            if (nameAt == nullptr || !readJsonString(nameAt, &name)) break;
-            if (typeAtVar != nullptr) readJsonString(typeAtVar, &varType);
-            if (valueAt != nullptr) readJsonString(valueAt, &value);
-            vars->emplace_back(name, varType, value);
-            cursor += 6;
+            if (!readString(item, "name", &name) || !readString(item, "type", &varType) || !readString(item, "value", &value)) continue;
+            vars->emplace_back(std::move(name), std::move(varType), std::move(value));
         }
     }
     return true;

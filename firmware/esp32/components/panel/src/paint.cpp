@@ -63,11 +63,6 @@ void skipStart(const std::vector<float>& points, size_t* index) {
     for (int slot = 0; slot < PATH_START_SLOT; slot++) coordinate(points, index);
 }
 
-uint32_t inkOf(uint32_t argb) {
-    if (((argb >> 24) & CHANNEL_MASK) == 0) return 0xFFFFFFFFu;
-    return argb;
-}
-
 void addPath(tvg::Shape* shape, const std::vector<float>& points, float originX, float originY) {
     size_t index = 0;
     while (index < points.size()) {
@@ -161,13 +156,14 @@ float estimatedWidth(const PanelDocument* document, const PanelNode* node) {
 }
 
 void addText(tvg::Canvas* canvas, const char* words, float size, uint32_t argb, float x, float y) {
-    if (words == nullptr || words[0] == '\0') return;
+    Channels color = channelsOf(argb);
+    if (words == nullptr || words[0] == '\0' || color.alpha == 0) return;
     auto text = tvg::Text::gen();
     text->font("Roboto");
     text->size(pointSize(size));
     text->text(words);
-    Channels color = channelsOf(argb);
     text->fill(color.red, color.green, color.blue);
+    text->opacity(color.alpha);
     text->translate(x, y);
     canvas->add(text);
 }
@@ -189,17 +185,19 @@ void paintNode(
         nextY = node->y;
     }
     if (node->hasBackground && node->w > 1.f && node->h > 1.f) {
-        auto shape = tvg::Shape::gen();
-        float radius = std::max(0.f, node->radius);
-        shape->appendRect(node->x, node->y, node->w, node->h, radius, radius);
         uint32_t argb = node->backgroundIsRef ? document->colorOf(node->backgroundColorId, node->backgroundArgb) : node->backgroundArgb;
         Channels color = channelsOf(argb);
-        shape->fill(color.red, color.green, color.blue, color.alpha == 0 ? CHANNEL_MASK : color.alpha);
-        canvas->add(shape);
+        if (color.alpha > 0) {
+            auto shape = tvg::Shape::gen();
+            float radius = std::max(0.f, node->radius);
+            shape->appendRect(node->x, node->y, node->w, node->h, radius, radius);
+            shape->fill(color.red, color.green, color.blue, color.alpha);
+            canvas->add(shape);
+        }
     }
     if (node->op == 239) {
         const std::string* words = document->text(node->textId);
-        uint32_t argb = inkOf(node->textColorId > 0 ? document->colorOf(node->textColorId, node->textColor) : node->textColor);
+        uint32_t argb = node->textColorId > 0 ? document->colorOf(node->textColorId, node->textColor) : node->textColor;
         float width = estimatedWidth(document, node);
         float left = node->x;
         if (node->align == ALIGN_CENTER) left = node->x + (node->w - width) / 2.f;
@@ -210,17 +208,20 @@ void paintNode(
         addText(canvas, words == nullptr ? "" : words->c_str(), node->fontSize, argb, left, top);
     }
     if (node->op == 40 && node->hasPaint) {
-        *paintColor = inkOf(node->paintIsRef ? document->colorOf(node->paintColorId, 0xFFFFFFFFu) : node->paintColor);
+        *paintColor = node->paintIsRef ? document->colorOf(node->paintColorId, 0xFFFFFFFFu) : node->paintColor;
         if (node->fontSize > 0.f) *textSize = node->fontSize;
     }
-    if (node->op == 42 || node->op == 51 || node->op == 56 || node->op == 46 || node->op == 47) {
+    bool drawing = node->op == 42 || node->op == 51 || node->op == 56 || node->op == 46 || node->op == 47;
+    if (drawing && channelsOf(*paintColor).alpha > 0) {
         auto shape = tvg::Shape::gen();
-        float left = originX + node->boxLeft;
-        float top = originY + node->boxTop;
-        float right = originX + node->boxRight;
-        float bottom = originY + node->boxBottom;
+        float left = originX + document->resolve(node->boxLeft);
+        float top = originY + document->resolve(node->boxTop);
+        float right = originX + document->resolve(node->boxRight);
+        float bottom = originY + document->resolve(node->boxBottom);
+        float radiusX = std::max(0.f, document->resolve(node->radiusX));
+        float radiusY = std::max(0.f, document->resolve(node->radiusY));
         if (node->op == 46) {
-            shape->appendCircle(left, top, node->radiusX, node->radiusY);
+            shape->appendCircle(left, top, radiusX, radiusY);
         } else if (node->op == 47) {
             shape->moveTo(left, top);
             shape->lineTo(right, bottom);
@@ -232,24 +233,24 @@ void paintNode(
             float width = right - left;
             float height = bottom - top;
             if (width > 0.5f && height > 0.5f) {
-                shape->appendRect(left, top, width, height, std::max(0.f, node->radiusX), std::max(0.f, node->radiusY));
+                shape->appendRect(left, top, width, height, radiusX, radiusY);
             }
         }
-        Channels color = channelsOf(inkOf(*paintColor));
+        Channels color = channelsOf(*paintColor);
         if (node->op == 47) {
             shape->strokeWidth(LINE_STROKE);
-            shape->strokeFill(color.red, color.green, color.blue, color.alpha == 0 ? CHANNEL_MASK : color.alpha);
+            shape->strokeFill(color.red, color.green, color.blue, color.alpha);
         }
-        else shape->fill(color.red, color.green, color.blue, color.alpha == 0 ? CHANNEL_MASK : color.alpha);
+        else shape->fill(color.red, color.green, color.blue, color.alpha);
         canvas->add(shape);
     }
-    if (node->op == 124) {
+    if (node->op == 124 && channelsOf(*paintColor).alpha > 0) {
         auto found = document->paths.find(node->pathId);
         if (found != document->paths.end()) {
             auto shape = tvg::Shape::gen();
             addPath(shape, found->second, originX, originY);
-            Channels color = channelsOf(inkOf(*paintColor));
-            shape->fill(color.red, color.green, color.blue, color.alpha == 0 ? CHANNEL_MASK : color.alpha);
+            Channels color = channelsOf(*paintColor);
+            shape->fill(color.red, color.green, color.blue, color.alpha);
             canvas->add(shape);
         }
     }
@@ -260,9 +261,9 @@ void paintNode(
         float width = letters * size * TEXT_WIDTH_FACTOR;
         float measured = 0;
         if (words != nullptr && measureText(words->c_str(), size, &measured, nullptr) && measured > 0.f) width = measured;
-        float left = originX + node->anchorX - width * (node->panX + 1.f) / 2.f;
-        float top = originY + node->anchorY - size * (node->panY + 1.f) / CENTER_ALIGN;
-        addText(canvas, words == nullptr ? "" : words->c_str(), size, inkOf(*paintColor), left, top);
+        float left = originX + document->resolve(node->anchorX) - width * (document->resolve(node->panX) + 1.f) / 2.f;
+        float top = originY + document->resolve(node->anchorY) - size * (document->resolve(node->panY) + 1.f) / CENTER_ALIGN;
+        addText(canvas, words == nullptr ? "" : words->c_str(), size, *paintColor, left, top);
     }
     for (const PanelNode& child : node->children) {
         paintNode(canvas, document, &child, nextX, nextY, paintColor, textSize);
