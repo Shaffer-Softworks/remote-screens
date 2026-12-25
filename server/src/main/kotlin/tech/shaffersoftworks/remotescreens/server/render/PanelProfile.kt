@@ -140,9 +140,12 @@ private val EFFECT_PROPS = setOf("scroll", "marquee")
 
 private val PANEL_CONTAINERS = setOf("column", ROW, "box", "tabs")
 
-/** The free-form components a panel can read. Add one here once `PanelOpcodeBudgetTest` draws it. */
+/**
+ * The free-form components a panel can read. Add one here once `PanelOpcodeBudgetTest` draws it. Not `analog`: a
+ * panel can't turn the hands, so they would stay at 12.
+ */
 private val PANEL_LEAVES = setOf(
-    "analog", "avatar", "badge", "button", "choices", "clock", "countdown", "divider", "events", "forecast", "graph",
+    "avatar", "badge", "button", "choices", "clock", "countdown", "divider", "events", "forecast", "graph",
     "icon", "iconbutton", "keypad", "keys", "led", "markdown", "nextevent", "presence", "progress", SLIDER, SPACER,
     "stepper", "swatches", "switch", "text", "timerkeys", "todolist", "weather",
 )

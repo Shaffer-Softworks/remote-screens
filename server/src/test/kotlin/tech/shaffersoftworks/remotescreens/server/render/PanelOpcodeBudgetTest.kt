@@ -47,25 +47,30 @@ import kotlin.test.assertTrue
  * The operations a clock and a few entity tiles emit. The ESP32 player implements this set.
  * Shaders, flow, bitmaps and long-press stay out of the page.
  *
- * Each screen is drawn at both [DEVICES] sizes. A failure lists the operations the player does not know and the ones
- * no longer sent. `WRITE_PANEL_RC=1` also replaces the document the firmware's host test reads.
+ * Each screen is drawn at both [DEVICES] sizes. A failure lists the operations the player does not know, and the ones
+ * the clock and tiles no longer send at any size. `WRITE_PANEL_RC=1` also replaces the document the firmware's host
+ * test reads.
  */
 class PanelOpcodeBudgetTest : RenderFixture() {
     @Test
     fun aClockAndTilesStayInsideThePanelOpcodeSet() {
-        val problems = DEVICES.flatMap { device ->
+        val docs = DEVICES.map { device ->
             val doc = ScreenRenderer.render(panelScreen(), device, panelInput(panelScreen()))
 
             writePanelDocument(device, doc.bytes)
             assertTrue(doc.bytes.size < PANEL_BYTE_BUDGET, "panel document is ${doc.bytes.size} bytes")
 
-            listOfNotNull(
-                difference("parsed at ${device.label()}", expected = PANEL_OPCODES, actual = parsedOpcodes(doc)),
-                difference("wire at ${device.label()}", expected = WIRE_OPCODES, actual = wireOpcodes(doc)),
-            )
+            doc
         }
 
-        assertTrue(problems.isEmpty(), problems.joinToString(separator = "\n"))
+        assertDrawsOnPanel(panelScreen())
+
+        // Each size leaves some out: only the small one drops lines that don't fit, only the board has a level bar.
+        val unusedParsed = PANEL_OPCODES - docs.flatMap(::parsedOpcodes).toSet()
+        val unusedOnWire = WIRE_OPCODES - docs.flatMap(::wireOpcodes).toSet()
+
+        assertEquals(emptySet(), unusedParsed, "no longer parsed")
+        assertEquals(emptySet(), unusedOnWire, "no longer on the wire")
     }
 
     @Test
@@ -167,7 +172,8 @@ class PanelOpcodeBudgetTest : RenderFixture() {
         val problems = freeFormComponents().mapNotNull { node ->
             val root = Node(id = "alone", type = "column", size = NodeSize("fill", "fill"), children = listOf(node))
             val page = Page(id = "home", title = "Home", root = root)
-            val unknown = unknownOpcodes(panelScreen().copy(pages = listOf(page)).panelProfile())
+            val drawn = DRAWN_BY_COMPONENT[node.type].orEmpty()
+            val unknown = unknownOpcodes(panelScreen().copy(pages = listOf(page)).panelProfile()) - drawn
 
             if (unknown.isEmpty()) null else "${node.type} (${node.id}): ${unknown.joinToString()}"
         }
@@ -192,12 +198,13 @@ class PanelOpcodeBudgetTest : RenderFixture() {
             )
         }
 
+        val drawnByComponents = DRAWN_BY_COMPONENT.values.flatten().toSet()
         val later = Node(id = "later", type = "hologram", size = NodeSize("dp:40", "dp:40"))
 
         val problems = (dressed + nested + later).mapNotNull { node ->
             val page = Page(id = "free", title = "Free", root = node, backgroundImage = "1735000000000")
             val screen = panelScreen().let { it.copy(pages = it.pages + page) }
-            val refused = unknownOpcodes(screen.panelProfile(), states = withPhotos()) - READ_OUTSIDE_BUDGET
+            val refused = unknownOpcodes(screen.panelProfile(), states = withPhotos()) - drawnByComponents
 
             if (refused.isEmpty()) null else "${node.type} (${node.id}): ${refused.joinToString()}"
         }
@@ -228,7 +235,8 @@ class PanelOpcodeBudgetTest : RenderFixture() {
                     ),
                 )
 
-                val refused = unknownOpcodes(screen.panelProfile(), states = withPhotos()) - READ_OUTSIDE_BUDGET
+                val readAnyway = if (tile.entityId?.startsWith("fan.") == true) FAN_ICON_OPCODES else emptySet()
+                val refused = unknownOpcodes(screen.panelProfile(), states = withPhotos()) - readAnyway
 
                 if (refused.isEmpty()) null else "${tile.kind ?: tile.entityId} in $grid: ${refused.joinToString()}"
             }
@@ -242,10 +250,11 @@ class PanelOpcodeBudgetTest : RenderFixture() {
         val gauge = Node(id = "ring", type = "gauge", props = mapOf("size" to "120"), bind = NodeBinding(LAMP))
         val glide = Node(id = "glide", type = "text", props = mapOf("text" to "Long words", "marquee" to "true"))
         val photo = Node(id = "cam", type = "image", size = NodeSize("fill", "dp:90"))
-        val root = Node(id = "root", type = "flow", children = listOf(gauge, glide, photo))
+        val hands = Node(id = "hands", type = "analog", props = mapOf("size" to "140"))
+        val root = Node(id = "root", type = "flow", children = listOf(gauge, glide, photo, hands))
         val screen = panelScreen().copy(pages = listOf(Page(id = "home", title = "Home", root = root)))
         val shown = screen.panelProfile().pages.single().root ?: error("the page keeps its layout")
-        val (ring, words, space) = shown.children
+        val (ring, words, space, clock) = shown.children
 
         assertEquals("row", shown.type)
         assertEquals("spacer" to NodeSize("dp:120.0", "dp:120.0"), ring.type to ring.size)
@@ -253,6 +262,7 @@ class PanelOpcodeBudgetTest : RenderFixture() {
         assertEquals("Long words", words.props["text"])
         assertFalse("marquee" in words.props)
         assertEquals("spacer" to NodeSize("fill", "dp:90"), space.type to space.size)
+        assertEquals("spacer" to NodeSize("dp:140.0", "dp:140.0"), clock.type to clock.size)
     }
 
     /** The hold for Settings, on the top bar or in the corner without bars, is for tablets only. */
@@ -379,10 +389,6 @@ class PanelOpcodeBudgetTest : RenderFixture() {
     private class EveryComponent : FreeFormFixture() {
         val root: Node get() = everyType
     }
-
-    /** What [actual] adds to and drops from [expected], or null when they match. */
-    private fun difference(name: String, expected: Set<String>, actual: Set<String>): String? =
-        if (expected == actual) null else "$name: new ${actual - expected}, missing ${expected - actual}"
 
     private fun Device.label(): String = "${widthDp}x$heightDp"
 
@@ -522,19 +528,17 @@ class PanelOpcodeBudgetTest : RenderFixture() {
         const val PERSON = "person.sam"
         val TILE_GRIDS = listOf(GridSize(1, 1), GridSize(2, 2), GridSize(1, 4), GridSize(4, 1), GridSize(4, 4))
 
-        /**
-         * Operations outside the budget that `firmware/esp32` reads and does not refuse (`document.cpp`), though it
-         * may draw them wrong: it does not work out an expression of more than one value.
-         */
-        val READ_OUTSIDE_BUDGET = setOf(
-            "DrawCircle#46",
-            "DrawLine#47",
-            "DrawRect#42",
-            "DrawRoundRect#51",
-            "FloatConstant#80",
-            "FloatExpression#81",
-            "MatrixRotate#129",
+        /** What only these free-form components draw with. No other component, and no tile, may send them. */
+        val DRAWN_BY_COMPONENT = mapOf(
+            "graph" to setOf("DrawLine#47"),
+            "progress" to setOf("DrawRect#42"),
         )
+
+        /**
+         * A fan's icon turns while it is on. The panel reads the turn and skips it, so the icon shows but stands still.
+         * Nothing else may send it: what needs a turn to be right, such as a clock's hands, would be wrong.
+         */
+        val FAN_ICON_OPCODES = setOf("MatrixRotate#129")
         const val LONG_PRESS = "MultiClickModifier#83"
         const val WRITE_PANEL_DOCUMENT = "WRITE_PANEL_RC"
 
@@ -552,8 +556,11 @@ class PanelOpcodeBudgetTest : RenderFixture() {
             "CoreText#239",
             "DimensionConstraintsModifierOperation#243",
             "DrawPath#124",
+            "DrawRoundRect#51",
             "DrawTextAnchored#133",
             "FitBoxLayout#176",
+            "FloatConstant#80",
+            "FloatExpression#81",
             "Header#0",
             "HeightModifierOperation#67",
             "HostActionMetadataOperation#216",
@@ -586,8 +593,11 @@ class PanelOpcodeBudgetTest : RenderFixture() {
             "CoreText#239",
             "DimensionConstraintsModifierOperation#243",
             "DrawPath#124",
+            "DrawRoundRect#51",
             "DrawTextAnchored#133",
             "FitBoxLayout#176",
+            "FloatConstant#80",
+            "FloatExpression#81",
             "Header#0",
             "HeightModifierOperation#67",
             "HostActionMetadataOperation#216",
