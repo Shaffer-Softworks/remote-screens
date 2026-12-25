@@ -33,8 +33,10 @@ set(PANEL_DIR ${CMAKE_CURRENT_LIST_DIR}/../components/panel)
 add_library(panel STATIC
     ${PANEL_DIR}/src/document.cpp
     ${PANEL_DIR}/src/expression.cpp
+    ${PANEL_DIR}/src/link.cpp
     ${PANEL_DIR}/src/paint.cpp
     ${PANEL_DIR}/src/protocol.cpp
+    ${PANEL_DIR}/src/standby.cpp
 )
 target_include_directories(panel PUBLIC ${PANEL_DIR}/include)
 target_link_libraries(panel PUBLIC thorvg cjson)

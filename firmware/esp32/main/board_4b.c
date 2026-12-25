@@ -41,6 +41,7 @@
 #define BACKLIGHT_TIMER LEDC_TIMER_1
 #define BACKLIGHT_BITS LEDC_TIMER_10_BIT
 #define BACKLIGHT_FULL 1023
+#define PERCENT 100
 #define RGB565_RED_SHIFT 11
 #define RGB565_GREEN_SHIFT 5
 #define BYTE_MASK 0xFF
@@ -55,6 +56,7 @@
 static esp_lcd_panel_handle_t panel;
 static esp_lcd_touch_handle_t touch;
 static uint16_t* rgb565;
+static bool has_backlight;
 
 static esp_err_t power_rails(void) {
     esp_ldo_channel_handle_t mipi = NULL;
@@ -98,8 +100,21 @@ static esp_err_t backlight(void) {
     };
     ESP_RETURN_ON_ERROR(ledc_timer_config(&timer), TAG, "backlight timer");
     ESP_RETURN_ON_ERROR(ledc_channel_config(&channel), TAG, "backlight channel");
-    ESP_RETURN_ON_ERROR(ledc_set_duty(LEDC_LOW_SPEED_MODE, BACKLIGHT_CHANNEL, BACKLIGHT_FULL), TAG, "backlight duty");
-    return ledc_update_duty(LEDC_LOW_SPEED_MODE, BACKLIGHT_CHANNEL);
+    has_backlight = true;
+    board_backlight(PERCENT);
+    return ESP_OK;
+}
+
+void board_backlight(int percent) {
+    if (!has_backlight) return;
+    if (percent < 0) percent = 0;
+    if (percent > PERCENT) percent = PERCENT;
+    // The pin is active low and the channel inverts it, so more duty is more light.
+    uint32_t duty = (uint32_t)(percent * BACKLIGHT_FULL / PERCENT);
+    if (ledc_set_duty(LEDC_LOW_SPEED_MODE, BACKLIGHT_CHANNEL, duty) != ESP_OK ||
+        ledc_update_duty(LEDC_LOW_SPEED_MODE, BACKLIGHT_CHANNEL) != ESP_OK) {
+        ESP_LOGW(TAG, "backlight did not change");
+    }
 }
 
 static esp_err_t display(void) {
@@ -249,5 +264,9 @@ bool panel_read_touch(int* x, int* y, bool* down) {
 #else
 
 void board_bringup(void) {}
+
+void board_backlight(int percent) {
+    (void)percent;
+}
 
 #endif

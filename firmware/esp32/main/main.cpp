@@ -43,21 +43,28 @@ constexpr int SOCKET_FAILURE_LIMIT = 3;
 constexpr int SEND_TIMEOUT_MS = 2000;
 constexpr int OUTBOX_SLOTS = 16;
 constexpr int LINK_POLL_MS = 250;
+constexpr int64_t STANDBY_POLL_MS = 60 * 1000;
 constexpr int WIFI_RETRY_FIRST_MS = 1000;
 constexpr int WIFI_RETRY_LONGEST_MS = 30000;
 constexpr int64_t MICROSECONDS_PER_MS = 1000;
 constexpr int FRAME_BYTES_PER_PIXEL = 4;
+constexpr uint32_t ORDINARY_MEMORY = MALLOC_CAP_INTERNAL | MALLOC_CAP_DEFAULT;
 constexpr int MESSAGE_CAP = 256 * 1024;
 constexpr uint32_t INK = 0xFFFFFFFFu;
 constexpr int PAIR_SCALE = 4;
+#ifdef CONFIG_PANEL_DEBUG_SCREENSHOT
 constexpr int SHOT_STEP = 4;
 constexpr int SHOT_FALLBACK_MS = 24000;
 constexpr uint32_t BYTE_MASK = 0xFFu;
+#endif
 constexpr int TOKEN_CAP = 64;
+constexpr int MEMORY_LOG_FIRST_MS = 60 * 1000;
+constexpr int MEMORY_LOG_EVERY_MS = 5 * 60 * 1000;
 /** Layout takes 176 bytes for each open container, so [PANEL_NESTING] of them take 11 KB before any text is measured. */
 constexpr int PAINT_STACK_BYTES = 20480;
 constexpr char PAGE_TURN[] = "_|page|";
 constexpr char TOKEN_KEY[] = "token";
+constexpr char SERVER_ID_KEY[] = "server_id";
 constexpr char PAGE_VARIABLE[] = "page";
 constexpr int PAGE_UNKNOWN = -1;
 
@@ -65,7 +72,20 @@ using Vars = std::vector<std::tuple<std::string, std::string, std::string>>;
 
 /** Something for the paint task to do. Other tasks only post these; they never touch [Display]. */
 struct PaintEvent {
-    enum class Kind { PAIRING, ADOPTED, DOCUMENT, VARS, TAP, SHOT };
+    enum class Kind {
+        PAIRING,
+        ADOPTED,
+        DOCUMENT,
+        VARS,
+        TAP,
+        SIGN,
+        SETTINGS,
+        WAKE,
+        SLEEP,
+#ifdef CONFIG_PANEL_DEBUG_SCREENSHOT
+        SHOT,
+#endif
+    };
 
     Kind kind = Kind::VARS;
     std::string pairingCode;
@@ -74,6 +94,8 @@ struct PaintEvent {
     Vars vars;
     int x = 0;
     int y = 0;
+    PanelSign sign = PanelSign::NONE;
+    PanelSettings settings;
 };
 
 /** What is on the glass. Only the paint task reads or writes it. */
@@ -86,12 +108,28 @@ struct Display {
 
     /** The page the add-on last heard of in this session, or [PAGE_UNKNOWN] when it chose the page itself. */
     int reportedPage = PAGE_UNKNOWN;
+
+    /** The code on show while [ready] is false. */
+    std::string pairingCode;
+    PanelSign sign = PanelSign::NONE;
+
+    /** What the sign covers now, empty when there is none. */
+    PanelRect signRect;
+
+    PanelStandby standby;
+    int brightness = 100;
+
+    /** What the add-on takes the panel for. It starts each session with awake. */
+    bool reportedAwake = true;
 };
 
 /** The conversation with the add-on. Only the socket's own task uses it once that has started. */
 struct Session {
     std::string incoming;
-    std::string token;
+    PanelPairing pairing;
+
+    /** A hello went out and no welcome has come back yet. */
+    bool isWaiting = false;
 };
 
 Display display;
@@ -113,6 +151,8 @@ std::atomic<bool> wifiReady{false};
 std::atomic<bool> wifiLost{false};
 std::atomic<bool> socketReady{false};
 std::atomic<int> socketFailures{0};
+std::atomic<bool> welcomed{false};
+std::atomic<int> refusals{0};
 
 extern "C" void __attribute__((weak)) panel_present_frame(
     const uint32_t* pixels,
@@ -137,6 +177,10 @@ extern "C" bool __attribute__((weak)) panel_read_touch(int* x, int* y, bool* dow
     return false;
 }
 
+int64_t nowMs() {
+    return esp_timer_get_time() / MICROSECONDS_PER_MS;
+}
+
 void present(const PanelRect& rect) {
     int x = std::max(0, rect.x);
     int y = std::max(0, rect.y);
@@ -155,9 +199,12 @@ void showPairing(const std::string& code) {
     std::fill(display.pixels, display.pixels + static_cast<size_t>(panelWidth * panelHeight), 0xFF101418u);
     std::string line = code.empty() ? "PAIR" : code;
     panelDrawText(display.pixels, panelWidth, panelHeight, panelWidth, line.c_str(), 16, panelHeight / 2, PAIR_SCALE, INK);
+    display.signRect = panelDrawSign(display.pixels, panelWidth, panelHeight, display.sign);
     present(PanelRect{0, 0, panelWidth, panelHeight});
 }
 
+#ifdef CONFIG_PANEL_DEBUG_SCREENSHOT
+/** Prints the first frame to the serial port, once. Nothing is painted and no tap is answered meanwhile. */
 void dumpShot() {
     static bool sent = false;
     if (sent || display.pixels == nullptr || panelWidth < SHOT_STEP || panelHeight < SHOT_STEP) return;
@@ -181,6 +228,7 @@ void dumpShot() {
     fflush(stdout);
     esp_log_level_set("*", ESP_LOG_INFO);
 }
+#endif
 
 void showDocument() {
     display.document.layout();
@@ -191,29 +239,75 @@ void showDocument() {
         return;
     }
     ESP_LOGI(TAG, "document %d bytes, frame %d us, dirty %d,%d %dx%d", frame.documentBytes, frame.microseconds, frame.dirty.x, frame.dirty.y, frame.dirty.w, frame.dirty.h);
+    // The page may have been painted over the sign, so it goes on top again.
+    display.signRect = panelDrawSign(display.pixels, panelWidth, panelHeight, display.sign);
     present(frame.dirty);
+    if (display.signRect.w > 0) present(display.signRect);
+#ifdef CONFIG_PANEL_DEBUG_SCREENSHOT
     dumpShot();
+#endif
 }
 
-void saveToken(const std::string& token) {
-    if (token.empty() || token.size() >= TOKEN_CAP) return;
-    nvs_handle_t store;
-    if (nvs_open("panel", NVS_READWRITE, &store) != ESP_OK) return;
-    nvs_set_str(store, TOKEN_KEY, token.c_str());
-    nvs_commit(store);
-    nvs_close(store);
-    ESP_LOGI(TAG, "pairing token saved");
+/** Shows [sign] over the page, or takes the last one away. The page itself stays. */
+void showSign(PanelSign sign) {
+    if (sign == display.sign) return;
+    display.sign = sign;
+    if (!display.ready) {
+        showPairing(display.pairingCode);
+        return;
+    }
+    // Paints the page again under the old sign. With no old sign there is nothing to clear.
+    if (display.signRect.w > 0) {
+        display.document.dirty = display.signRect;
+        showDocument();
+        return;
+    }
+    display.signRect = panelDrawSign(display.pixels, panelWidth, panelHeight, sign);
+    if (display.signRect.w > 0) present(display.signRect);
 }
 
-std::string loadToken() {
-    nvs_handle_t store;
+/** Saves [value] at [key], or removes the key when it is empty. */
+void saveString(nvs_handle_t store, const char* key, const std::string& value) {
+    if (value.empty()) {
+        nvs_erase_key(store, key);
+    } else {
+        nvs_set_str(store, key, value.c_str());
+    }
+}
+
+std::string loadString(nvs_handle_t store, const char* key) {
     char existing[TOKEN_CAP] = {};
     size_t length = sizeof(existing);
-    if (nvs_open("panel", NVS_READONLY, &store) != ESP_OK) return {};
-    esp_err_t result = nvs_get_str(store, TOKEN_KEY, existing, &length);
-    nvs_close(store);
-    if (result != ESP_OK) return {};
+    if (nvs_get_str(store, key, existing, &length) != ESP_OK) return {};
     return existing;
+}
+
+void savePairing(const PanelPairing& pairing) {
+    if (pairing.token.size() >= TOKEN_CAP || pairing.serverId.size() >= TOKEN_CAP) {
+        ESP_LOGE(TAG, "pairing is too long to save");
+        return;
+    }
+    nvs_handle_t store;
+    if (nvs_open("panel", NVS_READWRITE, &store) != ESP_OK) return;
+    saveString(store, TOKEN_KEY, pairing.token);
+    saveString(store, SERVER_ID_KEY, pairing.serverId);
+    esp_err_t result = nvs_commit(store);
+    nvs_close(store);
+    if (result != ESP_OK) {
+        ESP_LOGE(TAG, "pairing not saved");
+        return;
+    }
+    ESP_LOGI(TAG, "pairing %s", pairing.token.empty() ? "dropped" : "saved");
+}
+
+PanelPairing loadPairing() {
+    nvs_handle_t store;
+    PanelPairing pairing;
+    if (nvs_open("panel", NVS_READONLY, &store) != ESP_OK) return pairing;
+    pairing.token = loadString(store, TOKEN_KEY);
+    pairing.serverId = loadString(store, SERVER_ID_KEY);
+    nvs_close(store);
+    return pairing;
 }
 
 void post(PaintEvent event) {
@@ -261,12 +355,22 @@ bool applyVars(const Vars& vars) {
 }
 
 bool loadDocument(const PaintEvent& event) {
+    size_t internalBefore = heap_caps_get_free_size(ORDINARY_MEMORY);
+    size_t psramBefore = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
     PanelDocument next;
     std::string error;
     if (!next.load(event.bytes.data(), event.bytes.size(), &error)) {
         ESP_LOGE(TAG, "document rejected: %s", error.c_str());
         return false;
     }
+    ESP_LOGI(
+        TAG,
+        "page takes about %d bytes internal and %d PSRAM; internal %u free, %u lowest",
+        static_cast<int>(internalBefore) - static_cast<int>(heap_caps_get_free_size(ORDINARY_MEMORY)),
+        static_cast<int>(psramBefore) - static_cast<int>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)),
+        static_cast<unsigned>(heap_caps_get_free_size(ORDINARY_MEMORY)),
+        static_cast<unsigned>(heap_caps_get_minimum_free_size(ORDINARY_MEMORY))
+    );
     display.document = std::move(next);
     display.revision = event.revision;
     display.ready = true;
@@ -294,24 +398,49 @@ bool tap(int x, int y) {
     return changed;
 }
 
+/** Sets the backlight for the moment, and tells the add-on when the panel went to standby or woke. */
+void keepStandby() {
+    display.standby.tick(nowMs(), !display.ready);
+    int brightness = display.standby.brightness(!display.ready);
+    if (brightness != display.brightness) {
+        display.brightness = brightness;
+        ESP_LOGI(TAG, "%s, backlight %d%%", display.standby.isAwake ? "awake" : "standby", brightness);
+        board_backlight(brightness);
+    }
+    if (!display.ready || !socketReady || display.reportedAwake == display.standby.isAwake) return;
+    display.reportedAwake = display.standby.isAwake;
+    sendLater(panelState(display.reportedAwake, display.page));
+}
+
+/** How long the paint task may wait for an event before it has to look at the standby time again. */
+TickType_t paintWait() {
+    int64_t remaining = display.ready ? display.standby.remainingMs(nowMs()) : -1;
+    if (remaining < 0) return portMAX_DELAY;
+    // One tick more, so that it does not wake just before the time.
+    return pdMS_TO_TICKS(std::min(remaining, STANDBY_POLL_MS)) + 1;
+}
+
 void paintTask(void* arg) {
     (void)arg;
     while (true) {
-        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        ulTaskNotifyTake(pdTRUE, paintWait());
         std::deque<PaintEvent> batch;
         xSemaphoreTake(eventLock, portMAX_DELAY);
         batch.swap(events);
         xSemaphoreGive(eventLock);
         bool changed = false;
         bool replaced = false;
+        PanelSign sign = display.sign;
         for (const PaintEvent& event : batch) {
             switch (event.kind) {
                 case PaintEvent::Kind::PAIRING:
                     display.ready = false;
-                    showPairing(event.pairingCode);
+                    display.pairingCode = event.pairingCode;
+                    showPairing(display.pairingCode);
                     break;
                 case PaintEvent::Kind::ADOPTED:
                     display.reportedPage = PAGE_UNKNOWN;
+                    display.reportedAwake = true;
                     break;
                 case PaintEvent::Kind::DOCUMENT:
                     if (loadDocument(event)) replaced = true;
@@ -320,15 +449,33 @@ void paintTask(void* arg) {
                     if (display.ready) changed = applyVars(event.vars) || changed;
                     break;
                 case PaintEvent::Kind::TAP:
+                    // The touch that wakes the panel presses nothing: it was dark.
+                    if (display.standby.wake(nowMs())) break;
                     // Aimed at the frame on the glass, so not at a document that has not been drawn yet.
                     if (display.ready && !replaced) changed = tap(event.x, event.y) || changed;
                     break;
+                case PaintEvent::Kind::SIGN:
+                    sign = event.sign;
+                    break;
+                case PaintEvent::Kind::SETTINGS:
+                    display.standby.apply(event.settings, nowMs());
+                    break;
+                case PaintEvent::Kind::WAKE:
+                    display.standby.wake(nowMs());
+                    break;
+                case PaintEvent::Kind::SLEEP:
+                    display.standby.sleep();
+                    break;
+#ifdef CONFIG_PANEL_DEBUG_SCREENSHOT
                 case PaintEvent::Kind::SHOT:
                     dumpShot();
                     break;
+#endif
             }
         }
         if (display.ready && (replaced || changed)) showDocument();
+        showSign(sign);
+        keepStandby();
     }
 }
 
@@ -339,14 +486,15 @@ void onMessage(const std::string& json) {
     int revision = 0;
     std::string encoded;
     std::string token;
+    std::string serverId;
     Vars vars;
-    if (!panelTakeMessage(json, &type, &pairingCode, &slot, &revision, &encoded, &vars, &token)) return;
+    if (!panelTakeMessage(json, &type, &pairingCode, &slot, &revision, &encoded, &vars, &token, &serverId)) return;
     PaintEvent event;
     if (type == "welcome") {
-        if (!token.empty()) {
-            session.token = token;
-            saveToken(token);
-        }
+        session.isWaiting = false;
+        refusals = 0;
+        welcomed = true;
+        if (session.pairing.welcome(token, pairingCode, serverId)) savePairing(session.pairing);
         event.kind = pairingCode.empty() ? PaintEvent::Kind::ADOPTED : PaintEvent::Kind::PAIRING;
         event.pairingCode = pairingCode;
         post(std::move(event));
@@ -367,6 +515,17 @@ void onMessage(const std::string& json) {
         event.kind = PaintEvent::Kind::VARS;
         event.vars = std::move(vars);
         post(std::move(event));
+        return;
+    }
+    if (type == "settings" && panelTakeSettings(json, &event.settings)) {
+        event.kind = PaintEvent::Kind::SETTINGS;
+        post(std::move(event));
+        return;
+    }
+    bool awake = true;
+    if (type == "identify" || (type == "wake" && panelTakeWake(json, &awake))) {
+        event.kind = awake ? PaintEvent::Kind::WAKE : PaintEvent::Kind::SLEEP;
+        post(std::move(event));
     }
 }
 
@@ -382,23 +541,31 @@ void websocketEvent(void* arg, esp_event_base_t base, int32_t id, void* data) {
             panelWidth,
             panelHeight,
             PANEL_DENSITY_NUMERATOR,
-            session.token
+            session.pairing.token
         );
-        ESP_LOGI(TAG, "hello token %s", session.token.empty() ? "absent" : "present");
+        ESP_LOGI(TAG, "hello token %s", session.pairing.token.empty() ? "absent" : "present");
         int sent = esp_websocket_client_send_text(event->client, hello.c_str(), static_cast<int>(hello.size()), pdMS_TO_TICKS(SOCKET_TIMEOUT_MS));
         if (sent < 0) return;
+        session.isWaiting = true;
         socketFailures = 0;
         socketReady = true;
         return;
     }
     if (id == WEBSOCKET_EVENT_DISCONNECTED || id == WEBSOCKET_EVENT_CLOSED) {
         socketReady = false;
+        welcomed = false;
         socketFailures++;
+        // An add-on that refuses the token sends a close frame and no welcome. A connection that just breaks has no code.
+        bool isRefused = session.isWaiting && event != nullptr && event->close_status_code != 0;
+        refusals = isRefused ? refusals + 1 : 0;
+        session.isWaiting = false;
+        if (isRefused) ESP_LOGW(TAG, "the add-on refused this panel's pairing");
         return;
     }
     if (id == WEBSOCKET_EVENT_FINISH) {
         // The client gave up, so nothing will retry with it.
         socketReady = false;
+        welcomed = false;
         socketFailures = SOCKET_FAILURE_LIMIT;
         return;
     }
@@ -489,10 +656,6 @@ void touchTask(void* arg) {
     }
 }
 
-int64_t nowMs() {
-    return esp_timer_get_time() / MICROSECONDS_PER_MS;
-}
-
 void networkEvent(void* arg, esp_event_base_t base, int32_t id, void* data) {
     (void)arg;
     (void)data;
@@ -534,6 +697,7 @@ void keepSocket(esp_websocket_client_handle_t* socket) {
         esp_websocket_client_destroy(*socket);
         *socket = nullptr;
         socketReady = false;
+        welcomed = false;
     }
     if (*socket != nullptr || nowMs() < searchAt) return;
     std::string uri = configuredServer();
@@ -543,6 +707,40 @@ void keepSocket(esp_websocket_client_handle_t* socket) {
         *socket = openSocket(uri);
     }
     searchAt = nowMs() + SEARCH_DELAY_MS;
+}
+
+/** Tells the paint task when the sign about the connection has to change. */
+void keepSign() {
+    static PanelLink link;
+    static PanelSign shown = PanelSign::NONE;
+    PanelSign sign = link.sign(nowMs(), wifiReady, welcomed, refusals);
+    if (sign == shown) return;
+    shown = sign;
+    PaintEvent event;
+    event.kind = PaintEvent::Kind::SIGN;
+    event.sign = sign;
+    post(std::move(event));
+}
+
+/**
+ * Logs memory at start, once the first page is up, and then every few minutes. The 32 KB that only drivers may use
+ * are left out of the internal numbers.
+ */
+void logMemory() {
+    static int64_t nextAt = 0;
+    if (nowMs() < nextAt) return;
+    nextAt = nowMs() + (nextAt == 0 ? MEMORY_LOG_FIRST_MS : MEMORY_LOG_EVERY_MS);
+    ESP_LOGI(
+        TAG,
+        "memory: internal %u free, %u lowest, %u largest block; PSRAM %u free, %u lowest; paint stack %u of %d never used",
+        static_cast<unsigned>(heap_caps_get_free_size(ORDINARY_MEMORY)),
+        static_cast<unsigned>(heap_caps_get_minimum_free_size(ORDINARY_MEMORY)),
+        static_cast<unsigned>(heap_caps_get_largest_free_block(ORDINARY_MEMORY)),
+        static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)),
+        static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_SPIRAM)),
+        static_cast<unsigned>(uxTaskGetStackHighWaterMark(paintHandle)),
+        PAINT_STACK_BYTES
+    );
 }
 
 /** Sends one waiting message, or returns after a short wait for one. */
@@ -571,7 +769,7 @@ extern "C" void app_main(void) {
     panelWidth = std::min(panelWidth, BOARD_WIDTH);
     panelHeight = std::min(panelHeight, BOARD_HEIGHT);
     panelId = deviceId();
-    session.token = loadToken();
+    session.pairing = loadPairing();
     size_t pixels = static_cast<size_t>(panelWidth) * static_cast<size_t>(panelHeight);
     display.pixels = static_cast<uint32_t*>(heap_caps_malloc(pixels * FRAME_BYTES_PER_PIXEL, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
     if (display.pixels == nullptr) {
@@ -611,16 +809,22 @@ extern "C" void app_main(void) {
     mdns_init();
     xTaskCreate(touchTask, "touch", 4096, nullptr, 4, nullptr);
     esp_websocket_client_handle_t socket = nullptr;
+#ifdef CONFIG_PANEL_DEBUG_SCREENSHOT
     bool shotAsked = false;
+#endif
     while (true) {
         sendNext(socket);
         keepWifi();
         keepSocket(&socket);
+        keepSign();
+        logMemory();
+#ifdef CONFIG_PANEL_DEBUG_SCREENSHOT
         if (!shotAsked && nowMs() >= SHOT_FALLBACK_MS) {
             shotAsked = true;
             PaintEvent shot;
             shot.kind = PaintEvent::Kind::SHOT;
             post(std::move(shot));
         }
+#endif
     }
 }

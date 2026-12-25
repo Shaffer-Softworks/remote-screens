@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <tuple>
@@ -23,10 +24,35 @@ struct PanelFrame {
     int documentBytes = 0;
 };
 
+/** Memory for the nodes of a page: PSRAM on a board that has it. Throws `std::bad_alloc` when there is none. */
+void* panelNodeMemory(size_t bytes);
+void panelNodeFree(void* memory);
+
+/**
+ * Keeps the nodes of a page out of internal memory. A page has over a thousand, and two pages are held while one
+ * replaces the other: more than all the internal memory, which Wi-Fi and the display drivers need.
+ */
+template <typename T>
+struct PanelNodeAllocator {
+    using value_type = T;
+    PanelNodeAllocator() = default;
+    template <typename U>
+    PanelNodeAllocator(const PanelNodeAllocator<U>&) {}
+    T* allocate(size_t count) { return static_cast<T*>(panelNodeMemory(count * sizeof(T))); }
+    void deallocate(T* memory, size_t) { panelNodeFree(memory); }
+    template <typename U>
+    bool operator==(const PanelNodeAllocator<U>&) const { return true; }
+    template <typename U>
+    bool operator!=(const PanelNodeAllocator<U>&) const { return false; }
+};
+
+struct PanelNode;
+using PanelNodes = std::vector<PanelNode, PanelNodeAllocator<PanelNode>>;
+
 struct PanelNode {
     int op = 0;
     int id = 0;
-    std::vector<PanelNode> children;
+    PanelNodes children;
     int widthType = -1;
     float widthValue = 0;
     int heightType = -1;
@@ -88,7 +114,7 @@ struct PanelDocument {
     int height = 0;
     float density = 1;
     int byteSize = 0;
-    std::vector<PanelNode> roots;
+    PanelNodes roots;
     std::unordered_map<int, std::string> texts;
     std::unordered_map<int, uint32_t> colors;
     std::unordered_map<int, int> ints;
@@ -165,7 +191,81 @@ bool panelTakeMessage(
     int* revision,
     std::string* documentBase64,
     std::vector<std::tuple<std::string, std::string, std::string>>* vars,
-    std::string* token = nullptr
+    std::string* token = nullptr,
+    std::string* serverId = nullptr
 );
+
+/**
+ * The screen settings a panel follows, with the meaning and defaults of `ScreenSettings` in the shared module. The
+ * add-on leaves out what is at its default. Night brightness is not here: a panel does not know the time.
+ */
+struct PanelSettings {
+    int brightness = 80;
+
+    /** Minutes without a touch before standby, or 0 for never. */
+    int standbyMinutes = 10;
+    int standbyBrightness = 0;
+    bool standbyScreenOff = false;
+};
+
+/** Reads a `settings` message. False when it has none. */
+bool panelTakeSettings(const std::string& json, PanelSettings* settings);
+
+/** Reads a `wake` message: true in [awake] wakes the panel, false sends it to standby. */
+bool panelTakeWake(const std::string& json, bool* awake);
+
+/** Tells the add-on whether the panel is awake, and its page. */
+std::string panelState(bool awake, int page);
+
+/** When the panel is awake or in standby, and how bright it is. Until settings arrive it stays awake at full. */
+struct PanelStandby {
+    PanelSettings settings;
+    bool hasSettings = false;
+    bool isAwake = true;
+    int64_t usedAtMs = 0;
+
+    /** Settings come again on every reconnect, so they are no touch: only a new standby time restarts the wait. */
+    void apply(const PanelSettings& next, int64_t nowMs);
+
+    /** A touch, or the add-on's wake. True when the panel was in standby, so that a touch does not press a tile. */
+    bool wake(int64_t nowMs);
+    void sleep();
+
+    /** Milliseconds until standby, or -1 when it is not coming. */
+    int64_t remainingMs(int64_t nowMs) const;
+
+    /** Goes to standby when it is time. A pairing code keeps the panel awake. */
+    void tick(int64_t nowMs, bool isPairing);
+
+    /** Percent of full. A pairing code is always at full. */
+    int brightness(bool isPairing) const;
+};
+
+/** The saved pairing: the token, and the id of the add-on that gave it, empty when that is not known yet. */
+struct PanelPairing {
+    std::string token;
+    std::string serverId;
+
+    /**
+     * Takes in a welcome. A pairing code drops the token only when it comes from the add-on that gave it, as on a
+     * tablet: any other server leaves the pairing alone. True when the pairing has to be saved.
+     */
+    bool welcome(const std::string& newToken, const std::string& pairingCode, const std::string& welcomeServerId);
+};
+
+/** What the panel says about its connection, over the page. */
+enum class PanelSign { NONE, CONNECTING, OFFLINE, REFUSED };
+
+/** Decides which sign to show. A drop shorter than a few seconds shows none. */
+struct PanelLink {
+    bool isLost = false;
+    int64_t lostAtMs = 0;
+
+    /** [refusals] counts the times in a row the add-on closed the connection on the hello, without a welcome. */
+    PanelSign sign(int64_t nowMs, bool wifiUp, bool welcomed, int refusals);
+};
+
+/** Draws [sign] at the top of the frame and returns what it covers, empty for none. */
+PanelRect panelDrawSign(uint32_t* pixels, int width, int height, PanelSign sign);
 
 bool panelDecodeBase64(const std::string& text, std::vector<uint8_t>* out);

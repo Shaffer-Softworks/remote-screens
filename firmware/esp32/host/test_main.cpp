@@ -163,7 +163,7 @@ int missed(const PanelDocument& document, const Painted& before, const Painted& 
     return count;
 }
 
-const PanelNode* findOp(const std::vector<PanelNode>& nodes, int op) {
+const PanelNode* findOp(const PanelNodes& nodes, int op) {
     for (const PanelNode& node : nodes) {
         if (node.op == op) return &node;
         const PanelNode* nested = findOp(node.children, op);
@@ -173,7 +173,7 @@ const PanelNode* findOp(const std::vector<PanelNode>& nodes, int op) {
 }
 
 /** The canvas that holds an operation [op]. */
-const PanelNode* canvasWith(const std::vector<PanelNode>& nodes, int op) {
+const PanelNode* canvasWith(const PanelNodes& nodes, int op) {
     for (const PanelNode& node : nodes) {
         const PanelNode* nested = canvasWith(node.children, op);
         if (nested != nullptr) return nested;
@@ -392,6 +392,144 @@ bool testUnknownExpression() {
     return passed;
 }
 
+/** The tablets' rule: only the add-on that gave the token can take it back. */
+bool testPairing() {
+    bool passed = true;
+    std::string type;
+    std::string code;
+    std::string slot;
+    std::string data;
+    std::string token;
+    std::string serverId;
+    int revision = 0;
+    Vars vars;
+    bool read = panelTakeMessage(
+        "{\"type\":\"welcome\",\"pairingCode\":\"123456\",\"token\":\"t1\",\"serverId\":\"home\"}",
+        &type, &code, &slot, &revision, &data, &vars, &token, &serverId);
+    passed &= check(read && code == "123456" && token == "t1" && serverId == "home", "a welcome names its add-on");
+
+    PanelPairing pairing;
+    passed &= check(!pairing.welcome("", "123456", "home") && pairing.token.empty(), "a code before pairing saves nothing");
+    passed &= check(pairing.welcome("t1", "", "home") && pairing.token == "t1" && pairing.serverId == "home", "pairing is saved");
+    passed &= check(!pairing.welcome("", "", "home"), "the same add-on again saves nothing");
+    passed &= check(!pairing.welcome("", "654321", "other") && pairing.token == "t1", "another server's code keeps the token");
+    passed &= check(!pairing.welcome("", "654321", "") && pairing.token == "t1", "a code with no id keeps the token");
+    passed &= check(pairing.welcome("", "654321", "home") && pairing.token.empty() && pairing.serverId.empty(), "its own add-on's code drops the token");
+    passed &= check(pairing.welcome("t2", "", "home") && pairing.token == "t2", "pairs again");
+
+    PanelPairing older{"t0", ""};
+    passed &= check(!older.welcome("", "111111", "home") && older.token == "t0", "a token with no known add-on is kept");
+    passed &= check(older.welcome("", "", "home") && older.token == "t0" && older.serverId == "home", "the add-on that takes it is remembered");
+    return passed;
+}
+
+/** Signs wait out a short drop, and are drawn inside the frame. */
+bool testSigns() {
+    bool passed = true;
+    PanelLink link;
+    passed &= check(link.sign(0, true, true, 0) == PanelSign::NONE, "connected shows nothing");
+    passed &= check(link.sign(1000, true, false, 0) == PanelSign::NONE, "a drop shows nothing yet");
+    passed &= check(link.sign(7000, true, false, 0) == PanelSign::NONE, "one retry later still nothing");
+    passed &= check(link.sign(7500, true, true, 0) == PanelSign::NONE, "back in time");
+    passed &= check(link.sign(8000, true, false, 0) == PanelSign::NONE && link.sign(15900, true, false, 0) == PanelSign::NONE, "a second drop is timed from its own start");
+    passed &= check(link.sign(16000, true, false, 0) == PanelSign::CONNECTING, "a long drop");
+    passed &= check(link.sign(17000, false, false, 0) == PanelSign::OFFLINE, "no Wi-Fi");
+    passed &= check(link.sign(18000, true, false, 2) == PanelSign::REFUSED && link.sign(19000, false, false, 2) == PanelSign::OFFLINE, "refused, while there is Wi-Fi");
+    passed &= check(link.sign(20000, true, true, 0) == PanelSign::NONE, "back again");
+    passed &= check(link.sign(21000, true, false, 1) == PanelSign::NONE, "one refusal may be a restart");
+
+    constexpr uint32_t PAGE = 0xFF123456u;
+    for (int width : {720, 320}) {
+        int height = width == 720 ? 720 : 240;
+        for (PanelSign sign : {PanelSign::CONNECTING, PanelSign::OFFLINE, PanelSign::REFUSED}) {
+            std::vector<uint32_t> pixels(static_cast<size_t>(width * height), PAGE);
+            PanelRect rect = panelDrawSign(pixels.data(), width, height, sign);
+            bool inside = rect.w > 0 && rect.x >= 0 && rect.y >= 0 && rect.x + rect.w <= width && rect.y + rect.h <= height;
+            passed &= check(inside, "the sign fits " + std::to_string(width));
+            int outside = 0;
+            for (int index = 0; index < width * height; index++) {
+                int x = index % width;
+                int y = index / width;
+                bool covered = x >= rect.x && x < rect.x + rect.w && y >= rect.y && y < rect.y + rect.h;
+                if (!covered && pixels[static_cast<size_t>(index)] != PAGE) outside++;
+            }
+            passed &= check(outside == 0, "the page around the sign stays");
+        }
+    }
+    std::vector<uint32_t> pixels(100, PAGE);
+    passed &= check(panelDrawSign(pixels.data(), 10, 10, PanelSign::OFFLINE).w == 0, "no room, no sign");
+
+    // Taking the sign away paints the page back as it was.
+    std::vector<uint8_t> bytes = readFile(PANEL_LEVEL_PATH);
+    PanelDocument document;
+    std::string error;
+    if (!check(document.load(bytes.data(), bytes.size(), &error), "level.rc: " + error)) return false;
+    std::vector<uint32_t> frame(static_cast<size_t>(document.width * document.height));
+    PanelFrame painted;
+    document.layout();
+    panelPaint(&document, frame.data(), document.width, document.height, PANEL_FONT_PATH, &painted);
+    std::vector<uint32_t> before = frame;
+    PanelRect rect = panelDrawSign(frame.data(), document.width, document.height, PanelSign::REFUSED);
+    passed &= check(frame != before, "the sign is drawn");
+    document.dirty = rect;
+    document.layout();
+    panelPaint(&document, frame.data(), document.width, document.height, PANEL_FONT_PATH, &painted);
+    passed &= check(frame == before, "the page comes back under the sign");
+    passed &= check(painted.dirty.w == rect.w && painted.dirty.h == rect.h, "only the sign's place is sent");
+    return passed;
+}
+
+/** Brightness and standby follow the screen settings, and a pairing code is always bright. */
+bool testStandby() {
+    bool passed = true;
+    PanelSettings settings;
+    passed &= check(panelTakeSettings("{\"type\":\"settings\",\"settings\":{}}", &settings), "settings at their defaults");
+    passed &= check(settings.brightness == 80 && settings.standbyMinutes == 10 && settings.standbyBrightness == 0 && !settings.standbyScreenOff, "the add-on's defaults");
+    passed &= check(panelTakeSettings("{\"type\":\"settings\",\"settings\":{\"brightness\":0,\"standbyMinutes\":999,\"standbyBrightness\":7,\"standbyScreenOff\":true}}", &settings), "settings are read");
+    passed &= check(settings.brightness == 1 && settings.standbyMinutes == 240 && settings.standbyBrightness == 7 && settings.standbyScreenOff, "settings stay in range");
+    passed &= check(!panelTakeSettings("{\"type\":\"settings\"}", &settings) && settings.standbyBrightness == 7, "no settings change nothing");
+    bool awake = true;
+    passed &= check(panelTakeWake("{\"type\":\"wake\",\"awake\":false}", &awake) && !awake, "wake false");
+    passed &= check(!panelTakeWake("{\"type\":\"wake\"}", &awake), "a wake without a value");
+    passed &= check(panelState(false, 2) == "{\"type\":\"state\",\"awake\":false,\"page\":2}", "state message");
+
+    constexpr int64_t MINUTE = 60 * 1000;
+    PanelStandby standby;
+    standby.tick(1000 * MINUTE, false);
+    standby.sleep();
+    passed &= check(standby.isAwake && standby.brightness(false) == 100 && standby.remainingMs(0) == -1, "no settings: full and awake");
+    passed &= check(!standby.wake(0), "a touch while awake is a tap");
+
+    settings = PanelSettings{60, 5, 10, false};
+    standby.apply(settings, 0);
+    passed &= check(standby.brightness(false) == 60 && standby.remainingMs(0) == 5 * MINUTE, "day brightness");
+    standby.tick(5 * MINUTE - 1, false);
+    passed &= check(standby.isAwake, "not yet");
+    standby.apply(settings, 4 * MINUTE);
+    standby.tick(5 * MINUTE, false);
+    passed &= check(!standby.isAwake && standby.brightness(false) == 10, "the same settings again are no touch");
+    passed &= check(standby.remainingMs(6 * MINUTE) == -1, "asleep already");
+    passed &= check(standby.wake(6 * MINUTE) && standby.brightness(false) == 60, "the touch that wakes is no tap");
+    passed &= check(!standby.wake(7 * MINUTE), "the next one is");
+    standby.tick(11 * MINUTE, false);
+    passed &= check(standby.isAwake, "a touch starts the wait again");
+    standby.tick(12 * MINUTE, false);
+    passed &= check(!standby.isAwake, "standby after the last touch");
+
+    settings.standbyScreenOff = true;
+    standby.apply(settings, 13 * MINUTE);
+    passed &= check(!standby.isAwake && standby.brightness(false) == 0, "screen off is dark, and settings do not wake");
+    passed &= check(standby.brightness(true) == 100, "a pairing code is bright");
+    standby.tick(14 * MINUTE, true);
+    passed &= check(standby.isAwake && standby.remainingMs(14 * MINUTE) == 5 * MINUTE, "a pairing code wakes the panel");
+    standby.sleep();
+    settings.standbyMinutes = 0;
+    standby.apply(settings, 15 * MINUTE);
+    standby.tick(9999 * MINUTE, false);
+    passed &= check(standby.isAwake, "standby turned off wakes it and keeps it awake");
+    return passed;
+}
+
 bool testFixes() {
     bool passed = testMessages();
     passed &= testPages();
@@ -400,6 +538,9 @@ bool testFixes() {
     passed &= testExpressions();
     passed &= testLevelBar();
     passed &= testUnknownExpression();
+    passed &= testPairing();
+    passed &= testSigns();
+    passed &= testStandby();
     return passed;
 }
 

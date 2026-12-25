@@ -10,6 +10,9 @@ extern "C" {
 
 void board_bringup(void);
 
+/** Backlight in percent of full; 0 turns it off. */
+void board_backlight(int percent);
+
 #ifdef __cplusplus
 }
 #endif

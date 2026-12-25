@@ -4,14 +4,31 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
+#include <new>
 #include <sstream>
 
 #ifdef ESP_PLATFORM
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #else
 #include <cstdio>
 #endif
+
+void* panelNodeMemory(size_t bytes) {
+#ifdef ESP_PLATFORM
+    void* memory = heap_caps_malloc_prefer(bytes, 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT, MALLOC_CAP_DEFAULT);
+#else
+    void* memory = std::malloc(bytes);
+#endif
+    if (memory == nullptr) throw std::bad_alloc();
+    return memory;
+}
+
+void panelNodeFree(void* memory) {
+    std::free(memory);
+}
 
 namespace {
 
@@ -648,7 +665,7 @@ void readTree(Reader* reader, PanelDocument* document) {
             open.pop_back();
             continue;
         }
-        std::vector<PanelNode>& siblings = open.empty() ? document->roots : open.back()->children;
+        PanelNodes& siblings = open.empty() ? document->roots : open.back()->children;
         siblings.emplace_back();
         PanelNode* node = &siblings.back();
         if (!readNode(reader, op, node, document)) return;

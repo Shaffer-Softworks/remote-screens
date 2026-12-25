@@ -4,8 +4,10 @@ idf_component_register(
         SRCS
         "src/document.cpp"
         "src/expression.cpp"
+        "src/link.cpp"
         "src/paint.cpp"
         "src/protocol.cpp"
+        "src/standby.cpp"
         ${THORVG_SOURCES}
     INCLUDE_DIRS
         "include"

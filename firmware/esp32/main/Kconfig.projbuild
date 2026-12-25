@@ -27,4 +27,11 @@ config PANEL_SERVER
         host:port of the Remote Screens server, for example 10.10.0.59:18100.
         Leave empty to discover _remotescreens._tcp.
 
+config PANEL_DEBUG_SCREENSHOT
+    bool "Send a screenshot over serial after each start"
+    default n
+    help
+        For debugging. Prints the first frame, at a quarter of its size, between FRAME_BEGIN and FRAME_END.
+        At 115200 baud the panel does not paint or answer taps for about 8 seconds, and the task watchdog reports it.
+
 endmenu

@@ -2,6 +2,7 @@
 
 #include <cJSON.h>
 
+#include <algorithm>
 #include <cctype>
 
 namespace {
@@ -10,6 +11,8 @@ constexpr int GLYPH_WIDTH = 5;
 constexpr int GLYPH_HEIGHT = 7;
 constexpr int CHANNEL_MASK = 0xFF;
 constexpr int PROTOCOL_VERSION = 1;
+constexpr int MAX_PERCENT = 100;
+constexpr int MAX_STANDBY_MINUTES = 240;
 
 const uint8_t* glyph(char letter) {
     static const uint8_t DIGITS[][GLYPH_HEIGHT] = {
@@ -84,6 +87,12 @@ bool readString(const cJSON* object, const char* key, std::string* out) {
     if (!cJSON_IsString(item) || item->valuestring == nullptr) return false;
     if (out != nullptr) *out = item->valuestring;
     return true;
+}
+
+/** The whole number at [key] of [object] inside the range, or [fallback] when there is none. */
+int readInt(const cJSON* object, const char* key, int fallback, int least, int most) {
+    const cJSON* item = cJSON_GetObjectItemCaseSensitive(object, key);
+    return cJSON_IsNumber(item) ? std::clamp(item->valueint, least, most) : fallback;
 }
 
 int base64Value(char letter) {
@@ -162,6 +171,35 @@ std::string panelPage(int index) {
     return printed(message);
 }
 
+std::string panelState(bool awake, int page) {
+    Json message(cJSON_CreateObject());
+    cJSON_AddStringToObject(message.root, "type", "state");
+    cJSON_AddBoolToObject(message.root, "awake", awake);
+    cJSON_AddNumberToObject(message.root, "page", page);
+    return printed(message);
+}
+
+bool panelTakeSettings(const std::string& json, PanelSettings* settings) {
+    Json message(cJSON_ParseWithLength(json.c_str(), json.size()));
+    const cJSON* sent = cJSON_GetObjectItemCaseSensitive(message.root, "settings");
+    if (!cJSON_IsObject(sent)) return false;
+    PanelSettings read;
+    read.brightness = readInt(sent, "brightness", read.brightness, 1, MAX_PERCENT);
+    read.standbyMinutes = readInt(sent, "standbyMinutes", read.standbyMinutes, 0, MAX_STANDBY_MINUTES);
+    read.standbyBrightness = readInt(sent, "standbyBrightness", read.standbyBrightness, 0, MAX_PERCENT);
+    read.standbyScreenOff = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(sent, "standbyScreenOff"));
+    *settings = read;
+    return true;
+}
+
+bool panelTakeWake(const std::string& json, bool* awake) {
+    Json message(cJSON_ParseWithLength(json.c_str(), json.size()));
+    const cJSON* sent = cJSON_GetObjectItemCaseSensitive(message.root, "awake");
+    if (!cJSON_IsBool(sent)) return false;
+    *awake = cJSON_IsTrue(sent);
+    return true;
+}
+
 bool panelDecodeBase64(const std::string& text, std::vector<uint8_t>* out) {
     out->clear();
     int accumulator = 0;
@@ -188,13 +226,15 @@ bool panelTakeMessage(
     int* revision,
     std::string* documentBase64,
     std::vector<std::tuple<std::string, std::string, std::string>>* vars,
-    std::string* token
+    std::string* token,
+    std::string* serverId
 ) {
     Json message(cJSON_ParseWithLength(json.c_str(), json.size()));
     if (!readString(message.root, "type", type)) return false;
     if (*type == "welcome") {
         readString(message.root, "pairingCode", pairingCode);
         readString(message.root, "token", token);
+        readString(message.root, "serverId", serverId);
     }
     if (*type == "document") {
         readString(message.root, "slot", slot);
