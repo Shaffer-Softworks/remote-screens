@@ -80,6 +80,12 @@ data class PlayerCapabilities(
      * hexagon photo falls back to rounded corners.
      */
     val textInputClipPath: Boolean = false,
+
+    /**
+     * [Protocol.CAPABILITY_PANEL], since Dec 2026: a small panel that draws only part of Remote Compose, and gets a
+     * screen cut down to that. Without it, the whole screen. The tablet app leaves it out.
+     */
+    val panel: Boolean = false,
 ) {
     companion object {
         /** A player that sent no capabilities. */
@@ -103,6 +109,7 @@ data class PlayerCapabilities(
             notificationShade = Protocol.CAPABILITY_NOTIFICATION_SHADE in capabilities,
             notificationBar = Protocol.CAPABILITY_NOTIFICATION_BAR in capabilities,
             textInputClipPath = Protocol.CAPABILITY_TEXT_INPUT_CLIP_PATH in capabilities,
+            panel = Protocol.CAPABILITY_PANEL in capabilities,
         )
     }
 }

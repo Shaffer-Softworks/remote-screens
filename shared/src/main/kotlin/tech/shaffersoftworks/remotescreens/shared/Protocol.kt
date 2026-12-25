@@ -83,6 +83,12 @@ object Protocol {
      */
     const val CAPABILITY_TEXT_INPUT_CLIP_PATH = "text_input_clip_path"
 
+    /**
+     * A small panel, such as the ESP32 player, that draws only part of Remote Compose. The add-on sends it a screen
+     * cut down to what it can draw. The tablet app never sends this.
+     */
+    const val CAPABILITY_PANEL = "panel"
+
     /** The most entries in one [PlayerMessage.AppLog]; the add-on rejects a larger batch. */
     const val MAX_APP_LOG_BATCH = 20
 
