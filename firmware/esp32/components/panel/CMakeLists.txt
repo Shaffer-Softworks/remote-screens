@@ -5,7 +5,9 @@ idf_component_register(
         "src/document.cpp"
         "src/expression.cpp"
         "src/link.cpp"
+        "src/memory.cpp"
         "src/paint.cpp"
+        "src/pixels.c"
         "src/protocol.cpp"
         "src/standby.cpp"
         ${THORVG_SOURCES}
@@ -20,5 +22,5 @@ idf_component_register(
 target_compile_options(${COMPONENT_LIB} PRIVATE -fexceptions -Wno-unused-parameter -Wno-missing-field-initializers)
 set_source_files_properties(
         ${THORVG_SOURCES}
-        PROPERTIES COMPILE_OPTIONS "-Wno-error=format;-Wno-format;-Wno-error=unknown-pragmas;-Wno-unknown-pragmas;-Wno-error=type-limits"
+        PROPERTIES COMPILE_OPTIONS "${THORVG_MEMORY_OPTIONS};-Wno-error=format;-Wno-format;-Wno-error=unknown-pragmas;-Wno-unknown-pragmas;-Wno-error=type-limits"
 )

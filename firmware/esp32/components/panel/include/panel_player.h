@@ -57,6 +57,7 @@ struct PanelNode {
     float widthValue = 0;
     int heightType = -1;
     float heightValue = 0;
+    float minWidth = 0;
     float padLeft = 0;
     float padTop = 0;
     float padRight = 0;

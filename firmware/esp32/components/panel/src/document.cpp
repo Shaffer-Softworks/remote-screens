@@ -76,6 +76,8 @@ constexpr int OP_STATE = 217;
 constexpr int OP_COLLAPSIBLE = 233;
 constexpr int OP_CORE_TEXT = 239;
 constexpr int OP_CONSTRAINTS = 243;
+constexpr int CONSTRAIN_WIDTH = 0;
+constexpr int REQUIRE_WIDTH = 2;
 constexpr int OP_SEMANTICS = 250;
 
 constexpr int TYPE_EXACT = 0;
@@ -578,11 +580,13 @@ bool readNode(Reader* reader, int op, PanelNode* node, PanelDocument* document) 
             node->textId = metadataId;
             break;
         }
-        case OP_CONSTRAINTS:
-            reader->u8();
+        case OP_CONSTRAINTS: {
+            int kind = reader->u8();
+            float least = reader->f32();
             reader->f32();
-            reader->f32();
+            if (kind == CONSTRAIN_WIDTH || kind == REQUIRE_WIDTH) node->minWidth = least;
             break;
+        }
         case OP_SEMANTICS:
             reader->i32();
             reader->u8();
@@ -709,7 +713,7 @@ bool fills(int type) {
 }
 
 bool stretches(const PanelNode* node, int type) {
-    if (node->op == OP_CORE_TEXT && type < 0) return false;
+    if ((node->op == OP_CORE_TEXT || node->op == OP_FIT_BOX) && type < 0) return false;
     return fills(type);
 }
 
@@ -731,6 +735,8 @@ void absorb(PanelNode* node) {
             node->backgroundIsRef = child.backgroundIsRef;
             node->backgroundColorId = child.backgroundColorId;
             node->backgroundArgb = child.backgroundArgb;
+        } else if (child.op == OP_CONSTRAINTS) {
+            node->minWidth = std::max(node->minWidth, child.minWidth);
         } else if (child.op == OP_ROUNDED_CLIP) {
             node->radius = std::max(node->radius, child.radius);
         } else if (child.op == OP_VISIBILITY) {
@@ -810,16 +816,51 @@ struct Frame {
 
 void place(PanelDocument* document, PanelNode* node, Frame area);
 
-float along(const PanelDocument* document, PanelNode* node, float available, bool horizontal) {
+PanelNode* fitting(const PanelDocument* document, PanelNode* node, Frame inner);
+
+/** The size [node] asks for in [inner]. */
+float along(const PanelDocument* document, PanelNode* node, Frame inner, bool horizontal) {
     int type = horizontal ? node->widthType : node->heightType;
+    float available = horizontal ? inner.w : inner.h;
     float value = document->resolve(horizontal ? node->widthValue : node->heightValue);
     if (type == TYPE_EXACT) return value;
     if (type == TYPE_EXACT_DP) return value * document->density;
     if (type == TYPE_WRAP || (node->op == OP_CORE_TEXT && type < 0)) {
-        if (node->op == OP_CORE_TEXT) return horizontal ? textWidth(document, node) : textLine(node);
-        return available;
+        // A least width counts for the text's own size too, so a fit box and its child agree.
+        if (node->op == OP_CORE_TEXT) return horizontal ? std::max(document->resolve(node->minWidth), textWidth(document, node)) : textLine(node);
+    }
+    if (node->op == OP_FIT_BOX && (type == TYPE_WRAP || type < 0)) {
+        float before = document->resolve(horizontal ? node->padLeft : node->padTop);
+        float after = document->resolve(horizontal ? node->padRight : node->padBottom);
+        Frame room{0, 0, inner.w, inner.h};
+        (horizontal ? room.w : room.h) = std::max(0.f, available - before - after);
+        PanelNode* child = fitting(document, node, room);
+        if (child == nullptr) return 0;
+        return std::min(available, along(document, child, room, horizontal) + before + after);
     }
     return available;
+}
+
+/** The first child that fits in [inner], as in the Android player; with none, the last, which is the smallest. */
+PanelNode* fitting(const PanelDocument* document, PanelNode* node, Frame inner) {
+    PanelNode* last = nullptr;
+    for (PanelNode* kid : layoutKids(node)) {
+        if (!kid->takesSpace) continue;
+        last = kid;
+        float least = document->resolve(kid->minWidth);
+        // A text with a least width is shortened when it turns out longer, so only that width counts.
+        bool shortens = kid->op == OP_CORE_TEXT && least > 0;
+        float width = shortens ? least : std::max(least, along(document, kid, inner, true));
+        if (width <= inner.w + 1.f && along(document, kid, inner, false) <= inner.h + 1.f) return kid;
+    }
+    return last;
+}
+
+/** Where something [size] long starts in [room]. */
+float startOf(int position, float room, float size) {
+    if (position == POS_CENTER) return (room - size) / 2.f;
+    if (position == POS_END || position == POS_BOTTOM) return room - size;
+    return 0;
 }
 
 void placeKids(PanelDocument* document, PanelNode* node, Frame inner) {
@@ -838,18 +879,14 @@ void placeKids(PanelDocument* document, PanelNode* node, Frame inner) {
         return;
     }
     if (node->op == OP_FIT_BOX) {
-        PanelNode* best = nullptr;
-        for (PanelNode* kid : kids) {
-            if (!kid->takesSpace) continue;
-            float width = along(document, kid, inner.w, true);
-            float height = along(document, kid, inner.h, false);
-            bool fits = width <= inner.w + 1.f && height <= inner.h + 1.f;
-            if (best == nullptr || (fits && kid->fontSize >= best->fontSize)) best = kid;
-            kid->shown = false;
-        }
+        PanelNode* best = fitting(document, node, inner);
+        for (PanelNode* kid : kids) kid->shown = kid == best;
         if (best != nullptr) {
-            best->shown = true;
-            place(document, best, inner);
+            float width = stretches(best, best->widthType) ? inner.w : std::min(inner.w, along(document, best, inner, true));
+            float height = stretches(best, best->heightType) ? inner.h : std::min(inner.h, along(document, best, inner, false));
+            float x = inner.x + startOf(node->alignH, inner.w, width);
+            float y = inner.y + startOf(node->alignV, inner.h, height);
+            place(document, best, Frame{x, y, width, height});
         }
         return;
     }
@@ -858,8 +895,8 @@ void placeKids(PanelDocument* document, PanelNode* node, Frame inner) {
     if (!row && !column) {
         for (PanelNode* kid : kids) {
             if (!kid->takesSpace) continue;
-            float width = stretches(kid, kid->widthType) ? inner.w : along(document, kid, inner.w, true);
-            float height = stretches(kid, kid->heightType) ? inner.h : along(document, kid, inner.h, false);
+            float width = stretches(kid, kid->widthType) ? inner.w : along(document, kid, inner, true);
+            float height = stretches(kid, kid->heightType) ? inner.h : along(document, kid, inner, false);
             float x = inner.x;
             float y = inner.y;
             if (node->alignH == POS_END) x += inner.w - width;
@@ -881,7 +918,7 @@ void placeKids(PanelDocument* document, PanelNode* node, Frame inner) {
         count++;
         bool stretch = row ? stretches(kid, kid->widthType) : stretches(kid, kid->heightType);
         if (stretch) flex++;
-        else used += row ? along(document, kid, inner.w, true) : along(document, kid, inner.h, false);
+        else used += row ? along(document, kid, inner, true) : along(document, kid, inner, false);
     }
     if (count > 1) used += gap * static_cast<float>(count - 1);
     float free = std::max(0.f, (row ? inner.w : inner.h) - used);
@@ -907,10 +944,10 @@ void placeKids(PanelDocument* document, PanelNode* node, Frame inner) {
     for (PanelNode* kid : kids) {
         if (!kid->takesSpace) continue;
         bool stretch = row ? stretches(kid, kid->widthType) : stretches(kid, kid->heightType);
-        float main = stretch ? share : (row ? along(document, kid, inner.w, true) : along(document, kid, inner.h, false));
+        float main = stretch ? share : (row ? along(document, kid, inner, true) : along(document, kid, inner, false));
         float crossAvail = row ? inner.h : inner.w;
         bool crossFill = row ? stretches(kid, kid->heightType) : stretches(kid, kid->widthType);
-        float crossSize = crossFill ? crossAvail : (row ? along(document, kid, inner.h, false) : along(document, kid, inner.w, true));
+        float crossSize = crossFill ? crossAvail : (row ? along(document, kid, inner, false) : along(document, kid, inner, true));
         float cross = row ? inner.y : inner.x;
         if (crossAlign == POS_CENTER) cross += (crossAvail - crossSize) / 2.f;
         else if (crossAlign == POS_END || crossAlign == POS_BOTTOM) cross += crossAvail - crossSize;

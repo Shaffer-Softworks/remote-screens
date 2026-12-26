@@ -1,9 +1,11 @@
+#include "panel_memory.h"
 #include "panel_player.h"
 
 #include <cJSON.h>
 
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
 
 namespace {
 
@@ -61,6 +63,13 @@ const uint8_t* glyph(char letter) {
     if (value >= 'A' && value <= 'Z') return LETTERS[value - 'A'];
     return nullptr;
 }
+
+/** Has cJSON take its memory where the task does. Only messages from the add-on go through cJSON. */
+const bool usesPanelMemory = [] {
+    cJSON_Hooks hooks{panelMemory, std::free};
+    cJSON_InitHooks(&hooks);
+    return true;
+}();
 
 /** Owns a cJSON tree, so every return frees it. */
 struct Json {

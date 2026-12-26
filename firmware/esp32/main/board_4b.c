@@ -4,14 +4,13 @@
 
 #include "board_4b.h"
 
+#include <inttypes.h>
 #include <string.h>
 
 #include "driver/gpio.h"
 #include "driver/i2c_master.h"
 #include "driver/ledc.h"
-#include "esp_cache.h"
 #include "esp_check.h"
-#include "esp_heap_caps.h"
 #include "esp_lcd_mipi_dsi.h"
 #include "esp_lcd_panel_ops.h"
 #include "esp_lcd_st7703.h"
@@ -20,6 +19,7 @@
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "panel_pixels.h"
 
 #define TAG "panel-board"
 
@@ -42,20 +42,14 @@
 #define BACKLIGHT_BITS LEDC_TIMER_10_BIT
 #define BACKLIGHT_FULL 1023
 #define PERCENT 100
-#define RGB565_RED_SHIFT 11
-#define RGB565_GREEN_SHIFT 5
-#define BYTE_MASK 0xFF
-#define RED_5BIT_SHIFT 3
-#define GREEN_6BIT_SHIFT 2
-#define BLUE_5BIT_SHIFT 3
 #define RESET_LOW_MS 10
 #define RESET_HIGH_MS 50
 #define I2C_HZ 400000
-#define CACHE_ALIGN 64
 
 static esp_lcd_panel_handle_t panel;
 static esp_lcd_touch_handle_t touch;
-static uint16_t* rgb565;
+/** The buffer the display reads all the time. */
+static uint16_t* screen;
 static bool has_backlight;
 
 static esp_err_t power_rails(void) {
@@ -137,6 +131,8 @@ static esp_err_t display(void) {
 
     esp_lcd_dpi_panel_config_t dpi = ST7703_720_720_PANEL_60HZ_DPI_CONFIG(LCD_COLOR_PIXEL_FORMAT_RGB565);
     dpi.num_fbs = 1;
+    // Frames are written straight into the display's buffer, so nothing copies them in the background.
+    dpi.flags.use_dma2d = false;
     st7703_vendor_config_t vendor = {
         .flags.use_mipi_interface = 1,
         .mipi_config = {
@@ -216,10 +212,9 @@ void board_bringup(void) {
         panel = NULL;
         return;
     }
-    size_t bytes = (size_t)BOARD_WIDTH * (size_t)BOARD_HEIGHT * sizeof(uint16_t);
-    rgb565 = heap_caps_aligned_alloc(CACHE_ALIGN, bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    if (rgb565 == NULL) {
-        ESP_LOGE(TAG, "no rgb565 buffer");
+    if (esp_lcd_dpi_panel_get_frame_buffer(panel, 1, (void**)&screen) != ESP_OK) {
+        ESP_LOGE(TAG, "no display buffer");
+        screen = NULL;
     }
     if (touch_panel() != ESP_OK) {
         ESP_LOGW(TAG, "touch did not start");
@@ -229,24 +224,16 @@ void board_bringup(void) {
 }
 
 void panel_present_frame(const uint32_t* pixels, int x, int y, int width, int height, int stride) {
-    if (panel == NULL || rgb565 == NULL || pixels == NULL || x < 0 || y < 0) return;
+    if (panel == NULL || screen == NULL || pixels == NULL || x < 0 || y < 0 || stride != BOARD_WIDTH) return;
     if (width > BOARD_WIDTH - x) width = BOARD_WIDTH - x;
     if (height > BOARD_HEIGHT - y) height = BOARD_HEIGHT - y;
     if (width <= 0 || height <= 0) return;
-    for (int row = 0; row < height; row++) {
-        const uint32_t* src = pixels + (size_t)(y + row) * (size_t)stride + (size_t)x;
-        uint16_t* dst = rgb565 + (size_t)row * (size_t)width;
-        for (int col = 0; col < width; col++) {
-            uint32_t pixel = src[col];
-            uint16_t red = (uint16_t)((pixel & BYTE_MASK) >> RED_5BIT_SHIFT);
-            uint16_t green = (uint16_t)(((pixel >> 8) & BYTE_MASK) >> GREEN_6BIT_SHIFT);
-            uint16_t blue = (uint16_t)(((pixel >> 16) & BYTE_MASK) >> BLUE_5BIT_SHIFT);
-            dst[col] = (uint16_t)((red << RGB565_RED_SHIFT) | (green << RGB565_GREEN_SHIFT) | blue);
-        }
-    }
-    size_t bytes = (size_t)width * (size_t)height * sizeof(uint16_t);
-    esp_cache_msync(rgb565, bytes, ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
-    esp_lcd_panel_draw_bitmap(panel, x, y, x + width, y + height, rgb565);
+    uint32_t checksum = panel_copy_pixels(pixels, screen, stride, x, y, width, height);
+    // Given its own buffer, the driver only writes the changed rows back from the cache, and is done on return.
+    esp_err_t shown = esp_lcd_panel_draw_bitmap(panel, x, y, x + width, y + height, screen);
+    if (shown != ESP_OK) ESP_LOGE(TAG, "display did not take the frame: %s", esp_err_to_name(shown));
+    // The checksum tells a drawing fault from a display fault: the host makes the same one from the same page.
+    ESP_LOGI(TAG, "shown %d,%d %dx%d, checksum %08" PRIx32, x, y, width, height, checksum);
 }
 
 bool panel_read_touch(int* x, int* y, bool* down) {

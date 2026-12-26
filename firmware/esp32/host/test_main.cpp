@@ -1,3 +1,5 @@
+#include "panel_memory.h"
+#include "panel_pixels.h"
 #include "panel_player.h"
 
 #include "expression.h"
@@ -7,6 +9,7 @@
 #include <fstream>
 #include <iostream>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -530,6 +533,286 @@ bool testStandby() {
     return passed;
 }
 
+constexpr uint32_t WHITE = 0xFFFFFFFFu;
+constexpr uint32_t BLACK = 0xFF000000u;
+
+/** The operations that lay out and paint a small page, for a Writer. */
+struct Page : Writer {
+    Page& open(int code, int alignH = 1, int alignV = 4) {
+        op(code).word(1);
+        if (code == 205) word(0);
+        if (code == 202 || code == 176 || code == 204) word(0).word(static_cast<uint32_t>(alignH)).word(static_cast<uint32_t>(alignV));
+        if (code == 204) number(0);
+        return *this;
+    }
+
+    Page& size(float width, float height) {
+        op(16).word(0).number(width).op(67).word(0).number(height);
+        return *this;
+    }
+
+    Page& round(float radius) {
+        op(54).number(radius).number(radius).number(radius).number(radius);
+        return *this;
+    }
+
+    Page& fill(float level) {
+        op(55).word(0).word(0).word(0).word(0).number(level).number(level).number(level).number(1).word(0);
+        return *this;
+    }
+
+    Page& least(float width) {
+        op(243);
+        bytes.push_back(2);
+        number(width).number(-1);
+        return *this;
+    }
+
+    Page& path(const std::vector<float>& points) {
+        op(123).word(7).word(static_cast<uint32_t>(points.size()));
+        for (float point : points) number(point);
+        op(124).word(7);
+        return *this;
+    }
+
+    Page& close(int count = 1) {
+        for (int index = 0; index < count; index++) op(214);
+        return *this;
+    }
+};
+
+bool loads(PanelDocument* document, const Page& page, const std::string& what) {
+    std::string error;
+    return check(document->load(page.bytes.data(), page.bytes.size(), &error), what + ": " + error);
+}
+
+/** Circles made of conics or quadratics are round, and take up the whole of their box. */
+bool testCurves() {
+    bool passed = true;
+    const float weight = std::sqrt(0.5f);
+    for (bool conic : {true, false}) {
+        std::vector<float> points{reference(10), 90, 50};
+        const float around[4][4] = {{90, 90, 50, 90}, {10, 90, 10, 50}, {10, 10, 50, 10}, {90, 10, 90, 50}};
+        for (const auto& part : around) {
+            points.insert(points.end(), {reference(conic ? 13 : 12), 0, 0, part[0], part[1], part[2], part[3]});
+            if (conic) points.push_back(weight);
+        }
+        points.push_back(reference(15));
+        Page page;
+        page.header(100, 100);
+        page.open(200).open(202).size(100, 100).fill(1).open(205).size(100, 100).path(points).close(3);
+        PanelDocument document;
+        if (!loads(&document, page, "curves")) return false;
+        Painted painted = paint(&document);
+        int wrong = 0;
+        for (int y = 0; y < 100; y++) {
+            for (int x = 0; x < 100; x++) {
+                float dx = static_cast<float>(x) + 0.5f - 50.f;
+                float dy = static_cast<float>(y) + 0.5f - 50.f;
+                float edge = 40.f;
+                if (!conic) {
+                    // Each quarter is the parabola sqrt(40 - |dx|) + sqrt(40 - |dy|) = sqrt(40), seen from its corner.
+                    float right = std::max(0.f, 40.f - std::fabs(dx));
+                    float down = std::max(0.f, 40.f - std::fabs(dy));
+                    edge = std::sqrt(right) + std::sqrt(down) >= std::sqrt(40.f) ? 1000.f : 0.f;
+                }
+                float away = std::sqrt(dx * dx + dy * dy);
+                uint32_t color = painted.at(document, x, y);
+                if (conic && away < edge - 1.f && color != BLACK) wrong++;
+                if (conic && away > edge + 1.f && color != WHITE) wrong++;
+                if (!conic && color != BLACK && color != WHITE) continue;
+                if (!conic && (color == BLACK) != (edge > away)) wrong++;
+            }
+        }
+        passed &= check(wrong == 0, std::string(conic ? "conics" : "quadratics") + " follow the curve, wrong pixels: " + std::to_string(wrong));
+    }
+    return passed;
+}
+
+/** What is inside a rounded box is cut to its shape, also through boxes in between, and no further. */
+bool testRoundedClips() {
+    bool passed = true;
+    Page page;
+    page.header(120, 120);
+    // White page, a round box, a plain box in it, a second round box, and a black square over all of it.
+    page.open(200).open(202, 2, 2).size(120, 120).fill(1);
+    page.open(202, 1, 4).size(100, 100).round(20);
+    page.open(202, 1, 4).size(100, 100);
+    page.open(202, 1, 4).size(100, 50).round(10);
+    page.open(202, 1, 4).size(100, 100).fill(0).close(5);
+    // In the page's own corner, after the clips are over.
+    page.open(202, 1, 4).size(8, 8).fill(0).close(2);
+    PanelDocument document;
+    if (!loads(&document, page, "clips")) return false;
+    Painted painted = paint(&document);
+    auto at = [&](int x, int y) { return painted.at(document, x, y); };
+    passed &= check(at(11, 11) == WHITE && at(108, 11) == WHITE, "the outer box cuts the top corners");
+    passed &= check(at(13, 13) == WHITE, "by its own, larger radius");
+    passed &= check(at(60, 10) == BLACK && at(10, 40) == BLACK && at(109, 40) == BLACK, "the straight edges stay whole");
+    passed &= check(at(10, 59) == WHITE && at(109, 59) == WHITE, "the inner box cuts the bottom corners");
+    passed &= check(at(60, 59) == BLACK && at(60, 60) == WHITE && at(60, 100) == WHITE, "and what hangs out below");
+    passed &= check(at(1, 1) == BLACK, "what comes after the box is whole");
+    passed &= check(at(9, 30) == WHITE && at(119, 119) == WHITE, "nothing is drawn outside");
+    return passed;
+}
+
+/** A fit box shows the first child that fits, at its own size, in the place its alignment names. */
+bool testFitBox() {
+    bool passed = true;
+    auto build = [](float width) {
+        Page page;
+        page.header(200, 200);
+        page.open(200).open(202, 2, 2).size(200, 200).fill(1).open(204, 2, 2).size(width, 200).open(176, 2, 2);
+        for (float wide : {180.f, 120.f, 60.f}) page.open(205).size(wide, wide / 3).least(wide).op(42).number(0).number(0).number(wide).number(wide / 3).op(214);
+        page.close(4);
+        return page;
+    };
+    const float cases[4][2] = {{190, 180}, {150, 120}, {100, 60}, {40, 40}};
+    for (const auto& item : cases) {
+        PanelDocument document;
+        if (!loads(&document, build(item[0]), "fit box")) return false;
+        paint(&document);
+        const PanelNode* shown = nullptr;
+        for (const PanelNode& child : findOp(document.roots, 176)->children) {
+            if (child.op == 205 && child.shown) {
+                passed &= check(shown == nullptr, "one child shows");
+                shown = &child;
+            }
+        }
+        if (!check(shown != nullptr, "a child shows")) return false;
+        std::string what = " in " + std::to_string(item[0]) + ": " + std::to_string(shown->x) + "," + std::to_string(shown->y) + " " + std::to_string(shown->w);
+        const PanelNode* box = findOp(document.roots, 176);
+        passed &= check(std::fabs(box->w - shown->w) < 0.1f && std::fabs(box->h - shown->h) < 0.1f, "the box is as large as its child" + what);
+        passed &= check(std::fabs(shown->w - item[1]) < 0.1f, "the largest that fits" + what);
+        passed &= check(std::fabs(shown->x + shown->w / 2.f - 100.f) < 0.1f && std::fabs(shown->y + shown->h / 2.f - 100.f) < 0.1f, "in the middle" + what);
+    }
+    // A box with a size of its own keeps it, and its child goes where the alignment says.
+    Page page;
+    page.header(200, 200);
+    page.open(200).open(176, 2, 4).size(200, 200).open(205).size(60, 20).close(3);
+    PanelDocument document;
+    if (!loads(&document, page, "sized fit box")) return false;
+    document.layout();
+    const PanelNode* child = findOp(document.roots, 205);
+    passed &= check(child->x == 70 && child->y == 0, "a sized box aligns its child, at " + std::to_string(child->x) + "," + std::to_string(child->y));
+    // A title that needs 150 keeps its first size, though its words are shorter than that.
+    Page title;
+    title.header(200, 200);
+    title.text(5, "Lamp");
+    title.open(200);
+    title.open(202).size(200, 200).open(176).op(239).word(5);
+    title.bytes.insert(title.bytes.end(), {0, 0});
+    title.least(150).close().op(239).word(5);
+    title.bytes.insert(title.bytes.end(), {0, 0});
+    title.close(4);
+    PanelDocument words;
+    if (!loads(&words, title, "title")) return false;
+    words.layout();
+    const PanelNode* first = findOp(words.roots, 239);
+    passed &= check(first->shown && first->w == 150, "a short title keeps its first size");
+    return passed;
+}
+
+/** Text drawn at an anchor has its letters around it. */
+bool testAnchoredText() {
+    Page page;
+    page.header(200, 100);
+    page.text(5, "7:38 PM");
+    page.open(200).open(202).size(200, 100).fill(1).open(205).size(200, 100);
+    page.op(133).word(5).number(100).number(50).number(0).number(0).word(0);
+    page.close(3);
+    PanelDocument document;
+    if (!loads(&document, page, "anchored text")) return false;
+    Painted painted = paint(&document);
+    int left = 200, top = 100, right = 0, bottom = 0;
+    for (int y = 0; y < 100; y++) {
+        for (int x = 0; x < 200; x++) {
+            if (painted.at(document, x, y) == WHITE) continue;
+            left = std::min(left, x);
+            top = std::min(top, y);
+            right = std::max(right, x + 1);
+            bottom = std::max(bottom, y + 1);
+        }
+    }
+    std::string where = std::to_string(left) + "," + std::to_string(top) + " to " + std::to_string(right) + "," + std::to_string(bottom);
+    return check(right > left && std::abs(left + right - 200) <= 2 && std::abs(top + bottom - 100) <= 2, "letters around the anchor, " + where);
+}
+
+/** A text that gets longer moves what is beside it, so that is sent to the display too. */
+bool testMovedNeighbour() {
+    bool passed = true;
+    for (bool boxed : {false, true}) {
+        Page page;
+        page.header(300, 100);
+        page.text(5, "1").named(5, 0, "words");
+        page.open(200).open(202).size(300, 100).fill(1);
+        page.op(203).word(2).word(0).word(1).word(4).number(0);
+        page.size(200, 40);
+        if (boxed) page.open(176);
+        page.op(239).word(5);
+        page.bytes.insert(page.bytes.end(), {0, 0});
+        page.close(boxed ? 2 : 1).open(202).size(20, 40).fill(0).close(4);
+        PanelDocument document;
+        if (!loads(&document, page, "row")) return false;
+        Painted before = paint(&document);
+        document.setVar("words", "s", "123456");
+        Painted after = paint(&document);
+        int moved = 0;
+        for (size_t index = 0; index < before.pixels.size(); index++) moved += before.pixels[index] != after.pixels[index] ? 1 : 0;
+        passed &= check(moved > 500 && missed(document, before, after) == 0, std::string(boxed ? "boxed" : "plain") + " text, moved " + std::to_string(moved) + ", not sent " + std::to_string(missed(document, before, after)));
+    }
+    return passed;
+}
+
+
+/** The display gets the same picture, only the area that changed, and the checksum follows the colors. */
+bool testPixels() {
+    std::vector<uint32_t> pixels(8 * 4, 0xFF0000FFu);
+    std::vector<uint16_t> display(8 * 4, 0x1234);
+    pixels[1 * 8 + 7] = 0xFFFF0000u;
+    pixels[2 * 8 + 5] = 0xFF00FF00u;
+    uint32_t first = panel_copy_pixels(pixels.data(), display.data(), 8, 5, 1, 3, 2);
+    bool passed = check(display[1 * 8 + 5] == 0xF800 && display[1 * 8 + 7] == 0x001F && display[2 * 8 + 5] == 0x07E0, "colors at their own place");
+    int touched = 0;
+    for (uint16_t color : display) touched += color != 0x1234 ? 1 : 0;
+    passed &= check(touched == 6, "nothing outside the area");
+    passed &= check(panel_copy_pixels(pixels.data(), display.data(), 8, 5, 1, 3, 2) == first, "same picture, same checksum");
+    pixels[2 * 8 + 7] = 0xFF00FFFFu;
+    passed &= check(panel_copy_pixels(pixels.data(), display.data(), 8, 5, 1, 3, 2) != first, "another picture, another checksum");
+    return passed;
+}
+
+/** Drawing and reading messages take the task's own kind of memory, for as long as it asks, and no other task's. */
+bool testLargeMemory() {
+    bool passed = true;
+    std::vector<uint8_t> bytes = readFile(PANEL_LEVEL_PATH);
+    PanelDocument document;
+    std::string error;
+    if (!check(document.load(bytes.data(), bytes.size(), &error), "level.rc: " + error)) return false;
+    auto blocks = [](const auto& work) {
+        size_t before = panelLargeBlocks();
+        work();
+        return panelLargeBlocks() - before;
+    };
+    std::vector<uint32_t> pixels(static_cast<size_t>(document.width) * static_cast<size_t>(document.height));
+    auto draw = [&] { panelPaint(&document, pixels.data(), document.width, document.height, PANEL_FONT_PATH, nullptr); };
+    auto read = [] { take("{\"type\":\"vars\",\"vars\":[{\"name\":\"on\",\"type\":\"i\",\"value\":\"1\"}]}"); };
+    passed &= check(blocks(draw) == 0 && blocks(read) == 0, "ordinary memory unless asked");
+    {
+        PanelLargeMemory large;
+        { PanelLargeMemory nested; }
+        size_t drawn = blocks(draw);
+        passed &= check(drawn > 100, "drawing takes large memory, blocks: " + std::to_string(drawn));
+        passed &= check(blocks(read) >= 10, "so does cJSON");
+        passed &= check(blocks([] { std::vector<int> some(100); some[99] = 1; }) > 0, "and `new`");
+        size_t elsewhere = 1;
+        std::thread([&] { elsewhere = blocks(read); }).join();
+        passed &= check(elsewhere == 0, "another task keeps its own");
+    }
+    passed &= check(blocks(draw) == 0 && blocks(read) == 0, "and it ends");
+    return passed;
+}
+
 bool testFixes() {
     bool passed = testMessages();
     passed &= testPages();
@@ -541,6 +824,13 @@ bool testFixes() {
     passed &= testPairing();
     passed &= testSigns();
     passed &= testStandby();
+    passed &= testCurves();
+    passed &= testRoundedClips();
+    passed &= testFitBox();
+    passed &= testPixels();
+    passed &= testAnchoredText();
+    passed &= testMovedNeighbour();
+    passed &= testLargeMemory();
     return passed;
 }
 

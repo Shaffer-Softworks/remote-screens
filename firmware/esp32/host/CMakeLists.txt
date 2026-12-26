@@ -25,16 +25,18 @@ endif()
 add_library(cjson STATIC ${CJSON_DIR}/cJSON.c)
 target_include_directories(cjson PUBLIC ${CJSON_DIR})
 
-add_library(thorvg STATIC ${THORVG_SOURCES})
-target_include_directories(thorvg PUBLIC ${THORVG_INCLUDES})
+set(PANEL_DIR ${CMAKE_CURRENT_LIST_DIR}/../components/panel)
+set_source_files_properties(${THORVG_SOURCES} PROPERTIES COMPILE_OPTIONS "${THORVG_MEMORY_OPTIONS}")
+add_library(thorvg STATIC ${THORVG_SOURCES} ${PANEL_DIR}/src/memory.cpp)
+target_include_directories(thorvg PUBLIC ${THORVG_INCLUDES} ${PANEL_DIR}/include)
 target_compile_options(thorvg PRIVATE -fexceptions -Wno-unused-parameter -Wno-missing-field-initializers)
 
-set(PANEL_DIR ${CMAKE_CURRENT_LIST_DIR}/../components/panel)
 add_library(panel STATIC
     ${PANEL_DIR}/src/document.cpp
     ${PANEL_DIR}/src/expression.cpp
     ${PANEL_DIR}/src/link.cpp
     ${PANEL_DIR}/src/paint.cpp
+    ${PANEL_DIR}/src/pixels.c
     ${PANEL_DIR}/src/protocol.cpp
     ${PANEL_DIR}/src/standby.cpp
 )

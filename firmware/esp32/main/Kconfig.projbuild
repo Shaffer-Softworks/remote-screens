@@ -24,7 +24,7 @@ config PANEL_SERVER
     string "Server address"
     default ""
     help
-        host:port of the Remote Screens server, for example 10.10.0.59:18100.
+        host:port of the Remote Screens server, for example 192.0.2.10:8100.
         Leave empty to discover _remotescreens._tcp.
 
 config PANEL_DEBUG_SCREENSHOT

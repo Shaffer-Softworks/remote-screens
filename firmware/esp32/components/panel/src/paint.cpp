@@ -2,7 +2,9 @@
 
 #include <thorvg.h>
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstring>
 #include <vector>
 
@@ -11,11 +13,12 @@ namespace {
 constexpr int CHANNEL_SHIFT_RED = 16;
 constexpr int CHANNEL_SHIFT_GREEN = 8;
 constexpr int CHANNEL_MASK = 0xFF;
-constexpr float CENTER_ALIGN = 3.f;
 constexpr int ALIGN_CENTER = 3;
 constexpr int ALIGN_RIGHT = 2;
 constexpr float TEXT_WIDTH_FACTOR = 0.55f;
 constexpr float LINE_STROKE = 2.f;
+constexpr float TEXT_LINE_ROOM = 1.2f;
+constexpr float ROUNDING = 0.01f;
 constexpr float FONT_DPI = 96.f;
 constexpr float POINTS_PER_INCH = 72.f;
 
@@ -52,6 +55,7 @@ constexpr int PATH_CONIC = 13;
 constexpr int PATH_CUBIC = 14;
 constexpr int PATH_CLOSE = 15;
 constexpr int PATH_START_SLOT = 2;
+constexpr int CONIC_CUTS = 2;
 constexpr float DEFAULT_TEXT_SIZE = 16.f;
 
 float coordinate(const std::vector<float>& points, size_t* index) {
@@ -63,8 +67,46 @@ void skipStart(const std::vector<float>& points, size_t* index) {
     for (int slot = 0; slot < PATH_START_SLOT; slot++) coordinate(points, index);
 }
 
+struct Spot {
+    float x;
+    float y;
+};
+
+/** A quadratic curve as the cubic with the same shape. */
+void quadTo(tvg::Shape* shape, Spot from, Spot control, Spot to) {
+    constexpr float PULL = 2.f / 3.f;
+    shape->cubicTo(
+        from.x + (control.x - from.x) * PULL, from.y + (control.y - from.y) * PULL,
+        to.x + (control.x - to.x) * PULL, to.y + (control.y - to.y) * PULL,
+        to.x, to.y
+    );
+}
+
+/** A conic, such as a part of a circle, cut in half [cuts] times and then drawn as quadratics. */
+void conicTo(tvg::Shape* shape, Spot from, Spot control, Spot to, float weight, int cuts) {
+    if (cuts == 0 || !(weight > 0.f)) {
+        if (weight > 0.f) quadTo(shape, from, control, to);
+        else shape->lineTo(to.x, to.y);
+        return;
+    }
+    float scale = 1.f / (1.f + weight);
+    Spot first{(from.x + control.x * weight) * scale, (from.y + control.y * weight) * scale};
+    Spot second{(control.x * weight + to.x) * scale, (control.y * weight + to.y) * scale};
+    Spot middle{(first.x + second.x) / 2.f, (first.y + second.y) / 2.f};
+    float half = std::sqrt((1.f + weight) / 2.f);
+    conicTo(shape, from, first, middle, half, cuts - 1);
+    conicTo(shape, middle, second, to, half, cuts - 1);
+}
+
 void addPath(tvg::Shape* shape, const std::vector<float>& points, float originX, float originY) {
     size_t index = 0;
+    Spot at{originX, originY};
+    Spot start = at;
+    auto next = [&]() {
+        float x = coordinate(points, &index);
+        float y = coordinate(points, &index);
+        return Spot{originX + x, originY + y};
+    };
     while (index < points.size()) {
         int id = 0;
         if (!command(points[index], &id)) {
@@ -73,36 +115,33 @@ void addPath(tvg::Shape* shape, const std::vector<float>& points, float originX,
         }
         index++;
         if (id == PATH_MOVE) {
-            float x = coordinate(points, &index);
-            float y = coordinate(points, &index);
-            shape->moveTo(originX + x, originY + y);
+            at = start = next();
+            shape->moveTo(at.x, at.y);
         } else if (id == PATH_LINE) {
             skipStart(points, &index);
-            float x = coordinate(points, &index);
-            float y = coordinate(points, &index);
-            shape->lineTo(originX + x, originY + y);
+            at = next();
+            shape->lineTo(at.x, at.y);
         } else if (id == PATH_QUADRATIC) {
             skipStart(points, &index);
-            float cx = coordinate(points, &index);
-            float cy = coordinate(points, &index);
-            float x = coordinate(points, &index);
-            float y = coordinate(points, &index);
-            shape->lineTo(originX + cx, originY + cy);
-            shape->lineTo(originX + x, originY + y);
+            Spot control = next();
+            Spot to = next();
+            quadTo(shape, at, control, to);
+            at = to;
         } else if (id == PATH_CONIC) {
             skipStart(points, &index);
-            for (int slot = 0; slot < 5; slot++) coordinate(points, &index);
+            Spot control = next();
+            Spot to = next();
+            conicTo(shape, at, control, to, coordinate(points, &index), CONIC_CUTS);
+            at = to;
         } else if (id == PATH_CUBIC) {
             skipStart(points, &index);
-            float c1x = coordinate(points, &index);
-            float c1y = coordinate(points, &index);
-            float c2x = coordinate(points, &index);
-            float c2y = coordinate(points, &index);
-            float x = coordinate(points, &index);
-            float y = coordinate(points, &index);
-            shape->cubicTo(originX + c1x, originY + c1y, originX + c2x, originY + c2y, originX + x, originY + y);
+            Spot first = next();
+            Spot second = next();
+            at = next();
+            shape->cubicTo(first.x, first.y, second.x, second.y, at.x, at.y);
         } else if (id == PATH_CLOSE) {
             shape->close();
+            at = start;
         } else {
             break;
         }
@@ -146,6 +185,48 @@ bool measureText(const char* words, float pixelSize, float* width, float* line) 
     return measured;
 }
 
+/** The box around a drawing, and how round its own corners are. */
+struct Bounds {
+    float left = 0;
+    float top = 0;
+    float right = 0;
+    float bottom = 0;
+    float radius = 0;
+};
+
+/** The box around the letters themselves, from where the text starts to be drawn: its left and the top of its line. */
+bool measureInk(const char* words, float pixelSize, Bounds* ink) {
+    if (words == nullptr || !ensureEngine(nullptr)) return false;
+    auto text = tvg::Text::gen();
+    text->font("Roboto");
+    tvg::TextMetrics metrics;
+    bool measured = text->size(pointSize(pixelSize)) == tvg::Result::Success && text->metrics(metrics) == tvg::Result::Success;
+    bool any = false;
+    float start = 0;
+    const char* cursor = words;
+    while (measured && *cursor != '\0') {
+        tvg::GlyphMetrics glyph;
+        const char* next = nullptr;
+        if (text->metrics(cursor, glyph, &next) != tvg::Result::Success || next == nullptr || next == cursor) {
+            measured = false;
+            break;
+        }
+        if (glyph.max.x > glyph.min.x && glyph.max.y > glyph.min.y) {
+            Bounds letter{start + glyph.min.x, metrics.ascent - glyph.max.y, start + glyph.max.x, metrics.ascent - glyph.min.y, 0};
+            if (!any) *ink = letter;
+            ink->left = std::min(ink->left, letter.left);
+            ink->top = std::min(ink->top, letter.top);
+            ink->right = std::max(ink->right, letter.right);
+            ink->bottom = std::max(ink->bottom, letter.bottom);
+            any = true;
+        }
+        start += glyph.advance;
+        cursor = next;
+    }
+    delete text;
+    return measured && any;
+}
+
 float estimatedWidth(const PanelDocument* document, const PanelNode* node) {
     const std::string* text = document->text(node->textId);
     size_t letters = text == nullptr ? 1 : std::max<size_t>(1, text->size());
@@ -155,7 +236,68 @@ float estimatedWidth(const PanelDocument* document, const PanelNode* node) {
     return fallback;
 }
 
-void addText(tvg::Canvas* canvas, const char* words, float size, uint32_t argb, float x, float y) {
+/** A box with rounded corners that nothing inside it is drawn outside of. */
+struct RoundedClip {
+    Bounds box;
+    float radius;
+
+    /** Whether [drawn] keeps clear of the edges and corners, so that cutting it would change nothing. */
+    bool holds(const Bounds& drawn) const {
+        if (drawn.left < box.left || drawn.top < box.top || drawn.right > box.right || drawn.bottom > box.bottom) return false;
+        bool middle = drawn.left >= box.left + radius && drawn.right <= box.right - radius;
+        bool between = drawn.top >= box.top + radius && drawn.bottom <= box.bottom - radius;
+        if (middle || between) return true;
+        // Clear of each corner when the arc of its own corner, or its square corner, is inside the arc.
+        float left = std::max(0.f, box.left + radius - (drawn.left + drawn.radius));
+        float right = std::max(0.f, drawn.right - drawn.radius - (box.right - radius));
+        float top = std::max(0.f, box.top + radius - (drawn.top + drawn.radius));
+        float bottom = std::max(0.f, drawn.bottom - drawn.radius - (box.bottom - radius));
+        float across = std::max(left, right);
+        float down = std::max(top, bottom);
+        return std::sqrt(across * across + down * down) + drawn.radius <= radius + ROUNDING;
+    }
+};
+
+/** Where the drawings go, and the rounded boxes they are inside of, the outermost first. */
+struct Surface {
+    tvg::Canvas* canvas;
+    std::vector<RoundedClip> clips;
+
+    /** Draws [paint], which covers [drawn], cut to every rounded box it reaches past. */
+    void add(tvg::Paint* paint, const Bounds& drawn) {
+        for (size_t left = clips.size(); left > 0; left--) {
+            const RoundedClip& clip = clips[left - 1];
+            if (clip.holds(drawn)) continue;
+            auto edge = tvg::Shape::gen();
+            edge->appendRect(clip.box.left, clip.box.top, clip.box.right - clip.box.left, clip.box.bottom - clip.box.top, clip.radius, clip.radius);
+            // A drawing takes one clip, so each further one goes around the drawing so far.
+            if (paint->clip() != nullptr) {
+                auto around = tvg::Scene::gen();
+                around->add(paint);
+                paint = around;
+            }
+            paint->clip(edge);
+        }
+        canvas->add(paint);
+    }
+};
+
+Bounds boundsOf(const tvg::Shape* shape) {
+    const tvg::Point* spots = nullptr;
+    uint32_t count = 0;
+    shape->path(nullptr, nullptr, &spots, &count);
+    if (count == 0) return Bounds{};
+    Bounds bounds{spots[0].x, spots[0].y, spots[0].x, spots[0].y, 0};
+    for (uint32_t index = 1; index < count; index++) {
+        bounds.left = std::min(bounds.left, spots[index].x);
+        bounds.top = std::min(bounds.top, spots[index].y);
+        bounds.right = std::max(bounds.right, spots[index].x);
+        bounds.bottom = std::max(bounds.bottom, spots[index].y);
+    }
+    return bounds;
+}
+
+void addText(Surface* surface, const char* words, float size, uint32_t argb, float x, float y, float width) {
     Channels color = channelsOf(argb);
     if (words == nullptr || words[0] == '\0' || color.alpha == 0) return;
     auto text = tvg::Text::gen();
@@ -165,11 +307,11 @@ void addText(tvg::Canvas* canvas, const char* words, float size, uint32_t argb, 
     text->fill(color.red, color.green, color.blue);
     text->opacity(color.alpha);
     text->translate(x, y);
-    canvas->add(text);
+    surface->add(text, Bounds{x, y, x + width, y + size * TEXT_LINE_ROOM, 0});
 }
 
 void paintNode(
-    tvg::Canvas* canvas,
+    Surface* surface,
     const PanelDocument* document,
     const PanelNode* node,
     float originX,
@@ -192,8 +334,14 @@ void paintNode(
             float radius = std::max(0.f, node->radius);
             shape->appendRect(node->x, node->y, node->w, node->h, radius, radius);
             shape->fill(color.red, color.green, color.blue, color.alpha);
-            canvas->add(shape);
+            float own = std::min(radius, std::min(node->w, node->h) / 2.f);
+            surface->add(shape, Bounds{node->x, node->y, node->x + node->w, node->y + node->h, own});
         }
+    }
+    bool clips = node->radius > 0.f && node->w > 1.f && node->h > 1.f;
+    if (clips) {
+        float radius = std::min(node->radius, std::min(node->w, node->h) / 2.f);
+        surface->clips.push_back(RoundedClip{Bounds{node->x, node->y, node->x + node->w, node->y + node->h, 0}, radius});
     }
     if (node->op == 239) {
         const std::string* words = document->text(node->textId);
@@ -205,7 +353,7 @@ void paintNode(
         float line = 0;
         if (!measureText(nullptr, node->fontSize, nullptr, &line) || line <= 0.f) line = node->fontSize;
         float top = node->y + std::max(0.f, (node->h - line) / 2.f);
-        addText(canvas, words == nullptr ? "" : words->c_str(), node->fontSize, argb, left, top);
+        addText(surface, words == nullptr ? "" : words->c_str(), node->fontSize, argb, left, top, width);
     }
     if (node->op == 40 && node->hasPaint) {
         *paintColor = node->paintIsRef ? document->colorOf(node->paintColorId, 0xFFFFFFFFu) : node->paintColor;
@@ -242,7 +390,11 @@ void paintNode(
             shape->strokeFill(color.red, color.green, color.blue, color.alpha);
         }
         else shape->fill(color.red, color.green, color.blue, color.alpha);
-        canvas->add(shape);
+        Bounds drawn{std::min(left, right), std::min(top, bottom), std::max(left, right), std::max(top, bottom), 0};
+        if (node->op == 51 && radiusX == radiusY) drawn.radius = std::min(radiusX, std::min(right - left, bottom - top) / 2.f);
+        if (node->op == 46) drawn = Bounds{left - radiusX, top - radiusY, left + radiusX, top + radiusY, 0};
+        if (node->op == 47) drawn = Bounds{drawn.left - LINE_STROKE, drawn.top - LINE_STROKE, drawn.right + LINE_STROKE, drawn.bottom + LINE_STROKE, 0};
+        surface->add(shape, drawn);
     }
     if (node->op == 124 && channelsOf(*paintColor).alpha > 0) {
         auto found = document->paths.find(node->pathId);
@@ -251,23 +403,24 @@ void paintNode(
             addPath(shape, found->second, originX, originY);
             Channels color = channelsOf(*paintColor);
             shape->fill(color.red, color.green, color.blue, color.alpha);
-            canvas->add(shape);
+            surface->add(shape, surface->clips.empty() ? Bounds{} : boundsOf(shape));
         }
     }
     if (node->op == 133) {
         const std::string* words = document->text(node->textId);
         float size = *textSize > 0.f ? *textSize : DEFAULT_TEXT_SIZE;
-        float letters = words == nullptr ? 1.f : static_cast<float>(std::max<size_t>(1, words->size()));
-        float width = letters * size * TEXT_WIDTH_FACTOR;
-        float measured = 0;
-        if (words != nullptr && measureText(words->c_str(), size, &measured, nullptr) && measured > 0.f) width = measured;
-        float left = originX + document->resolve(node->anchorX) - width * (document->resolve(node->panX) + 1.f) / 2.f;
-        float top = originY + document->resolve(node->anchorY) - size * (document->resolve(node->panY) + 1.f) / CENTER_ALIGN;
-        addText(canvas, words == nullptr ? "" : words->c_str(), size, *paintColor, left, top);
+        // The letters themselves are placed around the anchor, as on the Android player, not their line.
+        Bounds ink;
+        if (words != nullptr && measureInk(words->c_str(), size, &ink)) {
+            float left = originX + document->resolve(node->anchorX) - (ink.right - ink.left) * (1.f + document->resolve(node->panX)) / 2.f - ink.left;
+            float top = originY + document->resolve(node->anchorY) - (ink.bottom - ink.top) * (1.f - document->resolve(node->panY)) / 2.f - ink.top;
+            addText(surface, words->c_str(), size, *paintColor, left, top, ink.right);
+        }
     }
     for (const PanelNode& child : node->children) {
-        paintNode(canvas, document, &child, nextX, nextY, paintColor, textSize);
+        paintNode(surface, document, &child, nextX, nextY, paintColor, textSize);
     }
+    if (clips) surface->clips.pop_back();
 }
 
 const uint8_t* fontBytes = nullptr;
@@ -316,7 +469,8 @@ bool panelPaint(PanelDocument* document, uint32_t* pixels, int width, int height
     }
     uint32_t paintColor = 0xFF000000u;
     float textSize = 0;
-    for (const PanelNode& root : document->roots) paintNode(canvas, document, &root, 0, 0, &paintColor, &textSize);
+    Surface surface{canvas, {}};
+    for (const PanelNode& root : document->roots) paintNode(&surface, document, &root, 0, 0, &paintColor, &textSize);
     bool drew = canvas->draw(true) == tvg::Result::Success && canvas->sync() == tvg::Result::Success;
     delete canvas;
     if (!drew) return false;

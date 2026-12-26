@@ -55,3 +55,6 @@ set(THORVG_INCLUDES
     ${THORVG_ROOT}/src/modules/sfnt
     ${THORVG_ROOT}/src/modules/raw
 )
+
+# ThorVG takes its memory from the panel; see the header. For the sources above only.
+set(THORVG_MEMORY_OPTIONS "-include;${PANEL_FIRMWARE_DIR}/thorvg/panel_allocator.h")

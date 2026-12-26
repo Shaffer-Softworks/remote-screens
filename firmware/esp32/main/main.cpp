@@ -1,4 +1,5 @@
 #include "board_4b.h"
+#include "panel_memory.h"
 #include "panel_player.h"
 
 #include <algorithm>
@@ -422,6 +423,8 @@ TickType_t paintWait() {
 
 void paintTask(void* arg) {
     (void)arg;
+    // Pages and drawings only: nothing here belongs to a driver.
+    PanelLargeMemory large;
     while (true) {
         ulTaskNotifyTake(pdTRUE, paintWait());
         std::deque<PaintEvent> batch;
@@ -488,7 +491,13 @@ void onMessage(const std::string& json) {
     std::string token;
     std::string serverId;
     Vars vars;
-    if (!panelTakeMessage(json, &type, &pairingCode, &slot, &revision, &encoded, &vars, &token, &serverId)) return;
+    bool taken = false;
+    {
+        // Ends before the pairing is saved, so the settings store keeps its own memory.
+        PanelLargeMemory large;
+        taken = panelTakeMessage(json, &type, &pairingCode, &slot, &revision, &encoded, &vars, &token, &serverId);
+    }
+    if (!taken) return;
     PaintEvent event;
     if (type == "welcome") {
         session.isWaiting = false;
@@ -501,6 +510,7 @@ void onMessage(const std::string& json) {
         return;
     }
     if (type == "document" && slot == "main") {
+        PanelLargeMemory large;
         if (!panelDecodeBase64(encoded, &event.bytes)) {
             ESP_LOGE(TAG, "document rejected: bad encoding");
             return;
@@ -571,7 +581,10 @@ void websocketEvent(void* arg, esp_event_base_t base, int32_t id, void* data) {
     }
     if (id != WEBSOCKET_EVENT_DATA || event == nullptr || event->op_code != 0x1) return;
     if (event->payload_offset == 0) session.incoming.clear();
-    session.incoming.append(event->data_ptr, static_cast<size_t>(event->data_len));
+    {
+        PanelLargeMemory large;
+        session.incoming.append(event->data_ptr, static_cast<size_t>(event->data_len));
+    }
     if (event->payload_offset + event->data_len >= event->payload_len) {
         onMessage(session.incoming);
         session.incoming.clear();
