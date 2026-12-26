@@ -1,0 +1,33 @@
+# A panel with your own ESPHome configuration. Copy this into ESPHome and change the name and the board.
+esphome:
+  name: porch-panel
+  friendly_name: Porch panel
+
+packages:
+  remote_screens:
+    url: https://github.com/Shaffer-Softworks/remote-screens
+    ref: main
+    files:
+      # Your board: one of the files in firmware/esphome-mirror/boards.
+      - firmware/esphome-mirror/boards/sunton-3248s035c.yaml
+      - firmware/esphome-mirror/common/panel.yaml
+
+external_components:
+  - source:
+      type: git
+      url: https://github.com/Shaffer-Softworks/remote-screens
+      ref: main
+      path: firmware/esphome-mirror/components
+    components: [remote_screens_mirror]
+
+api:
+  encryption:
+    key: !secret api_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password

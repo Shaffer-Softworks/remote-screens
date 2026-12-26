@@ -1,0 +1,41 @@
+# The firmware that the install page puts on a board. It is the same for everybody, so nothing in it is a secret.
+# install/build.py fills in board_name, site and version.
+esphome:
+  name: remote-screens
+  friendly_name: Remote Screens panel
+  # Gives every board its own name, from its hardware address.
+  name_add_mac_suffix: true
+  project:
+    name: Remote Screens.${board_name}
+    version: ${version}
+
+api:
+  # Home Assistant makes a key when it adds the panel, and from then on only that key works.
+  encryption:
+
+wifi:
+  ap:
+    # Opens when the panel has had no Wi-Fi for this long, or at once when it was never told which one to use.
+    ap_timeout: 5min
+
+# Takes the Wi-Fi details over USB, from the install page.
+improv_serial:
+  next_url: ${site}/?address={{ip_address}}
+
+# Takes them over the panel's own network.
+captive_portal:
+
+remote_screens_mirror:
+  # A new password at every start, only on the glass, as whoever joins this network can also put other firmware on the panel.
+  hotspot: true
+
+# Updates only come from the install page's own address. There is no port that takes firmware from the network.
+http_request:
+
+ota:
+  - platform: http_request
+
+update:
+  - platform: http_request
+    name: Firmware
+    source: ${site}/${board_id}/manifest.json

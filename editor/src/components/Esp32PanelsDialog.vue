@@ -12,6 +12,7 @@ import { state } from '../store'
 import MdiIcon from './MdiIcon.vue'
 
 const POLL_MS = 1000
+const NEW_PANEL_URL = 'https://github.com/Shaffer-Softworks/remote-screens/blob/main/addon/DOCS.md#esp32-panels'
 
 const emit = defineEmits<{ close: [] }>()
 const dialog = ref<HTMLDialogElement>()
@@ -102,6 +103,7 @@ async function remove(panel: Esp32PanelStatus): Promise<void> {
       <p class="muted">
         A small ESP32 touchscreen with the Remote Screens firmware can show a screen too. The add-on
         draws the pages for it.
+        <a :href="NEW_PANEL_URL" target="_blank" rel="noreferrer">New panel? Put the firmware on it</a>
       </p>
 
       <ul v-if="panels.length" class="panels">

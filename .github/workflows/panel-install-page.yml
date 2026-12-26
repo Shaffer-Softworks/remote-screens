@@ -1,0 +1,87 @@
+name: ESP32 install page
+
+# Publishes the page that puts Remote Screens on an ESP32 panel, after each add-on release:
+# https://shaffer-softworks.github.io/remote-screens/
+# Installed panels look there for updates, so the address must stay the same.
+#
+# This is not a job of the Release workflow, so that a failure here cannot hold up the add-on. It
+# also has to run from main, because GitHub lets only the default branch publish to Pages.
+on:
+  workflow_run:
+    workflows: ["Release"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: panel-install-page
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the page
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      publish: ${{ steps.release.outputs.publish }}
+    steps:
+      - name: Newest release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          skip() { echo "::notice::$1"; echo "publish=false" >> "$GITHUB_OUTPUT"; exit 0; }
+          gh api "repos/$GITHUB_REPOSITORY/pages" --silent \
+            || skip "GitHub Pages is off. Turn it on under Settings, Pages, with GitHub Actions as the source."
+          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          echo "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+([.+-][0-9A-Za-z.-]+)*$' || skip "$tag is not an add-on release."
+          gh api "repos/$GITHUB_REPOSITORY/contents/firmware/esphome-mirror/install/build.py?ref=$tag" --silent \
+            || skip "$tag is from before the install page."
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        if: steps.release.outputs.publish == 'true'
+        with:
+          ref: ${{ steps.release.outputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        if: steps.release.outputs.publish == 'true'
+        with:
+          python-version: "3.13"
+      - name: Images, their source and the page
+        if: steps.release.outputs.publish == 'true'
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -eu
+          # The release stamps its version only while it builds, so the tag can still hold the one before.
+          printf '%s\n' "${TAG#v}" > addon/VERSION
+          cd firmware/esphome-mirror
+          pip install "esphome==$(sed -n 's/^ESPHOME = "\(.*\)"$/\1/p' install/build.py)"
+          python install/build.py --site https://shaffer-softworks.github.io/remote-screens
+      - uses: actions/upload-pages-artifact@v5
+        if: steps.release.outputs.publish == 'true'
+        with:
+          path: firmware/esphome-mirror/install/dist
+
+  publish:
+    name: Publish the page
+    needs: build
+    if: needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: deploy

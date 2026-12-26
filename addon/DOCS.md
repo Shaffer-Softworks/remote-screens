@@ -58,10 +58,19 @@ address of your Home Assistant host with port 8100.
 
 ## ESP32 panels
 
-A small ESP32 touchscreen can show a screen too. This is a trial, and the panel needs the Remote Screens firmware from
-`firmware/esphome-mirror` in the repository. The add-on draws the pages and sends them to the panel as pictures.
+A small ESP32 touchscreen can show a screen too. This is a trial. The add-on draws the pages and sends them to the panel
+as pictures.
 
-1. Turn on the panel. Find its address in your router or in ESPHome.
+**Put the firmware on a new panel.** Open the [install page](https://shaffer-softworks.github.io/remote-screens/) in Chrome or
+Edge on a computer, connect the panel by USB, choose your exact board and press **Connect and install**. The page then
+asks for your Wi-Fi. If you use ESPHome, you can add the panel
+[to your own configuration](https://github.com/Shaffer-Softworks/remote-screens/tree/main/firmware/esphome-mirror#with-your-own-esphome-configuration)
+instead.
+
+**Add the panel:**
+
+1. Turn it on. It shows **NOT PAIRED** and its address. If it shows a name that starts with **PANEL** and a password, it
+   has no Wi-Fi yet: join that network with a phone and choose yours.
 2. In the editor, press **ESP32 panels** beside **Enroll a tablet**. Type the address, choose a screen and press
    **Add**.
 3. The panel shows six digits. Type them in the editor and press **Pair**, then tap the panel.

@@ -26,6 +26,7 @@ constexpr int FULL_LIGHT = 100;
 constexpr char WAITING[] = "CONNECTING";
 constexpr char NO_NETWORK[] = "OFFLINE";
 constexpr char NOT_PAIRED[] = "NOT PAIRED";
+constexpr char PASSWORD[] = "PASSWORD ";
 
 /** After each attempt that came to nothing the next one has to wait twice as long, up to the limit. */
 constexpr int FIRST_WAIT_MS = 5 * 1000;
@@ -249,7 +250,7 @@ void BoardLoop::ask(Question next, const std::string& words, const std::string& 
     hardware->light(FULL_LIGHT);
     // Whatever comes after this has to be drawn on an empty glass.
     notice.clear();
-    noticeAddress.clear();
+    noticeDetail.clear();
 }
 
 void BoardLoop::forget() {
@@ -386,12 +387,17 @@ void BoardLoop::keepNotice() {
     if (hasPicture && hardware->nowUs() - lostAt < int64_t{NOTICE_AFTER_MS} * US_PER_MS) return;
     std::string address = hardware->address();
     std::string words = address.empty() ? NO_NETWORK : isPaired() ? WAITING : NOT_PAIRED;
-    if (words == notice && address == noticeAddress) return;
+    std::string detail = address;
+    if (Hotspot hotspot = hardware->hotspot(); address.empty() && !hotspot.name.empty()) {
+        words = hotspot.name;
+        detail = PASSWORD + hotspot.password;
+    }
+    if (words == notice && detail == noticeDetail) return;
     if (!hasPicture && notice.empty()) {
         clearGlass(hardware, width, height);
         hardware->light(FULL_LIGHT);
     }
-    drawNotice(hardware, width, words, address);
+    drawNotice(hardware, width, words, detail);
     notice = words;
-    noticeAddress = address;
+    noticeDetail = detail;
 }
