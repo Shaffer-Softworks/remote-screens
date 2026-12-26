@@ -239,6 +239,7 @@ EOF
   samba_put "$ROOT/addon/translations/en.yaml" "$REMOTE/translations/en.yaml"
 
   samba_put "$dist/remote-screens-server.jar" "$REMOTE/dist/remote-screens-server.jar"
+  samba_put "$dist/esp32-bridge.tar.gz" "$REMOTE/dist/esp32-bridge.tar.gz"
   if [ -f "$dist/apk/remote-screens.apk" ]; then
     samba_put "$dist/apk/remote-screens.apk" "$REMOTE/dist/apk/remote-screens.apk"
     samba_put "$dist/apk/version.json" "$REMOTE/dist/apk/version.json"
