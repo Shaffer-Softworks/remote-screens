@@ -53,6 +53,7 @@ Under `server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/`:
 | `render.panels`, `render.cards`, `render.tiles`, `render.freeform`, `render.widgets`, `render.theme` | What gets drawn. See `render-package-layout-context.mdc` |
 | `assist` | The Assist bridge between a tablet's microphone and a Home Assistant pipeline |
 | `intercom` | Signaling for tablet-to-tablet calls |
+| `esp32` | ESP32 panels, which cannot draw a page themselves. `Esp32PanelService` adds, pairs and removes them, `Esp32Bridge` keeps one bridge process per panel running (an ordinary player to `PlayerHub`; its sources are in `firmware/esphome-mirror`), and `Esp32PanelRepository` keeps their keys in `esp32_panels.json` |
 | `routes`, `service` | HTTP routes and the services behind them (screens, enrollment, ADB, camera streams) |
 | `i18n` | Translations and date formats |
 

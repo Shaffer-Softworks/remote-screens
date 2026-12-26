@@ -19,6 +19,7 @@ import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveOverlay
 import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveSearch
 import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveVideo
 import tech.shaffersoftworks.remotescreens.server.render.overlaysOf
+import tech.shaffersoftworks.remotescreens.server.render.panelProfile
 import tech.shaffersoftworks.remotescreens.server.render.panels.intercom.IntercomVars
 import tech.shaffersoftworks.remotescreens.server.render.panels.intercom.hasIntercomTile
 import tech.shaffersoftworks.remotescreens.shared.Grid
@@ -60,16 +61,22 @@ internal class SessionDocument(
         intercom = values.intercomView,
     )
 
-    /** Builds the main document for [screen], opening on the page the tablet last reported. */
-    suspend fun renderScreen(screen: Screen): RenderedDoc =
-        ScreenRenderer.render(
-            screen = screen,
+    /**
+     * Builds the main document for [screen], opening on the page the tablet last reported. A small panel gets the
+     * screen cut down to what it can draw.
+     */
+    suspend fun renderScreen(screen: Screen): RenderedDoc {
+        val shown = if (link.capabilities.panel) screen.panelProfile() else screen
+
+        return ScreenRenderer.render(
+            screen = shown,
             device = link.device,
             input = renderInput(
-                services.renderDataRepository.loadForScreen(screen = screen, panels = values.panels(screen.id)),
+                services.renderDataRepository.loadForScreen(screen = shown, panels = values.panels(shown.id)),
             ),
             initialPage = values.page,
         )
+    }
 
     /**
      * Builds [screen] and publishes it in the main slot. With [force], the document and its pictures are sent even

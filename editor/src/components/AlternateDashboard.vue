@@ -9,6 +9,7 @@ import CrashReportingPanel from './CrashReportingPanel.vue'
 import DashboardLayoutSwitch from './DashboardLayoutSwitch.vue'
 import DeviceInfoDialog from './DeviceInfoDialog.vue'
 import EnrollTabletPanel from './EnrollTabletPanel.vue'
+import Esp32PanelsDialog from './Esp32PanelsDialog.vue'
 import IntegrationInstallPanel from './IntegrationInstallPanel.vue'
 import IntegrationReminderDialog from './IntegrationReminderDialog.vue'
 import IntercomDesk from './IntercomDesk.vue'
@@ -42,6 +43,7 @@ const {
   screenMenu,
   creating,
   enrolling,
+  esp32PanelsOpen,
   intercomOpen,
   adbOpen,
   notificationTargets,
@@ -97,6 +99,7 @@ function openSettings(): void {
     <IntegrationReminderDialog v-if="reminderOpen" @close="closeIntegrationReminder" />
     <DeviceInfoDialog v-if="infoDeviceId" :device-id="infoDeviceId" @close="infoDeviceId = null" />
     <EnrollTabletPanel v-if="enrolling" @close="enrolling = false" />
+    <Esp32PanelsDialog v-if="esp32PanelsOpen" @close="esp32PanelsOpen = false" />
 
     <header class="dashboard-header">
       <div class="brand"><img class="brand-icon" :src="brandIcon" alt="" width="30" height="30" /><span>Remote Screens</span></div>
@@ -190,6 +193,7 @@ function openSettings(): void {
               <a v-if="state.info?.playerApp" class="ghost" href="api/player.apk">Download app ({{ state.info.playerApp }})</a>
               <a v-else class="ghost" :href="playerReleaseUrl(state.info?.version)" target="_blank" rel="noopener">Download app</a>
               <button class="ghost" aria-haspopup="dialog" :aria-expanded="enrolling" @click="enrolling = true">Enroll a tablet</button>
+              <button v-if="state.info?.esp32Panels" class="ghost" aria-haspopup="dialog" :aria-expanded="esp32PanelsOpen" @click="esp32PanelsOpen = true">ESP32 panels</button>
             </div>
           </div>
 

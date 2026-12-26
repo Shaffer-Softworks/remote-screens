@@ -1,0 +1,737 @@
+#include <arpa/inet.h>
+#include <fcntl.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
+
+#include <algorithm>
+#include <csignal>
+#include <cstring>
+#include <fstream>
+#include <iostream>
+#include <iterator>
+#include <memory>
+#include <random>
+
+#include "bridge.h"
+#include "simulated_hardware.h"
+
+/** Runs the bridge, a small stand-in for the add-on and the board's own loop together, with one clock for all. */
+namespace {
+
+int failures = 0;
+
+bool check(bool passed, const std::string& what) {
+    if (!passed) {
+        failures++;
+        std::cerr << "FAILED: " << what << std::endl;
+    }
+    return passed;
+}
+
+std::vector<uint8_t> readFile(const std::string& path) {
+    std::ifstream file(path, std::ios::binary);
+    return std::vector<uint8_t>((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+}
+
+std::string base64(const std::vector<uint8_t>& bytes) {
+    static constexpr char DIGITS[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string text;
+    for (size_t index = 0; index < bytes.size(); index += 3) {
+        uint32_t group = static_cast<uint32_t>(bytes[index]) << 16;
+        if (index + 1 < bytes.size()) group |= static_cast<uint32_t>(bytes[index + 1]) << 8;
+        if (index + 2 < bytes.size()) group |= bytes[index + 2];
+        text += DIGITS[group >> 18 & 63];
+        text += DIGITS[group >> 12 & 63];
+        text += index + 1 < bytes.size() ? DIGITS[group >> 6 & 63] : '=';
+        text += index + 2 < bytes.size() ? DIGITS[group & 63] : '=';
+    }
+    return text;
+}
+
+int listenLocally(int* port) {
+    int handle = socket(AF_INET, SOCK_STREAM, 0);
+    sockaddr_in here = {};
+    here.sin_family = AF_INET;
+    here.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    socklen_t size = sizeof(here);
+    if (bind(handle, reinterpret_cast<sockaddr*>(&here), size) != 0 || listen(handle, 4) != 0) return -1;
+    getsockname(handle, reinterpret_cast<sockaddr*>(&here), &size);
+    *port = ntohs(here.sin_port);
+    fcntl(handle, F_SETFL, O_NONBLOCK);
+    return handle;
+}
+
+int connectLocally(int port) {
+    int handle = socket(AF_INET, SOCK_STREAM, 0);
+    sockaddr_in there = {};
+    there.sin_family = AF_INET;
+    there.sin_port = htons(static_cast<uint16_t>(port));
+    there.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    if (connect(handle, reinterpret_cast<sockaddr*>(&there), sizeof(there)) != 0) return -1;
+    fcntl(handle, F_SETFL, O_NONBLOCK);
+    return handle;
+}
+
+/** The add-on's side of the WebSocket. */
+class FakeServer {
+public:
+    FakeServer() { listener = listenLocally(&port); }
+    ~FakeServer() {
+        drop();
+        close(listener);
+    }
+
+    void step() {
+        if (client < 0) {
+            client = accept(listener, nullptr, nullptr);
+            if (client < 0) return;
+            fcntl(client, F_SETFL, O_NONBLOCK);
+        }
+        char bytes[4096];
+        ssize_t count = recv(client, bytes, sizeof(bytes), 0);
+        if (count == 0) {
+            drop();
+            return;
+        }
+        if (count > 0) in.append(bytes, static_cast<size_t>(count));
+        if (!isUpgraded) {
+            size_t end = in.find("\r\n\r\n");
+            if (end == std::string::npos) return;
+            check(in.rfind("GET /player HTTP/1.1\r\n", 0) == 0, "the bridge asks for the player socket");
+            in.erase(0, end + 4);
+            isUpgraded = true;
+            raw("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n");
+        }
+        while (takeFrame()) {
+        }
+    }
+
+    void raw(const std::string& bytes) {
+        size_t at = 0;
+        while (at < bytes.size()) {
+            ssize_t count = send(client, bytes.data() + at, bytes.size() - at, 0);
+            if (count > 0) at += static_cast<size_t>(count);
+            else if (errno != EAGAIN) return;
+        }
+    }
+
+    static std::string frame(int first, const std::string& payload) {
+        std::string out(1, static_cast<char>(first));
+        if (payload.size() < 126) return out + static_cast<char>(payload.size()) + payload;
+        out += static_cast<char>(127);
+        for (int shift = 56; shift >= 0; shift -= 8) out += static_cast<char>(static_cast<uint64_t>(payload.size()) >> shift);
+        return out + payload;
+    }
+
+    void say(const std::string& json) { raw(frame(0x81, json)); }
+
+    void drop() {
+        if (client >= 0) close(client);
+        client = -1;
+        isUpgraded = false;
+        in.clear();
+    }
+
+    /** What came since the last call, with [part] in it. */
+    int took(const std::string& part) {
+        auto count = std::count_if(messages.begin(), messages.end(), [&](const std::string& text) { return text.find(part) != std::string::npos; });
+        messages.clear();
+        return static_cast<int>(count);
+    }
+
+    int port = 0;
+    int pongs = 0;
+    std::vector<std::string> messages;
+
+private:
+    bool takeFrame() {
+        if (in.size() < 6) return false;
+        auto byte = [&](size_t index) { return static_cast<uint8_t>(in[index]); };
+        size_t length = byte(1) & 0x7F;
+        size_t head = 2;
+        if (length == 127) {
+            if (in.size() < 14) return false;
+            length = 0;
+            for (size_t index = 2; index < 10; index++) length = length << 8 | byte(index);
+            head = 10;
+        }
+        if (in.size() < head + 4 + length) return false;
+        check((byte(1) & 0x80) != 0, "the bridge masks what it sends");
+        std::string payload;
+        for (size_t index = 0; index < length; index++) payload += static_cast<char>(byte(head + 4 + index) ^ byte(head + index % 4));
+        int code = byte(0) & 0x0F;
+        in.erase(0, head + 4 + length);
+        if (code == 1) messages.push_back(payload);
+        if (code == 9) raw(frame(0x8A, payload));
+        if (code == 10) pongs++;
+        return true;
+    }
+
+    int listener = -1;
+    int client = -1;
+    bool isUpgraded = false;
+    std::string in;
+};
+
+constexpr char KEY[] = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+constexpr char OTHER_KEY[] = "10112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+
+mirror::Key keyOf(const char* text) {
+    mirror::Key key;
+    check(mirror::readKey(text, &key), "the key is read");
+    return key;
+}
+
+struct Pages {
+    std::vector<uint8_t> bytes = readFile(MIRROR_PAGES_PATH);
+    PanelDocument document;
+    Pages() {
+        std::string error;
+        check(document.load(bytes.data(), bytes.size(), &error), "the test page loads " + error);
+        document.layout();
+    }
+
+    /** A place that runs an action starting with [prefix]. */
+    std::pair<int, int> find(const std::string& prefix) {
+        document.layout();
+        for (int y = 2; y < document.height; y += 4) {
+            for (int x = 2; x < document.width; x += 4) {
+                if (document.hit(static_cast<float>(x), static_cast<float>(y)).rfind(prefix, 0) == 0) return {x, y};
+            }
+        }
+        check(false, "the test page has " + prefix);
+        return {0, 0};
+    }
+
+    /** The page drawn afresh by the panel's own code, as 16-bit pixels. */
+    Picture direct(int page) const {
+        PanelDocument fresh;
+        std::string error;
+        fresh.load(bytes.data(), bytes.size(), &error);
+        fresh.setVar("page", "int", std::to_string(page));
+        fresh.layout();
+        fresh.dirty = PanelRect{0, 0, fresh.width, fresh.height};
+        std::vector<uint32_t> pixels(static_cast<size_t>(fresh.width) * static_cast<size_t>(fresh.height), 0xFF000000u);
+        PanelFrame frame;
+        check(panelPaint(&fresh, pixels.data(), fresh.width, fresh.height, "", &frame), "the direct drawing works");
+        Picture picture;
+        for (uint32_t pixel : pixels) {
+            picture.push_back(static_cast<uint16_t>((pixel & 0xF8) << 8 | (pixel >> 5 & 0x7E0) | (pixel >> 19 & 0x1F)));
+        }
+        return picture;
+    }
+};
+
+struct World {
+    explicit World(const char* boardKey = KEY)
+        : width(pages.document.width),
+          height(pages.document.height),
+          hardware(width, height, [this] { return nowUs; }),
+          loop(std::make_unique<BoardLoop>(&hardware, keyOf(boardKey), width, height)) {
+        check(loop->listenOn(0, true), "the board listens");
+        boardPort = loop->port();
+        startBridge();
+    }
+
+    void startBridge() {
+        BridgeSettings settings;
+        settings.server = "127.0.0.1:" + std::to_string(server.port);
+        settings.deviceId = "test";
+        settings.key = keyOf(KEY);
+        settings.width = width;
+        settings.height = height;
+        bridge = std::make_unique<Bridge>(settings, saved);
+        bridge->nowMs = [this] { return nowUs / 1000; };
+        bridge->log = [this](const std::string& line) { log.push_back(line); };
+        bridge->boardAddress = [this] { return "127.0.0.1:" + std::to_string(boardPort); };
+        bridge->savePairing = [this](const PanelPairing& pairing) { saved = pairing; };
+        bridge->begin();
+    }
+
+    void step() {
+        if (bridge != nullptr) bridge->step(0);
+        if (loop != nullptr) loop->step(1);
+        server.step();
+        nowUs += 10 * 1000;
+    }
+
+    bool until(const std::function<bool()>& isDone, const std::string& what, int limitMs = 20 * 1000) {
+        int64_t end = nowUs + int64_t{limitMs} * 1000;
+        while (nowUs < end) {
+            if (isDone()) return true;
+            step();
+        }
+        return check(isDone(), what);
+    }
+
+    void run(int milliseconds) {
+        int64_t end = nowUs + int64_t{milliseconds} * 1000;
+        while (nowUs < end) step();
+    }
+
+    void sendPage() {
+        server.say("{\"type\":\"document\",\"slot\":\"main\",\"revision\":7,\"data\":\"" + base64(pages.bytes) + "\"}");
+    }
+
+    /** Connects everything, with the page on the glass. */
+    bool begin() {
+        if (!until([&] { return server.took("\"hello\"") > 0; }, "the bridge says hello")) return false;
+        server.say("{\"type\":\"welcome\",\"token\":\"secret\",\"serverId\":\"server\"}");
+        sendPage();
+        return until([&] { return hardware.glass == pages.direct(0); }, "the first page is on the glass, exactly as drawn directly");
+    }
+
+    bool hasLogged(const std::string& part) const {
+        return std::any_of(log.begin(), log.end(), [&](const std::string& line) { return line.find(part) != std::string::npos; });
+    }
+
+    int64_t nowUs = 1000 * 1000;
+    Pages pages;
+    const int width;
+    const int height;
+    SimulatedHardware hardware;
+    std::unique_ptr<BoardLoop> loop;
+    int boardPort = 0;
+    FakeServer server;
+    std::unique_ptr<Bridge> bridge;
+    PanelPairing saved;
+    std::vector<std::string> log;
+};
+
+std::string hex(const mirror::Mac& mac) {
+    std::string text;
+    for (uint8_t part : mac) {
+        text += "0123456789abcdef"[part >> 4];
+        text += "0123456789abcdef"[part & 15];
+    }
+    return text;
+}
+
+void testProofs() {
+    // Made with Python's hmac module.
+    mirror::Key key = keyOf(KEY);
+    std::string longer(200, 'a');
+    auto of = [&](const std::string& text) { return hex(mirror::hmac(key, reinterpret_cast<const uint8_t*>(text.data()), text.size())); };
+    check(of("") == "49f7d87dba406288bff865eea0fa16ad9ebdadd0d9868b9b9f478b3f7ca15624", "HMAC of nothing");
+    check(of("what do ya want for nothing?") == "f88728429bfc49fe0469e1c1680d4a0296fa44aec2669416a3bd4aede19edcdb", "HMAC of a sentence");
+    check(of(longer) == "71ce7d7fb4ca9cfa74ac0aa83f61182d994daeba722cc5e574c18a7b79baded9", "HMAC of several blocks");
+    check(of(longer.substr(0, 55)) == "f20f233c019063072dcbf2b85684588c2d29e6940b7847c9ec2d18984c6c9981", "HMAC that just fits its padding");
+    check(of(longer.substr(0, 56)) == "1ffd761edffd928c301e32315583781a642541cb4f760acff90b805563673547", "HMAC that just does not");
+    mirror::Hello hello;
+    mirror::Nonce nonce{};
+    check(mirror::bridgeProof(key, hello, nonce) != mirror::boardProof(key, hello, nonce), "a proof cannot be sent back");
+    mirror::Hello other = hello;
+    other.nonce[0] = 1;
+    check(mirror::bridgeProof(key, hello, nonce) != mirror::bridgeProof(key, other, nonce), "a proof is for one connection");
+    mirror::Key ignored;
+    check(!mirror::readKey("", &ignored) && !mirror::readKey(std::string(64, '0'), &ignored), "no key and an all-zero key are refused");
+    check(!mirror::readKey(std::string(63, 'a'), &ignored) && !mirror::readKey(std::string(64, 'g'), &ignored), "a wrong key text is refused");
+}
+
+void testPacking() {
+    std::mt19937 random(1);
+    std::vector<uint8_t> packed(mirror::STRIP_BYTES);
+    std::vector<uint8_t> back(mirror::STRIP_BYTES);
+    for (int round = 0; round < 3000; round++) {
+        std::vector<uint8_t> data(random() % mirror::STRIP_BYTES + 1);
+        uint32_t variety = 1u << random() % 9;
+        uint32_t run = 1 + random() % 40;
+        uint8_t value = 0;
+        for (size_t index = 0; index < data.size(); index++) {
+            if (random() % run == 0) value = static_cast<uint8_t>(random() % variety);
+            data[index] = value;
+        }
+        size_t size = mirror::pack(data.data(), data.size(), packed.data(), data.size());
+        if (size == 0) continue;
+        bool isSame = mirror::unpack(packed.data(), size, back.data(), data.size()) == data.size() && std::equal(data.begin(), data.end(), back.begin());
+        if (!check(isSame, "packed data comes back whole")) return;
+        // Exactly sized copies, so that the sanitizer sees any step outside them.
+        std::vector<uint8_t> damaged(packed.begin(), packed.begin() + static_cast<std::ptrdiff_t>(random() % size));
+        std::vector<uint8_t> room(data.size());
+        mirror::unpack(damaged.data(), damaged.size(), room.data(), room.size());
+        damaged.assign(packed.begin(), packed.begin() + static_cast<std::ptrdiff_t>(size));
+        for (int hit = 0; hit < 4; hit++) damaged[random() % size] = static_cast<uint8_t>(random());
+        check(mirror::unpack(damaged.data(), damaged.size(), room.data(), room.size()) <= room.size(), "damaged data stays in its buffer");
+        std::vector<uint8_t> tight(data.size() - 1);
+        check(mirror::unpack(packed.data(), size, tight.data(), tight.size()) == 0, "data that does not fit is refused");
+    }
+}
+
+void testChangedParts() {
+    constexpr int WIDTH = 320;
+    constexpr int HEIGHT = 470;
+    std::mt19937 random(2);
+    Picture before(WIDTH * HEIGHT);
+    for (int round = 0; round < 200; round++) {
+        Picture after = before;
+        for (uint32_t spot = random() % 6; spot > 0; spot--) {
+            int x = static_cast<int>(random() % WIDTH);
+            int y = static_cast<int>(random() % HEIGHT);
+            int right = std::min<int>(WIDTH, x + 1 + static_cast<int>(random() % 100));
+            int bottom = std::min<int>(HEIGHT, y + 1 + static_cast<int>(random() % 100));
+            for (int row = y; row < bottom; row++) {
+                for (int column = x; column < right; column++) after[static_cast<size_t>(row * WIDTH + column)] = static_cast<uint16_t>(random());
+            }
+        }
+        Picture glass = round % 10 == 0 ? Picture(before.size(), 0xABCD) : before;
+        std::vector<int> times(before.size());
+        for (const mirror::StripHead& strip : changedStrips(round % 10 == 0 ? Picture() : before, after, WIDTH, HEIGHT)) {
+            if (!check(strip.fits(WIDTH, HEIGHT), "each strip fits")) return;
+            for (int y = strip.y; y < strip.y + strip.height; y++) {
+                for (int x = strip.x; x < strip.x + strip.width; x++) {
+                    glass[static_cast<size_t>(y * WIDTH + x)] = after[static_cast<size_t>(y * WIDTH + x)];
+                    times[static_cast<size_t>(y * WIDTH + x)]++;
+                }
+            }
+        }
+        if (!check(glass == after, "the strips make the new picture")) return;
+        if (!check(*std::max_element(times.begin(), times.end()) <= 1, "no pixel is sent twice")) return;
+        before = after;
+    }
+    check(changedStrips(before, before, WIDTH, HEIGHT).empty(), "nothing is sent for the same picture");
+}
+
+void testPageAndTaps() {
+    World world;
+    if (!world.begin()) return;
+    check(world.saved.token == "secret", "the pairing is saved");
+    world.hardware.pixelsShown = 0;
+    auto lamp = world.pages.find("lamp|");
+    world.hardware.touch(true, lamp.first, lamp.second);
+    world.until([&] { return world.hardware.pixelsShown > 0; }, "the pressed tile lights up at once", 200);
+    check(world.hardware.pixelsShown < world.width * world.height / 2, "only the tile is sent, not the page");
+    check(world.hardware.glass != world.pages.direct(0), "the pressed tile looks different");
+    world.step();
+    check(world.server.took("\"action\"") == 1, "the tap reaches the add-on once");
+    world.hardware.touch(false, lamp.first, lamp.second);
+    world.until([&] { return world.hardware.glass == world.pages.direct(0); }, "the tile goes back after the release", 500);
+    check(world.server.took("\"action\"") == 0, "a release does nothing more");
+    world.hardware.touch(true, lamp.first, lamp.second);
+    world.run(2500);
+    check(world.hardware.glass == world.pages.direct(0), "a lost release does not leave the tile lit");
+    world.server.raw(FakeServer::frame(0x89, "are you there"));
+    world.run(100);
+    check(world.server.pongs == 1, "a ping of the add-on is answered");
+    check(world.hasLogged("after the touch"), "the time from the touch to the glass is logged");
+}
+
+void testTouchDuringPageChange() {
+    World world;
+    if (!world.begin()) return;
+    auto turn = world.pages.find("_|page|1");
+    auto lamp = world.pages.find("lamp|");
+    world.server.took("");
+    // Both before the new page is on the glass: the second was aimed at a tile of the old one.
+    world.hardware.touch(true, turn.first, turn.second);
+    world.hardware.touch(false, turn.first, turn.second);
+    world.hardware.touch(true, lamp.first, lamp.second);
+    world.until([&] { return world.hardware.glass == world.pages.direct(1); }, "the tap turns the page");
+    world.run(100);
+    std::vector<std::string> said = world.server.messages;
+    check(world.server.took("\"action\"") == 0, "a touch on the old page presses nothing");
+    check(std::any_of(said.begin(), said.end(), [](const std::string& text) { return text.find("\"page\"") != std::string::npos; }), "the add-on hears of the page");
+    check(world.hasLogged("touch ignored"), "the ignored touch is logged");
+    // A new page from the add-on while a finger comes down.
+    world.sendPage();
+    world.hardware.touch(true, lamp.first, lamp.second);
+    world.bridge->step(0);
+    world.bridge->step(0);
+    world.run(300);
+    check(world.server.took("\"action\"") == 0, "a touch while a page arrives presses nothing");
+    world.hardware.touch(true, lamp.first, lamp.second);
+    world.run(100);
+    check(world.server.took("\"action\"") == 1, "the next touch works, also when the new page looks the same");
+}
+
+void testDrops() {
+    World world;
+    if (!world.begin()) return;
+    // The bridge restarts quickly.
+    world.bridge.reset();
+    world.run(1000);
+    check(world.hardware.glass == world.pages.direct(0), "a short drop leaves the page alone");
+    world.startBridge();
+    world.server.drop();
+    if (!world.begin()) return;
+    check(world.saved.token == "secret", "the pairing is still there");
+    // The bridge stays away.
+    world.bridge.reset();
+    world.server.drop();
+    world.run(5000);
+    check(world.hardware.glass != world.pages.direct(0), "a notice appears when the bridge stays away");
+    Picture connecting = world.hardware.glass;
+    world.hardware.network.clear();
+    world.run(100);
+    check(world.hardware.glass != connecting, "without a network the notice is another one");
+    world.hardware.network = "192.168.1.50";
+    world.hardware.brightness = 0;
+    world.hardware.touch(true, 5, 5);
+    world.run(100);
+    check(world.hardware.brightness == 100, "a touch lights a dark notice");
+    world.startBridge();
+    if (!world.begin()) return;
+    // The board restarts, and forgets its picture.
+    world.loop.reset();
+    std::fill(world.hardware.glass.begin(), world.hardware.glass.end(), uint16_t{0});
+    world.loop = std::make_unique<BoardLoop>(&world.hardware, keyOf(KEY), world.width, world.height);
+    check(world.loop->listenOn(0, true), "the board listens again");
+    world.boardPort = world.loop->port();
+    world.until([&] { return world.hardware.glass == world.pages.direct(0); }, "the whole page is sent after the board restarts, at its new address");
+    // The add-on goes away and comes back.
+    world.server.drop();
+    world.server.took("");
+    world.until([&] { return world.server.took("\"token\":\"secret\"") > 0; }, "the bridge comes back to the add-on with its pairing");
+    world.server.say("{\"type\":\"welcome\",\"serverId\":\"server\"}");
+    world.run(500);
+    check(world.hardware.glass == world.pages.direct(0), "the page stays");
+}
+
+void testSilence() {
+    World world;
+    if (!world.begin()) return;
+    // A bridge that hangs: the connection is open, but nothing comes.
+    auto bridge = std::move(world.bridge);
+    world.run(7000);
+    check(std::find(world.hardware.lines.begin(), world.hardware.lines.end(), "bridge dropped: silent") != world.hardware.lines.end(), "the board drops a silent bridge");
+    world.bridge = std::move(bridge);
+    world.run(2000);
+    check(world.hardware.glass == world.pages.direct(0) && world.bridge->board.isReady(), "it is taken back when it goes on");
+    world.log.clear();
+    // A board that hangs.
+    auto loop = std::move(world.loop);
+    world.run(7000);
+    check(world.hasLogged("board: silent"), "the bridge drops a silent board");
+    world.loop = std::move(loop);
+    world.run(8000);
+    check(world.bridge->board.isReady(), "the bridge comes back to it");
+    // Idle, both stay connected.
+    world.log.clear();
+    world.run(30 * 1000);
+    for (const std::string& line : world.log) check(false, "nothing is dropped or sent while nothing happens: " + line);
+}
+
+void testStandby() {
+    World world;
+    if (!world.begin()) return;
+    world.server.say("{\"type\":\"settings\",\"settings\":{\"brightness\":70,\"standbyMinutes\":1}}");
+    world.until([&] { return world.hardware.brightness == 70; }, "the brightness of the add-on is used");
+    world.run(61 * 1000);
+    check(world.hardware.brightness == 0, "the panel goes to standby");
+    check(world.server.took("\"awake\":false") == 1, "the add-on hears of it");
+    auto lamp = world.pages.find("lamp|");
+    world.hardware.touch(true, lamp.first, lamp.second);
+    world.until([&] { return world.hardware.brightness == 70; }, "a touch wakes it", 200);
+    world.run(50);
+    check(world.server.took("\"action\"") == 0, "the touch that wakes it presses nothing");
+}
+
+void testRefusal() {
+    World world;
+    for (int round = 0; round < 3; round++) {
+        if (!world.until([&] { return world.server.took("\"hello\"") > 0; }, "the bridge says hello")) return;
+        world.server.raw(FakeServer::frame(0x88, "\x03\xf0"));
+        world.run(100);
+        world.server.drop();
+    }
+    Picture refused = world.hardware.glass;
+    world.until([&] { return world.server.took("\"hello\"") > 0; }, "the bridge keeps trying");
+    world.server.say("{\"type\":\"welcome\",\"pairingCode\":\"123456\",\"serverId\":\"server\"}");
+    world.run(200);
+    check(world.hardware.glass != refused, "a pairing code is shown");
+    std::string whole = "{\"type\":\"document\",\"slot\":\"main\",\"revision\":7,\"data\":\"" + base64(world.pages.bytes) + "\"}";
+    // In fragments, with a ping in between.
+    world.server.raw(FakeServer::frame(0x01, whole.substr(0, 1000)) + FakeServer::frame(0x89, "") + FakeServer::frame(0x80, whole.substr(1000)));
+    world.until([&] { return world.hardware.glass == world.pages.direct(0); }, "a page in fragments is put together");
+    // Longer than any message may be.
+    std::string head = "\x81\x7f";
+    head += std::string(4, '\0') + std::string("\x7f\0\0\0", 4);
+    world.server.raw(head);
+    world.until([&] { return world.server.took("\"hello\"") > 0; }, "an oversized message ends the connection, and it comes back");
+}
+
+/** A stranger, or a broken bridge, at the board's door. */
+struct Visitor {
+    explicit Visitor(World* world) : world(world), handle(connectLocally(world->boardPort)) {}
+    ~Visitor() { close(handle); }
+
+    void say(const std::vector<uint8_t>& bytes) const {
+        size_t at = 0;
+        while (at < bytes.size()) {
+            ssize_t count = send(handle, bytes.data() + at, bytes.size() - at, 0);
+            if (count > 0) at += static_cast<size_t>(count);
+            else if (errno != EAGAIN) return;
+            world->step();
+        }
+    }
+
+    void say(mirror::Kind kind, const std::vector<uint8_t>& payload) const {
+        std::vector<uint8_t> message(mirror::HEADER_BYTES);
+        mirror::putHeader(message.data(), kind, payload.size());
+        message.insert(message.end(), payload.begin(), payload.end());
+        say(message);
+    }
+
+    /** Whether the board closes the connection within [limitMs]. */
+    bool isDropped(int limitMs) const {
+        char bytes[512];
+        for (int waited = 0; waited < limitMs; waited += 10) {
+            world->step();
+            ssize_t count = recv(handle, bytes, sizeof(bytes), 0);
+            if (count == 0 || (count < 0 && errno != EAGAIN)) return true;
+        }
+        return false;
+    }
+
+    /** Proves that it has [key]. */
+    void enter(const mirror::Key& key, uint8_t version = mirror::VERSION) const {
+        std::vector<uint8_t> got(mirror::HEADER_BYTES + mirror::Hello::BYTES);
+        size_t count = 0;
+        for (int round = 0; round < 100 && count < got.size(); round++) {
+            world->step();
+            ssize_t more = recv(handle, got.data() + count, got.size() - count, 0);
+            if (more > 0) count += static_cast<size_t>(more);
+        }
+        mirror::Hello hello;
+        check(mirror::takeHello(got.data() + mirror::HEADER_BYTES, mirror::Hello::BYTES, &hello), "the board says hello");
+        hello.version = version;
+        mirror::Nonce nonce{};
+        mirror::Mac proof = mirror::bridgeProof(key, hello, nonce);
+        std::vector<uint8_t> said(nonce.begin(), nonce.end());
+        said.insert(said.end(), proof.begin(), proof.end());
+        say(mirror::Kind::PROOF, said);
+    }
+
+    World* world;
+    int handle;
+};
+
+std::vector<uint8_t> strip(int x, int y, int width, int height, mirror::Encoding encoding, size_t dataBytes) {
+    std::vector<uint8_t> bytes(mirror::STRIP_HEAD_BYTES + dataBytes, 0x5A);
+    mirror::putStripHead(bytes.data(), {x, y, width, height, encoding});
+    return bytes;
+}
+
+void testStrangers() {
+    World world;
+    world.bridge.reset();
+    world.run(50);
+    Picture before = world.hardware.glass;
+    auto isTouched = [&] { return world.hardware.glass != before; };
+    check(Visitor(&world).isDropped(4000), "a stranger that says nothing is dropped");
+    {
+        Visitor visitor(&world);
+        visitor.enter(keyOf(OTHER_KEY));
+        check(visitor.isDropped(200), "another key is dropped");
+    }
+    {
+        Visitor visitor(&world);
+        visitor.enter(keyOf(KEY), mirror::VERSION + 1);
+        check(visitor.isDropped(200), "a proof for another version is dropped");
+    }
+    {
+        Visitor visitor(&world);
+        visitor.say(mirror::Kind::STRIP, strip(0, 0, 10, 10, mirror::Encoding::RAW, 200));
+        check(visitor.isDropped(200) && !isTouched(), "nobody draws without a proof");
+    }
+    {
+        Visitor visitor(&world);
+        visitor.say({'G', 'E', 'T', ' ', '/', '\r', '\n'});
+        check(visitor.isDropped(200), "a web browser is dropped");
+    }
+    using mirror::Encoding;
+    using mirror::Kind;
+    int right = world.width;
+    int bottom = world.height;
+    const std::vector<std::pair<std::string, std::pair<Kind, std::vector<uint8_t>>>> bad = {
+        {"a strip past the right edge", {Kind::STRIP, strip(right - 5, 0, 10, 10, Encoding::RAW, 200)}},
+        {"a strip past the bottom", {Kind::STRIP, strip(0, bottom - 5, 10, 10, Encoding::RAW, 200)}},
+        {"a strip of 65535", {Kind::STRIP, strip(65535, 65535, 65535, 65535, Encoding::RAW, 200)}},
+        {"a strip larger than the buffer", {Kind::STRIP, strip(0, 0, 100, 100, Encoding::PACKED, 200)}},
+        {"an empty strip", {Kind::STRIP, strip(0, 0, 0, 10, Encoding::RAW, 1)}},
+        {"a strip with too few pixels", {Kind::STRIP, strip(0, 0, 10, 10, Encoding::RAW, 199)}},
+        {"a strip with too many pixels", {Kind::STRIP, strip(0, 0, 10, 10, Encoding::RAW, 201)}},
+        {"a damaged strip", {Kind::STRIP, strip(0, 0, 10, 10, Encoding::PACKED, 40)}},
+        {"an unknown encoding", {Kind::STRIP, strip(0, 0, 10, 10, static_cast<Encoding>(7), 200)}},
+        {"an oversized strip", {Kind::STRIP, strip(0, 0, 10, 10, Encoding::RAW, mirror::STRIP_BYTES + 1)}},
+        {"a message for the bridge", {Kind::TOUCH, std::vector<uint8_t>(mirror::Touch::BYTES)}},
+        {"a light above full", {Kind::LIGHT, {101}}},
+        {"an unknown message", {static_cast<Kind>(99), {1}}},
+    };
+    for (const auto& item : bad) {
+        Visitor visitor(&world);
+        visitor.enter(keyOf(KEY));
+        visitor.say(item.second.first, item.second.second);
+        check(visitor.isDropped(200) && !isTouched(), item.first + " is refused");
+    }
+    {
+        Visitor visitor(&world);
+        visitor.enter(keyOf(KEY));
+        std::vector<uint8_t> whole = strip(0, 0, 10, 10, Encoding::RAW, 200);
+        std::vector<uint8_t> message(mirror::HEADER_BYTES);
+        mirror::putHeader(message.data(), Kind::STRIP, whole.size());
+        message.insert(message.end(), whole.begin(), whole.begin() + 50);
+        visitor.say(message);
+        world.run(50);
+    }
+    world.run(50);
+    check(!isTouched(), "half a strip draws nothing");
+    check(std::find(world.hardware.lines.begin(), world.hardware.lines.end(), "bridge dropped: cut off inside a message") != world.hardware.lines.end(), "a cut-off message is noticed");
+    std::mt19937 random(3);
+    for (int round = 0; round < 200; round++) {
+        Visitor visitor(&world);
+        if (round % 2 == 0) visitor.enter(keyOf(KEY));
+        std::vector<uint8_t> noise(random() % 300);
+        for (uint8_t& part : noise) part = static_cast<uint8_t>(random() % (round % 3 == 0 ? 20 : 256));
+        visitor.say(noise);
+        world.step();
+    }
+    world.startBridge();
+    world.begin();
+}
+
+void testWrongKey() {
+    World world(OTHER_KEY);
+    world.run(3000);
+    check(world.hasLogged("did not accept our key"), "a board with another key is reported");
+    check(!world.bridge->board.isReady(), "and gets no picture");
+}
+
+void testAddresses() {
+    Stream stream;
+    std::string problem;
+    for (const char* address : {"8.8.8.8", "172.32.0.1:80", "11.0.0.1", "192.169.0.1", "0.0.0.0"}) {
+        check(!stream.open(address, 80, &problem), std::string(address) + " is refused");
+    }
+    for (const char* address : {"", ":80", "127.0.0.1:0", "127.0.0.1:70000"}) {
+        check(!stream.open(address, 80, &problem), "a wrong address is refused");
+    }
+}
+
+}  // namespace
+
+int main() {
+    std::signal(SIGPIPE, SIG_IGN);
+    std::vector<uint8_t> font = readFile(MIRROR_FONT_PATH);
+    panelSetFont(font.data(), font.size());
+    const std::pair<const char*, void (*)()> tests[] = {
+        {"proofs", testProofs},
+        {"packing", testPacking},
+        {"changed parts", testChangedParts},
+        {"page and taps", testPageAndTaps},
+        {"touch during a page change", testTouchDuringPageChange},
+        {"dropped connections", testDrops},
+        {"silence", testSilence},
+        {"standby", testStandby},
+        {"refusal and long messages", testRefusal},
+        {"strangers and bad messages", testStrangers},
+        {"wrong key", testWrongKey},
+        {"addresses", testAddresses},
+    };
+    for (const auto& test : tests) {
+        int before = failures;
+        test.second();
+        std::cout << (failures == before ? "passed: " : "FAILED: ") << test.first << std::endl;
+    }
+    return failures == 0 ? 0 : 1;
+}

@@ -1,0 +1,37 @@
+menu "Panel"
+
+config PANEL_WIFI_SSID
+    string "Wi-Fi network"
+    default ""
+    help
+        Stored in the firmware image on the device. The Home Assistant token is not.
+
+config PANEL_WIFI_PASSWORD
+    string "Wi-Fi password"
+    default ""
+
+config PANEL_WIDTH
+    int "Width in dp"
+    default 720
+    range 1 1920
+
+config PANEL_HEIGHT
+    int "Height in dp"
+    default 720
+    range 1 1920
+
+config PANEL_SERVER
+    string "Server address"
+    default ""
+    help
+        host:port of the Remote Screens server, for example 192.0.2.10:8100.
+        Leave empty to discover _remotescreens._tcp.
+
+config PANEL_DEBUG_SCREENSHOT
+    bool "Send a screenshot over serial after each start"
+    default n
+    help
+        For debugging. Prints the first frame, at a quarter of its size, between FRAME_BEGIN and FRAME_END.
+        At 115200 baud the panel does not paint or answer taps for about 8 seconds, and the task watchdog reports it.
+
+endmenu

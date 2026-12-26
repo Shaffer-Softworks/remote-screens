@@ -1,0 +1,52 @@
+# The Waveshare ESP32-S3 4-inch, 480x480, a screen with a parallel (RGB) connection. Only built, never run.
+esphome:
+  name: remote-screens-rgb
+
+esp32:
+  variant: esp32s3
+  flash_size: 16MB
+  framework:
+    type: esp-idf
+
+logger:
+
+api:
+
+ota:
+  - platform: esphome
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+external_components:
+  - source:
+      type: local
+      path: ../components
+    components: [remote_screens_mirror]
+
+psram:
+  mode: octal
+  speed: 80MHz
+
+spi:
+  clk_pin: GPIO2
+  mosi_pin: GPIO1
+
+i2c:
+  sda: GPIO15
+  scl: GPIO7
+
+display:
+  - platform: mipi_rgb
+    id: glass
+    model: WAVESHARE-4-480X480
+
+touchscreen:
+  - platform: gt911
+    id: finger
+    display: glass
+
+remote_screens_mirror:
+  display: glass
+  touchscreen: finger

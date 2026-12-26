@@ -2,6 +2,7 @@
 // The tablets on the wall: pair one, see which screen each shows, and give it another.
 import { draggedTablet, tabletState } from '../../model/stage'
 import type { PlayerStatus, Screen } from '../../model/types'
+import { state } from '../../store'
 import MdiIcon from '../MdiIcon.vue'
 import ScreenPreview from '../ScreenPreview.vue'
 import type { useScreenDashboard } from '../useScreenDashboard'
@@ -26,6 +27,7 @@ const {
   screenName,
   infoDeviceId,
   enrolling,
+  esp32PanelsOpen,
   notifyTablet,
 } = props.dashboard
 
@@ -64,6 +66,14 @@ function kioskNote(player: PlayerStatus): string {
       </div>
       <button aria-haspopup="dialog" :aria-expanded="enrolling" @click="enrolling = true">
         <MdiIcon name="qrcode-scan" :size="18" /> Enroll a tablet
+      </button>
+      <button
+        v-if="state.info?.esp32Panels"
+        aria-haspopup="dialog"
+        :aria-expanded="esp32PanelsOpen"
+        @click="esp32PanelsOpen = true"
+      >
+        <MdiIcon name="monitor-small" :size="18" /> ESP32 panels
       </button>
     </header>
     <section v-for="player in waiting" :key="player.deviceId" class="pairing">

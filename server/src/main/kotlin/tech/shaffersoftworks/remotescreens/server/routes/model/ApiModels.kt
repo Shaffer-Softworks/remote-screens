@@ -19,6 +19,8 @@ data class ServerInfoResponse(
     val playerApp: String? = null,
     /** True when Home Assistant has loaded the Remote Screens integration (always true in demo). */
     @SerialName("integrationInstalled") val isIntegrationInstalled: Boolean = false,
+    /** Whether ESP32 panels can be added: only where the bridge program is. */
+    @SerialName("esp32Panels") val hasEsp32Panels: Boolean = false,
 )
 
 @Serializable

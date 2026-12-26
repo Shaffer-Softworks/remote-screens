@@ -29,8 +29,9 @@
 #   - Strips image: from config.yaml and sets name/panel_title to "Remote Screens dev".
 #   - Same version → rebuild; bump addon/VERSION (+ config.yaml) for a store-style update.
 #   - Runs beside the store add-on (032995b0_remote_screens): the dev config moves tablets to
-#     DEV_PLAYER_PORT (8200) and intercom to DEV_INTERCOM_PORT (8866), advertises mDNS as
-#     "Remote Screens dev", and drops discovery so the integration stays on the store add-on.
+#     DEV_PLAYER_PORT (8200) and intercom to DEV_INTERCOM_PORT (8866), does not announce itself over
+#     mDNS so that no tablet ends up there by itself, and drops discovery so the integration stays on
+#     the store add-on.
 #     Point a test tablet at it with:
 #       adb shell am start -n tech.shaffersoftworks.remotescreens.player/.MainActivity \
 #         --es server <HA-IP>:8200
@@ -226,6 +227,7 @@ environment:
   REMOTE_SCREENS_INTERCOM_PORT: "${DEV_INTERCOM_PORT}"
   REMOTE_SCREENS_INSTANCE_NAME: "${DEV_NAME}"
   REMOTE_SCREENS_DISCOVERY: "0"
+  REMOTE_SCREENS_MDNS: "0"
 EOF
   samba_put "$tmp_cfg" "$REMOTE/config.yaml"
   rm -f "$tmp_cfg"
@@ -239,6 +241,7 @@ EOF
   samba_put "$ROOT/addon/translations/en.yaml" "$REMOTE/translations/en.yaml"
 
   samba_put "$dist/remote-screens-server.jar" "$REMOTE/dist/remote-screens-server.jar"
+  samba_put "$dist/esp32-bridge.tar.gz" "$REMOTE/dist/esp32-bridge.tar.gz"
   if [ -f "$dist/apk/remote-screens.apk" ]; then
     samba_put "$dist/apk/remote-screens.apk" "$REMOTE/dist/apk/remote-screens.apk"
     samba_put "$dist/apk/version.json" "$REMOTE/dist/apk/version.json"

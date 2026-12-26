@@ -1,5 +1,6 @@
 #!/bin/sh
-# Puts what the add-on image needs in addon/dist/: the server jar, the built editor and the player app.
+# Puts what the add-on image needs in addon/dist/: the server jar, the built editor, the player app
+# and the sources of the bridge for ESP32 panels.
 #   tools/package_addon.sh [path/to/player.apk]
 # Without an APK the image ships without one, and tablets are not offered updates.
 set -eu
@@ -13,6 +14,8 @@ cp "$root/server/build/libs/remote-screens-server.jar" "$dist/"
 
 (cd "$root/editor" && npm ci --silent && npm run build --silent)
 cp -R "$root/editor/dist/." "$dist/static/"
+
+"$root/tools/package_esp32_bridge.sh" "$dist/esp32-bridge.tar.gz"
 
 apk="${1:-}"
 if [ -n "$apk" ]; then

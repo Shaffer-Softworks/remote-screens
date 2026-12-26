@@ -8,6 +8,7 @@ import AdbPanel from './AdbPanel.vue'
 import BootAnimationPanel from './BootAnimationPanel.vue'
 import DeviceInfoDialog from './DeviceInfoDialog.vue'
 import EnrollTabletPanel from './EnrollTabletPanel.vue'
+import Esp32PanelsDialog from './Esp32PanelsDialog.vue'
 import IntegrationReminderDialog from './IntegrationReminderDialog.vue'
 import IntercomDesk from './IntercomDesk.vue'
 import MdiIcon from './MdiIcon.vue'
@@ -43,6 +44,7 @@ const {
   screenMenu,
   creating,
   enrolling,
+  esp32PanelsOpen,
   intercomOpen,
   adbOpen,
   notificationTargets,
@@ -98,6 +100,7 @@ function closeComposer(): void {
     <IntegrationReminderDialog v-if="reminderOpen" @close="closeIntegrationReminder" />
     <DeviceInfoDialog v-if="infoDeviceId" :device-id="infoDeviceId" @close="infoDeviceId = null" />
     <EnrollTabletPanel v-if="enrolling" @close="enrolling = false" />
+    <Esp32PanelsDialog v-if="esp32PanelsOpen" @close="esp32PanelsOpen = false" />
 
     <header class="dashboard-header">
       <div class="brand"><img class="brand-icon" :src="brandIcon" alt="" width="30" height="30" /><span>Remote Screens</span></div>
@@ -255,6 +258,7 @@ function closeComposer(): void {
               <a v-if="state.info?.playerApp" href="api/player.apk"><MdiIcon name="download" :size="18" /> Download app ({{ state.info.playerApp }})</a>
               <a v-else :href="playerReleaseUrl(state.info?.version)" target="_blank" rel="noopener"><MdiIcon name="download" :size="18" /> Download app <span class="sr-only">from GitHub releases</span></a>
               <button aria-haspopup="dialog" :aria-expanded="enrolling" @click="enrolling = true"><MdiIcon name="qrcode-scan" :size="18" /> Enroll a tablet</button>
+              <button v-if="state.info?.esp32Panels" aria-haspopup="dialog" :aria-expanded="esp32PanelsOpen" @click="esp32PanelsOpen = true"><MdiIcon name="monitor-small" :size="18" /> ESP32 panels</button>
             </div>
           </div>
 

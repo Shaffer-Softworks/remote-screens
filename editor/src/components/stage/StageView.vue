@@ -9,6 +9,7 @@ import type { Screen } from '../../model/types'
 import { dirty, editing, open, state } from '../../store'
 import DeviceInfoDialog from '../DeviceInfoDialog.vue'
 import EnrollTabletPanel from '../EnrollTabletPanel.vue'
+import Esp32PanelsDialog from '../Esp32PanelsDialog.vue'
 import IntegrationReminderDialog from '../IntegrationReminderDialog.vue'
 import MdiIcon from '../MdiIcon.vue'
 import NotificationComposer from '../NotificationComposer.vue'
@@ -51,6 +52,7 @@ const {
   infoDeviceId,
   creating,
   enrolling,
+  esp32PanelsOpen,
   notificationTargets,
   reminderOpen,
   closeIntegrationReminder,
@@ -146,6 +148,7 @@ function showCurrent(): void {
       <IntegrationReminderDialog v-if="reminderOpen" @close="closeIntegrationReminder" />
       <DeviceInfoDialog v-if="infoDeviceId" :device-id="infoDeviceId" @close="infoDeviceId = null" />
       <EnrollTabletPanel v-if="enrolling" @close="enrolling = false" />
+      <Esp32PanelsDialog v-if="esp32PanelsOpen" @close="esp32PanelsOpen = false" />
     </div>
 
     <div class="dashboard top">

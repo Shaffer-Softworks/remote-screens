@@ -519,6 +519,8 @@ export interface Info {
   playerApp?: string
   /** True when Home Assistant has loaded the Remote Screens integration (always true in demo). */
   integrationInstalled?: boolean
+  /** True where the add-on has the bridge that draws for ESP32 panels. */
+  esp32Panels?: boolean
 }
 
 export function domainOf(tile: Pick<Tile, 'entityId'>): string | undefined {

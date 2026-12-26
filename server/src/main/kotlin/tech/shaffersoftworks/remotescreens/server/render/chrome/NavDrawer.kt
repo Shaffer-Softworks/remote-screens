@@ -60,15 +60,21 @@ internal fun DocContext.floatingMenuKey(drawer: Drawer, spec: GridSpec) {
     }
 }
 
-/** [modifier] that opens the player's Settings on a long press; a tap does nothing. */
+/**
+ * [modifier] that opens the player's Settings on a long press; a tap does nothing. A small panel can't read a long
+ * press, so for one [modifier] comes back as it is.
+ */
 internal fun DocContext.holdForSettings(modifier: Modifier): Modifier =
-    withTapAction(modifier = modifier, ref = null, hold = OPEN_SETTINGS)
+    withTapAction(modifier = modifier, ref = null, hold = OPEN_SETTINGS.takeUnless { capabilities.panel })
 
 /**
  * A screen with no bottom bar, no drawer and no top bar: an empty corner, the size of the floating menu key, that
- * opens Settings on a long press. A tap does nothing, so the page under it loses only that corner's taps.
+ * opens Settings on a long press. A tap does nothing, so the page under it loses only that corner's taps. A small
+ * panel gets no corner.
  */
 internal fun DocContext.settingsCorner(spec: GridSpec) {
+    if (capabilities.panel) return
+
     placeAt(spec.padding, spec.padding) {
         rcScope.Box(holdForSettings(Modifier.size(units.px(FLOATING_MENU_KEY_DP), units.px(FLOATING_MENU_KEY_DP))))
     }

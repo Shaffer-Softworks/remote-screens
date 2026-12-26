@@ -133,6 +133,7 @@ private fun DocContext.personCaption(tile: Tile, entityId: String, ink: RcColor,
 /**
  * A person's photo in a circle, or in another [shape], or their initials when Home Assistant has no picture. The
  * add-on rounds a circle photo itself; any other shape is sent square, in its own slot, and clipped on the tablet.
+ * A small panel can't read a picture, so it gets the initials.
  */
 fun DocContext.photo(
     entityState: EntityState?,
@@ -142,7 +143,7 @@ fun DocContext.photo(
     ink: RcColor = role(Role.INK),
     shape: PhotoShape = PhotoShape.CIRCLE,
 ) {
-    val pic = entityState?.common?.entityPicture?.let(PictureSource::parse)
+    val pic = entityState?.common?.entityPicture?.takeUnless { capabilities.panel }?.let(PictureSource::parse)
     val px = units.px(sizeDp).toInt()
 
     if (pic != null && shape != PhotoShape.CIRCLE) {

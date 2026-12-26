@@ -1,0 +1,34 @@
+menu "Mirror board"
+
+config MIRROR_WIFI_SSID
+    string "Wi-Fi network"
+    default ""
+    help
+        Stored in the firmware image on the device, like the password and the key below.
+
+config MIRROR_WIFI_PASSWORD
+    string "Wi-Fi password"
+    default ""
+
+config MIRROR_KEY
+    string "Key shared with the bridge"
+    default ""
+    help
+        64 hexadecimal digits, the same as `key` in the bridge's settings. Only a bridge that has it can draw.
+
+config MIRROR_PORT
+    int "Port the bridge connects to"
+    default 18300
+    range 1024 65535
+
+config MIRROR_UPSIDE_DOWN
+    bool "Turn the picture and the touches upside down"
+    default n
+
+config MIRROR_INVERT_COLORS
+    bool "Invert the colors"
+    default n
+    help
+        For a glass on which black comes out white.
+
+endmenu

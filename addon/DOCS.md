@@ -56,6 +56,25 @@ address of your Home Assistant host with port 8100.
   is not a Home Assistant entity. The **Screensaver** switch in Home Assistant only turns the photos on or off.
   An old tablet that does not know the screensaver keeps dimming.
 
+## ESP32 panels
+
+A small ESP32 touchscreen can show a screen too. This is a trial, and the panel needs the Remote Screens firmware from
+`firmware/esphome-mirror` in the repository. The add-on draws the pages and sends them to the panel as pictures.
+
+1. Turn on the panel. Find its address in your router or in ESPHome.
+2. In the editor, press **ESP32 panels** beside **Enroll a tablet**. Type the address, choose a screen and press
+   **Add**.
+3. The panel shows six digits. Type them in the editor and press **Pair**, then tap the panel.
+
+The panel then appears under **Tablets**, where you change its screen, rename or unpair it. Only one panel can be paired
+at a time, a code works for two minutes, and after a wrong code the panel makes you wait before the next one.
+
+Pairing gives each panel a key of its own, and everything between the add-on and the panel is encrypted with it.
+**Unpair** or **Remove** deletes that key. To pair the panel again, reset it: hold the screen for ten seconds, let go,
+and tap it. A panel without a touchscreen cannot be paired yet.
+
+If the editor says that a panel **needs an update**, install the current firmware on it first.
+
 ## Waking from standby
 
 Besides a touch (when the panel is only dimmed) or the power button, a screen can wake from:
@@ -587,6 +606,9 @@ troubleshooting.
 
 Layouts and paired tablets are kept in `/data/layouts.json` and included in Home Assistant backups. A tablet's
 token is stored as a hash only. To remove a tablet, use **Forget** in the editor; it must then be paired again.
+
+The keys and tokens of ESP32 panels are in `/data/esp32_panels.json`, which only the add-on can read. They are in
+backups as well, so keep those private.
 
 `/data/server_id` names this add-on to its tablets. A tablet unpairs only when the add-on that paired it says so:
 another Remote Screens server on the network, such as a test add-on, shows its own pairing code but leaves the
