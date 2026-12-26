@@ -53,6 +53,7 @@ class ServerConfigTest {
 
         assertEquals("Remote Screens", defaults.instanceName)
         assertTrue(defaults.isDiscoveryEnabled)
+        assertTrue(defaults.isAdvertised)
 
         val dev = ServerConfig.fromEnvironment(
             env + mapOf(
@@ -60,6 +61,7 @@ class ServerConfigTest {
                 "REMOTE_SCREENS_INTERCOM_PORT" to "8866",
                 "REMOTE_SCREENS_INSTANCE_NAME" to "Remote Screens dev",
                 "REMOTE_SCREENS_DISCOVERY" to "0",
+                "REMOTE_SCREENS_MDNS" to "0",
             ),
         )
 
@@ -67,6 +69,7 @@ class ServerConfigTest {
         assertEquals(8866, dev.intercomPort)
         assertEquals("Remote Screens dev", dev.instanceName)
         assertFalse(dev.isDiscoveryEnabled)
+        assertFalse(dev.isAdvertised)
 
         val blankName = ServerConfig.fromEnvironment(env + ("REMOTE_SCREENS_INSTANCE_NAME" to " "))
 

@@ -63,7 +63,13 @@ fun main() {
         playerPort = config.playerPort,
         serverVersion = config.version,
         instanceName = config.instanceName,
-    ).also { it.start() }
+    )
+
+    if (config.isAdvertised) {
+        mdnsAdvertiser.start()
+    } else {
+        logger.info("Not announced on the network (REMOTE_SCREENS_MDNS=0); tablets need the address")
+    }
 
     if (config.isSupervisor && !config.isDiscoveryEnabled) {
         logger.info("Discovery is off (REMOTE_SCREENS_DISCOVERY=0); Home Assistant keeps its current add-on")

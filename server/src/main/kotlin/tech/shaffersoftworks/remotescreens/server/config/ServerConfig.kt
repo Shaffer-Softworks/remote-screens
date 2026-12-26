@@ -44,6 +44,11 @@ data class ServerConfig(
      * that announced itself would take that entry over. A dev build beside the store add-on turns this off.
      */
     val isDiscoveryEnabled: Boolean = true,
+    /**
+     * Whether tablets on the network can find the add-on by themselves (mDNS). A dev build turns this off, so that a
+     * tablet that lost the store add-on does not end up there.
+     */
+    val isAdvertised: Boolean = true,
     /** The folder with the bridge program for ESP32 panels and its font, or null without one. */
     val esp32BridgeDir: File? = null,
     /** Map tile URL with `{z}`, `{x}` and `{y}`. */
@@ -79,6 +84,7 @@ data class ServerConfig(
                 instanceName = env["REMOTE_SCREENS_INSTANCE_NAME"]?.trim()?.takeIf { it.isNotEmpty() }
                     ?: DEFAULT_INSTANCE_NAME,
                 isDiscoveryEnabled = env["REMOTE_SCREENS_DISCOVERY"] != "0",
+                isAdvertised = env["REMOTE_SCREENS_MDNS"] != "0",
                 esp32BridgeDir = esp32BridgeDir(env),
                 mapTileUrl = mapTileUrlOrDefault(
                     env["REMOTE_SCREENS_MAP_TILES"] ?: addonOptions.mapTiles,
