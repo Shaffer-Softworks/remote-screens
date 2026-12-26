@@ -57,6 +57,8 @@ light:
     id: backlight
     name: Backlight
     output: backlight_output
+    # Half is half the light, as on the tablets.
+    gamma_correct: 1.0
     default_transition_length: 0s
     restore_mode: ALWAYS_ON
 
@@ -85,7 +87,6 @@ remote_screens_mirror:
   display: glass
   touchscreen: finger
   backlight: backlight
-  key: !secret mirror_key
 
 # Shows in Home Assistant and in the log how much memory is left.
 debug:

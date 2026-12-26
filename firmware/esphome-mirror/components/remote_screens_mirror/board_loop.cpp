@@ -8,6 +8,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <cerrno>
 #include <cstring>
 
@@ -24,6 +25,18 @@ constexpr int FULL_LIGHT = 100;
 
 constexpr char WAITING[] = "CONNECTING";
 constexpr char NO_NETWORK[] = "OFFLINE";
+constexpr char NOT_PAIRED[] = "NOT PAIRED";
+
+/** After each attempt that came to nothing the next one has to wait twice as long, up to the limit. */
+constexpr int FIRST_WAIT_MS = 5 * 1000;
+constexpr int WAIT_LIMIT_MS = 5 * 60 * 1000;
+constexpr int WAIT_DOUBLINGS = 6;
+
+constexpr int FORGET_HOLD_MS = 10 * 1000;
+constexpr int FORGET_LIMIT_MS = 10 * 1000;
+
+/** A tap counts only when the question was there long enough to read. */
+constexpr int QUESTION_REST_MS = 700;
 
 }  // namespace
 
@@ -33,6 +46,7 @@ BoardLoop::BoardLoop(Hardware* hardware, const mirror::Key& key, int width, int 
     hello.height = height;
     hello.shape = shape;
     hello.hasTouch = hasTouch;
+    hello.isPaired = isPaired();
 }
 
 BoardLoop::~BoardLoop() {
@@ -64,12 +78,14 @@ int BoardLoop::port() const {
 
 bool BoardLoop::step(int waitMs) {
     // One bridge at a time: while there is one, others wait in the queue of the listening socket.
+    // Nor does one get in while the board asks whether to forget it.
+    bool isShut = bridge < 0 && question == Question::FORGET;
     int watched = bridge >= 0 ? bridge : listener;
     fd_set readable;
     FD_ZERO(&readable);
     FD_SET(watched, &readable);
     timeval wait = {0, waitMs * US_PER_MS};
-    int ready = select(watched + 1, &readable, nullptr, nullptr, &wait);
+    int ready = select(isShut ? 0 : watched + 1, isShut ? nullptr : &readable, nullptr, nullptr, &wait);
     if (ready > 0 && bridge < 0) {
         accept();
     } else if (ready > 0) {
@@ -77,11 +93,12 @@ bool BoardLoop::step(int waitMs) {
     }
     sendTouches();
     int64_t now = hardware->nowUs();
-    if (bridge >= 0 && !isTrusted && now - connectedAt > int64_t{mirror::HANDSHAKE_LIMIT_MS} * US_PER_MS) {
+    if (bridge >= 0 && !isTrusted && exchange == nullptr && now - connectedAt > int64_t{mirror::HANDSHAKE_LIMIT_MS} * US_PER_MS) {
         drop("no proof in time");
     } else if (bridge >= 0 && now - heardAt > int64_t{mirror::SILENCE_LIMIT_MS} * US_PER_MS) {
         drop("silent");
     }
+    keepTime();
     keepNotice();
     return ready > 0;
 }
@@ -98,6 +115,8 @@ void BoardLoop::accept() {
     isTrusted = false;
     frameStartedAt = 0;
     reader.reset();
+    reader.isSealed = false;
+    hello.isPaired = isPaired();
     hardware->fillRandom(hello.nonce.data(), hello.nonce.size());
     uint8_t said[mirror::Hello::BYTES];
     mirror::putHello(said, hello);
@@ -124,7 +143,8 @@ void BoardLoop::read() {
 }
 
 bool BoardLoop::handle() {
-    if (!isTrusted) return reader.kind == mirror::Kind::PROOF && prove();
+    if (!isTrusted) return isPaired() ? reader.kind == mirror::Kind::PROOF && prove() : handlePairing();
+    if (!incomingCipher.open(reader.head(), reader.payload, reader.length)) return false;
     switch (reader.kind) {
         case mirror::Kind::STRIP: return drawStrip();
         case mirror::Kind::FRAME_END: return endFrame();
@@ -144,6 +164,12 @@ bool BoardLoop::prove() {
     if (!mirror::isSame(expected.data(), reader.payload + theirs.size(), expected.size())) return false;
     mirror::Mac ours = mirror::boardProof(key, hello, theirs);
     if (!send(mirror::Kind::WELCOME, ours.data(), ours.size())) return false;
+    // The WELCOME went out as it is. All that follows is sealed.
+    mirror::SessionKeys keys = mirror::sessionKeys(key, hello, theirs);
+    bool isReady = incomingCipher.begin(keys.toBoard) && outgoingCipher.begin(keys.toBridge);
+    mirror::wipe(&keys, sizeof(keys));
+    if (!isReady) return false;
+    reader.isSealed = true;
     isTrusted = true;
     hardware->log("bridge connected");
     // Touches from before were for nobody.
@@ -152,6 +178,114 @@ bool BoardLoop::prove() {
     }
     hardware->frameShown(0);
     return true;
+}
+
+bool BoardLoop::handlePairing() {
+    switch (reader.kind) {
+        case mirror::Kind::PAIR: return exchange == nullptr && startPairing();
+        case mirror::Kind::OFFER: return exchange != nullptr && question == Question::NONE && reveal();
+        case mirror::Kind::CONFIRM: return question == Question::CODE && confirm();
+        case mirror::Kind::PING: return exchange != nullptr && send(mirror::Kind::PONG, nullptr, 0);
+        default: return false;
+    }
+}
+
+bool BoardLoop::startPairing() {
+    // Without touch nobody could say yes to it here.
+    if (!hello.hasTouch) return false;
+    int64_t wait = nextPairingAt - hardware->nowUs();
+    if (wait > 0) {
+        uint8_t seconds[4];
+        mirror::putNumber(seconds, static_cast<uint32_t>(wait / (1000 * US_PER_MS) + 1));
+        send(mirror::Kind::WAIT, seconds, sizeof(seconds));
+        return false;
+    }
+    exchange = std::make_unique<mirror::KeyExchange>();
+    hardware->fillRandom(salt.data(), salt.size());
+    if (!exchange->begin([this](uint8_t* bytes, size_t size) { hardware->fillRandom(bytes, size); })) return false;
+    mirror::Mac promise = mirror::KeyExchange::commitment(exchange->ours(), salt);
+    return send(mirror::Kind::COMMIT, promise.data(), promise.size());
+}
+
+bool BoardLoop::reveal() {
+    mirror::PublicKey theirs;
+    std::memcpy(theirs.data(), reader.payload, theirs.size());
+    mirror::PublicKey ours = exchange->ours();
+    auto random = [this](uint8_t* bytes, size_t size) { hardware->fillRandom(bytes, size); };
+    if (!exchange->finish(hello, ours, theirs, salt, true, random)) return false;
+    uint8_t said[2 * mirror::KEY_BYTES];
+    std::memcpy(said, ours.data(), ours.size());
+    std::memcpy(said + ours.size(), salt.data(), salt.size());
+    if (!send(mirror::Kind::REVEAL, said, sizeof(said))) return false;
+    ask(Question::CODE, exchange->code, "TYPE IN THE EDITOR");
+    return true;
+}
+
+bool BoardLoop::confirm() {
+    if (!mirror::isSame(exchange->bridgeConfirm.data(), reader.payload, mirror::MAC_BYTES)) return false;
+    ask(Question::CONFIRM, "TAP TO PAIR", "IF YOU TYPED IT");
+    return true;
+}
+
+void BoardLoop::finishPairing() {
+    if (!hardware->saveKey(exchange->key)) {
+        drop("the key could not be saved");
+        return;
+    }
+    key = exchange->key;
+    failedPairings = 0;
+    // When this gets lost the bridge still has the key, and finds out when it connects again.
+    send(mirror::Kind::PAIRED, exchange->boardConfirm.data(), exchange->boardConfirm.size());
+    exchange.reset();
+    drop("paired");
+}
+
+void BoardLoop::ask(Question next, const std::string& words, const std::string& detail) {
+    question = next;
+    askedAt = hardware->nowUs();
+    hasPicture = false;
+    clearGlass(hardware, width, height);
+    drawNotice(hardware, width, words, detail);
+    hardware->light(FULL_LIGHT);
+    // Whatever comes after this has to be drawn on an empty glass.
+    notice.clear();
+    noticeAddress.clear();
+}
+
+void BoardLoop::forget() {
+    if (!hardware->saveKey(mirror::Key{})) {
+        hardware->log("the key could not be removed");
+        return;
+    }
+    mirror::wipe(key.data(), key.size());
+    hardware->log("the key is forgotten");
+}
+
+bool BoardLoop::answer(const mirror::Touch& touch) {
+    pressedAt = touch.isDown ? hardware->nowUs() : 0;
+    if (question == Question::NONE) return false;
+    bool isTap = touch.isDown && hardware->nowUs() - askedAt > int64_t{QUESTION_REST_MS} * US_PER_MS;
+    if (!isTap) return true;
+    // A finger that says yes does not begin to ask for something else.
+    pressedAt = 0;
+    if (question == Question::CONFIRM) {
+        finishPairing();
+    } else if (question == Question::FORGET) {
+        forget();
+        question = Question::NONE;
+    }
+    return true;
+}
+
+void BoardLoop::keepTime() {
+    int64_t now = hardware->nowUs();
+    if (question == Question::NONE && isPaired() && pressedAt != 0 && now - pressedAt > int64_t{FORGET_HOLD_MS} * US_PER_MS) {
+        pressedAt = 0;
+        drop("somebody holds the glass");
+        ask(Question::FORGET, "FORGET", "TAP TO UNPAIR");
+    }
+    if (question == Question::FORGET && now - askedAt > int64_t{FORGET_LIMIT_MS} * US_PER_MS) question = Question::NONE;
+    if (exchange != nullptr && now - connectedAt > int64_t{mirror::PAIRING_LIMIT_MS} * US_PER_MS) drop("not paired in time");
 }
 
 bool BoardLoop::drawStrip() {
@@ -202,17 +336,21 @@ bool BoardLoop::endFrame() {
 
 bool BoardLoop::send(mirror::Kind kind, const uint8_t* bytes, size_t size) {
     // Only short messages leave the board, so each goes out in one piece.
-    uint8_t message[mirror::HEADER_BYTES + mirror::MAC_BYTES];
-    if (size > mirror::MAC_BYTES) return false;
-    mirror::putHeader(message, kind, size);
+    constexpr size_t LIMIT = 2 * mirror::KEY_BYTES;
+    uint8_t message[mirror::HEADER_BYTES + LIMIT + mirror::SEAL_BYTES];
+    if (size > LIMIT) return false;
+    size_t seal = isTrusted ? mirror::SEAL_BYTES : 0;
+    mirror::putHeader(message, kind, size + seal);
     if (size > 0) std::memcpy(message + mirror::HEADER_BYTES, bytes, size);
-    size_t total = mirror::HEADER_BYTES + size;
+    if (isTrusted && !outgoingCipher.seal(message, message + mirror::HEADER_BYTES, size)) return false;
+    size_t total = mirror::HEADER_BYTES + size + seal;
     return ::send(bridge, message, total, 0) == static_cast<ssize_t>(total);
 }
 
 void BoardLoop::sendTouches() {
     mirror::Touch touch;
     while (hardware->nextTouch(&touch)) {
+        if (answer(touch)) continue;
         if (bridge < 0 || !isTrusted) {
             // In standby the glass is dark, and then nobody could read the notice.
             if (!notice.empty() && touch.isDown) hardware->light(FULL_LIGHT);
@@ -231,15 +369,23 @@ void BoardLoop::drop(const char* reason) {
     bridge = -1;
     if (isTrusted) lostAt = hardware->nowUs();
     isTrusted = false;
+    if (exchange != nullptr) {
+        exchange.reset();
+        int wait = std::min(WAIT_LIMIT_MS, FIRST_WAIT_MS << std::min(failedPairings, WAIT_DOUBLINGS));
+        failedPairings++;
+        nextPairingAt = hardware->nowUs() + int64_t{wait} * US_PER_MS;
+    }
+    mirror::wipe(salt.data(), salt.size());
+    question = Question::NONE;
     hardware->finish();
 }
 
 void BoardLoop::keepNotice() {
     // A stranger that tries the door does not hide the notice.
-    if (isTrusted) return;
+    if (isTrusted || question != Question::NONE) return;
     if (hasPicture && hardware->nowUs() - lostAt < int64_t{NOTICE_AFTER_MS} * US_PER_MS) return;
     std::string address = hardware->address();
-    std::string words = address.empty() ? NO_NETWORK : WAITING;
+    std::string words = address.empty() ? NO_NETWORK : isPaired() ? WAITING : NOT_PAIRED;
     if (words == notice && address == noticeAddress) return;
     if (!hasPicture && notice.empty()) {
         clearGlass(hardware, width, height);

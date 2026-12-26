@@ -50,4 +50,3 @@ touchscreen:
 remote_screens_mirror:
   display: glass
   touchscreen: finger
-  key: !secret mirror_key

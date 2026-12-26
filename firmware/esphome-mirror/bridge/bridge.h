@@ -13,6 +13,8 @@ struct BridgeSettings {
     std::string server;
     std::string name = "Mirror panel";
     std::string deviceId;
+
+    /** All zeros for a panel that has not been paired. */
     mirror::Key key{};
 
     /** The size to tell the add-on before the board has been heard. With 0 the bridge waits for the board first. */

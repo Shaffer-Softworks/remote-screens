@@ -21,17 +21,20 @@ static constexpr uint32_t TURN_MS = 20;
 static constexpr size_t TOUCH_LIMIT = 16;
 static constexpr float FULL_LIGHT = 100.0f;
 
+/** Where the key is in the board's own storage. */
+static constexpr uint32_t KEY_ID = 0x52534D4B;
+
 void RemoteScreensMirror::setup() {
-  mirror::Key key;
-  if (!mirror::readKey(this->key_, &key)) {
-    this->mark_failed(LOG_STR("The key is wrong"));
-    return;
-  }
+  this->key_store_ = global_preferences->make_preference<mirror::Key>(KEY_ID, true);
+  mirror::Key key{};
+  // Nothing saved is a board that has not been paired.
+  if (!this->key_store_.load(&key)) key = {};
   int width = this->display_->get_width();
   int height = this->display_->get_height();
   auto shape = this->round_ ? mirror::Shape::ROUND : mirror::Shape::RECTANGLE;
   this->strip_.reset(new (std::nothrow) uint8_t[mirror::STRIP_BYTES]);
-  this->board_loop_.reset(new (std::nothrow) BoardLoop(this, key, width, height, shape, this->has_touch_));
+  this->board_loop_.reset(new (std::nothrow) BoardLoop(this, key, width, height, shape));
+  mirror::wipe(key.data(), key.size());
   if (this->strip_ == nullptr || this->board_loop_ == nullptr) {
     this->mark_failed(LOG_STR("Not enough memory"));
     return;
@@ -57,10 +60,10 @@ void RemoteScreensMirror::dump_config() {
                 "Remote Screens mirror:\n"
                 "  Port: %u\n"
                 "  Screen: %dx%d%s\n"
-                "  Touch: %s\n"
+                "  Paired: %s\n"
                 "  Byte order: %s",
                 this->port_, this->display_->get_width(), this->display_->get_height(), this->round_ ? ", round" : "",
-                YESNO(this->has_touch_), this->big_endian_ ? "big endian" : "little endian");
+                YESNO(this->board_loop_ != nullptr && this->board_loop_->isPaired()), this->big_endian_ ? "big endian" : "little endian");
 }
 
 void RemoteScreensMirror::touch(touchscreen::TouchPoint point) {
@@ -114,6 +117,11 @@ std::string RemoteScreensMirror::address() {
     if (address.is_ip4()) return address.str_to(text);
   }
   return {};
+}
+
+bool RemoteScreensMirror::saveKey(const mirror::Key &key) {
+  // Written at once, as somebody may pull the plug right after pairing.
+  return this->key_store_.save(&key) && global_preferences->sync();
 }
 
 void RemoteScreensMirror::log(const std::string &line) { ESP_LOGI(TAG, "%s", line.c_str()); }

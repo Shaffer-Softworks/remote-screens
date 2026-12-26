@@ -88,6 +88,8 @@ struct World {
         bridge->log = [this](const std::string& line) { log += line + "\n"; };
         bridge->boardAddress = [this] { return boardPort == 0 ? "" : "127.0.0.1:" + std::to_string(boardPort); };
         bridge->savePairing = [](const PanelPairing&) {};
+        bridge->board.onStatus = [this](BoardStatus next) { status = next; };
+        bridge->board.onKey = [](const mirror::Key&) {};
         bridge->begin();
     }
 
@@ -132,6 +134,7 @@ struct World {
     bool isUpgraded = false;
     std::string hellos;
     std::string log;
+    BoardStatus status = BoardStatus::OFFLINE;
     int boardPort = 0;
     std::unique_ptr<SimulatedHardware> hardware;
     std::unique_ptr<BoardLoop> loop;
@@ -157,20 +160,21 @@ void testKinds() {
     World world;
     world.plugIn(480, 480, mirror::Shape::ROUND, false);
     world.run(4000);
-    check(world.log.find("480x480, round, no touch, version 2") != std::string::npos, "the bridge hears that it is round, without touch");
+    check(world.log.find("480x480, round, no touch, version 3") != std::string::npos, "the bridge hears that it is round, without touch");
     world.hardware->touch(true, 10, 10);
     world.run(100);
     check(world.log.find("something unexpected") != std::string::npos, "a touch from a board without touch is not believed");
 }
 
 std::vector<uint8_t> written(const mirror::Hello& hello) {
-    std::vector<uint8_t> bytes(hello.bytes());
+    std::vector<uint8_t> bytes(mirror::Hello::BYTES);
     mirror::putHello(bytes.data(), hello);
     return bytes;
 }
 
 mirror::Hello helloOf(int width, int height, uint8_t version = mirror::VERSION) {
     mirror::Hello hello;
+    hello.isPaired = true;
     hello.version = version;
     hello.width = width;
     hello.height = height;
@@ -181,13 +185,15 @@ void testHellos() {
     mirror::Hello got;
     auto isTaken = [&](const std::vector<uint8_t>& bytes) { return mirror::takeHello(bytes.data(), bytes.size(), &got); };
     check(isTaken(written(helloOf(320, 480))) && got.width == 320 && got.height == 480 && got.hasTouch, "a good hello is taken");
-    check(isTaken(written(helloOf(320, 480, mirror::OLDEST_VERSION))) && got.hasTouch, "so is one of the oldest version");
+    for (int version : {1, 2, 4, 255}) {
+        check(isTaken(written(helloOf(1, 1, static_cast<uint8_t>(version)))) && got.version == version, "of another version only the version counts");
+    }
     for (const auto& size : {std::pair<int, int>{0, 0}, {119, 480}, {320, 119}, {1025, 480}, {320, 1025}, {65535, 65535}}) {
         check(!isTaken(written(helloOf(size.first, size.second))), "a screen of " + std::to_string(size.first) + "x" + std::to_string(size.second) + " is refused");
     }
     const std::vector<uint8_t> good = written(helloOf(320, 480));
     size_t first = mirror::Hello::FIRST_BYTES;
-    const std::pair<size_t, uint8_t> damages[] = {{0, 'X'}, {4, 0}, {4, 1}, {4, 3}, {first, 0}, {first, 2}, {first + 1, 2}, {first + 2, 2}};
+    const std::pair<size_t, uint8_t> damages[] = {{0, 'X'}, {4, 0}, {first, 0}, {first, 2}, {first + 1, 2}, {first + 2, 2}, {first + 3, 2}};
     for (const auto& damage : damages) {
         std::vector<uint8_t> bytes = good;
         bytes[damage.first] = damage.second;
@@ -198,34 +204,27 @@ void testHellos() {
     }
 }
 
-/** Answers the bridge as a board would, with [hello], and gives what the bridge says of it. */
-std::string answer(const mirror::Hello& hello) {
+/** Answers the bridge with a hello of [size] bytes, and gives what the bridge makes of it. */
+BoardStatus statusAfter(const mirror::Hello& hello, size_t size = mirror::Hello::BYTES) {
     World world;
     Door board;
     world.boardPort = board.port;
     for (int round = 0; round < 50 && !board.opened(); round++) world.run(10);
-    if (!check(board.client >= 0, "the bridge calls the board")) return "";
+    if (!check(board.client >= 0, "the bridge calls the board")) return BoardStatus::OFFLINE;
     std::vector<uint8_t> bytes = written(hello);
+    bytes.resize(size);
     uint8_t header[mirror::HEADER_BYTES];
     mirror::putHeader(header, mirror::Kind::HELLO, bytes.size());
     board.say(std::string(header, header + sizeof(header)) + std::string(bytes.begin(), bytes.end()));
     world.run(50);
-    std::string proof = board.heard();
-    if (proof.size() != mirror::HEADER_BYTES + mirror::NONCE_BYTES + mirror::MAC_BYTES) return world.log;
-    mirror::Nonce nonce;
-    std::memcpy(nonce.data(), proof.data() + mirror::HEADER_BYTES, nonce.size());
-    mirror::Mac mac = mirror::boardProof(testKey(), hello, nonce);
-    mirror::putHeader(header, mirror::Kind::WELCOME, mac.size());
-    board.say(std::string(header, header + sizeof(header)) + std::string(mac.begin(), mac.end()));
-    world.run(50);
-    return world.log;
+    return world.status;
 }
 
 void testVersions() {
-    check(answer(helloOf(320, 480, mirror::OLDEST_VERSION)).find("320x480, version 1") != std::string::npos, "a board of the first version still works");
-    check(answer(helloOf(480, 320)).find("480x320, version 2") != std::string::npos, "one of this version works");
-    check(answer(helloOf(2000, 480)).find("cannot draw for") != std::string::npos, "one with too large a screen is refused");
-    check(answer(helloOf(320, 480, 9)).find("cannot draw for") != std::string::npos, "one of a later version is refused");
+    check(statusAfter(helloOf(320, 480, 1), mirror::Hello::FIRST_BYTES) == BoardStatus::NEEDS_UPDATE, "a board of version 1 needs an update");
+    check(statusAfter(helloOf(320, 480, 2), mirror::Hello::SECOND_BYTES) == BoardStatus::NEEDS_UPDATE, "so does one of version 2");
+    check(statusAfter(helloOf(320, 480, 4), 100) == BoardStatus::TOO_NEW, "for a later version the add-on needs one");
+    check(statusAfter(helloOf(2000, 480)) == BoardStatus::NOT_A_PANEL, "one with too large a screen is refused");
 }
 
 }  // namespace

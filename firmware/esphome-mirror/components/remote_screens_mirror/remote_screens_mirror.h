@@ -10,6 +10,7 @@
 #include "esphome/core/component.h"
 #include "esphome/core/defines.h"
 #include "esphome/core/helpers.h"
+#include "esphome/core/preferences.h"
 #ifdef REMOTE_SCREENS_MIRROR_BACKLIGHT
 #include "esphome/components/light/light_state.h"
 #endif
@@ -19,10 +20,8 @@ namespace esphome::remote_screens_mirror {
 /** Lets [BoardLoop] use the display, touchscreen and light that ESPHome drives. Everything runs in ESPHome's loop. */
 class RemoteScreensMirror : public Component, public touchscreen::TouchListener, public Hardware {
  public:
-  void set_key(const char *key) { this->key_ = key; }
   void set_port(uint16_t port) { this->port_ = port; }
   void set_round(bool round) { this->round_ = round; }
-  void set_has_touch(bool has_touch) { this->has_touch_ = has_touch; }
   void set_display(display::Display *display, bool big_endian) {
     this->display_ = display;
     this->big_endian_ = big_endian;
@@ -49,15 +48,15 @@ class RemoteScreensMirror : public Component, public touchscreen::TouchListener,
   bool nextTouch(mirror::Touch *touch) override;
   void frameShown(uint32_t frame) override { this->frame_ = frame; }
   std::string address() override;
+  bool saveKey(const mirror::Key &key) override;
   void log(const std::string &line) override;
 
  protected:
   void add_touch_(bool is_down);
 
-  const char *key_{nullptr};
+  ESPPreferenceObject key_store_;
   uint16_t port_{0};
   bool round_{false};
-  bool has_touch_{false};
   bool big_endian_{true};
   display::Display *display_{nullptr};
 #ifdef REMOTE_SCREENS_MIRROR_BACKLIGHT

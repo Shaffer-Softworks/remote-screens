@@ -2,9 +2,11 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
 
 #include "mirror_protocol.h"
+#include "secure.h"
 
 /**
  * What the board's own code needs from the hardware. The board has one of these, and the test on a computer another,
@@ -35,12 +37,19 @@ public:
 
     /** This board's address on the network, or empty without one. */
     virtual std::string address() = 0;
+
+    /** Keeps the key over a restart. All zeros is none. False when it could not be written. */
+    virtual bool saveKey(const mirror::Key& key) = 0;
     virtual void log(const std::string& line) = 0;
 };
 
-/** Waits for the bridge, draws what it sends, and says on the glass when it is gone. */
+/**
+ * Waits for the bridge, draws what it sends, and says on the glass when it is gone. Without a key it can only be paired.
+ * With one, a finger that stays on the glass for ten seconds and then a tap make it forget the key, with or without a bridge.
+ */
 class BoardLoop {
 public:
+    /** [key] is the one that was saved, or all zeros. */
     BoardLoop(Hardware* hardware, const mirror::Key& key, int width, int height, mirror::Shape shape = mirror::Shape::RECTANGLE, bool hasTouch = true);
     ~BoardLoop();
     BoardLoop(const BoardLoop&) = delete;
@@ -53,12 +62,28 @@ public:
     /** Does what there is to do, or waits up to [waitMs] for it. True when something came in. */
     bool step(int waitMs);
     bool isConnected() const { return isTrusted; }
+    bool isPaired() const { return mirror::isKey(key); }
+
+    /** The code on the glass, or empty. Only the tests may look at it like this. */
+    std::string shownCode() const { return question == Question::CODE ? exchange->code : ""; }
 
 private:
+    /** What the glass asks for, apart from the page and the notice that the bridge is gone. */
+    enum class Question { NONE, CODE, CONFIRM, FORGET };
+
     void accept();
     void read();
     bool handle();
     bool prove();
+    bool handlePairing();
+    bool startPairing();
+    bool reveal();
+    bool confirm();
+    void finishPairing();
+    void ask(Question next, const std::string& words, const std::string& detail);
+    void forget();
+    bool answer(const mirror::Touch& touch);
+    void keepTime();
     bool drawStrip();
     bool endFrame();
     bool send(mirror::Kind kind, const uint8_t* bytes, size_t size);
@@ -67,7 +92,7 @@ private:
     void keepNotice();
 
     Hardware* const hardware;
-    const mirror::Key key;
+    mirror::Key key;
     const int width;
     const int height;
 
@@ -78,9 +103,24 @@ private:
     int64_t heardAt = 0;
     mirror::Hello hello;
 
-    uint8_t payload[mirror::PAYLOAD_LIMIT];
+    uint8_t payload[mirror::PAYLOAD_LIMIT + mirror::SEAL_BYTES];
     uint8_t incoming[1460];
     mirror::MessageReader reader{payload};
+
+    mirror::Cipher incomingCipher;
+    mirror::Cipher outgoingCipher;
+
+    /** There while the board is being paired. */
+    std::unique_ptr<mirror::KeyExchange> exchange;
+    mirror::Key salt{};
+    int failedPairings = 0;
+    int64_t nextPairingAt = 0;
+
+    Question question = Question::NONE;
+    int64_t askedAt = 0;
+
+    /** When the finger that is on the glass came down, or 0. */
+    int64_t pressedAt = 0;
 
     mirror::Shown frame;
     int64_t frameStartedAt = 0;

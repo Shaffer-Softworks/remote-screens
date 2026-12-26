@@ -1,12 +1,16 @@
 #include "board_link.h"
 
 #include <algorithm>
-#include <cstdlib>
 #include <cstring>
+
+#include "random.h"
 
 namespace {
 
 constexpr int RETRY_MS = 1000;
+
+/** A board that we cannot use now is asked again less often, as it can only talk to one bridge at a time. */
+constexpr int REFUSED_RETRY_MS = 5000;
 
 /** The picture is compared in squares of this size. */
 constexpr int CELL = 16;
@@ -65,7 +69,23 @@ std::vector<mirror::StripHead> changedStrips(const Picture& before, const Pictur
 }
 
 BoardLink::BoardLink(const mirror::Key& key)
-    : key(key), payload(mirror::PAYLOAD_LIMIT), reader(payload.data()) {}
+    : key(key), payload(mirror::PAYLOAD_LIMIT + mirror::SEAL_BYTES), reader(payload.data()) {}
+
+BoardLink::~BoardLink() {
+    mirror::wipe(key.data(), key.size());
+}
+
+void BoardLink::setStatus(BoardStatus next) {
+    if (hasSaidStatus && next == lastStatus) return;
+    hasSaidStatus = true;
+    lastStatus = next;
+    onStatus(next);
+}
+
+void BoardLink::pair() {
+    wantsPairing = true;
+    retryAt = 0;
+}
 
 void BoardLink::step(const std::string& address, int64_t nowMs) {
     if (state == State::CLOSED) {
@@ -75,10 +95,12 @@ void BoardLink::step(const std::string& address, int64_t nowMs) {
         if (!stream.open(address, mirror::DEFAULT_PORT, &problem)) {
             if (problem != lastProblem) log("board: " + problem);
             lastProblem = problem;
+            setStatus(BoardStatus::OFFLINE);
             return;
         }
         state = State::WAITING_FOR_HELLO;
         reader.reset();
+        reader.isSealed = false;
         shownPicture.clear();
         isSending = false;
         heardAt = nowMs;
@@ -102,49 +124,184 @@ void BoardLink::step(const std::string& address, int64_t nowMs) {
     }
     if (!isAlive) {
         // The board closes on a wrong proof without a word.
-        drop(state == State::WAITING_FOR_WELCOME ? "it did not accept our key" : "not reachable", nowMs);
+        if (state == State::WAITING_FOR_WELCOME) {
+            refuse(BoardStatus::PAIRED_ELSEWHERE, "it did not accept our key", nowMs);
+        } else if (isPairing()) {
+            refuse(BoardStatus::PAIRING_FAILED, "it ended the pairing", nowMs);
+        } else {
+            drop("not reachable", nowMs);
+        }
         return;
     }
     if (nowMs - heardAt > mirror::SILENCE_LIMIT_MS) {
         drop("silent", nowMs);
         return;
     }
-    if (isReady() && nowMs >= pingAt) {
+    if ((isReady() || isPairing()) && nowMs >= pingAt) {
         pingAt = nowMs + mirror::PING_EVERY_MS;
         send(mirror::Kind::PING, nullptr, 0);
     }
 }
 
-bool BoardLink::handle(int64_t nowMs) {
-    if (state == State::WAITING_FOR_HELLO) {
-        if (reader.kind != mirror::Kind::HELLO || !mirror::takeHello(reader.payload, reader.length, &hello)) {
-            drop("it is not a mirror board, or one with a screen we cannot draw for", nowMs);
-            return false;
-        }
-        arc4random_buf(nonce.data(), nonce.size());
-        mirror::Mac proof = mirror::bridgeProof(key, hello, nonce);
-        uint8_t said[mirror::NONCE_BYTES + mirror::MAC_BYTES];
-        std::memcpy(said, nonce.data(), nonce.size());
-        std::memcpy(said + nonce.size(), proof.data(), proof.size());
-        send(mirror::Kind::PROOF, said, sizeof(said));
-        state = State::WAITING_FOR_WELCOME;
-        return true;
+bool BoardLink::meet(int64_t nowMs) {
+    if (reader.kind != mirror::Kind::HELLO || !mirror::takeHello(reader.payload, reader.length, &hello)) {
+        refuse(BoardStatus::NOT_A_PANEL, "it is not a panel, or one with a screen we cannot draw for", nowMs);
+        return false;
     }
-    if (state == State::WAITING_FOR_WELCOME) {
-        mirror::Mac expected = mirror::boardProof(key, hello, nonce);
-        if (reader.kind != mirror::Kind::WELCOME || !mirror::isSame(expected.data(), reader.payload, expected.size())) {
-            drop("it does not have our key", nowMs);
+    if (hello.version != mirror::VERSION) {
+        bool isOld = hello.version < mirror::VERSION;
+        refuse(
+            isOld ? BoardStatus::NEEDS_UPDATE : BoardStatus::TOO_NEW,
+            "its firmware speaks version " + std::to_string(hello.version) + " and this add-on version " + std::to_string(mirror::VERSION) +
+                (isOld ? ", so the panel needs an update" : ", so the add-on needs an update"),
+            nowMs
+        );
+        return false;
+    }
+    if (!hello.isPaired) return startPairing(nowMs);
+    if (!mirror::isKey(key)) {
+        refuse(BoardStatus::PAIRED_ELSEWHERE, "it is paired already", nowMs);
+        return false;
+    }
+    wantsPairing = false;
+    fillRandom(nonce.data(), nonce.size());
+    mirror::Mac proof = mirror::bridgeProof(key, hello, nonce);
+    uint8_t said[mirror::NONCE_BYTES + mirror::MAC_BYTES];
+    std::memcpy(said, nonce.data(), nonce.size());
+    std::memcpy(said + nonce.size(), proof.data(), proof.size());
+    send(mirror::Kind::PROOF, said, sizeof(said));
+    state = State::WAITING_FOR_WELCOME;
+    return true;
+}
+
+bool BoardLink::welcome(int64_t nowMs) {
+    mirror::Mac expected = mirror::boardProof(key, hello, nonce);
+    if (reader.kind != mirror::Kind::WELCOME || !mirror::isSame(expected.data(), reader.payload, expected.size())) {
+        refuse(BoardStatus::PAIRED_ELSEWHERE, "it does not have our key", nowMs);
+        return false;
+    }
+    mirror::SessionKeys keys = mirror::sessionKeys(key, hello, nonce);
+    bool isSealed = outgoingCipher.begin(keys.toBoard) && incomingCipher.begin(keys.toBridge);
+    mirror::wipe(&keys, sizeof(keys));
+    if (!isSealed) {
+        drop("the messages cannot be sealed", nowMs);
+        return false;
+    }
+    reader.isSealed = true;
+    state = State::READY;
+    lastProblem.clear();
+    setStatus(BoardStatus::CONNECTED);
+    log(
+        "board connected: " + std::to_string(hello.width) + "x" + std::to_string(hello.height) +
+        (hello.shape == mirror::Shape::ROUND ? ", round" : "") + (hello.hasTouch ? "" : ", no touch") + ", version " +
+        std::to_string(hello.version)
+    );
+    onScreen(hello);
+    return true;
+}
+
+bool BoardLink::startPairing(int64_t nowMs) {
+    if (!hello.hasTouch) {
+        refuse(BoardStatus::NO_TOUCH, "it has no touch, which pairing needs", nowMs);
+        return false;
+    }
+    if (!wantsPairing) {
+        // What the last attempt came to says more than that it is not paired.
+        bool wasTried = lastStatus == BoardStatus::WRONG_CODE || lastStatus == BoardStatus::PAIRING_FAILED ||
+            lastStatus == BoardStatus::HAS_TO_WAIT;
+        refuse(wasTried ? lastStatus : BoardStatus::UNPAIRED, "it is not paired", nowMs);
+        return false;
+    }
+    wantsPairing = false;
+    exchange = std::make_unique<mirror::KeyExchange>();
+    if (!exchange->begin(fillRandom)) {
+        refuse(BoardStatus::PAIRING_FAILED, "no key could be made", nowMs);
+        return false;
+    }
+    send(mirror::Kind::PAIR, nullptr, 0);
+    state = State::WAITING_FOR_COMMIT;
+    return true;
+}
+
+bool BoardLink::takeCommit(int64_t nowMs) {
+    if (reader.kind == mirror::Kind::WAIT) {
+        secondsToWait = static_cast<int>(std::min<uint32_t>(mirror::takeNumber(reader.payload), 3600));
+        refuse(BoardStatus::HAS_TO_WAIT, "it takes a next attempt in " + std::to_string(secondsToWait) + " s", nowMs);
+        return false;
+    }
+    if (reader.kind != mirror::Kind::COMMIT) {
+        refuse(BoardStatus::PAIRING_FAILED, "it sent something unexpected", nowMs);
+        return false;
+    }
+    // Only now does it get our half, as its own is settled.
+    std::memcpy(commitment.data(), reader.payload, commitment.size());
+    send(mirror::Kind::OFFER, exchange->ours().data(), exchange->ours().size());
+    state = State::WAITING_FOR_REVEAL;
+    return true;
+}
+
+bool BoardLink::takeReveal(int64_t nowMs) {
+    mirror::PublicKey theirs;
+    mirror::Key salt;
+    bool isReveal = reader.kind == mirror::Kind::REVEAL;
+    if (isReveal) {
+        std::memcpy(theirs.data(), reader.payload, theirs.size());
+        std::memcpy(salt.data(), reader.payload + theirs.size(), salt.size());
+        mirror::Mac promised = mirror::KeyExchange::commitment(theirs, salt);
+        isReveal = mirror::isSame(promised.data(), commitment.data(), promised.size()) &&
+            exchange->finish(hello, theirs, exchange->ours(), salt, false, fillRandom);
+    }
+    if (!isReveal) {
+        refuse(BoardStatus::PAIRING_FAILED, "its key is not the one it promised", nowMs);
+        return false;
+    }
+    state = State::WAITING_FOR_CODE;
+    setStatus(BoardStatus::WAITING_FOR_CODE);
+    return true;
+}
+
+void BoardLink::typeCode(const std::string& code, int64_t nowMs) {
+    if (state != State::WAITING_FOR_CODE) return;
+    const std::string& right = exchange->code;
+    bool isRight = code.size() == right.size() &&
+        mirror::isSame(reinterpret_cast<const uint8_t*>(code.data()), reinterpret_cast<const uint8_t*>(right.data()), right.size());
+    if (!isRight) {
+        refuse(BoardStatus::WRONG_CODE, "the code was wrong", nowMs);
+        return;
+    }
+    key = exchange->key;
+    onKey(key);
+    send(mirror::Kind::CONFIRM, exchange->bridgeConfirm.data(), exchange->bridgeConfirm.size());
+    state = State::WAITING_FOR_TAP;
+    setStatus(BoardStatus::WAITING_FOR_TAP);
+}
+
+bool BoardLink::handle(int64_t nowMs) {
+    if (isPairing() && reader.kind == mirror::Kind::PONG) return true;
+    switch (state) {
+        case State::WAITING_FOR_HELLO: return meet(nowMs);
+        case State::WAITING_FOR_WELCOME: return welcome(nowMs);
+        case State::WAITING_FOR_COMMIT: return takeCommit(nowMs);
+        case State::WAITING_FOR_REVEAL: return takeReveal(nowMs);
+        case State::WAITING_FOR_TAP: {
+            bool isPaired = reader.kind == mirror::Kind::PAIRED &&
+                mirror::isSame(exchange->boardConfirm.data(), reader.payload, mirror::MAC_BYTES);
+            if (isPaired) {
+                drop("paired", nowMs);
+            } else {
+                refuse(BoardStatus::PAIRING_FAILED, "it sent something unexpected", nowMs);
+            }
             return false;
         }
-        state = State::READY;
-        lastProblem.clear();
-        log(
-            "board connected: " + std::to_string(hello.width) + "x" + std::to_string(hello.height) +
-            (hello.shape == mirror::Shape::ROUND ? ", round" : "") + (hello.hasTouch ? "" : ", no touch") + ", version " +
-            std::to_string(hello.version)
-        );
-        onScreen(hello);
-        return true;
+        case State::WAITING_FOR_CODE:
+        case State::CLOSED:
+            refuse(BoardStatus::PAIRING_FAILED, "it sent something unexpected", nowMs);
+            return false;
+        case State::READY: break;
+    }
+    if (!incomingCipher.open(reader.head(), reader.payload, reader.length)) {
+        drop("a message was not sealed with our key", nowMs);
+        return false;
     }
     if (reader.kind == mirror::Kind::PONG) return true;
     mirror::Touch touch;
@@ -201,17 +358,28 @@ void BoardLink::light(int percent) {
 }
 
 void BoardLink::send(mirror::Kind kind, const uint8_t* bytes, size_t size) {
-    uint8_t header[mirror::HEADER_BYTES];
-    mirror::putHeader(header, kind, size);
-    stream.write(header, sizeof(header));
-    if (size > 0) stream.write(bytes, size);
+    size_t seal = isReady() ? mirror::SEAL_BYTES : 0;
+    std::vector<uint8_t> message(mirror::HEADER_BYTES + size + seal);
+    mirror::putHeader(message.data(), kind, size + seal);
+    if (size > 0) std::memcpy(message.data() + mirror::HEADER_BYTES, bytes, size);
+    // One that is not sealed would only make the board hang up, so leaving it out does no harm.
+    if (isReady() && !outgoingCipher.seal(message.data(), message.data() + mirror::HEADER_BYTES, size)) return;
+    stream.write(message.data(), message.size());
+}
+
+void BoardLink::refuse(BoardStatus why, const std::string& reason, int64_t nowMs) {
+    drop(reason, nowMs);
+    retryAt = nowMs + REFUSED_RETRY_MS;
+    setStatus(why);
 }
 
 void BoardLink::drop(const std::string& reason, int64_t nowMs) {
     if (reason != lastProblem) log("board: " + reason);
     lastProblem = reason;
     stream.close();
+    if (state == State::READY) setStatus(BoardStatus::OFFLINE);
     state = State::CLOSED;
+    exchange.reset();
     isSending = false;
     shownPicture.clear();
     retryAt = nowMs + RETRY_MS;
