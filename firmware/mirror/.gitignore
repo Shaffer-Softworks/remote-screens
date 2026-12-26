@@ -1,0 +1,8 @@
+/build/
+/local/
+/board/build/
+/board/sdkconfig
+/board/sdkconfig.old
+/board/managed_components/
+/board/dependencies.lock
+__pycache__/
