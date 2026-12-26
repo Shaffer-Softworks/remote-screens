@@ -5,8 +5,9 @@ from esphome.components import display, light, socket, touchscreen
 from esphome.components.const import BYTE_ORDER_BIG
 from esphome.components.display import CONF_SHOW_TEST_CARD
 import esphome.config_validation as cv
-from esphome.const import CONF_DISPLAY, CONF_ID, CONF_PORT
+from esphome.const import CONF_AP, CONF_DISPLAY, CONF_ID, CONF_PORT, CONF_WIFI
 from esphome.core import CORE, CoroPriority, coroutine_with_priority
+import esphome.final_validate as fv
 
 DEPENDENCIES = ["display", "esp32", "network", "touchscreen"]
 AUTO_LOAD = ["socket"]
@@ -14,6 +15,8 @@ AUTO_LOAD = ["socket"]
 CONFLICTS_WITH = ["lvgl"]
 
 CONF_BACKLIGHT = "backlight"
+CONF_HOTSPOT = "hotspot"
+CONF_HOTSPOT_ID = "hotspot_id"
 CONF_ROUND = "round"
 CONF_TOUCHSCREEN = "touchscreen"
 
@@ -22,6 +25,7 @@ DEFAULT_PORT = 18300
 RemoteScreensMirror = cg.esphome_ns.namespace("remote_screens_mirror").class_(
     "RemoteScreensMirror", cg.Component, touchscreen.TouchListener
 )
+SetupHotspot = cg.esphome_ns.namespace("remote_screens_mirror").class_("SetupHotspot", cg.Component)
 
 
 def _consume_sockets(config):
@@ -41,6 +45,9 @@ CONFIG_SCHEMA = cv.All(
             cv.Optional(CONF_BACKLIGHT): cv.use_id(light.LightState),
             cv.Optional(CONF_PORT, default=DEFAULT_PORT): cv.port,
             cv.Optional(CONF_ROUND, default=False): cv.boolean,
+            # Gives the network that `ap` in `wifi` opens a name and password of its own, and shows them.
+            cv.Optional(CONF_HOTSPOT, default=False): cv.boolean,
+            cv.GenerateID(CONF_HOTSPOT_ID): cv.declare_id(SetupHotspot),
         }
     ).extend(cv.COMPONENT_SCHEMA),
     _consume_sockets,
@@ -48,6 +55,8 @@ CONFIG_SCHEMA = cv.All(
 
 
 def _final_validate(config):
+    if config[CONF_HOTSPOT] and CONF_AP not in fv.full_config.get().get(CONF_WIFI, {}):
+        raise cv.Invalid("The hotspot needs `ap` in `wifi`", path=[CONF_HOTSPOT])
     screen = display.get_display_metadata(config[CONF_DISPLAY])
     if screen.has_writer:
         raise cv.Invalid(
@@ -85,3 +94,8 @@ async def to_code(config):
     if light_id := config.get(CONF_BACKLIGHT):
         cg.add(var.set_backlight(await cg.get_variable(light_id)))
         cg.add_define("REMOTE_SCREENS_MIRROR_BACKLIGHT")
+    if config[CONF_HOTSPOT]:
+        hotspot = cg.new_Pvariable(config[CONF_HOTSPOT_ID])
+        await cg.register_component(hotspot, {})
+        cg.add(var.set_hotspot(hotspot))
+        cg.add_define("REMOTE_SCREENS_MIRROR_HOTSPOT")

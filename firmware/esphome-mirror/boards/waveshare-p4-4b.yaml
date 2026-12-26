@@ -1,0 +1,72 @@
+# The Waveshare ESP32-P4-WIFI6-Touch-LCD-4B, with an ESP32-C6 for Wi-Fi. Its ST7703 screen is the one of Waveshare's P4 86 panel.
+.board:
+  maker: Waveshare
+  name: ESP32-P4-WIFI6-Touch-LCD-4B
+  screen: 4 inch, 720 × 720
+  link: https://www.waveshare.com/wiki/ESP32-P4-WIFI6-Touch-LCD-4B
+  look_for: Only for boards with a chip older than revision 3.
+  tested: false
+
+esp32:
+  variant: esp32p4
+  # Half of what it has. ESPHome updates 32 MB boards only with settings that ESP-IDF calls experimental.
+  flash_size: 16MB
+  engineering_sample: true
+
+esp32_hosted:
+  variant: esp32c6
+  active_high: true
+  reset_pin: GPIO54
+  cmd_pin: GPIO19
+  clk_pin: GPIO18
+  d0_pin: GPIO14
+  d1_pin: GPIO15
+  d2_pin: GPIO16
+  d3_pin: GPIO17
+
+logger:
+  hardware_uart: UART0
+
+psram:
+  mode: hex
+  speed: 200MHz
+
+esp_ldo:
+  - channel: 3
+    voltage: 2.5V
+  - channel: 4
+    # The 3.3 V supply as it is.
+    voltage: passthrough
+
+i2c:
+  sda: GPIO7
+  scl: GPIO8
+  frequency: 400kHz
+
+output:
+  - platform: ledc
+    id: backlight_output
+    pin: GPIO26
+    inverted: true
+    frequency: 1000Hz
+
+switch:
+  - platform: gpio
+    id: backlight_power
+    pin: GPIO33
+    internal: true
+    restore_mode: ALWAYS_ON
+
+display:
+  - platform: mipi_dsi
+    id: glass
+    model: WAVESHARE-P4-86-PANEL
+    update_interval: never
+    auto_clear_enabled: false
+
+touchscreen:
+  - platform: gt911
+    id: finger
+    display: glass
+    reset_pin: GPIO23
+    update_interval: 20ms

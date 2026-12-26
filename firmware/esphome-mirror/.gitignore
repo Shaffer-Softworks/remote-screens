@@ -2,3 +2,5 @@
 /examples/.esphome/
 /examples/secrets.yaml
 __pycache__/
+/install/dist/
+/install/work/

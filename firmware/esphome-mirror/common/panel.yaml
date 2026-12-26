@@ -1,0 +1,32 @@
+# What every panel has, whichever board it is. A board's own file has the ids that this one uses: backlight_output, glass and finger.
+esp32:
+  framework:
+    type: esp-idf
+    advanced:
+      loop_task_stack_size: 16384
+      assertion_level: SILENT
+
+logger:
+
+api:
+  # Without this the board restarts every 15 minutes while Home Assistant is not connected to it.
+  reboot_timeout: 0s
+
+wifi:
+  # The radio stays awake, so that a touch and its answer do not wait.
+  power_save_mode: none
+
+light:
+  - platform: monochromatic
+    id: backlight
+    name: Backlight
+    output: backlight_output
+    # Half is half the light, as on the tablets.
+    gamma_correct: 1.0
+    default_transition_length: 0s
+    restore_mode: ALWAYS_ON
+
+remote_screens_mirror:
+  display: glass
+  touchscreen: finger
+  backlight: backlight

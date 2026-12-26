@@ -12,7 +12,10 @@ run on a board. [`../mirror`](../mirror) is firmware for the Sunton board withou
 - `components/remote_screens_mirror`: the ESPHome component. `remote_screens_mirror.*` connects ESPHome to the rest, which
   has no ESPHome in it and is what the tests run.
 - `bridge`: the bridge, with the parts that differ from the one in `../mirror`. It takes the rest from there.
-- `examples`: an ESPHome configuration for the Sunton ESP32-3248S035C, and one for a Waveshare board with an RGB screen.
+- `boards`: one file for each board, with only what differs. [How to add one](boards/README.md).
+- `common`: what all boards share. `panel.yaml` is for every panel, `ready-made.yaml` for the image on the install page.
+- `install`: the install page, and `build.py`, which builds it and an image for every board.
+- `examples`: `my-panel.yaml` for your own ESPHome configuration, and one for a Waveshare board with an RGB screen.
 - `test`: tests for the connection, for screens of other sizes and kinds, and for pairing, and `simulated_board`: a board
   in memory, to try the bridge or the add-on without one.
 - `THIRD_PARTY.md`: what the bridge is built with, and the licences.
@@ -40,13 +43,49 @@ shows, and tap it.
 - A board without touch cannot be paired yet.
 - The key is in the board's flash, which is not encrypted: somebody who has the board and a USB cable can read it.
 
-## Build
-
-Put `wifi_ssid`, `wifi_password`, `api_key` and `ota_password` in `examples/secrets.yaml`, which Git ignores. Then:
+## Install page
 
 ```bash
-esphome compile examples/sunton-3248s035c.yaml
+python install/build.py --site https://shaffer-softworks.github.io/remote-screens
 ```
+
+Run it with the Python that has ESPHome 2026.7.3. `install/dist` then has the page, an image for every board and the source of
+each. It works from any web server with https, at the address given with `--site`. To try it on your own computer, build it
+with `--site http://127.0.0.1:8000`. A panel from that page finds no updates, so install the published one afterwards.
+
+```bash
+python -m http.server --bind 127.0.0.1 --directory install/dist 8000
+```
+
+`.github/workflows/panel-install-page.yml` builds and publishes the page after each add-on release. GitHub Pages has to be on,
+with GitHub Actions as its source. Installed panels keep looking for updates at the address they were built with, so it has to
+stay the same.
+
+The image is the same for everybody, so it has no password or key in it:
+
+- **Wi-Fi** goes in over USB right after the install. Without Wi-Fi the panel opens a network of its own, at once when it
+  never had any and otherwise after five minutes. Its password is new at every start and only on the panel's screen.
+  Whoever joins that network can also put other firmware on the panel.
+- **Updates** come from the address given with `--site`, over https with a checked certificate. Home Assistant shows them
+  and starts them. The panel has no port that takes firmware from the network it is on. Whoever can change the site can
+  change the firmware of every panel that updates from it.
+- **Home Assistant** gives the panel a key when it adds it. Until then anybody on the network can connect to ESPHome's API,
+  which can dim the light and start an update from the site, but not see or change the page.
+
+ESPHome is under the GPL version 3, and so is an image as a whole. That is why the source is next to it.
+
+## With your own ESPHome configuration
+
+Copy [`examples/my-panel.yaml`](examples/my-panel.yaml) into ESPHome, choose your board's file in it, and put `wifi_ssid`,
+`wifi_password`, `api_key` and `ota_password` in ESPHome's secrets.
+
+A board that already runs ESPHome can take it over Wi-Fi, without a cable:
+
+- Keep `name`, the API key and the update password of the configuration it has now. With another name ESPHome looks for
+  the board under the new one, and Home Assistant adds a second device. Set `use_address` in `wifi` for the first update.
+- Take out everything else that uses the display, touch or their pins.
+- The image has to fit in half of the space for programs. ESPHome checks that before it writes.
+- Have a USB cable at hand. If the new firmware does not get on Wi-Fi, that is the way back.
 
 The display cannot have a `lambda`, `pages`, a test card or LVGL, and `rotation` works only when the display itself can turn
 the picture.

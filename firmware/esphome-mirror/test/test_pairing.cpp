@@ -392,6 +392,28 @@ void testLimits() {
     check(!slow.loop->isPaired() && !mirror::isKey(slow.kept), "an old code does nothing");
 }
 
+void testHotspot() {
+    // Only a panel without a network shows its own, and it goes away once there is one.
+    SimulatedHardware hardware(WIDTH, HEIGHT, [] { return int64_t{0}; });
+    hardware.network.clear();
+    BoardLoop loop(&hardware, mirror::Key{}, WIDTH, HEIGHT);
+    if (!check(loop.listenOn(0, true), "the board listens")) return;
+    auto shown = [&] {
+        loop.step(0);
+        return hardware.glass;
+    };
+    Picture offline = shown();
+    hardware.ownNetwork = {"PANEL-12AB34", "ABCDEFGH2345"};
+    Picture open = shown();
+    check(open != offline, "the panel shows its own network");
+    hardware.ownNetwork.password = "ABCDEFGH2346";
+    check(shown() != open, "with the password");
+    hardware.network = "192.168.1.50";
+    Picture online = shown();
+    hardware.ownNetwork = {};
+    check(shown() == online, "and not once it has joined one");
+}
+
 void testStrangerPairs() {
     // Somebody else pairs first, and knows the code because it is their own.
     World world;
@@ -617,6 +639,7 @@ int main() {
         {"key exchange", testExchange},
         {"pairing", testPairing},
         {"limits", testLimits},
+        {"the panel's own network", testHotspot},
         {"a stranger who pairs", testStrangerPairs},
         {"somebody in the middle", testMiddle},
         {"tampering", testTampering},

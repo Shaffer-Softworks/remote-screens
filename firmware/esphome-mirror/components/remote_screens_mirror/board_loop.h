@@ -8,6 +8,12 @@
 #include "mirror_protocol.h"
 #include "secure.h"
 
+/** The Wi-Fi network a board opens itself, so that somebody can tell it which one to join. */
+struct Hotspot {
+    std::string name;
+    std::string password;
+};
+
 /**
  * What the board's own code needs from the hardware. The board has one of these, and the test on a computer another,
  * so both run the same [BoardLoop].
@@ -37,6 +43,9 @@ public:
 
     /** This board's address on the network, or empty without one. */
     virtual std::string address() = 0;
+
+    /** The board's own network while it is open. Both are empty when it is not. */
+    virtual Hotspot hotspot() { return {}; }
 
     /** Keeps the key over a restart. All zeros is none. False when it could not be written. */
     virtual bool saveKey(const mirror::Key& key) = 0;
@@ -128,5 +137,5 @@ private:
     int64_t lostAt = 0;
     bool hasPicture = false;
     std::string notice;
-    std::string noticeAddress;
+    std::string noticeDetail;
 };

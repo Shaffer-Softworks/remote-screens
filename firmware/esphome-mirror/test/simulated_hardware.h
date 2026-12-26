@@ -37,6 +37,7 @@ public:
     }
     void frameShown(uint32_t number) override { frame = number; }
     std::string address() override { return network; }
+    Hotspot hotspot() override { return ownNetwork; }
     void log(const std::string& line) override { lines.push_back(line); }
     bool saveKey(const mirror::Key& next) override {
         if (canSave) key = next;
@@ -52,6 +53,7 @@ public:
     int brightness = 0;
     int64_t pixelsShown = 0;
     std::string network = "192.168.1.50";
+    Hotspot ownNetwork;
 
     /** What is left after a restart. */
     mirror::Key key{};

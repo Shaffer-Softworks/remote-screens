@@ -11,6 +11,9 @@
 #include "esphome/core/defines.h"
 #include "esphome/core/helpers.h"
 #include "esphome/core/preferences.h"
+#ifdef REMOTE_SCREENS_MIRROR_HOTSPOT
+#include "setup_hotspot.h"
+#endif
 #ifdef REMOTE_SCREENS_MIRROR_BACKLIGHT
 #include "esphome/components/light/light_state.h"
 #endif
@@ -28,6 +31,11 @@ class RemoteScreensMirror : public Component, public touchscreen::TouchListener,
   }
 #ifdef REMOTE_SCREENS_MIRROR_BACKLIGHT
   void set_backlight(light::LightState *backlight) { this->backlight_ = backlight; }
+#endif
+
+#ifdef REMOTE_SCREENS_MIRROR_HOTSPOT
+  void set_hotspot(SetupHotspot *hotspot) { this->hotspot_ = hotspot; }
+  Hotspot hotspot() override { return this->hotspot_->shown(); }
 #endif
 
   void setup() override;
@@ -61,6 +69,9 @@ class RemoteScreensMirror : public Component, public touchscreen::TouchListener,
   display::Display *display_{nullptr};
 #ifdef REMOTE_SCREENS_MIRROR_BACKLIGHT
   light::LightState *backlight_{nullptr};
+#endif
+#ifdef REMOTE_SCREENS_MIRROR_HOTSPOT
+  SetupHotspot *hotspot_{nullptr};
 #endif
   std::unique_ptr<BoardLoop> board_loop_;
   std::unique_ptr<uint8_t[]> strip_;
