@@ -74,6 +74,7 @@ export function useScreenDashboard(
   const screenMenu = ref<string | null>(null)
   const creating = ref(false)
   const enrolling = ref(false)
+  const esp32PanelsOpen = ref(false)
   const intercomOpen = ref(false)
   const adbOpen = ref(false)
   const notificationTargets = ref<string[] | null>(null)
@@ -306,6 +307,7 @@ export function useScreenDashboard(
     screenMenu,
     creating,
     enrolling,
+    esp32PanelsOpen,
     intercomOpen,
     adbOpen,
     notificationTargets,

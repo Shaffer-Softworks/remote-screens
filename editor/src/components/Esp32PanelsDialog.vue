@@ -1,0 +1,231 @@
+<script setup lang="ts">
+// Small ESP32 boards that show a screen: add one by its address, pair it with the code it shows, and remove it.
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { api } from '../api'
+import {
+  canAskForCode,
+  codeDigits,
+  panelMessage,
+  type Esp32PanelStatus,
+} from '../model/esp32Panel'
+import { state } from '../store'
+import MdiIcon from './MdiIcon.vue'
+
+const POLL_MS = 1000
+
+const emit = defineEmits<{ close: [] }>()
+const dialog = ref<HTMLDialogElement>()
+const panels = ref<Esp32PanelStatus[]>([])
+const screens = computed(() => state.layout?.screens ?? [])
+const address = ref('')
+const name = ref('')
+const screenId = ref(screens.value[0]?.id ?? '')
+/** What somebody types for each panel, by device id. */
+const codes = ref<Record<string, string>>({})
+const busy = ref(false)
+const error = ref('')
+let trigger: HTMLElement | null = null
+let polling: ReturnType<typeof setInterval> | undefined
+
+onMounted(() => {
+  trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  dialog.value?.showModal()
+  void refresh()
+  polling = setInterval(refresh, POLL_MS)
+})
+
+onBeforeUnmount(() => {
+  clearInterval(polling)
+  dialog.value?.close()
+  trigger?.focus()
+})
+
+async function refresh(): Promise<void> {
+  try {
+    panels.value = await api.esp32Panels()
+  } catch {
+    // the next poll tries again
+  }
+}
+
+/** Runs one request at a time and shows why it was refused. */
+async function run(action: () => Promise<unknown>): Promise<boolean> {
+  if (busy.value) return false
+  busy.value = true
+  error.value = ''
+  try {
+    await action()
+    await refresh()
+    return true
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : 'That did not work.'
+    return false
+  } finally {
+    busy.value = false
+  }
+}
+
+async function add(): Promise<void> {
+  const added = await run(() => api.addEsp32Panel(address.value.trim(), name.value.trim(), screenId.value))
+  if (!added) return
+  address.value = ''
+  name.value = ''
+}
+
+async function showCode(panel: Esp32PanelStatus): Promise<void> {
+  await run(() => api.pairEsp32Panel(panel.deviceId))
+}
+
+async function sendCode(panel: Esp32PanelStatus): Promise<void> {
+  const code = codes.value[panel.deviceId] ?? ''
+  delete codes.value[panel.deviceId]
+  await run(() => api.typeEsp32PanelCode(panel.deviceId, code))
+}
+
+async function remove(panel: Esp32PanelStatus): Promise<void> {
+  if (!confirm(`Remove ${panel.name}? Its key is deleted, so it has to be reset and paired again.`)) return
+  await run(() => api.removeEsp32Panel(panel.deviceId))
+  state.players = await api.players().catch(() => state.players)
+}
+</script>
+
+<template>
+  <dialog ref="dialog" class="esp32-dialog" aria-labelledby="esp32-title" @cancel.prevent="emit('close')">
+    <div class="content">
+      <div class="row">
+        <MdiIcon name="monitor-small" :size="22" />
+        <h2 id="esp32-title" class="grow">ESP32 panels</h2>
+        <button class="icon quiet" aria-label="Close ESP32 panels" @click="emit('close')">
+          <MdiIcon name="close" :size="18" />
+        </button>
+      </div>
+      <p class="muted">
+        A small ESP32 touchscreen with the Remote Screens firmware can show a screen too. The add-on
+        draws the pages for it.
+      </p>
+
+      <ul v-if="panels.length" class="panels">
+        <li v-for="panel in panels" :key="panel.deviceId" class="panel">
+          <div class="row">
+            <div class="grow">
+              <strong>{{ panel.name }}</strong>
+              <small class="muted">{{ panel.address }}</small>
+            </div>
+            <button
+              v-if="canAskForCode(panel)"
+              :disabled="busy || panel.state === 'wait'"
+              @click="showCode(panel)"
+            >
+              Show a code
+            </button>
+            <button class="danger" :disabled="busy" @click="remove(panel)">Remove</button>
+          </div>
+          <p role="status">{{ panelMessage(panel) }}</p>
+          <form v-if="panel.state === 'waiting_for_code'" class="row" @submit.prevent="sendCode(panel)">
+            <input
+              class="code"
+              :value="codes[panel.deviceId] ?? ''"
+              :aria-label="`Code on ${panel.name}`"
+              inputmode="numeric"
+              autocomplete="off"
+              placeholder="000000"
+              @input="codes[panel.deviceId] = codeDigits(($event.target as HTMLInputElement).value)"
+            />
+            <button class="primary" :disabled="busy || (codes[panel.deviceId] ?? '').length !== 6">Pair</button>
+          </form>
+        </li>
+      </ul>
+
+      <form class="add" @submit.prevent="add">
+        <h3>Add a panel</h3>
+        <div class="row fields">
+          <label class="field grow">
+            Panel address
+            <input v-model="address" required placeholder="192.168.1.50" autocomplete="off" />
+          </label>
+          <label class="field grow">
+            Name (optional)
+            <input v-model="name" maxlength="60" placeholder="Porch" autocomplete="off" />
+          </label>
+          <label class="field grow">
+            Screen to show
+            <select v-model="screenId" required :disabled="!screens.length">
+              <option v-if="!screens.length" value="">Create a screen first</option>
+              <option v-for="entry in screens" :key="entry.id" :value="entry.id">{{ entry.name }}</option>
+            </select>
+          </label>
+          <button class="primary" :disabled="busy || !screens.length">Add</button>
+        </div>
+      </form>
+      <p v-if="error" class="error" role="alert">{{ error }}</p>
+    </div>
+  </dialog>
+</template>
+
+<style scoped>
+.esp32-dialog {
+  width: min(760px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  overflow: auto;
+  padding: 24px;
+}
+
+.esp32-dialog::backdrop {
+  background: rgb(0 0 0 / 65%);
+}
+
+.content,
+.add {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.content p {
+  margin: 0;
+}
+
+.panels {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.panel small {
+  display: block;
+}
+
+.code {
+  width: 9em;
+  font-family: ui-monospace, monospace;
+  font-size: 20px;
+  letter-spacing: 0.08em;
+}
+
+.fields {
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+.error {
+  color: var(--danger);
+}
+
+button.quiet {
+  color: var(--muted);
+  border-color: transparent;
+  background: transparent;
+}
+</style>

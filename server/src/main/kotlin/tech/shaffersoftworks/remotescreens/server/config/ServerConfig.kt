@@ -44,6 +44,8 @@ data class ServerConfig(
      * that announced itself would take that entry over. A dev build beside the store add-on turns this off.
      */
     val isDiscoveryEnabled: Boolean = true,
+    /** The folder with the bridge program for ESP32 panels and its font, or null without one. */
+    val esp32BridgeDir: File? = null,
     /** Map tile URL with `{z}`, `{x}` and `{y}`. */
     val mapTileUrl: String = OPENSTREETMAP_TILE_URL,
 ) {
@@ -77,6 +79,7 @@ data class ServerConfig(
                 instanceName = env["REMOTE_SCREENS_INSTANCE_NAME"]?.trim()?.takeIf { it.isNotEmpty() }
                     ?: DEFAULT_INSTANCE_NAME,
                 isDiscoveryEnabled = env["REMOTE_SCREENS_DISCOVERY"] != "0",
+                esp32BridgeDir = esp32BridgeDir(env),
                 mapTileUrl = mapTileUrlOrDefault(
                     env["REMOTE_SCREENS_MAP_TILES"] ?: addonOptions.mapTiles,
                 ),
@@ -151,6 +154,9 @@ data class ServerConfig(
         }
 
         private fun existingDirectory(path: String): File? = File(path).takeIf { it.isDirectory }
+
+        private fun esp32BridgeDir(env: Map<String, String>): File? =
+            existingDirectory(env["REMOTE_SCREENS_ESP32_BRIDGE"] ?: "/app/esp32")
 
         /** The options the Supervisor writes from the add-on's configuration tab. */
         private fun readAddonOptions(file: File): AddonOptions = runCatching {

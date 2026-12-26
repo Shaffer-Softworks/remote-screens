@@ -3,6 +3,7 @@ package tech.shaffersoftworks.remotescreens.server.routes
 import tech.shaffersoftworks.remotescreens.server.data.apk.PlayerApkRepository
 import tech.shaffersoftworks.remotescreens.server.data.pictures.BackgroundStore
 import tech.shaffersoftworks.remotescreens.server.di.ServerDependencies
+import tech.shaffersoftworks.remotescreens.server.esp32.Esp32PanelService
 import tech.shaffersoftworks.remotescreens.server.notifications.NotificationSource
 import tech.shaffersoftworks.remotescreens.server.player.PlayerHub
 import tech.shaffersoftworks.remotescreens.server.render.Alert
@@ -58,7 +59,14 @@ fun Route.editorRoutes(dependencies: ServerDependencies) {
         infoRoutes(dependencies)
         screenRoutes(dependencies.screenService, dependencies.backgroundStore)
         themeRoutes(dependencies.themeService)
-        playerManagementRoutes(dependencies.playerHub, dependencies.playerApkRepository)
+
+        playerManagementRoutes(
+            playerHub = dependencies.playerHub,
+            playerApkRepository = dependencies.playerApkRepository,
+            esp32Panels = dependencies.esp32Panels,
+        )
+
+        esp32PanelRoutes(dependencies.esp32Panels)
         enrollmentRoutes(dependencies.enrollmentService)
         homeAssistantRoutes(dependencies.homeAssistantCatalogService)
 
@@ -100,6 +108,7 @@ private fun Route.infoRoutes(dependencies: ServerDependencies) {
             locationName = homeAssistantConfig.locationName,
             playerApp = dependencies.playerApkRepository.current()?.displayVersion,
             isIntegrationInstalled = config.isDemo || homeAssistantConfig.isIntegrationLoaded,
+            hasEsp32Panels = dependencies.esp32Panels.isAvailable,
         )
 
         call.respond(info)
@@ -209,7 +218,11 @@ private fun Route.themeRoutes(themeService: ThemeService) {
     }
 }
 
-private fun Route.playerManagementRoutes(playerHub: PlayerHub, playerApkRepository: PlayerApkRepository) {
+private fun Route.playerManagementRoutes(
+    playerHub: PlayerHub,
+    playerApkRepository: PlayerApkRepository,
+    esp32Panels: Esp32PanelService,
+) {
     get("/players") { call.respond(playerHub.playerStatuses()) }
 
     get("/player.apk") {
@@ -240,12 +253,17 @@ private fun Route.playerManagementRoutes(playerHub: PlayerHub, playerApkReposito
 
         patch {
             val name = call.receive<RenamePlayerRequest>().name.trim().take(MAX_PLAYER_NAME_LENGTH)
-            playerHub.rename(call.parameters.getOrFail("id"), name)
+            val deviceId = call.parameters.getOrFail("id")
+            playerHub.rename(deviceId, name)
+            esp32Panels.rename(deviceId, name)
             call.respond(HttpStatusCode.NoContent)
         }
 
         delete {
-            playerHub.removePlayer(call.parameters.getOrFail("id"))
+            val deviceId = call.parameters.getOrFail("id")
+            // For an ESP32 panel this ends its bridge and drops its key as well.
+            esp32Panels.remove(deviceId)
+            playerHub.removePlayer(deviceId)
             call.respond(HttpStatusCode.NoContent)
         }
 

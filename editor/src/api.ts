@@ -14,6 +14,7 @@ import type {
   Screen,
   Theme,
 } from './model/types'
+import type { Esp32PanelStatus } from './model/esp32Panel'
 import type { ScreenFile } from './model/screenFile'
 import type { NotificationRequest, NotificationResult } from './model/notifications'
 import {
@@ -123,6 +124,15 @@ export const api = {
     call<void>('PATCH', `players/${encodeURIComponent(deviceId)}`, { name }),
   forgetPlayer: (deviceId: string) =>
     call<void>('DELETE', `players/${encodeURIComponent(deviceId)}`),
+  esp32Panels: () => call<Esp32PanelStatus[]>('GET', 'esp32-panels'),
+  addEsp32Panel: (address: string, name: string, screenId: string) =>
+    call<Esp32PanelStatus>('POST', 'esp32-panels', { address, name, screenId }),
+  pairEsp32Panel: (deviceId: string) =>
+    call<Esp32PanelStatus>('POST', `esp32-panels/${encodeURIComponent(deviceId)}/pair`),
+  typeEsp32PanelCode: (deviceId: string, code: string) =>
+    call<Esp32PanelStatus>('POST', `esp32-panels/${encodeURIComponent(deviceId)}/code`, { code }),
+  removeEsp32Panel: (deviceId: string) =>
+    call<void>('DELETE', `esp32-panels/${encodeURIComponent(deviceId)}`),
   testSentry: (deviceId: string) =>
     call<{ status: string; eventId?: string }>('POST', `players/${encodeURIComponent(deviceId)}/sentry-test`),
   identify: (deviceId: string) =>

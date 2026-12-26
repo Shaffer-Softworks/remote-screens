@@ -17,6 +17,10 @@ import tech.shaffersoftworks.remotescreens.server.data.screensaver.ScreensaverPh
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderDataRepository
 import tech.shaffersoftworks.remotescreens.server.data.security.ApiKeyRepository
 import tech.shaffersoftworks.remotescreens.server.data.security.ServerIdRepository
+import tech.shaffersoftworks.remotescreens.server.esp32.Esp32PanelRepository
+import tech.shaffersoftworks.remotescreens.server.esp32.Esp32PanelService
+import tech.shaffersoftworks.remotescreens.server.esp32.HubEsp32Players
+import tech.shaffersoftworks.remotescreens.server.esp32.findEsp32Bridge
 import tech.shaffersoftworks.remotescreens.server.i18n.LanguageRepository
 import tech.shaffersoftworks.remotescreens.server.network.siteLocalAddress
 import tech.shaffersoftworks.remotescreens.server.notifications.NotificationLog
@@ -146,6 +150,14 @@ class ServerDependencies(
         screenTicker = ScreenTicker(screenClock = screenClock, states = { homeAssistant.states.value }),
     )
 
+    val esp32Panels = Esp32PanelService(
+        repository = Esp32PanelRepository(config.dataDir),
+        launcher = findEsp32Bridge(config.esp32BridgeDir),
+        players = HubEsp32Players(playerHub, layoutRepository),
+        playerPort = config.playerPort,
+        scope = scope,
+    )
+
     fun start() {
         homeAssistantClient?.start()
 
@@ -155,6 +167,7 @@ class ServerDependencies(
 
         sentryMappings.start(scope)
         playerHub.start()
+        esp32Panels.start()
         signaling.start()
 
         scope.launch {
