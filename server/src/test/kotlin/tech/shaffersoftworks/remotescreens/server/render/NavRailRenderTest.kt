@@ -95,6 +95,35 @@ class NavRailRenderTest {
     }
 
     @Test
+    fun aSmallPanelHasNoSettingsButtonInEitherBar() {
+        val demo = DemoLayout.screen()
+        val settings = ActionRef(tile = "_", verb = "settings").encode().toByteArray()
+        val page = ActionRef(tile = "_", verb = "page", arg = "1").encode().toByteArray()
+        val panel = PlayerCapabilities.NONE.copy(panel = true)
+
+        for (bar in listOf(NavBar(), left, NavBar(layout = "fill"))) {
+            val screen = demo.copy(navBar = bar)
+            assertTrue(render(screen).holds(settings), "a tablet keeps it")
+
+            val doc = render(screen = screen, capabilities = panel)
+            assertFalse(doc.holds(settings), "$bar")
+            assertTrue(doc.holds(page), "$bar")
+        }
+
+        // Without a visible page there is nothing to share the width.
+        val hidden = demo.copy(pages = demo.pages.map { it.copy(hidden = true) }, navBar = NavBar(layout = "fill"))
+        parsed(render(screen = hidden, capabilities = panel))
+    }
+
+    @Test
+    fun aSmallPanelFitsEveryPageInTheLeftBar() {
+        val fitted = RailLayout(heightDp = 400f, pages = 9, hasSettings = false, canScroll = false)
+        assertFalse(fitted.scrolls)
+        assertEquals(400f, fitted.listH)
+        assertTrue(fitted.buttonH * 9 <= fitted.listH)
+    }
+
+    @Test
     fun theCurrentPageTakesTheChosenColour() {
         val pink = listOf(24, 16, 8, 0).map { (Themes.RPI[Pastel.PINK] ushr it).toByte() }.toByteArray()
         val demo = DemoLayout.screen()
