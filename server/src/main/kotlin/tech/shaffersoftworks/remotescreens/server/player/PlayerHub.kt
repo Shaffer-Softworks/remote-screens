@@ -196,6 +196,7 @@ class PlayerHub(
             media = session?.takeIf { it.capabilities.mediaPlayer }?.let { it.speaker ?: TabletMedia() },
             canRestart = session?.capabilities?.restart == true,
             isPanel = record.isPanel,
+            canPanelScroll = record.canPanelScroll,
         )
     }
 

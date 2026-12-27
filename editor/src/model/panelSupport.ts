@@ -21,6 +21,10 @@ export function isForPanelsOnly(screenId: string): boolean {
 
 const isOnPanel = (screenId: string): boolean => playersOf(screenId).some(player => player.panel)
 
+/** Panels showing the screen whose firmware is from before they could scroll. */
+const withoutScrolling = (screenId: string): PlayerStatus[] =>
+  playersOf(screenId).filter(player => player.panel && !player.panelScroll)
+
 /** What to offer on a screen: null is everything, as a tablet draws it all. */
 export function offeredOn(screenId: string): PanelSupport | null {
   return (isForPanelsOnly(screenId) && state.info?.panelSupport) || null
@@ -59,8 +63,10 @@ export function nodeNote(screenId: string, node: Node): string | undefined {
   const support = state.info?.panelSupport
   if (!support || !isOnPanel(screenId)) return undefined
   if (!drawsNode(support, node)) return 'An ESP32 panel cannot draw this. It leaves an empty space here.'
-  if (node.props.scroll !== 'true' || !support.droppedProps.includes('scroll')) return undefined
-  return 'An ESP32 panel does not scroll this. What does not fit is cut off.'
+  if (node.props.scroll !== 'true') return undefined
+  const names = withoutScrolling(screenId).map(player => player.name)
+  if (!names.length) return undefined
+  return `This does not scroll on ${names.join(', ')} yet. Update the panel's firmware, or what does not fit is cut off.`
 }
 
 /** The same for a tile of a grid page. */

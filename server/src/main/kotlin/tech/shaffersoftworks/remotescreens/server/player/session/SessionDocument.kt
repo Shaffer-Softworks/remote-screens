@@ -66,7 +66,11 @@ internal class SessionDocument(
      * screen cut down to what it can draw.
      */
     suspend fun renderScreen(screen: Screen): RenderedDoc {
-        val shown = if (link.capabilities.panel) screen.panelProfile() else screen
+        val shown = if (link.capabilities.panel) {
+            screen.panelProfile(canScroll = link.capabilities.panelScroll)
+        } else {
+            screen
+        }
 
         return ScreenRenderer.render(
             screen = shown,

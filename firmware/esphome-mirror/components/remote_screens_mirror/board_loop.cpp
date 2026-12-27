@@ -46,6 +46,8 @@ BoardLoop::BoardLoop(Hardware* hardware, const mirror::Key& key, int width, int 
     hello.height = height;
     hello.shape = shape;
     hello.hasTouch = hasTouch;
+    hello.hasAbilities = true;
+    hello.abilities = mirror::Hello::TELLS_MOVES;
     hello.isPaired = isPaired();
     startedAt = hardware->nowUs();
 }
@@ -120,9 +122,9 @@ void BoardLoop::accept() {
     reader.isSealed = false;
     hello.isPaired = isPaired();
     hardware->fillRandom(hello.nonce.data(), hello.nonce.size());
-    uint8_t said[mirror::Hello::BYTES];
+    uint8_t said[mirror::Hello::FULL_BYTES];
     mirror::putHello(said, hello);
-    if (!send(mirror::Kind::HELLO, said, sizeof(said))) drop("could not say hello");
+    if (!send(mirror::Kind::HELLO, said, hello.size())) drop("could not say hello");
 }
 
 void BoardLoop::read() {
@@ -365,7 +367,8 @@ bool BoardLoop::send(mirror::Kind kind, const uint8_t* bytes, size_t size) {
 void BoardLoop::sendTouches() {
     mirror::Touch touch;
     while (hardware->nextTouch(&touch)) {
-        if (answer(touch)) continue;
+        // A finger that slides says yes to nothing, and does not start to hold anew.
+        if (touch.isMove ? question != Question::NONE : answer(touch)) continue;
         if (bridge < 0 || !isTrusted) {
             // In standby the glass is dark, and then nobody could read the notice.
             if (notice.kind != Notice::Kind::NONE && touch.isDown) hardware->light(FULL_LIGHT);

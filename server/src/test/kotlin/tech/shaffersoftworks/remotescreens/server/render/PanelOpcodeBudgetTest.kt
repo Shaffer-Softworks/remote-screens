@@ -108,7 +108,7 @@ class PanelOpcodeBudgetTest : RenderFixture() {
             ),
         )
 
-        val profile = richer.panelProfile()
+        val profile = richer.forPanel()
         val tileIds = profile.pages.single().tiles.map { tile -> tile.id }
 
         assertEquals(listOf("home"), profile.pages.map { page -> page.id })
@@ -123,7 +123,7 @@ class PanelOpcodeBudgetTest : RenderFixture() {
     @Test
     fun whatOnlyATabletHasLeavesTheTopBar() {
         val screen = panelScreen().copy(topBar = TopBar(wifi = true, battery = true, people = false))
-        val shown = screen.copy(settings = screen.settings.copy(assist = true, brightness = 40)).panelProfile()
+        val shown = screen.copy(settings = screen.settings.copy(assist = true, brightness = 40)).forPanel()
 
         assertEquals(TopBar(people = false), shown.topBar)
         assertFalse(shown.settings.assist)
@@ -137,7 +137,7 @@ class PanelOpcodeBudgetTest : RenderFixture() {
         for (type in NodeTypes.ALL) {
             val shown = panelScreen().copy(
                 pages = listOf(Page(id = "home", title = "Home", root = Node(id = "part", type = type))),
-            ).panelProfile().pages.single().root
+            ).forPanel().pages.single().root
 
             // Space that was asked for looks the same as space for a component that cannot be drawn.
             assertEquals(type == "spacer" || shown?.type != "spacer", type in support.components, type)
@@ -160,7 +160,7 @@ class PanelOpcodeBudgetTest : RenderFixture() {
             pages = panelScreen().pages + Page(id = "more", title = "Page 2", root = clock),
         )
 
-        val profile = screen.panelProfile()
+        val profile = screen.forPanel()
 
         assertEquals(listOf("home", "more"), profile.pages.map { page -> page.id })
         assertEquals("home", profile.homePage)
@@ -185,7 +185,7 @@ class PanelOpcodeBudgetTest : RenderFixture() {
             ),
         )
 
-        val profile = designed.panelProfile()
+        val profile = designed.forPanel()
 
         assertEquals("column", profile.pages.single().root?.type)
         assertEquals("title", profile.pages.single().root?.children?.single()?.id)
@@ -200,7 +200,7 @@ class PanelOpcodeBudgetTest : RenderFixture() {
             val root = Node(id = "alone", type = "column", size = NodeSize("fill", "fill"), children = listOf(node))
             val page = Page(id = "home", title = "Home", root = root)
             val drawn = DRAWN_BY_COMPONENT[node.type].orEmpty() + OUTLINE
-            val unknown = unknownOpcodes(panelScreen().copy(pages = listOf(page)).panelProfile()) - drawn
+            val unknown = unknownOpcodes(panelScreen().copy(pages = listOf(page)).forPanel()) - drawn
 
             if (unknown.isEmpty()) null else "${node.type} (${node.id}): ${unknown.joinToString()}"
         }
@@ -231,7 +231,7 @@ class PanelOpcodeBudgetTest : RenderFixture() {
         val problems = (dressed + nested + later).mapNotNull { node ->
             val page = Page(id = "free", title = "Free", root = node, backgroundImage = "1735000000000")
             val screen = panelScreen().let { it.copy(pages = it.pages + page) }
-            val refused = unknownOpcodes(screen.panelProfile(), states = withPhotos()) - drawnByComponents
+            val refused = unknownOpcodes(screen.forPanel(), states = withPhotos()) - drawnByComponents
 
             if (refused.isEmpty()) null else "${node.type} (${node.id}): ${refused.joinToString()}"
         }
@@ -263,7 +263,7 @@ class PanelOpcodeBudgetTest : RenderFixture() {
                 )
 
                 val readAnyway = if (tile.entityId?.startsWith("fan.") == true) FAN_ICON_OPCODES else emptySet()
-                val refused = unknownOpcodes(screen.panelProfile(), states = withPhotos()) - readAnyway
+                val refused = unknownOpcodes(screen.forPanel(), states = withPhotos()) - readAnyway
 
                 if (refused.isEmpty()) null else "${tile.kind ?: tile.entityId} in $grid: ${refused.joinToString()}"
             }
@@ -280,7 +280,7 @@ class PanelOpcodeBudgetTest : RenderFixture() {
         val framed = Node(id = "framed", type = "box", style = NodeStyle(border = 3f, borderColor = "accent"))
         val ruled = Node(id = "ruled", type = "box", colorWhen = listOf(rule))
         val root = Node(id = "root", type = "column", children = listOf(framed, ruled))
-        val screen = panelScreen().copy(pages = listOf(Page(id = "home", title = "Home", root = root))).panelProfile()
+        val screen = panelScreen().copy(pages = listOf(Page(id = "home", title = "Home", root = root))).forPanel()
         val shown = screen.pages.single().root ?: error("the page keeps its layout")
         val doc = ScreenRenderer.render(screen, SMALL_PANEL, panelInput(screen))
         val colors = doc.vars(ha.states.value).filterKeys { name -> "rule_border" in name }
@@ -288,6 +288,32 @@ class PanelOpcodeBudgetTest : RenderFixture() {
         assertEquals(listOf(framed.style, ruled.style), shown.children.map { node -> node.style })
         assertTrue(OUTLINE in wireOpcodes(doc))
         assertEquals(1, colors.size, "one colour that follows the rule")
+    }
+
+    /** Firmware that tells where a finger moves gets the scrolling that a tablet gets, and older firmware none. */
+    @Test
+    fun aRowOrColumnScrollsOnlyWhereThePanelCan() {
+        val rows = List(SCROLLED_ROWS) { index ->
+            Node(id = "row-$index", type = "text", size = NodeSize("fill", "dp:80"), props = mapOf("text" to "$index"))
+        }
+
+        val list = Node(
+            id = "list",
+            type = "column",
+            size = NodeSize("fill", "fill"),
+            children = rows,
+            props = mapOf("scroll" to "true"),
+        )
+
+        val screen = panelScreen().copy(pages = listOf(Page(id = "home", title = "Home", root = list)))
+
+        for (canScroll in listOf(true, false)) {
+            val shown = screen.panelProfile(canScroll)
+            val doc = ScreenRenderer.render(shown, SMALL_PANEL, panelInput(shown))
+
+            assertEquals(canScroll, SCROLLED in wireOpcodes(doc), "can scroll: $canScroll")
+            assertEquals(emptySet(), wireOpcodes(doc) - WIRE_OPCODES - SCROLLING)
+        }
     }
 
     @Test
@@ -298,7 +324,7 @@ class PanelOpcodeBudgetTest : RenderFixture() {
         val hands = Node(id = "hands", type = "analog", props = mapOf("size" to "140"))
         val root = Node(id = "root", type = "flow", children = listOf(gauge, glide, photo, hands))
         val screen = panelScreen().copy(pages = listOf(Page(id = "home", title = "Home", root = root)))
-        val shown = screen.panelProfile().pages.single().root ?: error("the page keeps its layout")
+        val shown = screen.forPanel().pages.single().root ?: error("the page keeps its layout")
         val (ring, words, space, clock) = shown.children
 
         assertEquals("row", shown.type)
@@ -316,7 +342,7 @@ class PanelOpcodeBudgetTest : RenderFixture() {
         val bare = panelScreen()
         val barred = bare.copy(topBar = TopBar(show = true), navBar = NavBar(show = true))
 
-        for (screen in listOf(bare, barred).map { it.panelProfile() }) {
+        for (screen in listOf(bare, barred).map { it.forPanel() }) {
             for (device in DEVICES) {
                 val onPanel = parsedOpcodes(ScreenRenderer.render(screen, device, panelInput(screen)))
                 val onTablet = parsedOpcodes(ScreenRenderer.render(screen, device, input()))
@@ -353,8 +379,11 @@ class PanelOpcodeBudgetTest : RenderFixture() {
             ),
         )
 
-        assertDrawsOnPanel(slate.panelProfile(), palette = Themes.SLATE)
+        assertDrawsOnPanel(slate.forPanel(), palette = Themes.SLATE)
     }
+
+    /** As a panel with the newest firmware gets it. */
+    private fun Screen.forPanel(): Screen = panelProfile(canScroll = true)
 
     /** Fails with every operation in [screen] that the panel does not implement, at each size. */
     private fun assertDrawsOnPanel(screen: Screen, palette: Palette = Themes.RPI) {
@@ -384,7 +413,7 @@ class PanelOpcodeBudgetTest : RenderFixture() {
         homeAssistantConfig = ha.config.value,
         data = runBlocking { RenderDataRepository(ha).loadForScreen(screen) },
         palette = palette,
-        capabilities = PlayerCapabilities(panel = true),
+        capabilities = PlayerCapabilities(panel = true, panelScroll = true),
     )
 
     /** Every operation [screen] draws with, at either size, that the panel does not implement. */
@@ -394,7 +423,7 @@ class PanelOpcodeBudgetTest : RenderFixture() {
     ): Set<String> = DEVICES.flatMap { device ->
         val doc = ScreenRenderer.render(screen, device, panelInput(screen = screen, states = states))
 
-        (parsedOpcodes(doc) - PANEL_OPCODES) + (wireOpcodes(doc) - WIRE_OPCODES)
+        (parsedOpcodes(doc) - PANEL_OPCODES - SCROLLING) + (wireOpcodes(doc) - WIRE_OPCODES - SCROLLING)
     }.toSortedSet()
 
     /** The free-form tests' page of every component type, taken apart. A container holds one text. */
@@ -588,6 +617,11 @@ class PanelOpcodeBudgetTest : RenderFixture() {
         /** The outline of a free-form component. A tile paints its own edge, so a grid page never sends it. */
         const val OUTLINE = "BorderModifierOperation#107"
         const val LONG_PRESS = "MultiClickModifier#83"
+        const val SCROLLED = "ScrollModifierOperation#226"
+        const val SCROLLED_ROWS = 8
+
+        /** What a row or column that scrolls adds. The panel reads these too. */
+        val SCROLLING = setOf(SCROLLED, "TouchExpression#157", "ClipRectModifierOperation#108")
         const val WRITE_PANEL_DOCUMENT = "WRITE_PANEL_RC"
 
         val PANEL_OPCODES = setOf(

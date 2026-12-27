@@ -50,6 +50,7 @@ target_compile_definitions(panel_host PRIVATE
     PANEL_RC_PATH="${CMAKE_CURRENT_LIST_DIR}/../testdata/panel.rc"
     PANEL_LEVEL_PATH="${CMAKE_CURRENT_LIST_DIR}/../testdata/level.rc"
     PANEL_PAGES_PATH="${CMAKE_CURRENT_LIST_DIR}/../testdata/pages.rc"
+    PANEL_SCROLL_PATH="${CMAKE_CURRENT_LIST_DIR}/../testdata/scroll.rc"
     PANEL_LEVEL_PPM_PATH="${CMAKE_CURRENT_BINARY_DIR}/level.ppm"
     PANEL_FONT_PATH="${CMAKE_CURRENT_LIST_DIR}/../fonts/Roboto-Regular.ttf"
     PANEL_PPM_PATH="${CMAKE_CURRENT_BINARY_DIR}/panel.ppm"

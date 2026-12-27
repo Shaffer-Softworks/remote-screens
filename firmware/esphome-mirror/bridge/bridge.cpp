@@ -89,7 +89,7 @@ void Bridge::begin() {
     board.onTouch = [this](const mirror::Touch& touch) { onTouch(touch); };
     board.onShown = [this](const mirror::Shown& shown, int64_t milliseconds) { onShown(shown, milliseconds); };
     server.onOpen = [this] {
-        isWaiting = server.send(panelHello(settings.deviceId, settings.name, turn.width, turn.height, 1, pairing.token));
+        isWaiting = server.send(panelHello(settings.deviceId, settings.name, turn.width, turn.height, 1, pairing.token, canScroll));
     };
     server.onText = [this](const std::string& json) { onText(json); };
     server.onGone = [this](bool wasClosed) {
@@ -115,7 +115,8 @@ void Bridge::setTurn(const Turn& next) {
 }
 
 void Bridge::onScreen(const mirror::Hello& screen) {
-    if (screen.width == turn.glassWidth && screen.height == turn.glassHeight) return;
+    if (screen.width == turn.glassWidth && screen.height == turn.glassHeight && screen.tellsMoves() == canScroll) return;
+    canScroll = screen.tellsMoves();
     changeTurn(Turn(turn.degrees, screen.width, screen.height));
 }
 
@@ -180,14 +181,20 @@ void Bridge::onText(const std::string& json) {
 
 void Bridge::onTouch(const mirror::Touch& onGlass) {
     mirror::Touch touch = turn.toPage(onGlass);
-    if (!touch.isDown) {
-        page->release(nowMs());
+    if (!touch.isDown || touch.isMove) {
+        int before = page->layout;
+        if (touch.isMove) page->move(touch.x, touch.y, nowMs());
+        else page->release(touch.x, touch.y, nowMs());
+        if (page->layout == before) return;
+        touchedAt = nowMs();
+        framesSinceTouch = 0;
         return;
     }
     // Aimed at tiles that are no longer there, or not on the glass yet.
     bool isStale = sentLayout != page->layout || touch.frame < layoutFrame;
     if (isStale || touch.x < 0 || touch.y < 0 || touch.x >= turn.width || touch.y >= turn.height) {
-        page->wake(nowMs());
+        // It may still be the next swipe of somebody in a hurry.
+        page->press(touch.x, touch.y, nowMs(), false);
         log("touch ignored: the page had just changed");
         return;
     }

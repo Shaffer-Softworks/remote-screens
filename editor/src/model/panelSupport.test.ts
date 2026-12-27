@@ -42,7 +42,7 @@ const support: PanelSupport = {
   tileKinds: ['clock', 'sensor'],
   tileDomains: ['light', 'sensor'],
   tileOptions: ['graph', 'stream', 'map'],
-  droppedProps: ['scroll', 'marquee'],
+  droppedProps: ['marquee'],
   maxTiles: 2,
 }
 
@@ -168,7 +168,8 @@ describe('a screen for panels alone', () => {
     shownOn('panel')
     const palette = await html(ComponentPalette, props)
     expect(palette).toContain('Column')
-    for (const label of ['Ticker', 'Scroll column', 'Image']) expect(palette).not.toContain(label)
+    expect(palette).toContain('Scroll column')
+    for (const label of ['Ticker', 'Image']) expect(palette).not.toContain(label)
     const library = await html(EntityLibrary, props)
     expect(library).toContain('Living room')
     for (const label of ['Hall thermostat', 'Weather panel']) expect(library).not.toContain(label)
@@ -193,7 +194,7 @@ describe('a screen for panels alone', () => {
     }
   })
 
-  it('has no long press or scrolling to set, but a border', async () => {
+  it('has no long press to set, but scrolling and a border', async () => {
     const node = newNode('column')
     const tile = newTile({ entityId: 'light.living_room' }, 0, 0)
     const forms = async () =>
@@ -203,11 +204,14 @@ describe('a screen for panels alone', () => {
     const all = await forms()
     shownOn('panel')
     const few = await forms()
-    for (const label of ['Long press', 'Scrolls', 'Open a URL']) {
+    for (const label of ['Long press', 'Open a URL']) {
       expect(all, label).toContain(label)
       expect(few, label).not.toContain(label)
     }
-    for (const forms of [all, few]) expect(forms).toContain('Border (dp)')
+    for (const forms of [all, few]) {
+      expect(forms).toContain('Border (dp)')
+      expect(forms).toContain('Scrolls')
+    }
   })
 })
 
@@ -248,7 +252,9 @@ describe('what a panel draws', () => {
     const column = newNode('column')
     expect(nodeNote(screen.id, column)).toBeUndefined()
     column.props.scroll = 'true'
-    expect(nodeNote(screen.id, column)).toContain('does not scroll')
+    expect(nodeNote(screen.id, column)).toContain('does not scroll on Test panel yet')
+    state.players.forEach(player => (player.panelScroll = true))
+    expect(nodeNote(screen.id, column)).toBeUndefined()
   })
 })
 

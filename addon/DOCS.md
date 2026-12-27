@@ -83,6 +83,11 @@ or in the settings of its screen, and choose **Portrait** or **Landscape**, or e
 out for its new shape, and the panel stays paired. Messages that the panel draws itself,
 such as its pairing code, do not turn. The window warns when the screen was designed for the other shape.
 
+**Scroll.** Swipe to move a free-form row or column that is set to scroll. Each swipe moves it by about what is in sight, not
+smoothly, and a thin bar shows where you are. In such a row or column a button works when you let go, so that a swipe does
+not press it. Firmware from before December 2026 cannot scroll: update it with **Firmware** in Home Assistant or from the
+install page. The settings of the row or column name the panels that still need it.
+
 **Settings.** A panel has no Settings of its own, so its navigation bar has no **Settings** button. Its brightness, standby,
 theme and night times are those of its screen. On a screen that only panels show, the editor hides what a panel cannot do,
 such as the kiosk lock, Assist, the screensaver, long presses and tiles it cannot draw. Nothing is lost: it is all back when

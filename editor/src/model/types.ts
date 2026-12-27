@@ -475,6 +475,8 @@ export interface PlayerStatus {
   telemetryAt?: number
   /** A small panel, not a tablet with the app. See `panelSupport.ts`. */
   panel?: boolean
+  /** Whether rows and columns scroll on this panel. Older firmware shows only what fits. */
+  panelScroll?: boolean
 }
 
 /** Asks for a QR enrollment code. The Wi-Fi password only goes into the code. */

@@ -217,7 +217,8 @@ BoardStatus statusAfter(const mirror::Hello& hello, size_t size = mirror::Hello:
     uint8_t header[mirror::HEADER_BYTES];
     mirror::putHeader(header, mirror::Kind::HELLO, bytes.size());
     board.say(std::string(header, header + sizeof(header)) + std::string(bytes.begin(), bytes.end()));
-    world.run(50);
+    BoardStatus before = world.status;
+    for (int round = 0; round < 200 && world.status == before; round++) world.run(10);
     return world.status;
 }
 

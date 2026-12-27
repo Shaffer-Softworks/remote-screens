@@ -65,6 +65,11 @@ class PlayerRegistryTest {
         registry.recordHello(hello().copy(capabilities = listOf("panel")))
 
         assertEquals(true, registry.player("tablet")?.isPanel)
+        assertEquals(false, registry.player("tablet")?.canPanelScroll)
+
+        registry.recordHello(hello().copy(capabilities = listOf("panel", "panelScroll")))
+
+        assertEquals(true, registry.player("tablet")?.canPanelScroll)
     }
 
     @Test

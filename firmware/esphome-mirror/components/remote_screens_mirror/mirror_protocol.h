@@ -18,7 +18,7 @@
  *     bridge  PROOF      nonce, HMAC of both nonces and the HELLO
  *     board   WELCOME    HMAC the other way round
  *     bridge  STRIP...   then FRAME_END; the next frame waits for the SHOWN of this one
- *     board   TOUCH      with the frame that was on the glass
+ *     board   TOUCH      with the frame that was on the glass; where a finger moves to only if the HELLO said so
  *
  * From WELCOME on every message is sealed, see [mirror::Cipher]: its length counts [SEAL_BYTES] more, and one that was
  * changed, left out or repeated ends the connection. A board without a key can only be paired, see [mirror::KeyExchange]:
@@ -97,6 +97,12 @@ struct Hello {
     static constexpr size_t FIRST_BYTES = 4 + 1 + 2 + 2 + NONCE_BYTES;
     static constexpr size_t SECOND_BYTES = FIRST_BYTES + 3;
     static constexpr size_t BYTES = SECOND_BYTES + 1;
+
+    /** With [abilities] behind it, which the first boards of this version left out. */
+    static constexpr size_t FULL_BYTES = BYTES + 1;
+
+    /** Bits of [abilities]. A bridge leaves alone what it does not know. */
+    static constexpr uint8_t TELLS_MOVES = 1;
     uint8_t version = VERSION;
     int width = 0;
     int height = 0;
@@ -105,6 +111,13 @@ struct Hello {
     Shape shape = Shape::RECTANGLE;
     bool hasTouch = true;
     bool isPaired = false;
+    bool hasAbilities = false;
+    uint8_t abilities = 0;
+
+    size_t size() const { return hasAbilities ? FULL_BYTES : BYTES; }
+
+    /** Whether it says where a finger moves to, and where it let go. */
+    bool tellsMoves() const { return hasAbilities && hasTouch && (abilities & TELLS_MOVES) != 0; }
 };
 
 struct StripHead {
@@ -128,6 +141,9 @@ struct Touch {
 
     /** The last whole frame on the glass at the time, or 0 for none. */
     uint32_t frame = 0;
+
+    /** A finger that was down already is now here. */
+    bool isMove = false;
 };
 
 /** What a frame cost the board. Times are in microseconds. */
@@ -144,6 +160,7 @@ struct Shown {
 
 void putHeader(uint8_t* out, Kind kind, size_t length);
 /** Writes [Hello::BYTES] bytes. */
+/** Writes [Hello::size] bytes. */
 void putHello(uint8_t* out, const Hello& hello);
 
 /** Refuses a size or a screen that this code does not know. Of another version it takes only the version. */

@@ -49,6 +49,25 @@ struct PanelNodeAllocator {
 struct PanelNode;
 using PanelNodes = std::vector<PanelNode, PanelNodeAllocator<PanelNode>>;
 
+/** What a row or column that scrolls shows of its content, as it was last laid out. */
+struct PanelScroll {
+    bool isRow = false;
+
+    // Where it is on the page.
+    float x = 0;
+    float y = 0;
+    float w = 0;
+    float h = 0;
+
+    /** The length of what is in it, and how much of that is before what it shows. */
+    float content = 0;
+    float offset = 0;
+
+    /** How much of the content is out of sight at offset 0. */
+    float hidden() const { return content - (isRow ? w : h) > 1.f ? content - (isRow ? w : h) : 0.f; }
+    bool contains(float atX, float atY) const { return atX >= x && atY >= y && atX < x + w && atY < y + h; }
+};
+
 struct PanelNode {
     int op = 0;
     int id = 0;
@@ -113,6 +132,7 @@ struct PanelNode {
     float radiusY = 0;
     bool shown = true;
     bool takesSpace = true;
+    bool scrolls = false;
 };
 
 /** A float worked out from others, in postfix order. [failed] is set once it has been logged as unreadable. */
@@ -136,6 +156,8 @@ struct PanelDocument {
     std::unordered_map<int, std::vector<float>> paths;
     std::unordered_map<std::string, int> names;
     std::unordered_map<int, int> nameTypes;
+    /** By the id of the row or column, which stays the same when the page is built again. */
+    std::unordered_map<int, PanelScroll> scrolls;
     PanelRect dirty{0, 0, 0, 0};
 
     bool load(const uint8_t* bytes, size_t size, std::string* error);
@@ -143,6 +165,27 @@ struct PanelDocument {
     void layout();
     std::string hit(float x, float y) const;
     const std::string* text(int id) const;
+
+    /**
+     * The innermost row or column at a point that can still move [forward], to what comes later, or back. 0 for none.
+     * With [direction] 0 it is any that has something out of sight.
+     */
+    int scrollerAt(float x, float y, bool isRow, int direction) const;
+
+    /**
+     * Moves what [id] shows by about its own length, to where a component begins if it can. What was cut off before is
+     * in sight then, so everything can be reached.
+     */
+    void scroll(int id, int direction);
+
+    /** Puts every row and column back to its start. True when one was somewhere else. */
+    bool resetScrolls();
+
+    /** Puts them to where they are in [other], the same page from before. */
+    void keepScrolls(const PanelDocument& other);
+
+    /** Whether [node] scrolls and shows nothing of its content at a point. */
+    bool cutsOff(const PanelNode& node, float x, float y) const;
 
     /** [value], or what the float it names holds now. */
     float resolve(float value) const;
@@ -187,7 +230,8 @@ std::string panelHello(
     int widthDp,
     int heightDp,
     float density,
-    const std::string& token = ""
+    const std::string& token = "",
+    bool canScroll = false
 );
 
 /** A tap on [page], from document [revision]. */

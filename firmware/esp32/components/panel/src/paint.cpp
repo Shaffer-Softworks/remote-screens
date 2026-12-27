@@ -17,6 +17,11 @@ constexpr int ALIGN_CENTER = 3;
 constexpr int ALIGN_RIGHT = 2;
 constexpr float TEXT_WIDTH_FACTOR = 0.55f;
 constexpr float LINE_STROKE = 2.f;
+// In grey that lets through what is behind it, to show on a light and on a dark page.
+constexpr float BAR_WIDTH = 3.f;
+constexpr float BAR_SHORTEST = 24.f;
+constexpr uint8_t BAR_GREY = 128;
+constexpr uint8_t BAR_ALPHA = 200;
 // The line of Android's own Roboto. The font here has the same letters in a taller line.
 constexpr float LINE_ASCENT = 1900.f / 2048.f;
 constexpr float LINE_DESCENT = 500.f / 2048.f;
@@ -376,6 +381,21 @@ void addBorder(Surface* surface, const PanelDocument* document, const PanelNode*
     });
 }
 
+/** Where the part in sight is in all there is, along the end side of what scrolls. */
+void addScrollBar(Surface* surface, const PanelScroll& scroll) {
+    float length = scroll.isRow ? scroll.w : scroll.h;
+    float thumb = std::max(std::min(BAR_SHORTEST, length), length * length / scroll.content);
+    float start = (length - thumb) * std::min(1.f, scroll.offset / scroll.hidden());
+    float left = scroll.isRow ? scroll.x + start : scroll.x + scroll.w - BAR_WIDTH;
+    float top = scroll.isRow ? scroll.y + scroll.h - BAR_WIDTH : scroll.y + start;
+    float width = scroll.isRow ? thumb : BAR_WIDTH;
+    float height = scroll.isRow ? BAR_WIDTH : thumb;
+    auto shape = tvg::Shape::gen();
+    appendRounded(shape, left, top, width, height, BAR_WIDTH / 2.f, BAR_WIDTH / 2.f);
+    shape->fill(BAR_GREY, BAR_GREY, BAR_GREY, BAR_ALPHA);
+    surface->add(shape, Bounds{left, top, left + width, top + height, BAR_WIDTH / 2.f});
+}
+
 void paintNode(
     Surface* surface,
     const PanelDocument* document,
@@ -492,8 +512,18 @@ void paintNode(
             addText(surface, words->c_str(), size, brush->color, left, top, ink.right);
         }
     }
+    auto scroll = node->scrolls ? document->scrolls.find(node->id) : document->scrolls.end();
+    bool scrolls = scroll != document->scrolls.end() && scroll->second.hidden() > 0.f;
+    if (scrolls) {
+        const PanelScroll& view = scroll->second;
+        surface->clips.push_back(RoundedClip{Bounds{view.x, view.y, view.x + view.w, view.y + view.h, 0}, 0.f});
+    }
     for (const PanelNode& child : node->children) {
         paintNode(surface, document, &child, nextX, nextY, brush);
+    }
+    if (scrolls) {
+        addScrollBar(surface, scroll->second);
+        surface->clips.pop_back();
     }
     if (clips) surface->clips.pop_back();
 }

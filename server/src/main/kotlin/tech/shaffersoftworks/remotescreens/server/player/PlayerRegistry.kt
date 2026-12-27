@@ -33,11 +33,14 @@ class PlayerRegistry(private val layoutRepository: LayoutRepository) {
 
         if (record?.tokenHash != null && !isTrusted) return null
 
+        val capabilities = PlayerCapabilities.from(hello.capabilities)
+
         val updated = (record ?: PlayerRecord(hello.deviceId, hello.deviceName)).copy(
             widthDp = hello.widthDp,
             heightDp = hello.heightDp,
             appVersion = hello.appVersion,
-            isPanel = PlayerCapabilities.from(hello.capabilities).panel,
+            isPanel = capabilities.panel,
+            canPanelScroll = capabilities.panelScroll,
             lastSeen = nowMs,
             screenId = if (isTrusted) record?.screenId else null,
             tokenHash = if (isTrusted) record?.tokenHash else null,

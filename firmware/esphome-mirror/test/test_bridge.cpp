@@ -186,9 +186,9 @@ mirror::Key keyOf(const char* text) {
 }
 
 struct Pages {
-    std::vector<uint8_t> bytes = readFile(MIRROR_PAGES_PATH);
+    std::vector<uint8_t> bytes;
     PanelDocument document;
-    Pages() {
+    explicit Pages(const char* path) : bytes(readFile(path)) {
         std::string error;
         check(document.load(bytes.data(), bytes.size(), &error), "the test page loads " + error);
         document.layout();
@@ -227,8 +227,9 @@ struct Pages {
 
 struct World {
     /** With a page turned by [rotation], the glass has the shape that the test page then fits. */
-    explicit World(const char* boardKey = KEY, int rotation = 0)
-        : rotation(rotation),
+    explicit World(const char* boardKey = KEY, int rotation = 0, const char* path = MIRROR_PAGES_PATH)
+        : pages(path),
+          rotation(rotation),
           width(rotation % 180 == 0 ? pages.document.width : pages.document.height),
           height(rotation % 180 == 0 ? pages.document.height : pages.document.width),
           hardware(width, height, [this] { return nowUs; }),
@@ -291,9 +292,14 @@ struct World {
         server.say("{\"type\":\"document\",\"slot\":\"main\",\"revision\":7,\"data\":\"" + base64(pages.bytes) + "\"}");
     }
 
+    /** The bridge greets the add-on again once it knows that the board can scroll. A page for the first greeting is lost. */
+    bool greets(const std::string& at = "") {
+        return until([&] { return server.took("\"panelScroll\"") > 0; }, "the bridge says hello, and that the panel scrolls" + at);
+    }
+
     /** Connects everything, with the page on the glass. */
     bool begin() {
-        if (!until([&] { return server.took("\"hello\"") > 0; }, "the bridge says hello")) return false;
+        if (!greets()) return false;
         server.say("{\"type\":\"welcome\",\"token\":\"secret\",\"serverId\":\"server\"}");
         sendPage();
         return until([&] { return hardware.glass == pages.direct(0); }, "the first page is on the glass, exactly as drawn directly");
@@ -435,6 +441,180 @@ void testPageAndTaps() {
     check(world.hasLogged("after the touch"), "the time from the touch to the glass is logged");
 }
 
+/** Where a place on the upright page is on a glass that it hangs turned on. Not made from [Turn], which it checks. */
+std::pair<int, int> onGlass(int degrees, int pageWidth, int pageHeight, int x, int y) {
+    if (degrees == 90) return {pageHeight - 1 - y, x};
+    if (degrees == 180) return {pageWidth - 1 - x, pageHeight - 1 - y};
+    if (degrees == 270) return {y, pageWidth - 1 - x};
+    return {x, y};
+}
+
+/** Fingers on a page that scrolls, on a glass that hangs in any of the four ways. */
+void testSwipes() {
+    for (int degrees : {0, 90, 180, 270}) {
+        std::string at = " at " + std::to_string(degrees) + " degrees";
+        World world(KEY, degrees, MIRROR_SCROLL_PATH);
+        PanelDocument& page = world.pages.document;
+        auto glassOf = [&] {
+            page.layout();
+            page.dirty = PanelRect{0, 0, page.width, page.height};
+            std::vector<uint32_t> pixels(static_cast<size_t>(page.width) * static_cast<size_t>(page.height), 0xFF000000u);
+            PanelFrame frame;
+            panelPaint(&page, pixels.data(), page.width, page.height, "", &frame);
+            Picture upright;
+            for (uint32_t pixel : pixels) upright.push_back(static_cast<uint16_t>((pixel & 0xF8) << 8 | (pixel >> 5 & 0x7E0) | (pixel >> 19 & 0x1F)));
+            Picture glass;
+            Turn(degrees, world.width, world.height).toGlass(upright, &glass);
+            return glass;
+        };
+        auto shows = [&](const std::string& what) { world.until([&] { return world.hardware.glass == glassOf(); }, what + at, 1000); };
+        auto down = [&](int x, int y) {
+            auto finger = onGlass(degrees, page.width, page.height, x, y);
+            world.hardware.touch(true, finger.first, finger.second);
+        };
+        auto up = [&](int x, int y) {
+            auto finger = onGlass(degrees, page.width, page.height, x, y);
+            world.hardware.touch(false, finger.first, finger.second);
+        };
+        auto move = [&](int x, int y) {
+            auto finger = onGlass(degrees, page.width, page.height, x, y);
+            world.hardware.move(finger.first, finger.second);
+        };
+        if (!world.greets(at)) return;
+        world.server.say("{\"type\":\"welcome\",\"token\":\"secret\",\"serverId\":\"server\"}");
+        world.sendPage();
+        shows("the page is there");
+        world.server.took("");
+        const int x = 60;
+        const int y = 200;
+        int column = page.scrollerAt(x, y, false, 1);
+        int row = page.scrollerAt(x, 30, true, 1);
+
+        // A swipe up, seen while the finger is still down, and once for each finger.
+        down(x, y);
+        world.run(60);
+        check(world.hardware.glass != glassOf(), "the button lights up at once" + at);
+        move(x, y - 14);
+        move(x, y - 40);
+        page.scroll(column, 1);
+        shows("a swipe up shows what comes later");
+        move(x, y - 120);
+        up(x, y - 150);
+        world.run(300);
+        check(world.hardware.glass == glassOf(), "one swipe is one jump" + at);
+        check(world.server.took("\"action\"") == 0, "a swipe presses nothing" + at);
+
+        // A tap, on what is there now.
+        std::string action = page.hit(x, 30);
+        down(x, 30);
+        world.run(100);
+        check(world.server.took("\"action\"") == 0, "a tap waits for the finger to go" + at);
+        up(x + 4, 33);
+        world.run(100);
+        check(world.server.took(action) == 1, "a tap lands where the finger is after a swipe" + at);
+        world.run(300);
+        check(world.hardware.glass == glassOf(), "the button goes back" + at);
+
+        // The same page again, and a value, leave it where it is.
+        world.sendPage();
+        world.run(300);
+        check(world.hardware.glass == glassOf(), "a page that is built again stays where it was" + at);
+
+        // Fast, with only the release to go by.
+        down(x, 60);
+        up(x, 200);
+        page.scroll(column, -1);
+        shows("a swipe down goes back");
+
+        // A touchscreen that feels pressure wanders under a finger that stays where it is.
+        std::string wandered = page.hit(x, 130);
+        down(x, 130);
+        move(x + 9, 149);
+        move(x - 15, 122);
+        up(x + 12, 147);
+        world.run(300);
+        check(!wandered.empty() && world.server.took(wandered) == 1, "a tap that wanders a little is a tap" + at);
+        check(world.hardware.glass == glassOf(), "and nothing moves" + at);
+
+        // Sideways only in the row.
+        down(x + 100, 30);
+        up(x, 34);
+        page.scroll(row, 1);
+        shows("the row goes sideways");
+        down(x + 100, 200);
+        up(x, 200);
+        world.run(300);
+        check(world.hardware.glass == glassOf() && world.server.took("\"action\"") == 0, "the column does not" + at);
+
+        // A slider takes the step where the finger lets go.
+        page.scroll(column, 1);
+        down(x, y);
+        up(x, y - 60);
+        shows("down to the slider");
+        std::pair<int, int> slider = world.pages.find("sx|");
+        std::string step = page.hit(200, static_cast<float>(slider.second + 20));
+        down(slider.first, slider.second + 20);
+        move(120, slider.second + 22);
+        up(200, slider.second + 20);
+        world.run(300);
+        check(step.rfind("sx|", 0) == 0 && world.server.took(step) == 1, "a slider follows the finger" + at);
+
+        // A finger that lands before the jump is on the glass was not aimed at what comes.
+        down(x, y);
+        up(x, y - 60);
+        down(x, 40);
+        up(x, 40);
+        page.scroll(page.scrollerAt(x, y, false, 1), 1);
+        world.run(400);
+        check(world.hardware.glass == glassOf() && world.server.took("\"action\"") == 0, "a tap during a jump presses nothing" + at);
+        check(world.hasLogged("touch ignored"), "and is logged" + at);
+
+        // Another page starts at its top, and so does this one when it comes back.
+        for (int next : {1, 0}) {
+            std::pair<int, int> tab = world.pages.find("_|page|" + std::to_string(next));
+            down(tab.first, tab.second);
+            up(tab.first, tab.second);
+            page.setVar("page", "int", std::to_string(next));
+            page.resetScrolls();
+            page.scrolls.clear();
+            shows("page " + std::to_string(next) + " starts at its top");
+        }
+    }
+}
+
+// Made with the code from before there were abilities.
+constexpr char OLD_PROOF[] = "d9ce014b7525ace4bd74c5f5473bdeb7de21e19a18f28afcb578761e051d339d";
+constexpr char OLD_SESSION[] = "df39128b6e11d5858e09872448ff7d81e2dc12edcbb437b96acf487c9b649fe1";
+
+/** A greeting without abilities is what the first boards of this version say. Its proof and keys must not change. */
+void testOldGreeting() {
+    mirror::Key key = keyOf(KEY);
+    mirror::Nonce nonce{};
+    nonce[3] = 9;
+    mirror::Hello old;
+    old.width = 320;
+    old.height = 480;
+    old.hasTouch = true;
+    old.nonce[0] = 7;
+    std::vector<uint8_t> said(old.size());
+    mirror::putHello(said.data(), old);
+    check(said.size() == mirror::Hello::BYTES, "it has the old length");
+    mirror::Hello got;
+    check(mirror::takeHello(said.data(), said.size(), &got) && !got.tellsMoves(), "it is taken, and tells no moves");
+    check(hex(mirror::boardProof(key, got, nonce)) == OLD_PROOF, "its proof is as before");
+    check(hex(mirror::sessionKeys(key, got, nonce).toBoard) == OLD_SESSION, "and so are its keys");
+
+    mirror::Hello next = old;
+    next.hasAbilities = true;
+    next.abilities = mirror::Hello::TELLS_MOVES | 0x80;
+    said.resize(next.size());
+    mirror::putHello(said.data(), next);
+    check(mirror::takeHello(said.data(), said.size(), &got) && got.tellsMoves() && got.abilities == next.abilities, "abilities are read, unknown ones too");
+    check(mirror::boardProof(key, got, nonce) != mirror::boardProof(key, old, nonce), "and are part of the proof");
+    said.push_back(0);
+    check(!mirror::takeHello(said.data(), said.size(), &got), "a longer one is refused");
+}
+
 void testTouchDuringPageChange() {
     World world;
     if (!world.begin()) return;
@@ -546,14 +726,6 @@ void testStandby() {
     check(world.server.took("\"action\"") == 0, "the touch that wakes it presses nothing");
 }
 
-/** Where a place on the upright page is on a glass that it hangs turned on. Not made from [Turn], which it checks. */
-std::pair<int, int> onGlass(int degrees, int pageWidth, int pageHeight, int x, int y) {
-    if (degrees == 90) return {pageHeight - 1 - y, x};
-    if (degrees == 180) return {pageWidth - 1 - x, pageHeight - 1 - y};
-    if (degrees == 270) return {y, pageWidth - 1 - x};
-    return {x, y};
-}
-
 void testTurn() {
     constexpr int GLASS_WIDTH = 32;
     constexpr int GLASS_HEIGHT = 48;
@@ -641,7 +813,7 @@ void testSideways() {
             Turn(degrees, world.hardware.width, world.pages.document.width).toGlass(world.pages.direct(0), &glass);
             return world.hardware.glass == glass;
         };
-        if (!world.until([&] { return world.server.took("\"hello\"") > 0; }, "the bridge says hello" + at)) return;
+        if (!world.greets(at)) return;
         world.server.say("{\"type\":\"welcome\",\"token\":\"secret\",\"serverId\":\"server\"}");
         world.sendPage();
         if (!world.until(isShown, "a page on its side is on the glass" + at)) return;
@@ -718,7 +890,7 @@ void testWaiting() {
 void testRefusal() {
     World world;
     for (int round = 0; round < 3; round++) {
-        if (!world.until([&] { return world.server.took("\"hello\"") > 0; }, "the bridge says hello")) return;
+        if (!world.greets()) return;
         world.server.raw(FakeServer::frame(0x88, "\x03\xf0"));
         world.run(100);
         world.server.drop();
@@ -779,7 +951,7 @@ struct Visitor {
 
     /** Proves that it has [key]. */
     void enter(const mirror::Key& key, uint8_t version = mirror::VERSION) {
-        std::vector<uint8_t> got(mirror::HEADER_BYTES + mirror::Hello::BYTES);
+        std::vector<uint8_t> got(mirror::HEADER_BYTES + mirror::Hello::FULL_BYTES);
         size_t count = 0;
         for (int round = 0; round < 100 && count < got.size(); round++) {
             world->step();
@@ -787,7 +959,7 @@ struct Visitor {
             if (more > 0) count += static_cast<size_t>(more);
         }
         mirror::Hello hello;
-        check(mirror::takeHello(got.data() + mirror::HEADER_BYTES, mirror::Hello::BYTES, &hello), "the board says hello");
+        check(mirror::takeHello(got.data() + mirror::HEADER_BYTES, mirror::Hello::FULL_BYTES, &hello), "the board says hello");
         hello.version = version;
         mirror::Nonce nonce{};
         mirror::Mac proof = mirror::bridgeProof(key, hello, nonce);
@@ -920,6 +1092,8 @@ int main() {
         {"packing", testPacking},
         {"changed parts", testChangedParts},
         {"page and taps", testPageAndTaps},
+        {"swipes", testSwipes},
+        {"old greeting", testOldGreeting},
         {"touch during a page change", testTouchDuringPageChange},
         {"dropped connections", testDrops},
         {"silence", testSilence},

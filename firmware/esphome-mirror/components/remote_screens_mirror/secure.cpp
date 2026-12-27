@@ -125,11 +125,11 @@ bool Cipher::open(const uint8_t* header, uint8_t* bytes, size_t size) {
 
 SessionKeys sessionKeys(const Key& key, const Hello& hello, const Nonce& bridgeNonce) {
     auto keyFor = [&](const char* direction) {
-        Row<16 + Hello::BYTES + NONCE_BYTES> row;
-        uint8_t said[Hello::BYTES];
+        Row<16 + Hello::FULL_BYTES + NONCE_BYTES> row;
+        uint8_t said[Hello::FULL_BYTES];
         putHello(said, hello);
         row.add(direction, std::strlen(direction));
-        row.add(said, sizeof(said));
+        row.add(said, hello.size());
         row.add(bridgeNonce.data(), bridgeNonce.size());
         return hmac(key, row.bytes, row.size);
     };
@@ -173,11 +173,11 @@ bool KeyExchange::finish(
     wipe(privateKey.data(), privateKey.size());
     if (!isDone) return false;
     // Everything that was said goes in, so a change to any of it gives other codes.
-    Row<sizeof(PURPOSE) + Hello::BYTES + 3 * KEY_BYTES> row;
-    uint8_t said[Hello::BYTES];
+    Row<sizeof(PURPOSE) + Hello::FULL_BYTES + 3 * KEY_BYTES> row;
+    uint8_t said[Hello::FULL_BYTES];
     putHello(said, hello);
     row.add(PURPOSE, sizeof(PURPOSE));
-    row.add(said, sizeof(said));
+    row.add(said, hello.size());
     row.add(boardKey.data(), boardKey.size());
     row.add(bridgeKey.data(), bridgeKey.size());
     row.add(salt.data(), salt.size());

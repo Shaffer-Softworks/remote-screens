@@ -507,7 +507,7 @@ const typeIcon = computed(() =>
             @input="setProp('gap', ($event.target as HTMLInputElement).value)"
           />
         </label>
-        <label v-if="!support?.droppedProps.includes('scroll')" class="check">
+        <label class="check">
           <input
             type="checkbox"
             :checked="currentProps.scroll === 'true'"

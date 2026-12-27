@@ -90,6 +90,9 @@ private:
     PanelPairing pairing;
     Turn turn;
 
+    /** Whether the board tells where a finger moves to. The add-on leaves scrolling out of a page for one that does not. */
+    bool canScroll = false;
+
     /** None until the size is known. */
     std::unique_ptr<Page> page;
     PanelLink link;

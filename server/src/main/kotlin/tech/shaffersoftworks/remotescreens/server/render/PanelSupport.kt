@@ -27,7 +27,7 @@ data class PanelSupport(
             tileKinds = PANEL_KINDS.map { it.wire }.toSet(),
             tileDomains = PANEL_DOMAINS,
             tileOptions = setOf(Tile.OPTION_STREAM, Tile.OPTION_MAP, Tile.OPTION_GRAPH),
-            droppedProps = EFFECT_PROPS,
+            droppedProps = setOf(MARQUEE),
             maxTiles = PANEL_TILE_CAP,
         )
     }

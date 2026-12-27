@@ -35,4 +35,6 @@ data class PlayerStatus(
     val canRestart: Boolean = false,
     /** Whether it is a small panel, not a tablet with the app. The editor then hides what only a tablet does. */
     @SerialName("panel") val isPanel: Boolean = false,
+    /** Whether its rows and columns scroll. A panel with older firmware shows only what fits. */
+    @SerialName("panelScroll") val canPanelScroll: Boolean = false,
 )

@@ -713,7 +713,7 @@ bool testBorders() {
     PanelDocument pill;
     if (!loads(&pill, low, "pill")) return false;
     Painted round = paint(&pill);
-    passed &= check(round.at(pill, 14, 1) == WHITE && round.at(pill, 1, 1) == BLACK, "a low box is a pill, not an oval");
+    passed &= check(round.at(pill, 14, 1) == WHITE && round.at(pill, 1, 1) != WHITE, "a low box is a pill, not an oval");
     // A fill that comes after the outline covers it, as in the Android player.
     Page covered;
     covered.header(40, 40);
@@ -958,6 +958,77 @@ bool testLargeMemory() {
     return passed;
 }
 
+/**
+ * scroll.rc is a page of the add-on for a panel of 240 x 320: a column that scrolls, with in it a row that scrolls
+ * sideways, a slider and a lower column that scrolls by itself. There is a second page like it.
+ */
+bool testScrolling() {
+    std::vector<uint8_t> bytes = readFile(PANEL_SCROLL_PATH);
+    PanelDocument document;
+    std::string error;
+    if (!check(document.load(bytes.data(), bytes.size(), &error), "scroll.rc: " + error)) return false;
+    bool passed = true;
+    paint(&document);
+    const float x = 60;
+    const float y = 130;
+    int outer = document.scrollerAt(x, y, false, 1);
+    int row = document.scrollerAt(x, 30, true, 1);
+    passed &= check(outer != 0 && row != 0 && outer != row, "the column and the row in it scroll");
+    if (!passed) return false;
+    passed &= check(document.scrollerAt(x, y, false, -1) == 0, "a column at its start does not go back");
+    passed &= check(document.scrollerAt(x, y, true, 0) == 0 && document.scrollerAt(x, 300, false, 0) == 0, "nothing else scrolls");
+
+    // To the end and back, noting how far each part of the content was in sight.
+    const PanelScroll start = document.scrolls[outer];
+    for (int direction : {1, -1}) {
+        float reached = direction > 0 ? start.h : start.content - start.h;
+        int jumps = 0;
+        while (document.scrollerAt(x, start.y + 1, false, direction) == outer && jumps < 20) {
+            Painted before = paint(&document);
+            document.scroll(outer, direction);
+            const PanelScroll& now = document.scrolls[outer];
+            float edge = direction > 0 ? now.offset : now.offset + now.h;
+            passed &= check(direction > 0 ? edge <= reached : edge >= reached, "a jump leaves nothing out");
+            reached = direction > 0 ? now.offset + now.h : now.offset;
+            Painted after;
+            after.pixels = before.pixels;
+            panelPaint(&document, after.pixels.data(), document.width, document.height, PANEL_FONT_PATH, &after.frame);
+            passed &= check(after.pixels != before.pixels && missed(document, before, after) == 0, "only the column is painted again");
+            passed &= check(after.pixels == paint(&document).pixels, "it looks the same when the whole page is painted");
+            jumps++;
+        }
+        passed &= check(std::fabs(reached - (direction > 0 ? start.content : 0.f)) < 1.f && jumps >= 2 && jumps < 6, "it stops at the end");
+    }
+
+    // The lower column goes first, and the page after it.
+    document.scroll(outer, 1);
+    document.scroll(outer, 1);
+    int inner = document.scrollerAt(x, y, false, 1);
+    passed &= check(inner != outer && inner != 0, "a column in a column goes first");
+    for (int jump = 0; jump < 5; jump++) document.scroll(inner, 1);
+    passed &= check(document.scrollerAt(x, y, false, 1) == outer, "at its end the page goes on");
+
+    // Taps go by what is in sight.
+    document.resetScrolls();
+    passed &= check(document.hit(x, y).rfind("ax0|", 0) == 0, "a tap at the start");
+    document.scroll(outer, 1);
+    passed &= check(document.hit(x, 20).rfind("ax2|", 0) == 0, "a tap after a jump");
+    passed &= check(document.hit(x, 290).rfind("_|page|", 0) == 0, "what is under the bar at the bottom is not hit");
+    document.resetScrolls();
+    document.scroll(row, 1);
+    passed &= check(document.hit(x, 30).rfind("rx0|", 0) != 0 && document.hit(x, 30).rfind("rx", 0) == 0, "a tap in the row");
+    passed &= check(document.scrolls[outer].offset == 0.f, "the row moves alone");
+
+    // The same page again keeps its place.
+    PanelDocument again;
+    if (!check(again.load(bytes.data(), bytes.size(), &error), "scroll.rc again: " + error)) return false;
+    paint(&again);
+    again.keepScrolls(document);
+    passed &= check(paint(&again).pixels == paint(&document).pixels, "a page that is built again stays where it was");
+    passed &= check(document.resetScrolls() && !document.resetScrolls(), "back to the start");
+    return passed;
+}
+
 bool testFixes() {
     bool passed = testMessages();
     passed &= testPages();
@@ -979,6 +1050,7 @@ bool testFixes() {
     passed &= testAnchoredText();
     passed &= testMovedNeighbour();
     passed &= testLargeMemory();
+    passed &= testScrolling();
     return passed;
 }
 

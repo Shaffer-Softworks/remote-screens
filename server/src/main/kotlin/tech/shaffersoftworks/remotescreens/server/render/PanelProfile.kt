@@ -21,9 +21,10 @@ import tech.shaffersoftworks.remotescreens.shared.TileKind
  * inside the opcode budget (no full-page panels, pictures, or maps).
  * What only a tablet has goes from the top bar too: its battery, its Wi-Fi signal and the Assist key.
  * Page order is the navigation index, so the second button still opens the second page.
+ * Without [canScroll] a row or column shows only what fits, as on a panel with older firmware.
  */
-internal fun Screen.panelProfile(): Screen {
-    val kept = pages.map { page -> page.forPanel() }.ifEmpty {
+internal fun Screen.panelProfile(canScroll: Boolean): Screen {
+    val kept = pages.map { page -> page.forPanel(canScroll) }.ifEmpty {
         listOf(Page(id = HOME_PAGE_ID, title = name))
     }
 
@@ -38,8 +39,8 @@ internal fun Screen.panelProfile(): Screen {
     )
 }
 
-private fun Page.forPanel(): Page {
-    val keptRoot = root?.forPanel()
+private fun Page.forPanel(canScroll: Boolean): Page {
+    val keptRoot = root?.forPanel(canScroll)
 
     val keptTiles = if (keptRoot != null) {
         tiles.map { tile -> tile.copy(hold = TapAction(type = TapType.NONE)) }
@@ -54,19 +55,19 @@ private fun Page.forPanel(): Page {
  * This component as a panel can read it, children included. One operation the panel does not know makes it refuse the
  * whole document, so only the types listed here are drawn: any other, a later one too, is an empty [space].
  */
-private fun Node.forPanel(): Node = when {
-    type == FLOW -> plain().asRow()
-    type in PANEL_CONTAINERS || type in PANEL_LEAVES -> plain()
-    type == TILE && tile?.drawsOnPanel() != false -> plain()
+private fun Node.forPanel(canScroll: Boolean): Node = when {
+    type == FLOW -> plain(canScroll).asRow()
+    type in PANEL_CONTAINERS || type in PANEL_LEAVES -> plain(canScroll)
+    type == TILE && tile?.drawsOnPanel() != false -> plain(canScroll)
     else -> space()
 }
 
-/** Without what a panel can't read: a long press, scrolling, gliding words, and fading in and out. */
-private fun Node.plain(): Node = copy(
+/** Without what a panel can't read: a long press, gliding words, fading in and out, and scrolling on some. */
+private fun Node.plain(canScroll: Boolean): Node = copy(
     hold = if (hold == null) null else NO_ACTION,
-    children = children.map { child -> child.forPanel() },
+    children = children.map { child -> child.forPanel(canScroll) },
     tile = tile?.copy(hold = NO_ACTION),
-    props = props - EFFECT_PROPS + (ANIMATE to ANIMATE_NONE),
+    props = props - (if (canScroll && type in SCROLLERS) setOf(MARQUEE) else EFFECT_PROPS) + (ANIMATE to ANIMATE_NONE),
 )
 
 /** A flow as one row. Its `alignment` goes across, as a row's `arrangement` does. */
@@ -135,7 +136,9 @@ private const val ANIMATE_NONE = "none"
 
 private val NO_ACTION = TapAction(type = TapType.NONE)
 
-internal val EFFECT_PROPS = setOf("scroll", "marquee")
+internal const val MARQUEE = "marquee"
+private val EFFECT_PROPS = setOf("scroll", MARQUEE)
+private val SCROLLERS = setOf("column", ROW)
 
 private val PANEL_CONTAINERS = setOf("column", ROW, "box", "tabs")
 
