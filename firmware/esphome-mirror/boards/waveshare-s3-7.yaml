@@ -1,0 +1,76 @@
+# The Waveshare ESP32-S3-Touch-LCD-7, 800x480. Its backlight, resets and power are on a CH422G, which adds pins over I2C.
+.board:
+  maker: Waveshare
+  name: ESP32-S3-Touch-LCD-7
+  screen: 7 inch, 800 × 480
+  link: https://www.waveshare.com/wiki/ESP32-S3-Touch-LCD-7
+  look_for: Not for the 7B, which has 1024 × 600. Use the USB socket marked UART. The backlight goes on and off but does not dim.
+  tested: false
+
+esp32:
+  variant: esp32s3
+  flash_size: 16MB
+  framework:
+    advanced:
+      # The screen is read from PSRAM all the time, and must not wait while the flash is written.
+      execute_from_psram: true
+
+psram:
+  mode: octal
+  speed: 80MHz
+
+# The socket marked UART, so that the install page can ask for Wi-Fi.
+logger:
+  hardware_uart: UART0
+
+i2c:
+  sda: GPIO8
+  scl: GPIO9
+
+ch422g:
+  - id: extra_pins
+
+output:
+  - platform: gpio
+    id: backlight_switch
+    pin:
+      ch422g: extra_pins
+      number: 2
+  # Any brightness is on, as the board cannot dim.
+  - platform: template
+    id: backlight_output
+    type: float
+    write_action:
+      - if:
+          condition:
+            lambda: return state > 0.0f;
+          then:
+            - output.turn_on: backlight_switch
+          else:
+            - output.turn_off: backlight_switch
+
+display:
+  - platform: mipi_rgb
+    id: glass
+    model: ESP32-S3-TOUCH-LCD-7-800X480
+    update_interval: never
+    auto_clear_enabled: false
+    color_order: RGB
+    # The model has the backlight here as well, which would keep it on.
+    enable_pin:
+      - ch422g: extra_pins
+        number: 6
+    reset_pin:
+      ch422g: extra_pins
+      number: 3
+    vsync_back_porch: 8
+    vsync_front_porch: 8
+
+touchscreen:
+  - platform: gt911
+    id: finger
+    display: glass
+    interrupt_pin: GPIO4
+    reset_pin:
+      ch422g: extra_pins
+      number: 1

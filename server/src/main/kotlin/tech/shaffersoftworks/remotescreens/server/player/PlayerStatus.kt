@@ -33,4 +33,8 @@ data class PlayerStatus(
     val media: TabletMedia? = null,
     /** Whether the app is online and can restart itself, so Home Assistant offers a restart button. */
     val canRestart: Boolean = false,
+    /** Whether it is a small panel, not a tablet with the app. The editor then hides what only a tablet does. */
+    @SerialName("panel") val isPanel: Boolean = false,
+    /** Whether its rows and columns scroll. A panel with older firmware shows only what fits. */
+    @SerialName("panelScroll") val canPanelScroll: Boolean = false,
 )

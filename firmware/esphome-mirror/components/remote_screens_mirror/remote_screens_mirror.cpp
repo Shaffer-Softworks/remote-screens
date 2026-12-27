@@ -3,6 +3,7 @@
 #include <esp_timer.h>
 
 #include <algorithm>
+#include <cstdlib>
 #include <new>
 #include <utility>
 
@@ -19,6 +20,12 @@ static constexpr uint32_t TURN_MS = 20;
 
 /** Touches that nobody has taken yet. More than this means that the connection hangs. */
 static constexpr size_t TOUCH_LIMIT = 16;
+
+static const char *const LIFT = "lift";
+
+/** The bridge hears of a move of this many pixels, no more often than this. */
+static constexpr int MOVE_PIXELS = 8;
+static constexpr uint32_t MOVE_EVERY_MS = 40;
 static constexpr float FULL_LIGHT = 100.0f;
 
 /** Where the key is in the board's own storage. */
@@ -67,12 +74,61 @@ void RemoteScreensMirror::dump_config() {
 }
 
 void RemoteScreensMirror::touch(touchscreen::TouchPoint point) {
-  this->touch_x_ = std::clamp<int>(point.x, 0, this->display_->get_width() - 1);
-  this->touch_y_ = std::clamp<int>(point.y, 0, this->display_->get_height() - 1);
+  if (this->is_lifting_) {
+    this->is_lifting_ = false;
+    this->cancel_timeout(LIFT);
+    this->finger_ = point.id;
+    this->place_(point);
+    return;
+  }
+  this->place_(point);
+  this->is_down_ = true;
+  this->finger_ = point.id;
+  this->told_x_ = this->touch_x_;
+  this->told_y_ = this->touch_y_;
+  this->told_at_ = millis();
   this->add_touch_(true);
 }
 
-void RemoteScreensMirror::release() { this->add_touch_(false); }
+void RemoteScreensMirror::update(const touchscreen::TouchPoints_t &points) {
+  // Also called just before a touch, and for other fingers.
+  if (!this->is_down_) return;
+  for (const auto &point : points) {
+    if (point.id == this->finger_) this->place_(point);
+  }
+  int moved = std::max(std::abs(this->touch_x_ - this->told_x_), std::abs(this->touch_y_ - this->told_y_));
+  if (moved < MOVE_PIXELS || millis() - this->told_at_ < MOVE_EVERY_MS) return;
+  this->told_x_ = this->touch_x_;
+  this->told_y_ = this->touch_y_;
+  this->told_at_ = millis();
+  mirror::Touch move{true, this->touch_x_, this->touch_y_, this->frame_, true};
+  // Only the last place counts, so moves never push out a touch.
+  if (!this->touches_.empty() && this->touches_.back().isMove) {
+    this->touches_.back() = move;
+  } else if (this->touches_.size() < TOUCH_LIMIT) {
+    this->touches_.push_back(move);
+  }
+}
+
+void RemoteScreensMirror::release() {
+  if (this->lift_delay_ == 0) {
+    this->lift_();
+    return;
+  }
+  this->is_lifting_ = true;
+  this->set_timeout(LIFT, this->lift_delay_, [this]() { this->lift_(); });
+}
+
+void RemoteScreensMirror::lift_() {
+  this->is_lifting_ = false;
+  this->is_down_ = false;
+  this->add_touch_(false);
+}
+
+void RemoteScreensMirror::place_(const touchscreen::TouchPoint &point) {
+  this->touch_x_ = std::clamp<int>(point.x, 0, this->display_->get_width() - 1);
+  this->touch_y_ = std::clamp<int>(point.y, 0, this->display_->get_height() - 1);
+}
 
 void RemoteScreensMirror::add_touch_(bool is_down) {
   if (this->touches_.size() >= TOUCH_LIMIT) this->touches_.pop_front();

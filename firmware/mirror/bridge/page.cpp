@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <iostream>
 
 namespace {
@@ -24,14 +25,45 @@ constexpr int PRESS_LONGEST_MS = 2000;
 /** How much white goes over a pressed tile, out of 256. */
 constexpr uint32_t PRESS_WHITE = 56;
 
+/**
+ * A finger that moved this far, in pixels, swiped. Less is a tap: a touchscreen that feels pressure wanders by up to 19
+ * pixels under a finger that stays where it is.
+ */
+constexpr int SWIPE_LEAST = 24;
+
+/** What a slider's steps do, in the middle of "tile|verb|value". The finger may slide from one to the next. */
+constexpr const char* SLIDER_VERBS[] = {"|brightness|", "|percentage|", "|position|", "|volume|", "|value|"};
+
+/** The part of [action] that all steps of one slider share, or nothing when it is no slider's. */
+std::string sliderOf(const std::string& action) {
+    for (const char* verb : SLIDER_VERBS) {
+        size_t at = action.find(verb);
+        if (at != std::string::npos && action.find('|') == at) return action.substr(0, at + std::strlen(verb));
+    }
+    return {};
+}
+
+/** What of [sight] is also in [scroll]. */
+PanelRect within(const PanelRect& sight, const PanelScroll& scroll) {
+    int left = std::max(sight.x, static_cast<int>(std::ceil(scroll.x)));
+    int top = std::max(sight.y, static_cast<int>(std::ceil(scroll.y)));
+    int right = std::min(sight.x + sight.w, static_cast<int>(scroll.x + scroll.w));
+    int bottom = std::min(sight.y + sight.h, static_cast<int>(scroll.y + scroll.h));
+    return {left, top, std::max(0, right - left), std::max(0, bottom - top)};
+}
+
 /** The node that [PanelDocument::hit] takes its action from: the smallest one under the finger. */
-void findTile(const PanelNode& node, float x, float y, const PanelNode** best) {
+void findTile(const PanelDocument& document, const PanelNode& node, float x, float y, PanelRect sight, const PanelNode** best, PanelRect* bestSight) {
     if (!node.shown) return;
     bool isUnder = x >= node.x && y >= node.y && x < node.x + node.w && y < node.y + node.h;
     if (!node.action.empty() && isUnder && node.w * node.h > 0 && (*best == nullptr || node.w * node.h < (*best)->w * (*best)->h)) {
         *best = &node;
+        *bestSight = sight;
     }
-    for (const PanelNode& child : node.children) findTile(child, x, y, best);
+    if (document.cutsOff(node, x, y)) return;
+    auto scroll = node.scrolls ? document.scrolls.find(node.id) : document.scrolls.end();
+    if (scroll != document.scrolls.end()) sight = within(sight, scroll->second);
+    for (const PanelNode& child : node.children) findTile(document, child, x, y, sight, best, bestSight);
 }
 
 uint32_t lighten(uint32_t pixel) {
@@ -113,6 +145,8 @@ void Page::takeDocument(const std::string& json) {
         std::cerr << "page rejected: " << problem << std::endl;
         return;
     }
+    PanelDocument before = std::move(document);
+    int pageBefore = isReady ? page : PAGE_UNKNOWN;
     document = std::move(next);
     revision = nextRevision;
     isReady = true;
@@ -121,6 +155,7 @@ void Page::takeDocument(const std::string& json) {
     layout++;
     page = document.page();
     applyVars(vars);
+    if (page == pageBefore) document.keepScrolls(before);
     // Drawn before the add-on heard of the last page turn.
     if (reportedPage != PAGE_UNKNOWN && reportedPage != page) {
         reportedPage = page;
@@ -137,6 +172,8 @@ bool Page::applyVars(const std::vector<std::tuple<std::string, std::string, std:
     }
     if (document.page() != page) {
         page = document.page();
+        document.resetScrolls();
+        isFollowing = false;
         clearPress();
         layout++;
     }
@@ -154,20 +191,47 @@ bool Page::wake(int64_t nowMs) {
     return standby.wake(nowMs);
 }
 
-void Page::press(int x, int y, int64_t nowMs) {
-    // The touch that wakes the panel presses nothing: it was dark.
-    if (wake(nowMs) || !isReady) return;
+const PanelNode* Page::tileAt(int x, int y, PanelRect* sight) const {
     const PanelNode* tile = nullptr;
-    for (const PanelNode& root : document.roots) findTile(root, static_cast<float>(x), static_cast<float>(y), &tile);
-    if (tile == nullptr) return;
-    std::string action = tile->action;
+    PanelRect all{0, 0, width, height};
+    for (const PanelNode& root : document.roots) {
+        findTile(document, root, static_cast<float>(x), static_cast<float>(y), all, &tile, sight);
+    }
+    return tile;
+}
+
+void Page::act(const std::string& action) {
     if (action.compare(0, sizeof(PAGE_TURN) - 1, PAGE_TURN) == 0) {
         applyVars({{PAGE_VARIABLE, "int", std::to_string(std::max(0, std::atoi(action.c_str() + sizeof(PAGE_TURN) - 1)))}});
         reportedPage = page;
         send(panelPage(page));
         return;
     }
+    send(panelAction(revision, action, page));
+}
+
+void Page::press(int x, int y, int64_t nowMs, bool canTap) {
+    isFollowing = false;
+    waitingAction.clear();
+    // The touch that wakes the panel presses nothing: it was dark.
+    if (wake(nowMs) || !isReady) return;
+    isFollowing = true;
+    downX = x;
+    downY = y;
+    if (!canTap) return;
+    PanelRect sight;
+    const PanelNode* tile = tileAt(x, y, &sight);
+    if (tile == nullptr) return;
+    std::string action = tile->action;
+    float atX = static_cast<float>(x);
+    float atY = static_cast<float>(y);
+    bool waits = document.scrollerAt(atX, atY, false, 0) != 0 || document.scrollerAt(atX, atY, true, 0) != 0;
+    if (!waits && action.compare(0, sizeof(PAGE_TURN) - 1, PAGE_TURN) == 0) {
+        act(action);
+        return;
+    }
     isPressed = true;
+    pressedSight = sight;
     left = tile->x;
     top = tile->y;
     right = tile->x + tile->w;
@@ -176,16 +240,58 @@ void Page::press(int x, int y, int64_t nowMs) {
     pressedAt = nowMs;
     clearAt = nowMs + PRESS_LONGEST_MS;
     isChanged = true;
-    send(panelAction(revision, action, page));
+    if (waits) waitingAction = action;
+    else act(action);
+}
+
+void Page::move(int x, int y, int64_t nowMs) {
+    if (!isFollowing || !isReady) return;
+    int across = x - downX;
+    int down = y - downY;
+    bool isRow = std::abs(across) > std::abs(down);
+    int length = isRow ? across : down;
+    if (std::abs(length) < SWIPE_LEAST) return;
+    // Content follows the finger, so a swipe up shows what comes later.
+    int direction = length < 0 ? 1 : -1;
+    int id = document.scrollerAt(static_cast<float>(downX), static_cast<float>(downY), isRow, direction);
+    if (id != 0) {
+        document.scroll(id, direction);
+        clearPress();
+        isFollowing = false;
+        isChanged = true;
+        // What is under a finger that lands before this is on the glass is not what somebody aimed at.
+        layout++;
+        return;
+    }
+    if (waitingAction.empty()) return;
+    // A slider takes a finger that slides along it. Anything else is not pressed by one that wanders off.
+    if (isRow && !sliderOf(waitingAction).empty()) clearAt = nowMs + PRESS_LONGEST_MS;
+    else clearPress();
+}
+
+void Page::release(int x, int y, int64_t nowMs) {
+    move(x, y, nowMs);
+    std::string action = waitingAction;
+    std::string slider = sliderOf(action);
+    if (!slider.empty()) {
+        PanelRect sight;
+        const PanelNode* tile = tileAt(x, y, &sight);
+        if (tile != nullptr && sliderOf(tile->action) == slider) action = tile->action;
+    }
+    release(nowMs);
+    if (!action.empty()) act(action);
 }
 
 void Page::release(int64_t nowMs) {
+    isFollowing = false;
+    waitingAction.clear();
     if (isPressed) clearAt = std::max(nowMs, pressedAt + PRESS_SHORTEST_MS);
 }
 
 void Page::clearPress() {
     if (isPressed) isChanged = true;
     isPressed = false;
+    waitingAction.clear();
 }
 
 void Page::tick(int64_t nowMs) {
@@ -194,6 +300,12 @@ void Page::tick(int64_t nowMs) {
     brightness = standby.brightness(!isReady);
     if (!isReady || reportedAwake == standby.isAwake) return;
     reportedAwake = standby.isAwake;
+    // Whoever wakes it finds the page as it begins.
+    if (!reportedAwake && document.resetScrolls()) {
+        isFollowing = false;
+        isChanged = true;
+        layout++;
+    }
     send(panelState(reportedAwake, page));
 }
 
@@ -210,8 +322,10 @@ void Page::draw(Picture* picture) {
         panelDrawText(composed.data(), width, height, width, words, PAIR_LEFT, height / 2, PAIR_SCALE, PAIR_INK);
     }
     if (isPressed) {
-        for (int y = std::max(0, static_cast<int>(top)); y < std::min(height, static_cast<int>(bottom)); y++) {
-            for (int x = std::max(0, static_cast<int>(left)); x < std::min(width, static_cast<int>(right)); x++) {
+        int lastY = std::min(pressedSight.y + pressedSight.h, static_cast<int>(bottom));
+        int lastX = std::min(pressedSight.x + pressedSight.w, static_cast<int>(right));
+        for (int y = std::max(pressedSight.y, static_cast<int>(top)); y < lastY; y++) {
+            for (int x = std::max(pressedSight.x, static_cast<int>(left)); x < lastX; x++) {
                 float outsideX = std::max({left + radius - x - 0.5f, x + 0.5f - (right - radius), 0.0f});
                 float outsideY = std::max({top + radius - y - 0.5f, y + 0.5f - (bottom - radius), 0.0f});
                 if (std::hypot(outsideX, outsideY) > radius) continue;

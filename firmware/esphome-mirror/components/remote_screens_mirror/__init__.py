@@ -17,6 +17,7 @@ CONFLICTS_WITH = ["lvgl"]
 CONF_BACKLIGHT = "backlight"
 CONF_HOTSPOT = "hotspot"
 CONF_HOTSPOT_ID = "hotspot_id"
+CONF_LIFT_DELAY = "lift_delay"
 CONF_ROUND = "round"
 CONF_TOUCHSCREEN = "touchscreen"
 
@@ -47,6 +48,8 @@ CONFIG_SCHEMA = cv.All(
             cv.Optional(CONF_ROUND, default=False): cv.boolean,
             # Gives the network that `ap` in `wifi` opens a name and password of its own, and shows them.
             cv.Optional(CONF_HOTSPOT, default=False): cv.boolean,
+            # A touchscreen that feels pressure loses a finger for a moment now and then. That would be a second tap.
+            cv.Optional(CONF_LIFT_DELAY, default="0ms"): cv.positive_time_period_milliseconds,
             cv.GenerateID(CONF_HOTSPOT_ID): cv.declare_id(SetupHotspot),
         }
     ).extend(cv.COMPONENT_SCHEMA),
@@ -86,6 +89,7 @@ async def to_code(config):
     await cg.register_component(var, config)
     cg.add(var.set_port(config[CONF_PORT]))
     cg.add(var.set_round(config[CONF_ROUND]))
+    cg.add(var.set_lift_delay(config[CONF_LIFT_DELAY]))
     screen = await cg.get_variable(config[CONF_DISPLAY])
     metadata = display.get_display_metadata(config[CONF_DISPLAY])
     cg.add(var.set_display(screen, metadata.byte_order == BYTE_ORDER_BIG))

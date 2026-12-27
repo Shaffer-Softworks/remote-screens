@@ -5,7 +5,7 @@ import { dashboardPlayers, dashboardScreens, dashboardThemes } from '../../dev/d
 import Esp32PanelsDialog from '../components/Esp32PanelsDialog.vue'
 import ScreensView from '../components/ScreensView.vue'
 import { state } from '../store'
-import { canAskForCode, codeDigits, panelMessage } from './esp32Panel'
+import { canAskForCode, codeDigits, hasOtherShape, panelMessage, ROTATIONS, rotationName } from './esp32Panel'
 import { setThemes } from './palette'
 
 vi.mock('./icons', () => ({ iconPath: () => '' }))
@@ -43,6 +43,28 @@ describe('ESP32 panels', () => {
   it('takes the digits of a typed code', () => {
     expect(codeDigits(' 123-456 ')).toBe('123456')
     expect(codeDigits('12345678')).toBe('123456')
+  })
+
+  it('names a rotation after the shape of the page', () => {
+    const names = (width?: number, height?: number) =>
+      ROTATIONS.map(degrees => rotationName(degrees, { width, height }))
+    expect(names(320, 480)).toEqual([
+      'Portrait (0°)', 'Landscape (90°)', 'Portrait, upside down (180°)', 'Landscape, other way (270°)',
+    ])
+    expect(names(800, 480)).toEqual([
+      'Landscape (0°)', 'Portrait (90°)', 'Landscape, upside down (180°)', 'Portrait, other way (270°)',
+    ])
+    expect(names(720, 720)).toEqual(['0°', '90°', '180°', '270°'])
+    expect(names()).toEqual(['0°', '90°', '180°', '270°'])
+  })
+
+  it('warns when a screen was designed for the other shape', () => {
+    const tall = { designSize: { widthDp: 320, heightDp: 480 } }
+    expect(hasOtherShape({ widthDp: 320, heightDp: 480 }, tall)).toBe(false)
+    expect(hasOtherShape({ widthDp: 480, heightDp: 320 }, tall)).toBe(true)
+    expect(hasOtherShape({ widthDp: 480, heightDp: 320 }, {})).toBe(false)
+    expect(hasOtherShape({ widthDp: 480, heightDp: 480 }, tall)).toBe(false)
+    expect(hasOtherShape(undefined, tall)).toBe(false)
   })
 
   it('shows the button only where the add-on can run panels', async () => {

@@ -21,8 +21,17 @@ public:
     void welcome(const std::string& pairingCode);
     void setSign(PanelSign next);
 
-    /** A finger landed. Shows the tile as pressed and runs its action. */
-    void press(int x, int y, int64_t nowMs);
+    /**
+     * A finger landed. Shows the tile as pressed and runs its action. In a row or column that scrolls the action waits
+     * for [release], as the finger may be about to swipe. Without [canTap] it presses nothing, but may still swipe.
+     */
+    void press(int x, int y, int64_t nowMs, bool canTap = true);
+
+    /** The finger is now here. A swipe moves what is under it by about its own length, once. */
+    void move(int x, int y, int64_t nowMs);
+    void release(int x, int y, int64_t nowMs);
+
+    /** Let go, from a board that does not say where. */
     void release(int64_t nowMs);
 
     /** Wakes from standby, without pressing anything. True when it was in standby. */
@@ -31,6 +40,12 @@ public:
 
     /** Draws everything into [picture]. */
     void draw(Picture* picture);
+
+    /** False until the add-on sent a page. Then [draw] has only the [code] to show. */
+    bool hasDocument() const { return isReady; }
+
+    /** With this the add-on asks somebody to give the panel a screen. Empty when it does not. */
+    const std::string& code() const { return pairingCode; }
 
     /** True when [draw] would give something new since the last time. */
     bool isChanged = true;
@@ -43,6 +58,10 @@ private:
     void takeDocument(const std::string& json);
     bool applyVars(const std::vector<std::tuple<std::string, std::string, std::string>>& vars);
     void clearPress();
+    void act(const std::string& action);
+
+    /** The tile at a point and the part of the page that shows it. */
+    const PanelNode* tileAt(int x, int y, PanelRect* sight) const;
 
     const int width;
     const int height;
@@ -60,7 +79,16 @@ private:
     PanelSign sign = PanelSign::NONE;
     PanelStandby standby;
 
+    /** From when a finger lands until it has swiped or let go. */
+    bool isFollowing = false;
+    int downX = 0;
+    int downY = 0;
+
+    /** What letting go will do. Empty for nothing. */
+    std::string waitingAction;
+
     bool isPressed = false;
+    PanelRect pressedSight;
     float left = 0;
     float top = 0;
     float right = 0;

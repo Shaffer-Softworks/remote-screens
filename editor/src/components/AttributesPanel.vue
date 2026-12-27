@@ -6,6 +6,7 @@ import { CATALOGUE } from '../generated/catalogue'
 import { DESIGN } from '../model/design'
 import { componentOf, isContainer } from '../model/nodes'
 import { IMAGE_SHAPES, PERSON_SHAPES, shapeNote } from '../model/photoShapes'
+import { nodeNote, offeredOn, offersTap } from '../model/panelSupport'
 import { BACKGROUND_SWATCHES, INK_SWATCHES, PASTEL_KEYS, colorOf, pastel } from '../model/palette'
 import { iconOf, specOf } from '../model/tiles'
 import type { BindFormat, Node, PaddingSide, Screen, TapAction, TapType } from '../model/types'
@@ -20,6 +21,9 @@ const props = defineProps<{ node: Node; screen: Screen; isRoot: boolean; parentT
 const ctx = inject(DESIGN)!
 
 const currentNode = computed(() => props.node)
+/** Set while panels alone show the screen: then what they drop is not offered. */
+const support = computed(() => offeredOn(props.screen.id))
+const panelNote = computed(() => nodeNote(props.screen.id, currentNode.value))
 const currentProps = computed(() => currentNode.value.props)
 const container = computed(() => isContainer(currentNode.value))
 const BINDABLE = [
@@ -371,6 +375,7 @@ const typeIcon = computed(() =>
       </button>
     </div>
     <p class="muted id">{{ currentNode.type }} · {{ currentNode.id }}</p>
+    <p v-if="panelNote" class="panel-note" role="status">{{ panelNote }}</p>
 
     <div v-if="!isRoot" class="row wrap tools">
       <button class="icon" title="Move earlier" @click="ctx.shift(-1)">
@@ -660,7 +665,7 @@ const typeIcon = computed(() =>
             :value="currentProps.lines ?? 1"
             @input="setProp('lines', ($event.target as HTMLInputElement).value)"
         /></label>
-        <label class="check">
+        <label v-if="!support?.droppedProps.includes('marquee')" class="check">
           <input
             type="checkbox"
             :checked="currentProps.marquee === 'true'"
@@ -1474,7 +1479,7 @@ const typeIcon = computed(() =>
           </option>
         </select>
       </label>
-      <label v-if="currentNode.bind && currentProps.showWhen" class="field">
+      <label v-if="currentNode.bind && currentProps.showWhen && !support" class="field">
         Comes and goes
         <select
           :value="currentProps.animate ?? ''"
@@ -1522,7 +1527,7 @@ const typeIcon = computed(() =>
         >
           <option value="">Default ({{ tapDefault }})</option>
           <option
-            v-for="tap in TAPS.filter(entry => entry.type !== 'default')"
+            v-for="tap in TAPS.filter(entry => entry.type !== 'default' && offersTap(support, entry.type, tapOf('tap') || undefined))"
             :key="tap.type"
             :value="tap.type"
           >
@@ -1554,39 +1559,46 @@ const typeIcon = computed(() =>
         Event
         <input v-model="tapHost.tap.event" type="text" placeholder="my_event" />
       </label>
-      <label class="field">
-        Long press
-        <select
-          :value="tapOf('hold') === 'card' && tile ? '' : tapOf('hold')"
-          @change="setTap('hold', ($event.target as HTMLSelectElement).value as TapType)"
-        >
-          <option value="">Default ({{ tile ? 'open its card' : 'nothing' }})</option>
-          <option value="card">Open its card</option>
-          <option value="page">Go to a page</option>
-          <option value="url">Open a URL</option>
-          <option value="event">Fire an event</option>
-          <option value="none">Nothing</option>
-        </select>
-      </label>
-      <label v-if="tapHost.hold?.type === 'page'" class="field">
-        Page
-        <select v-model="tapHost.hold.page">
-          <option v-for="pg in screen.pages" :key="pg.id" :value="pg.id">{{ pg.title }}</option>
-        </select>
-      </label>
-      <label v-if="tapHost.hold?.type === 'url'" class="field">
-        URL
-        <input v-model="tapHost.hold.url" type="url" placeholder="https://" />
-      </label>
-      <label v-if="tapHost.hold?.type === 'event'" class="field">
-        Event
-        <input v-model="tapHost.hold.event" type="text" placeholder="my_event" />
-      </label>
+      <template v-if="!support">
+        <label class="field">
+          Long press
+          <select
+            :value="tapOf('hold') === 'card' && tile ? '' : tapOf('hold')"
+            @change="setTap('hold', ($event.target as HTMLSelectElement).value as TapType)"
+          >
+            <option value="">Default ({{ tile ? 'open its card' : 'nothing' }})</option>
+            <option value="card">Open its card</option>
+            <option value="page">Go to a page</option>
+            <option value="url">Open a URL</option>
+            <option value="event">Fire an event</option>
+            <option value="none">Nothing</option>
+          </select>
+        </label>
+        <label v-if="tapHost.hold?.type === 'page'" class="field">
+          Page
+          <select v-model="tapHost.hold.page">
+            <option v-for="pg in screen.pages" :key="pg.id" :value="pg.id">{{ pg.title }}</option>
+          </select>
+        </label>
+        <label v-if="tapHost.hold?.type === 'url'" class="field">
+          URL
+          <input v-model="tapHost.hold.url" type="url" placeholder="https://" />
+        </label>
+        <label v-if="tapHost.hold?.type === 'event'" class="field">
+          Event
+          <input v-model="tapHost.hold.event" type="text" placeholder="my_event" />
+        </label>
+      </template>
     </details>
   </div>
 </template>
 
 <style scoped>
+.panel-note {
+  margin: 0;
+  color: var(--warning);
+  font-size: 13px;
+}
 textarea.code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;

@@ -86,6 +86,12 @@ data class PlayerCapabilities(
      * screen cut down to that. Without it, the whole screen. The tablet app leaves it out.
      */
     val panel: Boolean = false,
+
+    /**
+     * [Protocol.CAPABILITY_PANEL_SCROLL], since Dec 2026: a small panel whose free-form rows and columns scroll.
+     * Without it, a panel gets them without scrolling.
+     */
+    val panelScroll: Boolean = false,
 ) {
     companion object {
         /** A player that sent no capabilities. */
@@ -110,6 +116,7 @@ data class PlayerCapabilities(
             notificationBar = Protocol.CAPABILITY_NOTIFICATION_BAR in capabilities,
             textInputClipPath = Protocol.CAPABILITY_TEXT_INPUT_CLIP_PATH in capabilities,
             panel = Protocol.CAPABILITY_PANEL in capabilities,
+            panelScroll = Protocol.CAPABILITY_PANEL_SCROLL in capabilities,
         )
     }
 }

@@ -60,6 +60,19 @@ class PlayerRegistryTest {
     }
 
     @Test
+    fun aSmallPanelIsRememberedAsOne() {
+        assertEquals(false, registry.recordHello(hello())?.isPanel)
+        registry.recordHello(hello().copy(capabilities = listOf("panel")))
+
+        assertEquals(true, registry.player("tablet")?.isPanel)
+        assertEquals(false, registry.player("tablet")?.canPanelScroll)
+
+        registry.recordHello(hello().copy(capabilities = listOf("panel", "panelScroll")))
+
+        assertEquals(true, registry.player("tablet")?.canPanelScroll)
+    }
+
+    @Test
     fun aPairedPlayerWithItsTokenKeepsItsScreenAndName() {
         pairedWith("secret")
 

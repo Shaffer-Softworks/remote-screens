@@ -1,0 +1,91 @@
+# The E32R32P, a 3.2 inch display with an ESP32-32E on it. It looks like the boards that are called Cheap Yellow Display, but
+# its pins and colours differ. It has no PSRAM. Its touchscreen feels pressure, and is on the same bus as the display. Its RGB
+# LED is off, and a light of its own in Home Assistant.
+.board:
+  maker: QDtech
+  name: E32R32P
+  screen: 3.2 inch, 240 × 320
+  link: https://www.lcdwiki.com/3.2inch_ESP32-32E_Display
+  look_for: >-
+    The back says "3.2 LCD Display ESP32-32E 240x320". The Sunton ESP32-2432S032 is another board, with other colours and
+    touch. The E32N32P is this one without touch, and cannot be paired.
+  tested: false
+
+esp32:
+  board: esp32dev
+
+spi:
+  clk_pin: GPIO14
+  mosi_pin: GPIO13
+  miso_pin: GPIO12
+
+output:
+  - platform: ledc
+    id: backlight_output
+    pin: GPIO27
+    frequency: 1000Hz
+  # The LED lights on a low pin, so without these outputs it can glow by itself.
+  - platform: ledc
+    id: led_red
+    pin: GPIO22
+    inverted: true
+    frequency: 1000Hz
+  - platform: ledc
+    id: led_green
+    pin: GPIO16
+    inverted: true
+    frequency: 1000Hz
+  - platform: ledc
+    id: led_blue
+    pin: GPIO17
+    inverted: true
+    frequency: 1000Hz
+
+  # A low pin turns on the amplifier for a speaker. This keeps it off.
+  - platform: gpio
+    id: amplifier
+    pin:
+      number: GPIO4
+      inverted: true
+
+light:
+  - platform: rgb
+    name: LED
+    red: led_red
+    green: led_green
+    blue: led_blue
+    restore_mode: ALWAYS_OFF
+
+display:
+  - platform: mipi_spi
+    id: glass
+    model: ST7789V
+    data_rate: 40MHz
+    cs_pin: GPIO15
+    dc_pin: GPIO2
+    # Without this the picture is a negative. The maker's own code sets it too.
+    invert_colors: true
+    update_interval: never
+    auto_clear_enabled: false
+
+touchscreen:
+  - platform: xpt2046
+    id: finger
+    display: glass
+    cs_pin: GPIO33
+    update_interval: 20ms
+    # A light press gives a wrong place, so it does not count.
+    threshold: 800
+    # Measured on one board, with five targets. They differ a little from one board to the next.
+    calibration:
+      x_min: 201
+      x_max: 3870
+      y_min: 402
+      y_max: 3936
+    transform:
+      mirror_x: true
+      mirror_y: true
+      swap_xy: false
+
+remote_screens_mirror:
+  lift_delay: 60ms

@@ -46,6 +46,7 @@ public:
 
     /** Presses or lets go, as the finger would with the frame on the glass. */
     void touch(bool isDown, int x, int y) { touches.push_back({isDown, x, y, frame}); }
+    void move(int x, int y) { touches.push_back({true, x, y, frame, true}); }
 
     const int width;
     Picture glass;

@@ -134,7 +134,11 @@ void BoardLink::step(const std::string& address, int64_t nowMs) {
         return;
     }
     if (nowMs - heardAt > mirror::SILENCE_LIMIT_MS) {
-        drop("silent", nowMs);
+        if (isPairing()) {
+            refuse(BoardStatus::PAIRING_FAILED, "silent", nowMs);
+        } else {
+            drop("silent", nowMs);
+        }
         return;
     }
     if ((isReady() || isPairing()) && nowMs >= pingAt) {

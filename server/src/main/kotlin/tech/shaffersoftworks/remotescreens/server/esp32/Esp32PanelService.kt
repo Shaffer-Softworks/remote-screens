@@ -59,6 +59,7 @@ class Esp32PanelService(
     private val logger = LoggerFactory.getLogger(Esp32PanelService::class.java)
     private val running = ConcurrentHashMap<String, Running>()
     private val states = ConcurrentHashMap<String, Esp32BridgeEvent.State>()
+    private val sizes = ConcurrentHashMap<String, Esp32BridgeEvent.Size>()
     private val mutex = Mutex()
     private val random = SecureRandom()
 
@@ -124,6 +125,19 @@ class Esp32PanelService(
     fun rename(deviceId: String, name: String) =
         repository.update(deviceId) { it.copy(name = name.trim().take(MAX_NAME_LENGTH)) }
 
+    /**
+     * Turns the page on the board [deviceId] to [rotation] degrees. It stays paired, and gets its page again in the new
+     * shape.
+     */
+    fun rotate(deviceId: String, rotation: Int): Esp32PanelStatus {
+        requirePanel(deviceId)
+        require(rotation in Esp32Panel.ROTATIONS) { "Choose 0, 90, 180 or 270 degrees" }
+        repository.update(deviceId) { it.copy(rotation = rotation) }
+        running[deviceId]?.bridge?.rotate(rotation)
+
+        return status(requirePanel(deviceId))
+    }
+
     /** Stops the bridge of the board [deviceId] and forgets its key and its token. Does nothing for a tablet. */
     suspend fun remove(deviceId: String): Unit = mutex.withLock {
         if (repository.panel(deviceId) == null) return
@@ -132,6 +146,7 @@ class Esp32PanelService(
         running.remove(deviceId)?.job?.cancelAndJoin()
         repository.remove(deviceId)
         states.remove(deviceId)
+        sizes.remove(deviceId)
         players.remove(deviceId)
     }
 
@@ -158,6 +173,8 @@ class Esp32PanelService(
 
                 if (event.state == Esp32PanelState.CONNECTED) giveScreen(deviceId)
             }
+
+            is Esp32BridgeEvent.Size -> sizes[deviceId] = event
 
             is Esp32BridgeEvent.Key -> repository.update(deviceId) { it.copy(key = event.key) }
 
@@ -205,6 +222,7 @@ class Esp32PanelService(
 
     private fun status(panel: Esp32Panel): Esp32PanelStatus {
         val current = stateOf(panel.deviceId)
+        val size = sizes[panel.deviceId]
 
         return Esp32PanelStatus(
             deviceId = panel.deviceId,
@@ -213,6 +231,9 @@ class Esp32PanelService(
             state = current.state,
             waitSeconds = current.waitSeconds,
             isPaired = panel.key != null,
+            rotation = panel.rotation,
+            width = size?.width ?: 0,
+            height = size?.height ?: 0,
         )
     }
 

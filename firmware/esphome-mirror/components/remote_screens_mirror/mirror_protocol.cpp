@@ -26,6 +26,9 @@ constexpr uint32_t HASH_FACTOR = 2654435761u;
 
 constexpr size_t FIRST = Hello::FIRST_BYTES;
 
+/** What a TOUCH begins with when a finger moved. 1 is a finger that landed, and 0 one that let go. */
+constexpr uint8_t MOVED = 2;
+
 /** A later version may say more. It is still heard, to tell which side needs an update. */
 constexpr size_t HELLO_LIMIT = 256;
 
@@ -63,11 +66,11 @@ bool isLengthRight(Kind kind, size_t length) {
 }
 
 Mac proof(char role, const Key& key, const Hello& hello, const Nonce& bridgeNonce) {
-    uint8_t said[1 + Hello::BYTES + NONCE_BYTES];
+    uint8_t said[1 + Hello::FULL_BYTES + NONCE_BYTES];
     said[0] = static_cast<uint8_t>(role);
     putHello(said + 1, hello);
-    std::memcpy(said + 1 + Hello::BYTES, bridgeNonce.data(), NONCE_BYTES);
-    return hmac(key, said, sizeof(said));
+    std::memcpy(said + 1 + hello.size(), bridgeNonce.data(), NONCE_BYTES);
+    return hmac(key, said, 1 + hello.size() + NONCE_BYTES);
 }
 
 /** Writes packed data and notices when it runs out of room. */
@@ -153,13 +156,14 @@ void putHello(uint8_t* out, const Hello& hello) {
     out[FIRST + 1] = static_cast<uint8_t>(hello.shape);
     out[FIRST + 2] = hello.hasTouch ? 1 : 0;
     out[FIRST + 3] = hello.isPaired ? 1 : 0;
+    if (hello.hasAbilities) out[FIRST + 4] = hello.abilities;
 }
 
 bool takeHello(const uint8_t* bytes, size_t size, Hello* hello) {
     if (size < Hello::FIRST_BYTES || std::memcmp(bytes, MAGIC, sizeof(MAGIC)) != 0) return false;
     hello->version = bytes[4];
     if (hello->version != VERSION) return hello->version != 0;
-    if (size != Hello::BYTES) return false;
+    if (size != Hello::BYTES && size != Hello::FULL_BYTES) return false;
     hello->width = takeShort(bytes + 5);
     hello->height = takeShort(bytes + 7);
     std::memcpy(hello->nonce.data(), bytes + 9, NONCE_BYTES);
@@ -172,6 +176,8 @@ bool takeHello(const uint8_t* bytes, size_t size, Hello* hello) {
     hello->shape = static_cast<Shape>(screen[1]);
     hello->hasTouch = screen[2] == 1;
     hello->isPaired = screen[3] == 1;
+    hello->hasAbilities = size == Hello::FULL_BYTES;
+    hello->abilities = hello->hasAbilities ? screen[4] : 0;
     return true;
 }
 
@@ -194,15 +200,16 @@ bool takeStripHead(const uint8_t* bytes, size_t size, StripHead* strip) {
 }
 
 void putTouch(uint8_t* out, const Touch& touch) {
-    out[0] = touch.isDown ? 1 : 0;
+    out[0] = touch.isMove ? MOVED : (touch.isDown ? 1 : 0);
     putShort(out + 1, touch.x);
     putShort(out + 3, touch.y);
     putNumber(out + 5, touch.frame);
 }
 
 bool takeTouch(const uint8_t* bytes, size_t size, Touch* touch) {
-    if (size != Touch::BYTES || bytes[0] > 1) return false;
-    touch->isDown = bytes[0] == 1;
+    if (size != Touch::BYTES || bytes[0] > MOVED) return false;
+    touch->isDown = bytes[0] != 0;
+    touch->isMove = bytes[0] == MOVED;
     touch->x = takeShort(bytes + 1);
     touch->y = takeShort(bytes + 3);
     touch->frame = takeNumber(bytes + 5);

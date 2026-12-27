@@ -4,6 +4,7 @@ import { CATALOGUE } from '../generated/catalogue'
 import { dragged } from '../model/drag'
 import { OTHER_TILE_KINDS, PANELS, kindSource, panelSource } from '../model/otherTiles'
 import { entityPages, usedNote } from '../model/pages'
+import { drawsTile, offeredOn } from '../model/panelSupport'
 import { newTile } from '../model/tiles'
 import type { EntityInfo, Page, Screen, TileSource } from '../model/types'
 import { state } from '../store'
@@ -13,6 +14,8 @@ const props = defineProps<{ screen: Screen; page: Page }>()
 const emit = defineEmits<{ add: [source: TileSource] }>()
 
 const query = ref('')
+const support = computed(() => offeredOn(props.screen.id))
+const isOffered = (source: TileSource) => !support.value || drawsTile(support.value, source)
 const used = computed(() => entityPages(props.screen))
 /** Where the entity already is on this screen, shown after its name; empty when it is not used yet. */
 const usedOn = (entity: EntityInfo) => usedNote(used.value.get(entity.entityId), props.page)
@@ -24,7 +27,7 @@ const groups = computed(() => {
   const areaName = new Map(state.areas.map(area => [area.id, area.name]))
   const by = new Map<string, EntityInfo[]>()
   for (const entity of state.entities) {
-    if (!match(entity)) continue
+    if (!match(entity) || !isOffered({ entityId: entity.entityId })) continue
     const key = (entity.area && areaName.get(entity.area)) || 'No area'
     by.set(key, [...(by.get(key) ?? []), entity])
   }
@@ -38,12 +41,13 @@ const matchesQuery = (name: string) =>
 
 const kinds = computed(() =>
   Object.entries(CATALOGUE)
-    .filter(([key]) => OTHER_TILE_KINDS.includes(key))
+    .filter(([key]) => OTHER_TILE_KINDS.includes(key) && isOffered(kindSource(key)))
     .filter(([, spec]) => matchesQuery(spec.name)),
 )
 
 const panels = computed(() =>
-  PANELS.filter(panel => matchesQuery(panel.name)).map(panel => ({
+  // Each is a page of its own, which a small panel does not draw.
+  PANELS.filter(panel => !support.value && matchesQuery(panel.name)).map(panel => ({
     ...panel,
     source: panelSource(panel, state.entities),
   })),
@@ -78,6 +82,9 @@ function icon(entity: EntityInfo): string {
       aria-label="Search entities"
     />
     <p class="muted hint">Drag onto the page, or click to add at the first free spot.</p>
+    <p v-if="support" class="muted hint">
+      Only what an ESP32 panel can draw is listed, as only panels show this screen.
+    </p>
 
     <section v-if="kinds.length || panels.length">
       <h3>Other tiles</h3>

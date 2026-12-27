@@ -7,6 +7,7 @@ import tech.shaffersoftworks.remotescreens.server.esp32.Esp32PanelService
 import tech.shaffersoftworks.remotescreens.server.notifications.NotificationSource
 import tech.shaffersoftworks.remotescreens.server.player.PlayerHub
 import tech.shaffersoftworks.remotescreens.server.render.Alert
+import tech.shaffersoftworks.remotescreens.server.render.PanelSupport
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Icons
 import tech.shaffersoftworks.remotescreens.server.routes.model.AdoptPlayerRequest
 import tech.shaffersoftworks.remotescreens.server.routes.model.BackgroundImageResponse
@@ -109,6 +110,7 @@ private fun Route.infoRoutes(dependencies: ServerDependencies) {
             playerApp = dependencies.playerApkRepository.current()?.displayVersion,
             isIntegrationInstalled = config.isDemo || homeAssistantConfig.isIntegrationLoaded,
             hasEsp32Panels = dependencies.esp32Panels.isAvailable,
+            panelSupport = PanelSupport.CURRENT,
         )
 
         call.respond(info)

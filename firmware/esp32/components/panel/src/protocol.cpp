@@ -146,7 +146,8 @@ std::string panelHello(
     int widthDp,
     int heightDp,
     float density,
-    const std::string& token
+    const std::string& token,
+    bool canScroll
 ) {
     Json message(cJSON_CreateObject());
     cJSON_AddStringToObject(message.root, "type", "hello");
@@ -160,6 +161,7 @@ std::string panelHello(
     cJSON_AddNumberToObject(message.root, "appVersion", 1);
     cJSON* capabilities = cJSON_AddArrayToObject(message.root, "capabilities");
     cJSON_AddItemToArray(capabilities, cJSON_CreateString("panel"));
+    if (canScroll) cJSON_AddItemToArray(capabilities, cJSON_CreateString("panelScroll"));
     return printed(message);
 }
 

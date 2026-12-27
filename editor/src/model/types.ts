@@ -473,6 +473,10 @@ export interface PlayerStatus {
   telemetry?: DeviceTelemetry | null
   /** Epoch milliseconds of the last sensor report. */
   telemetryAt?: number
+  /** A small panel, not a tablet with the app. See `panelSupport.ts`. */
+  panel?: boolean
+  /** Whether rows and columns scroll on this panel. Older firmware shows only what fits. */
+  panelScroll?: boolean
 }
 
 /** Asks for a QR enrollment code. The Wi-Fi password only goes into the code. */
@@ -521,6 +525,21 @@ export interface Info {
   integrationInstalled?: boolean
   /** True where the add-on has the bridge that draws for ESP32 panels. */
   esp32Panels?: boolean
+  /** What a small panel can draw. */
+  panelSupport?: PanelSupport
+}
+
+/** The add-on's `PanelSupport`. */
+export interface PanelSupport {
+  components: string[]
+  tileKinds: string[]
+  tileDomains: string[]
+  /** With one of these on, a tile is not drawn. */
+  tileOptions: string[]
+  /** Properties of a component that are dropped. */
+  droppedProps: string[]
+  /** How many tiles of a grid page are drawn. */
+  maxTiles: number
 }
 
 export function domainOf(tile: Pick<Tile, 'entityId'>): string | undefined {

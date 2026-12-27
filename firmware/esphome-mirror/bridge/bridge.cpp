@@ -5,10 +5,15 @@
 #include <chrono>
 #include <cstdio>
 
+#include "notice.h"
+
 namespace {
 
 /** A change later than this after a touch has nothing to do with it. */
 constexpr int ANSWER_LIMIT_MS = 5000;
+
+/** A page takes less, also after a restart of the add-on. Until then the glass keeps the page that it has. */
+constexpr int WAIT_LIMIT_MS = 5000;
 
 template <typename... Values>
 std::string words(const char* format, Values... values) {
@@ -17,10 +22,66 @@ std::string words(const char* format, Values... values) {
     return text;
 }
 
+/** Takes the strips of a notice into a picture. */
+class PictureGlass : public Glass {
+public:
+    PictureGlass(Picture* picture, int width) : picture(picture), width(width), strip(mirror::STRIP_BYTES) {}
+
+    uint8_t* freeStrip() override { return strip.data(); }
+    void show(const mirror::StripHead& area) override {
+        const uint8_t* in = strip.data();
+        for (int y = area.y; y < area.y + area.height; y++) {
+            for (int x = area.x; x < area.x + area.width; x++, in += mirror::BYTES_PER_PIXEL) {
+                (*picture)[static_cast<size_t>(y) * static_cast<size_t>(width) + static_cast<size_t>(x)] = static_cast<uint16_t>(in[0] << 8 | in[1]);
+            }
+        }
+    }
+    void finish() override {}
+
+private:
+    Picture* const picture;
+    const int width;
+    std::vector<uint8_t> strip;
+};
+
 }  // namespace
 
+Turn::Turn(int wanted, int glassWidth, int glassHeight)
+    : degrees(wanted == 90 || wanted == 180 || wanted == 270 ? wanted : 0), glassWidth(glassWidth), glassHeight(glassHeight) {
+    bool isSideways = degrees == 90 || degrees == 270;
+    width = isSideways ? glassHeight : glassWidth;
+    height = isSideways ? glassWidth : glassHeight;
+}
+
+mirror::Touch Turn::toPage(const mirror::Touch& touch) const {
+    mirror::Touch upright = touch;
+    if (degrees == 90) {
+        upright.x = touch.y;
+        upright.y = glassWidth - 1 - touch.x;
+    } else if (degrees == 180) {
+        upright.x = glassWidth - 1 - touch.x;
+        upright.y = glassHeight - 1 - touch.y;
+    } else if (degrees == 270) {
+        upright.x = glassHeight - 1 - touch.y;
+        upright.y = touch.x;
+    }
+    return upright;
+}
+
+void Turn::toGlass(const Picture& page, Picture* glass) const {
+    glass->resize(page.size());
+    size_t next = 0;
+    mirror::Touch at;
+    for (at.y = 0; at.y < glassHeight; at.y++) {
+        for (at.x = 0; at.x < glassWidth; at.x++) {
+            mirror::Touch from = toPage(at);
+            (*glass)[next++] = page[static_cast<size_t>(from.y) * static_cast<size_t>(width) + static_cast<size_t>(from.x)];
+        }
+    }
+}
+
 Bridge::Bridge(const BridgeSettings& settings, const PanelPairing& pairing)
-    : board(settings.key), server(settings.server), settings(settings), pairing(pairing) {}
+    : board(settings.key), server(settings.server), settings(settings), pairing(pairing), turn(settings.rotation, 0, 0) {}
 
 void Bridge::begin() {
     board.log = log;
@@ -28,7 +89,7 @@ void Bridge::begin() {
     board.onTouch = [this](const mirror::Touch& touch) { onTouch(touch); };
     board.onShown = [this](const mirror::Shown& shown, int64_t milliseconds) { onShown(shown, milliseconds); };
     server.onOpen = [this] {
-        isWaiting = server.send(panelHello(settings.deviceId, settings.name, width, height, 1, pairing.token));
+        isWaiting = server.send(panelHello(settings.deviceId, settings.name, turn.width, turn.height, 1, pairing.token, canScroll));
     };
     server.onText = [this](const std::string& json) { onText(json); };
     server.onGone = [this](bool wasClosed) {
@@ -38,23 +99,39 @@ void Bridge::begin() {
         isWaiting = false;
         isWelcomed = false;
     };
-    if (settings.width > 0) setSize(settings.width, settings.height);
+    if (settings.width > 0) setTurn(Turn(turn.degrees, settings.width, settings.height));
 }
 
-void Bridge::setSize(int nextWidth, int nextHeight) {
-    width = nextWidth;
-    height = nextHeight;
-    page = std::make_unique<Page>(width, height, [this](const std::string& text) {
+void Bridge::setTurn(const Turn& next) {
+    turn = next;
+    page = std::make_unique<Page>(turn.width, turn.height, [this](const std::string& text) {
         if (!server.send(text)) log("server: not connected, message dropped");
     });
     picture.clear();
     layoutFrame = 0;
     sentLayout = -1;
+    waitingSince = 0;
+    shownWait = {};
 }
 
 void Bridge::onScreen(const mirror::Hello& screen) {
-    if (screen.width == width && screen.height == height) return;
-    setSize(screen.width, screen.height);
+    if (screen.width == turn.glassWidth && screen.height == turn.glassHeight && screen.tellsMoves() == canScroll) return;
+    canScroll = screen.tellsMoves();
+    changeTurn(Turn(turn.degrees, screen.width, screen.height));
+}
+
+void Bridge::rotate(int degrees) {
+    Turn next(degrees, turn.glassWidth, turn.glassHeight);
+    if (next.degrees == turn.degrees) return;
+    if (page == nullptr) {
+        turn = next;
+    } else {
+        changeTurn(next);
+    }
+}
+
+void Bridge::changeTurn(const Turn& next) {
+    setTurn(next);
     // The add-on draws for the size it was told, so it has to hear the new one.
     server.stream.close();
     isWaiting = false;
@@ -102,15 +179,22 @@ void Bridge::onText(const std::string& json) {
     page->welcome(code);
 }
 
-void Bridge::onTouch(const mirror::Touch& touch) {
-    if (!touch.isDown) {
-        page->release(nowMs());
+void Bridge::onTouch(const mirror::Touch& onGlass) {
+    mirror::Touch touch = turn.toPage(onGlass);
+    if (!touch.isDown || touch.isMove) {
+        int before = page->layout;
+        if (touch.isMove) page->move(touch.x, touch.y, nowMs());
+        else page->release(touch.x, touch.y, nowMs());
+        if (page->layout == before) return;
+        touchedAt = nowMs();
+        framesSinceTouch = 0;
         return;
     }
     // Aimed at tiles that are no longer there, or not on the glass yet.
     bool isStale = sentLayout != page->layout || touch.frame < layoutFrame;
-    if (isStale || touch.x >= width || touch.y >= height) {
-        page->wake(nowMs());
+    if (isStale || touch.x < 0 || touch.y < 0 || touch.x >= turn.width || touch.y >= turn.height) {
+        // It may still be the next swipe of somebody in a hurry.
+        page->press(touch.x, touch.y, nowMs(), false);
         log("touch ignored: the page had just changed");
         return;
     }
@@ -122,12 +206,23 @@ void Bridge::onTouch(const mirror::Touch& touch) {
 void Bridge::show() {
     if (!board.isReady()) {
         shownLight = -1;
+        waitingSince = 0;
+        return;
+    }
+    bool hasPage = page->hasDocument();
+    if (hasPage) {
+        waitingSince = 0;
+        shownWait = {};
+    } else if (!drawWait()) {
+        // Nor does its light change: the page may be dimmed for the night.
         return;
     }
     if (board.isFree() && (page->isChanged || board.needsPicture())) {
         auto started = std::chrono::steady_clock::now();
-        page->draw(&picture);
-        uint32_t frame = board.show(picture, nowMs());
+        if (hasPage) page->draw(&picture);
+        page->isChanged = false;
+        if (turn.degrees != 0) turn.toGlass(picture, &turned);
+        uint32_t frame = board.show(turn.degrees != 0 ? turned : picture, nowMs());
         drawMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
         // A new layout that looks the same is on the glass already.
         if (sentLayout != page->layout) layoutFrame = frame;
@@ -137,6 +232,19 @@ void Bridge::show() {
         shownLight = page->brightness;
         board.light(shownLight);
     }
+}
+
+bool Bridge::drawWait() {
+    if (waitingSince == 0) waitingSince = nowMs();
+    if (nowMs() - waitingSince < WAIT_LIMIT_MS) return false;
+    Notice next = page->code().empty() ? Notice{Notice::Kind::LOADING} : Notice{Notice::Kind::CHOOSE_SCREEN, page->code()};
+    if (next == shownWait) return true;
+    shownWait = next;
+    picture.resize(static_cast<size_t>(turn.width) * static_cast<size_t>(turn.height));
+    PictureGlass glass(&picture, turn.width);
+    drawNotice(&glass, turn.width, turn.height, next);
+    page->isChanged = true;
+    return true;
 }
 
 void Bridge::onShown(const mirror::Shown& shown, int64_t milliseconds) {

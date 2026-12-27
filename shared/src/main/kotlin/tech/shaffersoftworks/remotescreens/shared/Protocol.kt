@@ -89,6 +89,11 @@ object Protocol {
      */
     const val CAPABILITY_PANEL = "panel"
 
+    /**
+     * Sent beside [CAPABILITY_PANEL] by a panel whose rows and columns scroll. Its board tells where a finger moves.
+     */
+    const val CAPABILITY_PANEL_SCROLL = "panelScroll"
+
     /** The most entries in one [PlayerMessage.AppLog]; the add-on rejects a larger batch. */
     const val MAX_APP_LOG_BATCH = 20
 

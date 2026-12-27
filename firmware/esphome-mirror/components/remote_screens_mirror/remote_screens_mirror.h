@@ -25,6 +25,9 @@ class RemoteScreensMirror : public Component, public touchscreen::TouchListener,
  public:
   void set_port(uint16_t port) { this->port_ = port; }
   void set_round(bool round) { this->round_ = round; }
+
+  /** A finger that is back within this time was never away. */
+  void set_lift_delay(uint32_t milliseconds) { this->lift_delay_ = milliseconds; }
   void set_display(display::Display *display, bool big_endian) {
     this->display_ = display;
     this->big_endian_ = big_endian;
@@ -44,6 +47,7 @@ class RemoteScreensMirror : public Component, public touchscreen::TouchListener,
   float get_setup_priority() const override { return setup_priority::AFTER_WIFI; }
 
   void touch(touchscreen::TouchPoint point) override;
+  void update(const touchscreen::TouchPoints_t &points) override;
   void release() override;
 
   int64_t nowUs() override;
@@ -61,6 +65,8 @@ class RemoteScreensMirror : public Component, public touchscreen::TouchListener,
 
  protected:
   void add_touch_(bool is_down);
+  void lift_();
+  void place_(const touchscreen::TouchPoint &point);
 
   ESPPreferenceObject key_store_;
   uint16_t port_{0};
@@ -79,6 +85,15 @@ class RemoteScreensMirror : public Component, public touchscreen::TouchListener,
   std::deque<mirror::Touch> touches_;
   int touch_x_{0};
   int touch_y_{0};
+
+  // The finger that is followed, and where it was when the bridge last heard of it.
+  bool is_down_{false};
+  uint8_t finger_{0};
+  int told_x_{0};
+  int told_y_{0};
+  uint32_t told_at_{0};
+  uint32_t lift_delay_{0};
+  bool is_lifting_{false};
   uint32_t frame_{0};
 };
 

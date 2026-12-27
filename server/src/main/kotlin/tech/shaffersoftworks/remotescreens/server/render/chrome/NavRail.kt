@@ -35,22 +35,36 @@ private const val RAIL_LABEL_SP = 13f
 private const val RAIL_WORD_ONLY_SP = 15f
 private const val RAIL_LABEL_INSET_DP = 8f
 
-/** How the left bar shares its height: [pages] buttons above, Settings below, and whether the pages must scroll. */
-internal class RailLayout(heightDp: Float, pages: Int) {
+/**
+ * How the left bar shares its height: [pages] buttons above, Settings below when it [hasSettings], and whether the
+ * pages must scroll. Where nothing [canScroll], the buttons get as small as it takes.
+ */
+internal class RailLayout(heightDp: Float, pages: Int, hasSettings: Boolean = true, canScroll: Boolean = true) {
+    private val buttons = (if (hasSettings) pages + 1 else pages).coerceAtLeast(1)
+    val scrolls: Boolean = canScroll && buttons * RAIL_BUTTON_MIN_DP > heightDp
+
     /** Buttons shrink to keep every page in sight, down to a size a finger still hits. */
-    val buttonH: Float = (heightDp / (pages + 1)).coerceIn(RAIL_BUTTON_MIN_DP, RAIL_BUTTON_DP)
-    val listH: Float = (heightDp - buttonH).coerceAtLeast(0f)
-    val scrolls: Boolean = (pages + 1) * RAIL_BUTTON_MIN_DP > heightDp
+    val buttonH: Float = (heightDp / buttons).coerceIn(if (canScroll) RAIL_BUTTON_MIN_DP else 0f, RAIL_BUTTON_DP)
+    val listH: Float = (if (hasSettings) heightDp - buttonH else heightDp).coerceAtLeast(0f)
 }
 
 /**
  * The navigation bar down the left side, under the top bar: a button per visible page from the top, Settings at the
  * bottom. The current page's icon and name take the accent, with no fill behind them. Pages that do not fit scroll;
- * Settings stays put.
+ * Settings stays put. A small panel has no Settings, and cannot scroll.
  */
 internal fun DocContext.navRail(bar: NavBar, spec: GridSpec, items: List<NavItem>, pageNumber: Int) {
     val heightDp = spec.heightDp - spec.topBar
-    val layout = RailLayout(heightDp = heightDp, pages = items.size - 1)
+    val settings = items.lastOrNull()?.takeIf { it.ref == OPEN_SETTINGS }
+    val pages = if (settings == null) items else items.dropLast(1)
+
+    val layout = RailLayout(
+        heightDp = heightDp,
+        pages = pages.size,
+        hasSettings = settings != null,
+        canScroll = !capabilities.panel,
+    )
+
     val buttonsW = spec.navRail - RAIL_LINE_DP
     val background = bar.background?.let { colorForKey(it) } ?: role(Role.NAV)
     val lineColor = bar.line?.let { colorForKey(it) } ?: role(Role.NAV_LINE)
@@ -72,12 +86,12 @@ internal fun DocContext.navRail(bar: NavBar, spec: GridSpec, items: List<NavItem
                         list
                     },
                 ) {
-                    for (item in items.dropLast(1)) {
+                    for (item in pages) {
                         doc.railButton(item = item, bar = bar, wDp = buttonsW, hDp = layout.buttonH)
                     }
                 }
 
-                doc.railButton(item = items.last(), bar = bar, wDp = buttonsW, hDp = layout.buttonH)
+                settings?.let { doc.railButton(item = it, bar = bar, wDp = buttonsW, hDp = layout.buttonH) }
             }
 
             Box(Modifier.size(doc.units.px(RAIL_LINE_DP), doc.units.px(heightDp)).background(lineColor))

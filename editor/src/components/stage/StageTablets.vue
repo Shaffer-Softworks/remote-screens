@@ -107,7 +107,7 @@ function kioskNote(player: PlayerStatus): string {
         @dragend="draggedTablet = null"
       >
         <header>
-          <MdiIcon name="tablet" :size="20" />
+          <MdiIcon :name="player.panel ? 'monitor-small' : 'tablet'" :size="20" />
           <h2>{{ player.name }}</h2>
           <MdiIcon
             v-if="kioskNote(player)"
@@ -155,13 +155,21 @@ function kioskNote(player: PlayerStatus): string {
         </div>
         <div class="actions">
           <button
+            v-if="!player.panel"
             :disabled="!player.online"
             title="Flash this tablet's name on its display"
             @click="identify(player)"
           >
             Identify
           </button>
-          <button @click="notifyTablet(player)">Notify</button>
+          <button v-if="!player.panel" @click="notifyTablet(player)">Notify</button>
+          <button
+            v-if="player.panel && state.info?.esp32Panels"
+            aria-haspopup="dialog"
+            @click="esp32PanelsOpen = true"
+          >
+            Rotate
+          </button>
           <button @click="infoDeviceId = player.deviceId">Details</button>
           <button @click="rename(player)">Rename</button>
           <button class="danger" @click="forget(player)">Unpair</button>

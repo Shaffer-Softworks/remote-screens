@@ -20,6 +20,7 @@ class PlayerCapabilitiesTest {
         Protocol.CAPABILITY_MEDIA_PLAYER,
         Protocol.CAPABILITY_NOTIFICATION_SHADE,
         Protocol.CAPABILITY_PANEL,
+        Protocol.CAPABILITY_PANEL_SCROLL,
     )
 
     @Test
@@ -39,6 +40,7 @@ class PlayerCapabilitiesTest {
             mediaPlayer = true,
             notificationShade = true,
             panel = true,
+            panelScroll = true,
         )
 
         assertEquals(all, PlayerCapabilities.from(everything))

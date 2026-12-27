@@ -1,6 +1,7 @@
 package tech.shaffersoftworks.remotescreens.server.routes.model
 
 import tech.shaffersoftworks.remotescreens.server.player.PlayerStatus
+import tech.shaffersoftworks.remotescreens.server.render.PanelSupport
 import tech.shaffersoftworks.remotescreens.shared.MediaAction
 import tech.shaffersoftworks.remotescreens.shared.ScreenSettings
 import tech.shaffersoftworks.remotescreens.shared.ServerMessage
@@ -21,6 +22,8 @@ data class ServerInfoResponse(
     @SerialName("integrationInstalled") val isIntegrationInstalled: Boolean = false,
     /** Whether ESP32 panels can be added: only where the bridge program is. */
     @SerialName("esp32Panels") val hasEsp32Panels: Boolean = false,
+    /** What the players with [PlayerStatus.isPanel] can draw. */
+    val panelSupport: PanelSupport? = null,
 )
 
 @Serializable

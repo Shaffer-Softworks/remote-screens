@@ -29,7 +29,7 @@ private const val FLOATING_MENU_KEY_DP = 48f
 private val OPEN_DRAWER = ActionRef(tile = "_", verb = "set", arg = "${Vars.DRAWER}|${Vars.VISIBLE}")
 
 /** The player's own Settings action, as the bottom bar's last button sends it. */
-private val OPEN_SETTINGS = ActionRef(tile = "_", verb = "settings")
+internal val OPEN_SETTINGS = ActionRef(tile = "_", verb = "settings")
 
 /** Button data for the existing bottom navigation bar. */
 internal class NavItem(val title: String, val icon: String, val ref: ActionRef, val isCurrent: Boolean)

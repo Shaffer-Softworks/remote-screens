@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { withoutPanels } from '../model/panelSupport'
 import { state } from '../store'
 
 interface Device { serial: string; state: string; description: string }
@@ -124,7 +125,7 @@ onMounted(reload)
         <button :disabled="busy || !device.serial.includes(':')" @click="perform('disconnect', { serial: device.serial })">Disconnect</button>
       </div>
     </article>
-    <div v-for="player in state.players" :key="player.deviceId" class="row controls">
+    <div v-for="player in withoutPanels(state.players)" :key="player.deviceId" class="row controls">
       <label class="field grow">
         ADB device for {{ player.name }}
         <select

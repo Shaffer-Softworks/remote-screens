@@ -6,6 +6,7 @@
 #include <string>
 
 #include "board_link.h"
+#include "board_loop.h"
 #include "page.h"
 #include "server_link.h"
 
@@ -20,6 +21,33 @@ struct BridgeSettings {
     /** The size to tell the add-on before the board has been heard. With 0 the bridge waits for the board first. */
     int width = 0;
     int height = 0;
+
+    /** How far the page is turned to the right, in degrees. */
+    int rotation = 0;
+};
+
+/**
+ * A page that hangs turned to the right on the glass. It knows both shapes, and brings pixels and touches over. The board
+ * does not take part: it gets a picture in its own shape, as ever.
+ */
+class Turn {
+public:
+    /** For a glass of [glassWidth] by [glassHeight]. Any [degrees] but 90, 180 and 270 are 0. */
+    Turn(int degrees, int glassWidth, int glassHeight);
+
+    /** Puts what is drawn upright in [page] on the [glass]. */
+    void toGlass(const Picture& page, Picture* glass) const;
+
+    /** Where a touch of the glass is on the page. */
+    mirror::Touch toPage(const mirror::Touch& touch) const;
+
+    int degrees;
+    int glassWidth;
+    int glassHeight;
+
+    /** The page's shape. */
+    int width;
+    int height;
 };
 
 /** Is a panel to the add-on, and the source of the picture to the board. */
@@ -37,6 +65,9 @@ public:
     /** Prepares what the callbacks above are needed for. Call it once they are set. */
     void begin();
 
+    /** Turns the page. The add-on hears of the new shape and sends the page again. The board stays connected. */
+    void rotate(int degrees);
+
     /** Waits up to [waitMs] for something to do, and does it. */
     void step(int waitMs);
 
@@ -45,16 +76,22 @@ public:
 
 private:
     void onScreen(const mirror::Hello& screen);
-    void setSize(int nextWidth, int nextHeight);
+    void setTurn(const Turn& next);
+    void changeTurn(const Turn& next);
     void onText(const std::string& json);
-    void onTouch(const mirror::Touch& touch);
+    void onTouch(const mirror::Touch& onGlass);
     void onShown(const mirror::Shown& shown, int64_t milliseconds);
     void show();
 
+    /** Draws what the panel waits for. False while the glass has to stay as it is. */
+    bool drawWait();
+
     const BridgeSettings settings;
     PanelPairing pairing;
-    int width = 0;
-    int height = 0;
+    Turn turn;
+
+    /** Whether the board tells where a finger moves to. The add-on leaves scrolling out of a page for one that does not. */
+    bool canScroll = false;
 
     /** None until the size is known. */
     std::unique_ptr<Page> page;
@@ -63,8 +100,14 @@ private:
     bool isWelcomed = false;
     int refusals = 0;
 
+    /** As the page is drawn, and the same for the glass when it is turned. */
     Picture picture;
+    Picture turned;
     int shownLight = -1;
+
+    /** Since when the board has been there without a page for it, or 0. */
+    int64_t waitingSince = 0;
+    Notice shownWait;
 
     /** The first frame with the tiles that are there now, or 0 while it still has to be sent. */
     uint32_t layoutFrame = 0;

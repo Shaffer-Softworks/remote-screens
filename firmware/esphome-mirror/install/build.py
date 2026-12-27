@@ -230,6 +230,7 @@ def main() -> None:
         (folder / "manifest.json").write_text(json.dumps(manifest(board, board["chip"], update, version), indent=2) + "\n")
         pack_source(build, work / board["id"], folder / "source.tar.gz")
 
+    shutil.copy(HERE / "logo.svg", output)
     shutil.copy(REPOSITORY / "LICENSE", output / "remote-screens-LICENSE")
     licence = next(file for file in importlib.metadata.files("esphome") if file.name == "LICENSE")
     shutil.copy(licence.locate(), output / "ESPHome-LICENSE")

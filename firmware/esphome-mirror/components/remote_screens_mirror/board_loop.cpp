@@ -17,16 +17,15 @@
 namespace {
 
 constexpr int US_PER_MS = 1000;
+constexpr int MS_PER_SECOND = 1000;
 constexpr int SEND_LIMIT_SECONDS = 2;
 
-/** Longer than a restart of the bridge, so a short drop shows nothing. */
-constexpr int NOTICE_AFTER_MS = 4000;
-constexpr int FULL_LIGHT = 100;
+/** Longer than a restart of the bridge, so a short drop shows nothing. After that there is a small mark on the page. */
+constexpr int MARK_AFTER_MS = 4000;
 
-constexpr char WAITING[] = "CONNECTING";
-constexpr char NO_NETWORK[] = "OFFLINE";
-constexpr char NOT_PAIRED[] = "NOT PAIRED";
-constexpr char PASSWORD[] = "PASSWORD ";
+/** Only a longer break gets a notice that somebody has to do something with. */
+constexpr int NOTICE_AFTER_MS = 15 * 1000;
+constexpr int FULL_LIGHT = 100;
 
 /** After each attempt that came to nothing the next one has to wait twice as long, up to the limit. */
 constexpr int FIRST_WAIT_MS = 5 * 1000;
@@ -47,7 +46,10 @@ BoardLoop::BoardLoop(Hardware* hardware, const mirror::Key& key, int width, int 
     hello.height = height;
     hello.shape = shape;
     hello.hasTouch = hasTouch;
+    hello.hasAbilities = true;
+    hello.abilities = mirror::Hello::TELLS_MOVES;
     hello.isPaired = isPaired();
+    startedAt = hardware->nowUs();
 }
 
 BoardLoop::~BoardLoop() {
@@ -100,6 +102,7 @@ bool BoardLoop::step(int waitMs) {
         drop("silent");
     }
     keepTime();
+    keepClock();
     keepNotice();
     return ready > 0;
 }
@@ -119,9 +122,9 @@ void BoardLoop::accept() {
     reader.isSealed = false;
     hello.isPaired = isPaired();
     hardware->fillRandom(hello.nonce.data(), hello.nonce.size());
-    uint8_t said[mirror::Hello::BYTES];
+    uint8_t said[mirror::Hello::FULL_BYTES];
     mirror::putHello(said, hello);
-    if (!send(mirror::Kind::HELLO, said, sizeof(said))) drop("could not say hello");
+    if (!send(mirror::Kind::HELLO, said, hello.size())) drop("could not say hello");
 }
 
 void BoardLoop::read() {
@@ -218,13 +221,13 @@ bool BoardLoop::reveal() {
     std::memcpy(said, ours.data(), ours.size());
     std::memcpy(said + ours.size(), salt.data(), salt.size());
     if (!send(mirror::Kind::REVEAL, said, sizeof(said))) return false;
-    ask(Question::CODE, exchange->code, "TYPE IN THE EDITOR");
+    ask(Question::CODE, codeNotice());
     return true;
 }
 
 bool BoardLoop::confirm() {
     if (!mirror::isSame(exchange->bridgeConfirm.data(), reader.payload, mirror::MAC_BYTES)) return false;
-    ask(Question::CONFIRM, "TAP TO PAIR", "IF YOU TYPED IT");
+    ask(Question::CONFIRM, {Notice::Kind::CONFIRM});
     return true;
 }
 
@@ -239,18 +242,27 @@ void BoardLoop::finishPairing() {
     send(mirror::Kind::PAIRED, exchange->boardConfirm.data(), exchange->boardConfirm.size());
     exchange.reset();
     drop("paired");
+    // The bridge has to connect again before the first page comes.
+    notice = {Notice::Kind::PAIRED};
+    startedAt = hardware->nowUs();
+    drawNotice(hardware, width, height, notice);
 }
 
-void BoardLoop::ask(Question next, const std::string& words, const std::string& detail) {
+Notice BoardLoop::codeNotice() const {
+    constexpr int IN_ALL = mirror::PAIRING_LIMIT_MS / MS_PER_SECOND;
+    int64_t passed = (hardware->nowUs() - connectedAt) / (int64_t{MS_PER_SECOND} * US_PER_MS);
+    return {Notice::Kind::CODE, exchange->code, "", static_cast<int>(std::max(int64_t{0}, IN_ALL - passed)), IN_ALL};
+}
+
+void BoardLoop::ask(Question next, const Notice& asked) {
     question = next;
     askedAt = hardware->nowUs();
     hasPicture = false;
-    clearGlass(hardware, width, height);
-    drawNotice(hardware, width, words, detail);
+    drawNotice(hardware, width, height, asked);
+    shownSeconds = asked.secondsLeft;
     hardware->light(FULL_LIGHT);
     // Whatever comes after this has to be drawn on an empty glass.
-    notice.clear();
-    noticeDetail.clear();
+    notice = {};
 }
 
 void BoardLoop::forget() {
@@ -283,9 +295,13 @@ void BoardLoop::keepTime() {
     if (question == Question::NONE && isPaired() && pressedAt != 0 && now - pressedAt > int64_t{FORGET_HOLD_MS} * US_PER_MS) {
         pressedAt = 0;
         drop("somebody holds the glass");
-        ask(Question::FORGET, "FORGET", "TAP TO UNPAIR");
+        ask(Question::FORGET, {Notice::Kind::FORGET});
     }
-    if (question == Question::FORGET && now - askedAt > int64_t{FORGET_LIMIT_MS} * US_PER_MS) question = Question::NONE;
+    if (question == Question::FORGET && now - askedAt > int64_t{FORGET_LIMIT_MS} * US_PER_MS) {
+        question = Question::NONE;
+        // The bridge was sent away for the question, and comes back with the page.
+        startedAt = now;
+    }
     if (exchange != nullptr && now - connectedAt > int64_t{mirror::PAIRING_LIMIT_MS} * US_PER_MS) drop("not paired in time");
 }
 
@@ -313,7 +329,7 @@ bool BoardLoop::drawStrip() {
     int64_t unpacked = hardware->nowUs();
     hardware->show(strip);
     hasPicture = true;
-    notice.clear();
+    notice = {};
     frame.waitingForGlass += static_cast<uint32_t>(free - started);
     frame.unpacking += static_cast<uint32_t>(unpacked - free);
     frame.bytes += static_cast<uint32_t>(reader.length + mirror::HEADER_BYTES);
@@ -351,10 +367,11 @@ bool BoardLoop::send(mirror::Kind kind, const uint8_t* bytes, size_t size) {
 void BoardLoop::sendTouches() {
     mirror::Touch touch;
     while (hardware->nextTouch(&touch)) {
-        if (answer(touch)) continue;
+        // A finger that slides says yes to nothing, and does not start to hold anew.
+        if (touch.isMove ? question != Question::NONE : answer(touch)) continue;
         if (bridge < 0 || !isTrusted) {
             // In standby the glass is dark, and then nobody could read the notice.
-            if (!notice.empty() && touch.isDown) hardware->light(FULL_LIGHT);
+            if (notice.kind != Notice::Kind::NONE && touch.isDown) hardware->light(FULL_LIGHT);
             continue;
         }
         uint8_t said[mirror::Touch::BYTES];
@@ -381,23 +398,34 @@ void BoardLoop::drop(const char* reason) {
     hardware->finish();
 }
 
+void BoardLoop::keepClock() {
+    if (question != Question::CODE) return;
+    Notice now = codeNotice();
+    if (now.secondsLeft == shownSeconds) return;
+    shownSeconds = now.secondsLeft;
+    drawClock(hardware, width, height, now);
+}
+
+Notice BoardLoop::nextNotice() const {
+    int64_t gone = (hardware->nowUs() - (hasPicture ? lostAt : startedAt)) / US_PER_MS;
+    if (hasPicture && gone < NOTICE_AFTER_MS) return gone < MARK_AFTER_MS ? notice : Notice{Notice::Kind::RECONNECTING};
+    std::string address = hardware->address();
+    Hotspot hotspot = hardware->hotspot();
+    if (address.empty() && !hotspot.name.empty()) return {Notice::Kind::HOTSPOT, hotspot.name, hotspot.password};
+    if (!address.empty() && !isPaired()) return {Notice::Kind::ADDRESS, address};
+    if (!hasPicture && gone < NOTICE_AFTER_MS) return {notice.kind == Notice::Kind::PAIRED ? Notice::Kind::PAIRED : Notice::Kind::START};
+    return address.empty() ? Notice{Notice::Kind::OFFLINE} : Notice{Notice::Kind::CONNECTING, address};
+}
+
 void BoardLoop::keepNotice() {
     // A stranger that tries the door does not hide the notice.
     if (isTrusted || question != Question::NONE) return;
-    if (hasPicture && hardware->nowUs() - lostAt < int64_t{NOTICE_AFTER_MS} * US_PER_MS) return;
-    std::string address = hardware->address();
-    std::string words = address.empty() ? NO_NETWORK : isPaired() ? WAITING : NOT_PAIRED;
-    std::string detail = address;
-    if (Hotspot hotspot = hardware->hotspot(); address.empty() && !hotspot.name.empty()) {
-        words = hotspot.name;
-        detail = PASSWORD + hotspot.password;
-    }
-    if (words == notice && detail == noticeDetail) return;
-    if (!hasPicture && notice.empty()) {
-        clearGlass(hardware, width, height);
-        hardware->light(FULL_LIGHT);
-    }
-    drawNotice(hardware, width, words, detail);
-    notice = words;
-    noticeDetail = detail;
+    Notice next = nextNotice();
+    if (next == notice) return;
+    bool isFirst = !hasPicture && notice.kind == Notice::Kind::NONE;
+    drawNotice(hardware, width, height, next);
+    if (isFirst) hardware->light(FULL_LIGHT);
+    // A notice of its own takes the place of the page.
+    if (!isMark(next)) hasPicture = false;
+    notice = next;
 }

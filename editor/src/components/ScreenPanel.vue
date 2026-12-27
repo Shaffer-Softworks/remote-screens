@@ -4,11 +4,16 @@ import { api } from '../api'
 import { MODAL_DRAWER, NARROW, navBar as defaultNavBar, TOP_BAR } from '../model/grid'
 import { BACKGROUND_SWATCHES, DEFAULT_THEME, INK_SWATCHES, themes } from '../model/palette'
 import type { Drawer, DrawerSide, DrawerStyle, NavBar, NavPosition, Screen, ScreensaverSettings } from '../model/types'
+import { isForPanelsOnly } from '../model/panelSupport'
 import { state } from '../store'
 import ColorSwatches from './ColorSwatches.vue'
 import PageRulesFields from './PageRulesFields.vue'
+import PanelRotation from './PanelRotation.vue'
 
 const props = defineProps<{ screen: Screen; deviceWidth?: number }>()
+
+/** Without a tablet to show it, what only a tablet does is left out. The values stay in the screen. */
+const panelsOnly = computed(() => isForPanelsOnly(props.screen.id))
 
 const assistWakeWords = [
   { id: 'okay_nabu', label: 'Okay Nabu' },
@@ -158,6 +163,10 @@ function pin(e: Event): string | null {
 
 <template>
   <div class="panel">
+    <p v-if="panelsOnly" class="note muted">
+      Only ESP32 panels show this screen, so settings that need a tablet are hidden. They are kept, and
+      are back when a tablet shows it.
+    </p>
     <h3>Top bar</h3>
     <label class="check"
       ><input v-model="screen.topBar.show" type="checkbox" /> Show the top bar</label
@@ -196,22 +205,24 @@ function pin(e: Event): string | null {
       <label class="check"
         ><input v-model="screen.topBar.people" type="checkbox" /> People at home</label
       >
-      <label class="check">
-        <input
-          :checked="!!screen.topBar.wifi"
-          type="checkbox"
-          @change="screen.topBar.wifi = ($event.target as HTMLInputElement).checked"
-        />
-        Wi‑Fi signal
-      </label>
-      <label class="check">
-        <input
-          :checked="!!screen.topBar.battery"
-          type="checkbox"
-          @change="screen.topBar.battery = ($event.target as HTMLInputElement).checked"
-        />
-        Battery
-      </label>
+      <template v-if="!panelsOnly">
+        <label class="check">
+          <input
+            :checked="!!screen.topBar.wifi"
+            type="checkbox"
+            @change="screen.topBar.wifi = ($event.target as HTMLInputElement).checked"
+          />
+          Wi‑Fi signal
+        </label>
+        <label class="check">
+          <input
+            :checked="!!screen.topBar.battery"
+            type="checkbox"
+            @change="screen.topBar.battery = ($event.target as HTMLInputElement).checked"
+          />
+          Battery
+        </label>
+      </template>
       <label class="field">
         Temperature
         <select
@@ -244,19 +255,24 @@ function pin(e: Event): string | null {
         />
       </div>
     </template>
-    <label class="check">
-      <input
-        :checked="screen.topBar.notifications !== false"
-        type="checkbox"
-        @change="screen.topBar.notifications = ($event.target as HTMLInputElement).checked"
-      />
-      Notifications
-    </label>
-    <p class="note muted">{{ notificationsNote }}</p>
+    <template v-if="!panelsOnly">
+      <label class="check">
+        <input
+          :checked="screen.topBar.notifications !== false"
+          type="checkbox"
+          @change="screen.topBar.notifications = ($event.target as HTMLInputElement).checked"
+        />
+        Notifications
+      </label>
+      <p class="note muted">{{ notificationsNote }}</p>
+    </template>
 
     <h3>Navigation bar</h3>
     <label class="check"><input v-model="navShown" type="checkbox" /> Show the navigation bar</label>
-    <p v-if="noNavigation" class="note muted">
+    <p v-if="noNavigation && panelsOnly" class="note muted">
+      No navigation: pages change only by page buttons you put on them.
+    </p>
+    <p v-else-if="noNavigation" class="note muted">
       No navigation: pages change by swiping or by page buttons you put on them. A long press on the
       top bar opens Settings, or on the page's top-left corner when the top bar is hidden.
     </p>
@@ -321,60 +337,62 @@ function pin(e: Event): string | null {
       </div>
     </template>
 
-    <h3>Navigation drawer</h3>
-    <label class="field">
-      Style
-      <select
-        :value="drawer.style ?? 'off'"
-        @change="setDrawerStyle(($event.target as HTMLSelectElement).value as DrawerStyle)"
-      >
-        <option value="off">None</option>
-        <option value="modal">Menu that slides over the page</option>
-      </select>
-    </label>
-    <template v-if="hasDrawer">
-      <p v-if="drawer.style === 'modal'" class="note muted">
-        The menu key in the top bar opens it, or a key in the page's top corner when the top bar is
-        hidden. Click the key in the preview to see it open.
-      </p>
+    <template v-if="!panelsOnly">
+      <h3>Navigation drawer</h3>
       <label class="field">
-        Side
+        Style
         <select
-          :value="drawer.side ?? 'start'"
-          @change="drawer.side = ($event.target as HTMLSelectElement).value as DrawerSide"
+          :value="drawer.style ?? 'off'"
+          @change="setDrawerStyle(($event.target as HTMLSelectElement).value as DrawerStyle)"
         >
-          <option value="start">Left</option>
-          <option value="end">Right</option>
+          <option value="off">None</option>
+          <option value="modal">Menu that slides over the page</option>
         </select>
       </label>
-      <label class="check"><input v-model="drawerWidthAuto" type="checkbox" /> Default width</label>
-      <label v-if="!drawerWidthAuto" class="field">
-        Width {{ drawer.width }} dp
-        <input
-          v-model.number="drawer.width"
-          v-range
-          type="range"
-          min="200"
-          max="480"
-          step="2"
-        />
-      </label>
-      <div class="field">
-        Background
-        <ColorSwatches
-          v-model="drawer.background"
-          :keys="BACKGROUND_SWATCHES"
-          clear-title="The theme's"
-        />
-      </div>
-      <div class="field">
-        Current page
-        <ColorSwatches
-          v-model="drawer.active"
-          :keys="BACKGROUND_SWATCHES"
-          clear-title="The theme's"
-        />
-      </div>
+      <template v-if="hasDrawer">
+        <p v-if="drawer.style === 'modal'" class="note muted">
+          The menu key in the top bar opens it, or a key in the page's top corner when the top bar is
+          hidden. Click the key in the preview to see it open.
+        </p>
+        <label class="field">
+          Side
+          <select
+            :value="drawer.side ?? 'start'"
+            @change="drawer.side = ($event.target as HTMLSelectElement).value as DrawerSide"
+          >
+            <option value="start">Left</option>
+            <option value="end">Right</option>
+          </select>
+        </label>
+        <label class="check"><input v-model="drawerWidthAuto" type="checkbox" /> Default width</label>
+        <label v-if="!drawerWidthAuto" class="field">
+          Width {{ drawer.width }} dp
+          <input
+            v-model.number="drawer.width"
+            v-range
+            type="range"
+            min="200"
+            max="480"
+            step="2"
+          />
+        </label>
+        <div class="field">
+          Background
+          <ColorSwatches
+            v-model="drawer.background"
+            :keys="BACKGROUND_SWATCHES"
+            clear-title="The theme's"
+          />
+        </div>
+        <div class="field">
+          Current page
+          <ColorSwatches
+            v-model="drawer.active"
+            :keys="BACKGROUND_SWATCHES"
+            clear-title="The theme's"
+          />
+        </div>
+      </template>
     </template>
 
     <h3>Display</h3>
@@ -403,30 +421,33 @@ function pin(e: Event): string | null {
     <label class="check"
       ><input v-model="screen.settings.darkMode" type="checkbox" /> Dark mode</label
     >
-    <label class="field">
-      Orientation
-      <select v-model.number="screen.settings.orientation">
-        <option :value="0">Follow the tablet</option>
-        <option :value="1">Portrait</option>
-        <option :value="2">Landscape</option>
-      </select>
-    </label>
-    <label class="field">
-      Back to the home page after (seconds, 0 is never)
-      <input
-        :value="screen.settings.backToHomeSeconds"
-        type="number"
-        min="0"
-        max="3600"
-        @change="screen.settings.backToHomeSeconds = num($event, 0, 3600)"
-      />
-    </label>
-    <PageRulesFields :screen="screen" />
+    <PanelRotation :key="screen.id" :screen-id="screen.id" />
+    <template v-if="!panelsOnly">
+      <label class="field">
+        Orientation
+        <select v-model.number="screen.settings.orientation">
+          <option :value="0">Follow the tablet</option>
+          <option :value="1">Portrait</option>
+          <option :value="2">Landscape</option>
+        </select>
+      </label>
+      <label class="field">
+        Back to the home page after (seconds, 0 is never)
+        <input
+          :value="screen.settings.backToHomeSeconds"
+          type="number"
+          min="0"
+          max="3600"
+          @change="screen.settings.backToHomeSeconds = num($event, 0, 3600)"
+        />
+      </label>
+      <PageRulesFields :screen="screen" />
+    </template>
 
     <h3>Standby</h3>
     <label class="field">
       {{
-        screensaverSettings().enabled
+        !panelsOnly && screensaverSettings().enabled
           ? 'Show the screensaver after (minutes, 0 is never)'
           : 'Dim after (minutes, 0 is never)'
       }}
@@ -438,100 +459,102 @@ function pin(e: Event): string | null {
         @change="screen.settings.standbyMinutes = num($event, 0, 240)"
       />
     </label>
-    <label class="check">
-      <input
-        :checked="screensaverSettings().enabled"
-        type="checkbox"
-        @change="screensaverSettings().enabled = ($event.target as HTMLInputElement).checked"
-      />
-      Screensaver
-    </label>
-    <template v-if="screensaverSettings().enabled">
-      <p class="note muted">
-        Photos start when the standby time runs out. The clock stays on the picture. The screen turns
-        off after the screensaver time, unless that time is 0.
-      </p>
-      <label class="field">
-        Turn the screen off after (minutes, 0 is never)
+    <template v-if="!panelsOnly">
+      <label class="check">
         <input
-          :value="screensaverSettings().minutes"
-          type="number"
-          min="0"
-          max="240"
-          @change="screensaverSettings().minutes = num($event, 0, 240)"
+          :checked="screensaverSettings().enabled"
+          type="checkbox"
+          @change="screensaverSettings().enabled = ($event.target as HTMLInputElement).checked"
         />
+        Screensaver
       </label>
-      <label class="field">
-        Photos
-        <select
-          :value="screensaverSettings().source"
-          @change="screensaverSettings().source = ($event.target as HTMLSelectElement).value"
-        >
-          <option value="ha">Home Assistant media</option>
-          <option value="immich">Immich</option>
-        </select>
-      </label>
-      <label v-if="screensaverSettings().source !== 'immich'" class="field">
-        Media folder
-        <input
-          :value="screensaverSettings().mediaId ?? ''"
-          type="text"
-          placeholder="media-source://media_source/local/Photos"
-          @change="screensaverSettings().mediaId = ($event.target as HTMLInputElement).value"
-        />
-      </label>
-      <template v-else>
-        <label class="field">
-          Immich address
-          <input
-            :value="screensaverSettings().immichUrl ?? ''"
-            type="text"
-            placeholder="http://immich.local:2283"
-            @change="screensaverSettings().immichUrl = ($event.target as HTMLInputElement).value"
-          />
-        </label>
-        <label class="field">
-          Immich API key
-          <input
-            :value="screensaverSettings().immichApiKey ?? ''"
-            type="password"
-            autocomplete="off"
-            @change="screensaverSettings().immichApiKey = ($event.target as HTMLInputElement).value"
-          />
-        </label>
+      <template v-if="screensaverSettings().enabled">
         <p class="note muted">
-          The key is saved with this screen and is not sent to the tablet or published in Home Assistant.
-          A blank album uses the whole library.
+          Photos start when the standby time runs out. The clock stays on the picture. The screen turns
+          off after the screensaver time, unless that time is 0.
         </p>
         <label class="field">
-          Album
+          Turn the screen off after (minutes, 0 is never)
           <input
-            :value="screensaverSettings().immichAlbum ?? ''"
-            type="text"
-            @change="screensaverSettings().immichAlbum = ($event.target as HTMLInputElement).value"
+            :value="screensaverSettings().minutes"
+            type="number"
+            min="0"
+            max="240"
+            @change="screensaverSettings().minutes = num($event, 0, 240)"
           />
         </label>
+        <label class="field">
+          Photos
+          <select
+            :value="screensaverSettings().source"
+            @change="screensaverSettings().source = ($event.target as HTMLSelectElement).value"
+          >
+            <option value="ha">Home Assistant media</option>
+            <option value="immich">Immich</option>
+          </select>
+        </label>
+        <label v-if="screensaverSettings().source !== 'immich'" class="field">
+          Media folder
+          <input
+            :value="screensaverSettings().mediaId ?? ''"
+            type="text"
+            placeholder="media-source://media_source/local/Photos"
+            @change="screensaverSettings().mediaId = ($event.target as HTMLInputElement).value"
+          />
+        </label>
+        <template v-else>
+          <label class="field">
+            Immich address
+            <input
+              :value="screensaverSettings().immichUrl ?? ''"
+              type="text"
+              placeholder="http://immich.local:2283"
+              @change="screensaverSettings().immichUrl = ($event.target as HTMLInputElement).value"
+            />
+          </label>
+          <label class="field">
+            Immich API key
+            <input
+              :value="screensaverSettings().immichApiKey ?? ''"
+              type="password"
+              autocomplete="off"
+              @change="screensaverSettings().immichApiKey = ($event.target as HTMLInputElement).value"
+            />
+          </label>
+          <p class="note muted">
+            The key is saved with this screen and is not sent to the tablet or published in Home Assistant.
+            A blank album uses the whole library.
+          </p>
+          <label class="field">
+            Album
+            <input
+              :value="screensaverSettings().immichAlbum ?? ''"
+              type="text"
+              @change="screensaverSettings().immichAlbum = ($event.target as HTMLInputElement).value"
+            />
+          </label>
+        </template>
+        <label class="field">
+          Seconds on each photo
+          <input
+            :value="screensaverSettings().seconds"
+            type="number"
+            min="5"
+            max="120"
+            @change="screensaverSettings().seconds = num($event, 5, 120)"
+          />
+        </label>
+        <label class="field">
+          Weather entity
+          <input
+            :value="screensaverSettings().weatherEntity ?? ''"
+            type="text"
+            placeholder="weather.home"
+            @change="screensaverSettings().weatherEntity = ($event.target as HTMLInputElement).value"
+          />
+        </label>
+        <p class="note muted">Leave the weather entity blank to hide the weather chip.</p>
       </template>
-      <label class="field">
-        Seconds on each photo
-        <input
-          :value="screensaverSettings().seconds"
-          type="number"
-          min="5"
-          max="120"
-          @change="screensaverSettings().seconds = num($event, 5, 120)"
-        />
-      </label>
-      <label class="field">
-        Weather entity
-        <input
-          :value="screensaverSettings().weatherEntity ?? ''"
-          type="text"
-          placeholder="weather.home"
-          @change="screensaverSettings().weatherEntity = ($event.target as HTMLInputElement).value"
-        />
-      </label>
-      <p class="note muted">Leave the weather entity blank to hide the weather chip.</p>
     </template>
     <label class="field">
       Standby brightness {{ screen.settings.standbyBrightness }}%
@@ -547,83 +570,85 @@ function pin(e: Event): string | null {
       ><input v-model="screen.settings.standbyScreenOff" type="checkbox" /> Turn the screen off in
       standby</label
     >
-    <p v-if="screen.settings.standbyScreenOff" class="note muted">
+    <p v-if="screen.settings.standbyScreenOff && !panelsOnly" class="note muted">
       The tablet asks once to let Remote Screens lock it (Settings on the tablet). A touch can't
       wake a screen that is off: use the power button or the Wake action in Home Assistant.
     </p>
-    <label class="check"
-      ><input v-model="screen.settings.wakeOnProximity" type="checkbox" /> Wake on proximity</label
-    >
-    <p class="note muted">
-      Uses the tablet's proximity sensor when it has one (often only a few centimetres). Ignored if
-      there is no sensor. For someone walking into the room, use a motion or occupancy sensor in
-      Home Assistant with the Wake action.
-    </p>
-    <label class="check"
-      ><input v-model="screen.settings.wakeOnFace" type="checkbox" /> Wake on face</label
-    >
-    <p class="note muted">
-      Uses the front camera and on-device face detection while the screen is in standby. The tablet
-      asks for camera permission; Android shows its privacy indicator while the camera runs. Needs a
-      front camera and is skipped on low-RAM tablets. When this is on and in use, standby keeps a
-      black screen instead of turning the panel fully off. Can be used together with proximity.
-    </p>
-    <label class="check"><input v-model="screen.settings.assist" type="checkbox" /> Assist</label>
-    <p class="note muted">
-      The tablet listens for a wake word on the device. After the phrase, Home Assistant transcribes
-      the command and speaks the reply. The microphone stays on the tablet until the wake word.
-    </p>
-    <template v-if="screen.settings.assist">
-      <label class="field">
-        Wake word
-        <select
-          :value="screen.settings.assistWakeWord || 'okay_nabu'"
-          @change="screen.settings.assistWakeWord = ($event.target as HTMLSelectElement).value"
-        >
-          <option v-for="word in assistWakeWords" :key="word.id" :value="word.id">{{ word.label }}</option>
-        </select>
-      </label>
-      <label class="field">
-        Pipeline
-        <select
-          :value="screen.settings.assistPipeline || ''"
-          @change="setAssistPipeline(($event.target as HTMLSelectElement).value)"
-        >
-          <option value="">Preferred</option>
-          <option v-for="pipeline in assistPipelines" :key="pipeline.id" :value="pipeline.id">
-            {{ pipeline.name }}
-          </option>
-        </select>
-      </label>
-    </template>
+    <template v-if="!panelsOnly">
+      <label class="check"
+        ><input v-model="screen.settings.wakeOnProximity" type="checkbox" /> Wake on proximity</label
+      >
+      <p class="note muted">
+        Uses the tablet's proximity sensor when it has one (often only a few centimetres). Ignored if
+        there is no sensor. For someone walking into the room, use a motion or occupancy sensor in
+        Home Assistant with the Wake action.
+      </p>
+      <label class="check"
+        ><input v-model="screen.settings.wakeOnFace" type="checkbox" /> Wake on face</label
+      >
+      <p class="note muted">
+        Uses the front camera and on-device face detection while the screen is in standby. The tablet
+        asks for camera permission; Android shows its privacy indicator while the camera runs. Needs a
+        front camera and is skipped on low-RAM tablets. When this is on and in use, standby keeps a
+        black screen instead of turning the panel fully off. Can be used together with proximity.
+      </p>
+      <label class="check"><input v-model="screen.settings.assist" type="checkbox" /> Assist</label>
+      <p class="note muted">
+        The tablet listens for a wake word on the device. After the phrase, Home Assistant transcribes
+        the command and speaks the reply. The microphone stays on the tablet until the wake word.
+      </p>
+      <template v-if="screen.settings.assist">
+        <label class="field">
+          Wake word
+          <select
+            :value="screen.settings.assistWakeWord || 'okay_nabu'"
+            @change="screen.settings.assistWakeWord = ($event.target as HTMLSelectElement).value"
+          >
+            <option v-for="word in assistWakeWords" :key="word.id" :value="word.id">{{ word.label }}</option>
+          </select>
+        </label>
+        <label class="field">
+          Pipeline
+          <select
+            :value="screen.settings.assistPipeline || ''"
+            @change="setAssistPipeline(($event.target as HTMLSelectElement).value)"
+          >
+            <option value="">Preferred</option>
+            <option v-for="pipeline in assistPipelines" :key="pipeline.id" :value="pipeline.id">
+              {{ pipeline.name }}
+            </option>
+          </select>
+        </label>
+      </template>
 
-    <h3>Tablet sensors</h3>
-    <label class="check">
-      <input
-        :checked="screen.settings.reportTelemetry !== false"
-        type="checkbox"
-        @change="screen.settings.reportTelemetry = ($event.target as HTMLInputElement).checked"
-      />
-      Report tablet sensors to Home Assistant
-    </label>
-    <p class="note muted">
-      Each tablet becomes its own device in Home Assistant, with battery, Wi‑Fi, storage and memory
-      diagnostics, and light, pressure, temperature, humidity, proximity and motion when it has
-      those sensors.
-    </p>
-    <label class="check">
-      <input
-        :checked="!!screen.settings.shareLocation"
-        :disabled="screen.settings.reportTelemetry === false"
-        type="checkbox"
-        @change="screen.settings.shareLocation = ($event.target as HTMLInputElement).checked"
-      />
-      Share tablet location
-    </label>
-    <p class="note muted">
-      Adds a device tracker for each tablet. The tablet asks for location permission, and reports a
-      new position at most every 5 minutes, after moving 50 m.
-    </p>
+      <h3>Tablet sensors</h3>
+      <label class="check">
+        <input
+          :checked="screen.settings.reportTelemetry !== false"
+          type="checkbox"
+          @change="screen.settings.reportTelemetry = ($event.target as HTMLInputElement).checked"
+        />
+        Report tablet sensors to Home Assistant
+      </label>
+      <p class="note muted">
+        Each tablet becomes its own device in Home Assistant, with battery, Wi‑Fi, storage and memory
+        diagnostics, and light, pressure, temperature, humidity, proximity and motion when it has
+        those sensors.
+      </p>
+      <label class="check">
+        <input
+          :checked="!!screen.settings.shareLocation"
+          :disabled="screen.settings.reportTelemetry === false"
+          type="checkbox"
+          @change="screen.settings.shareLocation = ($event.target as HTMLInputElement).checked"
+        />
+        Share tablet location
+      </label>
+      <p class="note muted">
+        Adds a device tracker for each tablet. The tablet asks for location permission, and reports a
+        new position at most every 5 minutes, after moving 50 m.
+      </p>
+    </template>
 
     <h3>Night</h3>
     <label class="check"><input v-model="night" type="checkbox" /> Night mode</label>
@@ -636,7 +661,7 @@ function pin(e: Event): string | null {
           >Until<input v-model="screen.settings.nightEnd" type="time"
         /></label>
       </div>
-      <label class="field">
+      <label v-if="!panelsOnly" class="field">
         Night brightness {{ screen.settings.nightBrightness }}%
         <input
           v-model.number="screen.settings.nightBrightness"
@@ -651,27 +676,29 @@ function pin(e: Event): string | null {
       >
     </template>
 
-    <h3>Kiosk</h3>
-    <label class="check"
-      ><input v-model="screen.settings.kiosk" type="checkbox" /> Lock the tablet to this
-      screen</label
-    >
-    <template v-if="screen.settings.kiosk">
-      <label class="field">
-        PIN to unlock on the tablet (4 to 8 digits, empty unlocks only from here or Home Assistant)
-        <input
-          :value="screen.settings.kioskPin ?? ''"
-          type="password"
-          inputmode="numeric"
-          autocomplete="off"
-          maxlength="8"
-          @change="screen.settings.kioskPin = pin($event)"
-        />
-      </label>
-      <p class="note muted">
-        Enrolled tablets (Players, Enroll a tablet) can't be left at all. Others use screen pinning,
-        which holding Back and Overview undoes.
-      </p>
+    <template v-if="!panelsOnly">
+      <h3>Kiosk</h3>
+      <label class="check"
+        ><input v-model="screen.settings.kiosk" type="checkbox" /> Lock the tablet to this
+        screen</label
+      >
+      <template v-if="screen.settings.kiosk">
+        <label class="field">
+          PIN to unlock on the tablet (4 to 8 digits, empty unlocks only from here or Home Assistant)
+          <input
+            :value="screen.settings.kioskPin ?? ''"
+            type="password"
+            inputmode="numeric"
+            autocomplete="off"
+            maxlength="8"
+            @change="screen.settings.kioskPin = pin($event)"
+          />
+        </label>
+        <p class="note muted">
+          Enrolled tablets (Players, Enroll a tablet) can't be left at all. Others use screen pinning,
+          which holding Back and Overview undoes.
+        </p>
+      </template>
     </template>
     <p class="muted note">
       Home Assistant can change these too, with the Remote Screens integration's entities.

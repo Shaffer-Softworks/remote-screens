@@ -43,7 +43,7 @@ private const val NAV_WORD_ONLY_SP = 14f
 private const val STAT_ICON_GAP_DP = 4f
 
 /**
- * The RPI navigation bar: a teal line over a dark row of buttons, one per visible page and Settings last, the
+ * The RPI navigation bar: a teal line over a dark row of buttons, as [navItems] gives them, the
  * current page's button filled teal. Square buttons narrow when there are more than the width holds.
  */
 internal fun DocContext.navBar(bar: NavBar, spec: GridSpec, items: List<NavItem>) {
@@ -96,9 +96,12 @@ internal fun DocContext.navBar(bar: NavBar, spec: GridSpec, items: List<NavItem>
     } }
 }
 
-/** A button per visible page, the current one lit, then Settings for the bottom navigation bar. */
-internal fun DocContext.navItems(screen: Screen, visible: List<Int>, current: Int, home: Int): List<NavItem> =
-    visible.map { pageNumber ->
+/**
+ * A button per visible page, the current one lit, then Settings. A small panel has no Settings of its own to open, so
+ * it only gets the pages.
+ */
+internal fun DocContext.navItems(screen: Screen, visible: List<Int>, current: Int, home: Int): List<NavItem> {
+    val pages = visible.map { pageNumber ->
         val page = screen.pages[pageNumber]
 
         NavItem(
@@ -107,12 +110,17 @@ internal fun DocContext.navItems(screen: Screen, visible: List<Int>, current: In
             ref = ActionRef(tile = "_", verb = "page", arg = pageNumber.toString()),
             isCurrent = pageNumber == current,
         )
-    } + NavItem(
+    }
+
+    if (capabilities.panel) return pages
+
+    return pages + NavItem(
         title = i18n.t("ui.settings"),
         icon = "cog",
-        ref = ActionRef("_", "settings"),
+        ref = OPEN_SETTINGS,
         isCurrent = false,
     )
+}
 
 /** Spread out spaces the buttons apart, centred packs them in the middle, fill stretches them to the width. */
 private fun navArrangement(layout: String, count: Int) = when {

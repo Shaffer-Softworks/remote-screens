@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <arpa/inet.h>
 #include <fcntl.h>
 #include <netinet/in.h>
@@ -12,6 +13,7 @@
 #include <memory>
 
 #include "bridge.h"
+#include "notice.h"
 #include "simulated_hardware.h"
 
 /** What the bridge makes of boards with other screens. The rest is in the tests of the first bridge, which run too. */
@@ -78,7 +80,9 @@ struct Door {
 
 /** The bridge with no size of its own, and an add-on that welcomes everybody. */
 struct World {
-    World() {
+    World() { startBridge(); }
+
+    void startBridge() {
         BridgeSettings settings;
         settings.server = "127.0.0.1:" + std::to_string(addon.port);
         settings.deviceId = "test";
@@ -102,7 +106,7 @@ struct World {
 
     void run(int milliseconds) {
         for (int64_t end = nowUs + int64_t{milliseconds} * 1000; nowUs < end; nowUs += 10 * 1000) {
-            bridge->step(0);
+            if (bridge != nullptr) bridge->step(0);
             if (loop != nullptr) loop->step(1);
             if (addon.opened()) hellos.clear(), isUpgraded = false;
             if (addon.client < 0) continue;
@@ -216,7 +220,8 @@ BoardStatus statusAfter(const mirror::Hello& hello, size_t size = mirror::Hello:
     uint8_t header[mirror::HEADER_BYTES];
     mirror::putHeader(header, mirror::Kind::HELLO, bytes.size());
     board.say(std::string(header, header + sizeof(header)) + std::string(bytes.begin(), bytes.end()));
-    world.run(50);
+    BoardStatus before = world.status;
+    for (int round = 0; round < 200 && world.status == before; round++) world.run(10);
     return world.status;
 }
 
@@ -225,6 +230,139 @@ void testVersions() {
     check(statusAfter(helloOf(320, 480, 2), mirror::Hello::SECOND_BYTES) == BoardStatus::NEEDS_UPDATE, "so does one of version 2");
     check(statusAfter(helloOf(320, 480, 4), 100) == BoardStatus::TOO_NEW, "for a later version the add-on needs one");
     check(statusAfter(helloOf(2000, 480)) == BoardStatus::NOT_A_PANEL, "one with too large a screen is refused");
+}
+
+/** The longest that each notice can have to say. */
+const std::pair<const char*, Notice> NOTICES[] = {
+    {"address", {Notice::Kind::ADDRESS, "192.168.200.200"}},
+    {"code", {Notice::Kind::CODE, "408888", "", 84, 120}},
+    {"confirm", {Notice::Kind::CONFIRM}},
+    {"paired", {Notice::Kind::PAIRED}},
+    {"hotspot", {Notice::Kind::HOTSPOT, "PANEL-DDDDDD", "WWWWWWWWWWWW"}},
+    {"forget", {Notice::Kind::FORGET}},
+    {"connecting", {Notice::Kind::CONNECTING, "192.168.200.200"}},
+    {"offline", {Notice::Kind::OFFLINE}},
+    {"start", {Notice::Kind::START}},
+    {"reconnecting", {Notice::Kind::RECONNECTING}},
+    {"loading", {Notice::Kind::LOADING}},
+    {"choose a screen", {Notice::Kind::CHOOSE_SCREEN, "408888"}},
+};
+const std::pair<int, int> NOTICE_SIZES[] = {{320, 480}, {480, 320}, {480, 480}, {720, 720}, {800, 480}, {240, 240}, {240, 320}, {320, 240}, {1024, 600}};
+
+bool isInside(const Area& inner, const Area& outer) {
+    return inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.width <= outer.x + outer.width &&
+        inner.y + inner.height <= outer.y + outer.height;
+}
+
+bool isApart(const Area& one, const Area& other) {
+    return one.x + one.width <= other.x || other.x + other.width <= one.x || one.y + one.height <= other.y || other.y + other.height <= one.y;
+}
+
+/** The whole text is on the glass, with all its letters, and nothing is in its way. */
+void checkLayout(const NoticeLayout& layout, const std::string& name, int width, int height) {
+    constexpr int MARGIN = 8;
+    const Area safe{MARGIN, MARGIN, width - 2 * MARGIN, height - 2 * MARGIN};
+    check(layout.fits, name + " fits");
+    std::vector<Part> texts;
+    for (const Part& part : layout.parts) {
+        bool isGlass = part.area.width == width && part.area.height == height;
+        check(isGlass || isInside(part.area, safe), name + " keeps away from the edge");
+        if (part.kind != Part::Kind::TEXT) {
+            // A box holds a text or leaves it alone, but does not cut through it.
+            for (const Part& text : layout.parts) {
+                if (text.kind == Part::Kind::TEXT) check(isInside(text.area, part.area) || isApart(text.area, part.area), name + " has no text over an edge");
+            }
+            continue;
+        }
+        for (char letter : part.words) check(findLetter(*part.font, letter) != nullptr, name + " has the letter " + letter);
+        for (const Part& other : texts) check(isApart(part.area, other.area), name + " has no text over another");
+        texts.push_back(part);
+    }
+    check(!texts.empty(), name + " says something");
+    bool hasLogo = std::any_of(layout.parts.begin(), layout.parts.end(), [](const Part& part) { return part.kind == Part::Kind::LOGO; });
+    check(hasLogo, name + " has the logo");
+}
+
+void testNotices() {
+    for (const auto& size : NOTICE_SIZES) {
+        for (const auto& known : NOTICES) {
+            std::string name = std::string(known.first) + " at " + std::to_string(size.first) + "x" + std::to_string(size.second);
+            checkLayout(layOut(known.second, size.first, size.second), name, size.first, size.second);
+            // This one is only ever on a page.
+            if (isMark(known.second)) continue;
+            SimulatedHardware hardware(size.first, size.second, [] { return int64_t{0}; });
+            drawNotice(&hardware, size.first, size.second, known.second);
+            check(hardware.pixelsShown == int64_t{size.first} * size.second, name + " is drawn once, over the whole glass");
+        }
+    }
+    // On the smallest glass that a hello can have not everything fits, but nothing is drawn outside it.
+    for (const auto& known : NOTICES) {
+        SimulatedHardware hardware(120, 120, [] { return int64_t{0}; });
+        drawNotice(&hardware, 120, 120, known.second);
+        if (isMark(known.second)) continue;
+        check(hardware.pixelsShown == 120 * 120, std::string(known.first) + " is drawn at 120x120");
+    }
+}
+
+void testNoticeClock() {
+    for (const auto& size : NOTICE_SIZES) {
+        std::string name = " at " + std::to_string(size.first) + "x" + std::to_string(size.second);
+        SimulatedHardware hardware(size.first, size.second, [] { return int64_t{0}; });
+        SimulatedHardware fresh(size.first, size.second, [] { return int64_t{0}; });
+        Notice notice{Notice::Kind::CODE, "408888", "", 120, 120};
+        drawNotice(&hardware, size.first, size.second, notice);
+        for (int left : {119, 100, 99, 60, 59, 10, 9, 1, 0}) {
+            notice.secondsLeft = left;
+            hardware.pixelsShown = 0;
+            drawClock(&hardware, size.first, size.second, notice);
+            check(hardware.pixelsShown < size.first * size.second / 6, "only the time is drawn again" + name);
+            drawNotice(&fresh, size.first, size.second, notice);
+            check(hardware.glass == fresh.glass, "the time leaves nothing behind" + name);
+        }
+    }
+}
+
+void testNoticeOverPage() {
+    World world;
+    world.plugIn(320, 480);
+    world.run(8000);
+    // The add-on here sends none, so this is what the bridge says about that.
+    Picture page = world.hardware->glass;
+    check(world.hardware->frame > 0, "the bridge has drawn on the glass");
+    world.bridge.reset();
+    // The glass as it has to look with the mark of [notice] on the page.
+    auto isOnlyChangedBy = [&](const Notice& notice) {
+        SimulatedHardware expected(320, 480, [] { return int64_t{0}; });
+        expected.glass = page;
+        drawNotice(&expected, 320, 480, notice);
+        return expected.glass != page && world.hardware->glass == expected.glass;
+    };
+    world.run(3000);
+    check(world.hardware->glass == page, "a short drop shows nothing");
+    world.run(3000);
+    check(isOnlyChangedBy({Notice::Kind::RECONNECTING}), "a longer one shows a small mark on the page");
+    world.hardware->network.clear();
+    world.run(7000);
+    check(isOnlyChangedBy({Notice::Kind::RECONNECTING}), "also without a network");
+    world.hardware->network = "192.168.1.50";
+    world.run(4000);
+    SimulatedHardware fresh(320, 480, [] { return int64_t{0}; });
+    drawNotice(&fresh, 320, 480, {Notice::Kind::CONNECTING, "192.168.1.50"});
+    check(world.hardware->glass == fresh.glass, "after fifteen seconds that takes the whole glass, with the address");
+    world.hardware->network.clear();
+    world.run(100);
+    world.hardware->ownNetwork = {"PANEL-12AB34", "ABCDEFGH2345"};
+    world.run(100);
+    drawNotice(&fresh, 320, 480, {Notice::Kind::HOTSPOT, "PANEL-12AB34", "ABCDEFGH2345"});
+    check(world.hardware->glass == fresh.glass, "setting up the network takes the whole glass");
+    world.hardware->ownNetwork = {};
+    world.run(100);
+    drawNotice(&fresh, 320, 480, {Notice::Kind::OFFLINE});
+    check(world.hardware->glass == fresh.glass, "and leaves nothing behind");
+    world.hardware->network = "192.168.1.50";
+    world.startBridge();
+    world.run(8000);
+    check(world.hardware->glass == page, "the whole page is back with the bridge");
 }
 
 }  // namespace
@@ -239,6 +377,9 @@ int main() {
         {"kinds of screen", testKinds},
         {"hellos", testHellos},
         {"versions", testVersions},
+        {"notices", testNotices},
+        {"the time on a notice", testNoticeClock},
+        {"a notice over a page", testNoticeOverPage},
     };
     for (const auto& test : tests) {
         int before = failures;

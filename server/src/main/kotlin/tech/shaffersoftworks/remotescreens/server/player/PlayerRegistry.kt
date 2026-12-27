@@ -1,6 +1,7 @@
 package tech.shaffersoftworks.remotescreens.server.player
 
 import tech.shaffersoftworks.remotescreens.server.data.layout.LayoutRepository
+import tech.shaffersoftworks.remotescreens.shared.PlayerCapabilities
 import tech.shaffersoftworks.remotescreens.shared.PlayerMessage
 import tech.shaffersoftworks.remotescreens.shared.PlayerRecord
 
@@ -32,10 +33,14 @@ class PlayerRegistry(private val layoutRepository: LayoutRepository) {
 
         if (record?.tokenHash != null && !isTrusted) return null
 
+        val capabilities = PlayerCapabilities.from(hello.capabilities)
+
         val updated = (record ?: PlayerRecord(hello.deviceId, hello.deviceName)).copy(
             widthDp = hello.widthDp,
             heightDp = hello.heightDp,
             appVersion = hello.appVersion,
+            isPanel = capabilities.panel,
+            canPanelScroll = capabilities.panelScroll,
             lastSeen = nowMs,
             screenId = if (isTrusted) record?.screenId else null,
             tokenHash = if (isTrusted) record?.tokenHash else null,

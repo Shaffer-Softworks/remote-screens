@@ -683,4 +683,8 @@ data class PlayerRecord(
     val heightDp: Int = 0,
     val appVersion: Int = 0,
     val lastSeen: Long = 0,
+    /** Whether its last hello was a small panel's ([Protocol.CAPABILITY_PANEL]). Kept for while it is offline. */
+    @SerialName("panel") val isPanel: Boolean = false,
+    /** The same for [Protocol.CAPABILITY_PANEL_SCROLL]. */
+    @SerialName("panelScroll") val canPanelScroll: Boolean = false,
 )

@@ -1,3 +1,5 @@
+import type { PlayerStatus, Screen } from './types'
+
 /** How it goes with an ESP32 panel, in the add-on's words. */
 export type Esp32PanelState =
   | 'starting'
@@ -24,6 +26,37 @@ export interface Esp32PanelStatus {
   waitSeconds: number
   /** Whether it was paired once. It can be offline all the same. */
   paired: boolean
+  /** How far the page is turned to the right on the glass, one of `ROTATIONS`. Absent from an older add-on. */
+  rotation?: number
+  /** The panel's own size in pixels, whichever way the page is turned; 0 until it has connected. */
+  width?: number
+  height?: number
+}
+
+/** In degrees. */
+export const ROTATIONS = [0, 90, 180, 270]
+
+/** What a page turned by [degrees] looks like on the panel. A square one, or one never seen, has only the degrees. */
+export function rotationName(degrees: number, panel: Pick<Esp32PanelStatus, 'width' | 'height'>): string {
+  const { width = 0, height = 0 } = panel
+  if (width === height) return `${degrees}°`
+  const isWide = width > height !== (degrees % 180 !== 0)
+  const shape = isWide ? 'Landscape' : 'Portrait'
+  const side = degrees === 180 ? ', upside down' : degrees === 270 ? ', other way' : ''
+  return `${shape}${side} (${degrees}°)`
+}
+
+/** Whether [screen] was designed for a page of the other shape than the panel [player] shows. */
+export function hasOtherShape(
+  player: Pick<PlayerStatus, 'widthDp' | 'heightDp'> | undefined,
+  screen: Pick<Screen, 'designSize'> | undefined,
+): boolean {
+  const design = screen?.designSize
+  if (!player || !design) return false
+  const wide = (width: number, height: number) => Math.sign(width - height)
+  return (
+    wide(player.widthDp, player.heightDp) * wide(design.widthDp, design.heightDp) < 0
+  )
 }
 
 const MESSAGES: Record<Exclude<Esp32PanelState, 'wait'>, string> = {

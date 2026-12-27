@@ -131,6 +131,8 @@ export const api = {
     call<Esp32PanelStatus>('POST', `esp32-panels/${encodeURIComponent(deviceId)}/pair`),
   typeEsp32PanelCode: (deviceId: string, code: string) =>
     call<Esp32PanelStatus>('POST', `esp32-panels/${encodeURIComponent(deviceId)}/code`, { code }),
+  rotateEsp32Panel: (deviceId: string, rotation: number) =>
+    call<Esp32PanelStatus>('PUT', `esp32-panels/${encodeURIComponent(deviceId)}/rotation`, { rotation }),
   removeEsp32Panel: (deviceId: string) =>
     call<void>('DELETE', `esp32-panels/${encodeURIComponent(deviceId)}`),
   testSentry: (deviceId: string) =>
