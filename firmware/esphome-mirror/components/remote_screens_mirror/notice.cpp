@@ -1,99 +1,362 @@
 #include "notice.h"
 
 #include <algorithm>
-#include <cstring>
 
 namespace {
 
-constexpr int LETTER_COLUMNS = 5;
-constexpr int LETTER_ROWS = 7;
-constexpr int LETTER_STEP = LETTER_COLUMNS + 1;
-constexpr int WORD_SCALE = 3;
-constexpr int DETAIL_SCALE = 2;
-constexpr int BOX_TOP = 12;
-constexpr int BOX_HEIGHT = 64;
-constexpr int BOX_MARGIN = 12;
-constexpr int BORDER = 2;
-constexpr int WORD_TOP = 10;
-constexpr int DETAIL_TOP = 40;
-constexpr uint16_t INK = 0xFFFF;
-constexpr uint16_t FILL = 0x10A3;
+constexpr uint32_t PAGE = 0x0F1316;
+constexpr uint32_t CARD = 0x181C1F;
+constexpr uint32_t DIGIT = 0x252B30;
+constexpr uint32_t LINE = 0x2C3338;
+constexpr uint32_t INK = 0xF2F5F6;
+constexpr uint32_t QUIET = 0xA9B4BA;
+constexpr uint32_t ACCENT = 0x14C4A8;
+constexpr uint32_t BUTTON = 0x07826F;
 
-struct Letter {
-    char letter;
+constexpr int STEP_COUNT = 3;
+constexpr int DIGIT_COUNT = 6;
+constexpr int SECONDS_PER_MINUTE = 60;
 
-    /** Five columns from the left, with the top row in the lowest bit. */
-    uint8_t columns[LETTER_COLUMNS];
+/** The sizes of everything, for a glass of about the same size. */
+struct Look {
+    /** The shorter side of the smallest glass that this is meant for. */
+    int from;
+
+    const Font* small;
+    const Font* title;
+    const Font* button;
+    const Font* value;
+    int padding;
+    int gap;
+    int radius;
+    int bar;
+    int digitWidth;
+
+    /** Cards, bars and buttons get no wider, so that they stay together on a wide glass. */
+    int widest;
 };
 
-constexpr Letter LETTERS[] = {
-    {'0', {0x3E, 0x51, 0x49, 0x45, 0x3E}}, {'1', {0x00, 0x42, 0x7F, 0x40, 0x00}}, {'2', {0x42, 0x61, 0x51, 0x49, 0x46}},
-    {'3', {0x21, 0x41, 0x45, 0x4B, 0x31}}, {'4', {0x18, 0x14, 0x12, 0x7F, 0x10}}, {'5', {0x27, 0x45, 0x45, 0x45, 0x39}},
-    {'6', {0x3C, 0x4A, 0x49, 0x49, 0x30}}, {'7', {0x01, 0x71, 0x09, 0x05, 0x03}}, {'8', {0x36, 0x49, 0x49, 0x49, 0x36}},
-    {'9', {0x06, 0x49, 0x49, 0x29, 0x1E}}, {'.', {0x00, 0x60, 0x60, 0x00, 0x00}}, {'-', {0x08, 0x08, 0x08, 0x08, 0x08}},
-    {'A', {0x7E, 0x11, 0x11, 0x11, 0x7E}},
-    {'B', {0x7F, 0x49, 0x49, 0x49, 0x36}}, {'C', {0x3E, 0x41, 0x41, 0x41, 0x22}}, {'D', {0x7F, 0x41, 0x41, 0x22, 0x1C}},
-    {'E', {0x7F, 0x49, 0x49, 0x49, 0x41}}, {'F', {0x7F, 0x09, 0x09, 0x09, 0x01}}, {'G', {0x3E, 0x41, 0x49, 0x49, 0x7A}},
-    {'H', {0x7F, 0x08, 0x08, 0x08, 0x7F}}, {'I', {0x00, 0x41, 0x7F, 0x41, 0x00}}, {'J', {0x20, 0x40, 0x41, 0x3F, 0x01}},
-    {'K', {0x7F, 0x08, 0x14, 0x22, 0x41}}, {'L', {0x7F, 0x40, 0x40, 0x40, 0x40}}, {'M', {0x7F, 0x02, 0x0C, 0x02, 0x7F}},
-    {'N', {0x7F, 0x04, 0x08, 0x10, 0x7F}}, {'O', {0x3E, 0x41, 0x41, 0x41, 0x3E}}, {'P', {0x7F, 0x09, 0x09, 0x09, 0x06}},
-    {'Q', {0x3E, 0x41, 0x51, 0x21, 0x5E}}, {'R', {0x7F, 0x09, 0x19, 0x29, 0x46}}, {'S', {0x46, 0x49, 0x49, 0x49, 0x31}},
-    {'T', {0x01, 0x01, 0x7F, 0x01, 0x01}}, {'U', {0x3F, 0x40, 0x40, 0x40, 0x3F}}, {'V', {0x1F, 0x20, 0x40, 0x20, 0x1F}},
-    {'W', {0x3F, 0x40, 0x38, 0x40, 0x3F}}, {'X', {0x63, 0x14, 0x08, 0x14, 0x63}}, {'Y', {0x07, 0x08, 0x70, 0x08, 0x07}},
-    {'Z', {0x61, 0x51, 0x49, 0x45, 0x43}},
+constexpr Look LOOKS[] = {
+    {700, &FONT_20, &FONT_40, &FONT_30, &FONT_56, 40, 20, 16, 8, 84, 640},
+    {460, &FONT_18, &FONT_30, &FONT_24, &FONT_40, 28, 16, 12, 6, 60, 480},
+    {300, &FONT_14, &FONT_24, &FONT_20, &FONT_30, 22, 12, 10, 4, 42, 436},
+    {0, &FONT_12, &FONT_20, &FONT_18, &FONT_24, 14, 8, 8, 3, 34, 240},
 };
 
-bool isInk(const std::string& words, int scale, int left, int top, int x, int y) {
-    if (x < left || y < top) return false;
-    int column = (x - left) / scale;
-    int row = (y - top) / scale;
-    size_t index = static_cast<size_t>(column / LETTER_STEP);
-    if (row >= LETTER_ROWS || index >= words.size() || column % LETTER_STEP == LETTER_COLUMNS) return false;
-    for (const Letter& known : LETTERS) {
-        if (known.letter == words[index]) return (known.columns[column % LETTER_STEP] >> row & 1) != 0;
+/** From large to small, for words that have to fit on one line. */
+constexpr const Font* FONTS[] = {&FONT_56, &FONT_40, &FONT_30, &FONT_24, &FONT_20, &FONT_18, &FONT_14, &FONT_12};
+
+struct Field {
+    std::string label;
+    std::string value;
+};
+
+/** What a notice says, before it has a place. */
+struct Content {
+    /** 1 to 3 while the board is being paired, or 0. */
+    int step = 0;
+    std::string title;
+    std::string line;
+    std::vector<Field> fields;
+    std::string code;
+    std::string button;
+    bool hasTick = false;
+    std::string hint;
+};
+
+Content contentOf(const Notice& notice) {
+    Content content;
+    switch (notice.kind) {
+        case Notice::Kind::ADDRESS:
+            content.step = 1;
+            content.title = "Add this panel in the editor";
+            content.fields = {{"Panel address", notice.value}};
+            content.hint = "Open ESP32 panels in the editor and type this address.";
+            break;
+        case Notice::Kind::CODE:
+            content.step = 2;
+            content.title = "Type this code";
+            content.code = notice.value;
+            content.hint = "Type it in the editor, where you added the panel.";
+            break;
+        case Notice::Kind::CONFIRM:
+            content.step = 3;
+            content.title = "Did you just type the code?";
+            content.button = "Tap to pair";
+            content.hint = "If it wasn't you, leave it. This closes by itself.";
+            break;
+        case Notice::Kind::PAIRED:
+            content.hasTick = true;
+            content.title = "Paired";
+            content.line = "Your page is on its way.";
+            break;
+        case Notice::Kind::HOTSPOT:
+            content.title = "Connect this panel to Wi-Fi";
+            content.fields = {{"Network", notice.value}, {"Password", notice.detail}};
+            content.hint = "Join this network on your phone, then choose your own.";
+            break;
+        case Notice::Kind::FORGET:
+            content.title = "Unpair this panel?";
+            content.button = "Tap to unpair";
+            content.hint = "To keep it paired, leave it. This closes by itself.";
+            break;
+        case Notice::Kind::CONNECTING:
+            content.title = "Connecting";
+            content.line = notice.value;
+            break;
+        case Notice::Kind::OFFLINE:
+            content.title = "Offline";
+            content.line = "No network connection";
+            break;
+        case Notice::Kind::RECONNECTING: content.title = "Reconnecting"; break;
+        case Notice::Kind::START:
+            content.title = "Remote Screens";
+            content.line = "One moment.";
+            break;
+        case Notice::Kind::LOADING:
+            content.title = "Loading your page";
+            content.line = "Waiting for Remote Screens.";
+            break;
+        case Notice::Kind::CHOOSE_SCREEN:
+            content.title = "Choose a screen for this panel";
+            content.fields = {{"Code", notice.value}};
+            content.hint = "Find this code in the list of tablets in the editor, and press Pair there.";
+            break;
+        case Notice::Kind::NONE: break;
     }
-    return false;
+    return content;
 }
 
-int middle(const std::string& words, int scale, int width) {
-    return std::max(BORDER, (width - static_cast<int>(words.size()) * LETTER_STEP * scale + scale) / 2);
+std::vector<std::string> wrap(const Font& font, const std::string& words, int width) {
+    std::vector<std::string> lines;
+    for (size_t at = 0; at < words.size();) {
+        size_t end = std::min(words.find(' ', at), words.size());
+        std::string word = words.substr(at, end - at);
+        if (!lines.empty() && widthOf(font, lines.back() + " " + word) <= width) {
+            lines.back() += " " + word;
+        } else {
+            lines.push_back(word);
+        }
+        at = end + 1;
+    }
+    return lines;
 }
 
-int stripRows(int width) {
-    return static_cast<int>(mirror::STRIP_BYTES) / (width * mirror::BYTES_PER_PIXEL);
+/** The largest font up to [first] in which [words] have all their letters and fit on one line. */
+const Font& fontFor(const Font& first, const std::string& words, int width) {
+    for (const Font* font : FONTS) {
+        if (font->size > first.size || widthOf(*font, words) > width) continue;
+        if (std::all_of(words.begin(), words.end(), [font](char letter) { return findLetter(*font, letter) != nullptr; })) return *font;
+    }
+    return FONT_12;
+}
+
+/** Places the parts of one notice from the top down. */
+class Placer {
+public:
+    Placer(const Look& look, int left, int width) : look(look), left(left), width(width), blockWidth(std::min(width, look.widest)) {}
+
+    void box(const Area& area, uint32_t color, int radius) {
+        layout.parts.push_back({Part::Kind::BOX, area, color, std::min({radius, area.width / 2, area.height / 2}), nullptr, ""});
+    }
+
+    void words(const Font& font, const std::string& said, int x, int y, uint32_t color) {
+        layout.parts.push_back({Part::Kind::TEXT, {x, y, widthOf(font, said), font.lineHeight}, color, 0, &font, said});
+    }
+
+    void lines(const Font& font, const std::string& said, uint32_t color) {
+        for (const std::string& line : wrap(font, said, width)) {
+            words(font, line, left, y, color);
+            y += font.lineHeight;
+        }
+    }
+
+    void steps(int current) {
+        int barWidth = (width - (STEP_COUNT - 1) * look.gap / 2) / STEP_COUNT;
+        for (int step = 0; step < STEP_COUNT; step++) {
+            box({left + step * (barWidth + look.gap / 2), y, barWidth, look.bar}, step < current ? ACCENT : LINE, look.bar / 2);
+        }
+        y += look.bar + look.gap / 2;
+        lines(*look.small, "Step " + std::to_string(current) + " of " + std::to_string(STEP_COUNT), QUIET);
+    }
+
+    void card(const std::vector<Field>& fields) {
+        size_t card = layout.parts.size();
+        int inside = look.gap;
+        int top = y;
+        box({}, CARD, look.radius);
+        // Names and passwords are longer than an address, and look better in one size.
+        const Font* font = fields.size() > 1 ? look.title : look.value;
+        for (const Field& field : fields) font = &fontFor(*font, field.value, blockWidth - 2 * inside);
+        for (const Field& field : fields) {
+            y += inside;
+            words(*look.small, field.label, left + inside, y, QUIET);
+            y += look.small->lineHeight;
+            words(*font, field.value, left + inside, y, ACCENT);
+            y += font->lineHeight;
+        }
+        y += inside;
+        layout.parts[card].area = {left, top, blockWidth, y - top};
+        layout.parts[card].radius = look.radius;
+    }
+
+    void code(const std::string& digits) {
+        int between = look.gap / 2;
+        int groups = 2 * look.gap;
+        int boxWidth = std::min(look.digitWidth, (blockWidth - (DIGIT_COUNT - 2) * between - groups) / DIGIT_COUNT);
+        int boxHeight = boxWidth * 4 / 3;
+        int x = left;
+        for (size_t at = 0; at < digits.size(); at++) {
+            std::string digit = digits.substr(at, 1);
+            const Font& font = fontFor(*look.value, digit, boxWidth);
+            box({x, y, boxWidth, boxHeight}, DIGIT, look.radius);
+            words(font, digit, x + (boxWidth - widthOf(font, digit)) / 2, y + (boxHeight - font.lineHeight) / 2, INK);
+            x += boxWidth + (at == DIGIT_COUNT / 2 - 1 ? groups : between);
+        }
+        codeWidth = x - between - left;
+        y += boxHeight;
+    }
+
+    void clock(int secondsLeft, int secondsInAll) {
+        int top = y;
+        int filled = codeWidth * std::clamp(secondsLeft, 0, secondsInAll) / std::max(1, secondsInAll);
+        box({left, y, codeWidth, look.bar}, LINE, look.bar / 2);
+        if (filled >= look.bar) box({left, y, filled, look.bar}, ACCENT, look.bar / 2);
+        y += look.bar + look.gap / 2;
+        std::string seconds = std::to_string(secondsLeft % SECONDS_PER_MINUTE);
+        if (seconds.size() < 2) seconds.insert(0, "0");
+        lines(*look.small, "Ends in " + std::to_string(secondsLeft / SECONDS_PER_MINUTE) + ":" + seconds, QUIET);
+        layout.clock = {left, top, codeWidth, y - top};
+    }
+
+    void button(const std::string& said) {
+        int height = look.button->lineHeight + 2 * look.gap;
+        box({left, y, blockWidth, height}, BUTTON, height / 2);
+        words(*look.button, said, left + (blockWidth - widthOf(*look.button, said)) / 2, y + look.gap, INK);
+        y += height;
+    }
+
+    void tick() {
+        int size = look.digitWidth * 3 / 2;
+        box({left, y, size, size}, ACCENT, size / 2);
+        layout.parts.push_back({Part::Kind::TICK, {left, y, size, size}, PAGE, 0, nullptr, ""});
+        y += size;
+    }
+
+    /** Moves everything from part [first] on by [by] pixels. */
+    void moveDown(size_t first, int by) {
+        for (size_t at = first; at < layout.parts.size(); at++) layout.parts[at].area.y += by;
+        layout.clock.y += by;
+        y += by;
+    }
+
+    const Look& look;
+    const int left;
+    const int width;
+    const int blockWidth;
+    int codeWidth = 0;
+    int y = 0;
+    NoticeLayout layout;
+};
+
+NoticeLayout layOutPage(const Content& content, const Notice& notice, const Look& look, int width, int height, bool hasHint) {
+    Placer placer(look, look.padding, width - 2 * look.padding);
+    placer.box({0, 0, width, height}, PAGE, 0);
+    placer.y = look.padding;
+    if (content.step > 0) {
+        placer.steps(content.step);
+        placer.y += look.gap;
+    }
+    int top = placer.y;
+
+    size_t hint = placer.layout.parts.size();
+    int bottom = height - look.padding;
+    if (hasHint && !content.hint.empty()) {
+        placer.lines(*look.small, content.hint, QUIET);
+        int hintHeight = placer.y - top;
+        placer.moveDown(hint, bottom - hintHeight - top);
+        bottom -= hintHeight + look.gap;
+    }
+
+    size_t middle = placer.layout.parts.size();
+    placer.y = top;
+    if (content.hasTick) {
+        placer.tick();
+        placer.y += look.gap;
+    }
+    placer.lines(*look.title, content.title, INK);
+    if (!content.line.empty()) {
+        placer.y += look.gap / 2;
+        placer.lines(*look.small, content.line, QUIET);
+    }
+    placer.y += look.gap;
+    if (!content.fields.empty()) placer.card(content.fields);
+    if (!content.button.empty()) placer.button(content.button);
+    if (!content.code.empty()) {
+        placer.code(content.code);
+        placer.y += look.gap;
+        placer.clock(notice.secondsLeft, notice.secondsInAll);
+    }
+    int room = bottom - placer.y;
+    placer.moveDown(middle, std::max(0, room / 2));
+    placer.layout.fits = room >= 0;
+    return placer.layout;
+}
+
+NoticeLayout layOutBox(const Content& content, const Look& look, int width, int height, bool isOnPage) {
+    int margin = look.gap;
+    int boxWidth = std::min(width - 2 * margin, look.widest);
+    int boxHeight = look.title->lineHeight + look.small->lineHeight + 2 * look.gap;
+    int left = (width - boxWidth) / 2;
+    if (content.line.empty()) {
+        // Only a mark, where the box comes later.
+        Area mark{left, margin, widthOf(*look.small, content.title) + 2 * look.gap, look.small->lineHeight + look.gap};
+        Placer placer(look, left + look.gap, mark.width - 2 * look.gap);
+        placer.box(mark, CARD, 0);
+        placer.y = margin + look.gap / 2;
+        placer.lines(*look.small, content.title, INK);
+        placer.layout.box = mark;
+        return placer.layout;
+    }
+    int top = isOnPage ? margin : (height - boxHeight) / 2;
+    Placer placer(look, left + look.gap, boxWidth - 2 * look.gap);
+    if (!isOnPage) placer.box({0, 0, width, height}, PAGE, 0);
+    // The line around it keeps it apart from a page that is dark too. Its corners are square where the page shows through.
+    placer.box({left, top, boxWidth, boxHeight}, LINE, isOnPage ? 0 : look.radius);
+    placer.box({left + 2, top + 2, boxWidth - 4, boxHeight - 4}, CARD, isOnPage ? 0 : look.radius - 2);
+    placer.y = top + look.gap;
+    placer.lines(*look.title, content.title, INK);
+    placer.lines(*look.small, content.line, QUIET);
+    placer.layout.box = {left, top, boxWidth, boxHeight};
+    placer.layout.fits = placer.y <= top + boxHeight - look.gap;
+    return placer.layout;
 }
 
 }  // namespace
 
-void drawNotice(Hardware* hardware, int width, const std::string& words, const std::string& detail) {
-    int boxWidth = width - 2 * BOX_MARGIN;
-    int wordLeft = middle(words, WORD_SCALE, boxWidth);
-    int detailLeft = middle(detail, DETAIL_SCALE, boxWidth);
-    int rows = stripRows(boxWidth);
-    for (int top = 0; top < BOX_HEIGHT; top += rows) {
-        mirror::StripHead strip{BOX_MARGIN, BOX_TOP + top, boxWidth, std::min(rows, BOX_HEIGHT - top), mirror::Encoding::RAW};
-        uint8_t* out = hardware->freeStrip();
-        for (int y = top; y < top + strip.height; y++) {
-            for (int x = 0; x < boxWidth; x++) {
-                bool isEdge = x < BORDER || y < BORDER || x >= boxWidth - BORDER || y >= BOX_HEIGHT - BORDER;
-                bool isLit = isEdge || isInk(words, WORD_SCALE, wordLeft, WORD_TOP, x, y) ||
-                    isInk(detail, DETAIL_SCALE, detailLeft, DETAIL_TOP, x, y);
-                uint16_t color = isLit ? INK : FILL;
-                *out++ = static_cast<uint8_t>(color >> 8);
-                *out++ = static_cast<uint8_t>(color);
-            }
-        }
-        hardware->show(strip);
-    }
-    hardware->finish();
+bool isBox(const Notice& notice) {
+    return notice.kind == Notice::Kind::RECONNECTING || notice.kind == Notice::Kind::CONNECTING || notice.kind == Notice::Kind::OFFLINE;
 }
 
-void clearGlass(Hardware* hardware, int width, int height) {
-    int rows = stripRows(width);
-    for (int top = 0; top < height; top += rows) {
-        mirror::StripHead strip{0, top, width, std::min(rows, height - top), mirror::Encoding::RAW};
-        std::memset(hardware->freeStrip(), 0, strip.pixelBytes());
-        hardware->show(strip);
+NoticeLayout layOut(const Notice& notice, int width, int height, bool isOnPage) {
+    Content content = contentOf(notice);
+    NoticeLayout layout;
+    for (const Look& look : LOOKS) {
+        if (look.from > std::min(width, height)) continue;
+        layout = isBox(notice) ? layOutBox(content, look, width, height, isOnPage) : layOutPage(content, notice, look, width, height, true);
+        if (layout.fits) return layout;
     }
-    hardware->finish();
+    // The advice at the bottom is what a very small glass can do without.
+    const Look& smallest = *std::prev(std::end(LOOKS));
+    return isBox(notice) ? layout : layOutPage(content, notice, smallest, width, height, false);
+}
+
+void drawNotice(Glass* glass, int width, int height, const Notice& notice, bool isOnPage) {
+    NoticeLayout layout = layOut(notice, width, height, isOnPage);
+    paint(glass, layout.parts, isBox(notice) && isOnPage ? layout.box : Area{0, 0, width, height});
+}
+
+void drawClock(Glass* glass, int width, int height, const Notice& notice) {
+    NoticeLayout layout = layOut(notice, width, height, false);
+    paint(glass, layout.parts, layout.clock);
 }

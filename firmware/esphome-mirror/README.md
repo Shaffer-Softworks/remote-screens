@@ -16,6 +16,7 @@ run on a board. [`../mirror`](../mirror) is firmware for the Sunton board withou
 - `common`: what all boards share. `panel.yaml` is for every panel, `ready-made.yaml` for the image on the install page.
 - `install`: the install page, and `build.py`, which builds it and an image for every board.
 - `examples`: `my-panel.yaml` for your own ESPHome configuration, and one for a Waveshare board with an RGB screen.
+- `tools`: `make_letters.py` makes the letters for the messages that the board draws itself.
 - `test`: tests for the connection, for screens of other sizes and kinds, and for pairing, and `simulated_board`: a board
   in memory, to try the bridge or the add-on without one.
 - `THIRD_PARTY.md`: what the bridge is built with, and the licences.

@@ -14,16 +14,49 @@ struct Hotspot {
     std::string password;
 };
 
-/**
- * What the board's own code needs from the hardware. The board has one of these, and the test on a computer another,
- * so both run the same [BoardLoop].
- */
-class Hardware {
-public:
-    virtual ~Hardware() = default;
+/** Something that the board itself says on the glass. */
+struct Notice {
+    enum class Kind {
+        NONE,
+        /** The three steps of pairing. A board that has a key never shows them. */
+        ADDRESS,
+        CODE,
+        CONFIRM,
+        PAIRED,
+        HOTSPOT,
+        FORGET,
+        /** The board was turned on, and the first page is not there yet. */
+        START,
+        /** A mark on the page, for a short break. */
+        RECONNECTING,
+        CONNECTING,
+        OFFLINE,
+        /** These two are drawn by the bridge, when the add-on has no page for it. */
+        LOADING,
+        CHOOSE_SCREEN,
+    };
 
-    virtual int64_t nowUs() = 0;
-    virtual void fillRandom(uint8_t* bytes, size_t size) = 0;
+    bool operator==(const Notice& other) const {
+        return kind == other.kind && value == other.value && detail == other.detail && secondsLeft == other.secondsLeft;
+    }
+
+    Kind kind = Kind::NONE;
+
+    /** The address, a code or the name of the board's own network. */
+    std::string value{};
+
+    /** The password of that network. */
+    std::string detail{};
+
+    /** Until the code ends, out of [secondsInAll]. */
+    int secondsLeft = 0;
+    int secondsInAll = 0;
+};
+
+/** Where pictures go, one strip after the other. */
+class Glass {
+public:
+    virtual ~Glass() = default;
 
     /** A free buffer of `mirror::STRIP_BYTES`, waiting until the glass is done with it. The same one until [show]. */
     virtual uint8_t* freeStrip() = 0;
@@ -33,6 +66,16 @@ public:
 
     /** Waits until everything sent is on the glass. */
     virtual void finish() = 0;
+};
+
+/**
+ * What the board's own code needs from the hardware. The board has one of these, and the test on a computer another,
+ * so both run the same [BoardLoop].
+ */
+class Hardware : public Glass {
+public:
+    virtual int64_t nowUs() = 0;
+    virtual void fillRandom(uint8_t* bytes, size_t size) = 0;
     virtual void light(int percent) = 0;
 
     /** Takes the next touch that is waiting. */
@@ -89,7 +132,8 @@ private:
     bool reveal();
     bool confirm();
     void finishPairing();
-    void ask(Question next, const std::string& words, const std::string& detail);
+    void ask(Question next, const Notice& asked);
+    Notice codeNotice() const;
     void forget();
     bool answer(const mirror::Touch& touch);
     void keepTime();
@@ -98,7 +142,9 @@ private:
     bool send(mirror::Kind kind, const uint8_t* bytes, size_t size);
     void sendTouches();
     void drop(const char* reason);
+    void keepClock();
     void keepNotice();
+    Notice nextNotice() const;
 
     Hardware* const hardware;
     mirror::Key key;
@@ -136,6 +182,11 @@ private:
 
     int64_t lostAt = 0;
     bool hasPicture = false;
-    std::string notice;
-    std::string noticeDetail;
+
+    /** What the glass says about the connection. A question is not kept here. */
+    Notice notice;
+
+    /** Since when the first page has been on its way. For a while the glass then only says so. */
+    int64_t startedAt = 0;
+    int shownSeconds = 0;
 };

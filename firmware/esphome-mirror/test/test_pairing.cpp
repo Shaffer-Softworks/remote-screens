@@ -13,6 +13,7 @@
 #include <memory>
 
 #include "bridge.h"
+#include "notice.h"
 #include "random.h"
 #include "simulated_hardware.h"
 
@@ -387,6 +388,15 @@ void testLimits() {
     slow.run(100);
     check(slow.loop->shownCode().empty(), "a code does not stay for ever");
     check(slow.bridge->board.status() == BoardStatus::PAIRING_FAILED, "the add-on hears that it is over");
+
+    // A panel that loses its power says nothing more.
+    World silent;
+    if (!silent.showCode()) return;
+    for (int second = 0; second < 20 && silent.bridge->board.status() == BoardStatus::WAITING_FOR_CODE; second++) {
+        silent.nowUs += 1000 * 1000;
+        silent.bridge->step(1);
+    }
+    check(silent.bridge->board.status() == BoardStatus::PAIRING_FAILED, "nobody is asked for the code of a panel that is gone");
     slow.type(code);
     slow.run(500);
     check(!slow.loop->isPaired() && !mirror::isKey(slow.kept), "an old code does nothing");
@@ -412,6 +422,71 @@ void testHotspot() {
     Picture online = shown();
     hardware.ownNetwork = {};
     check(shown() == online, "and not once it has joined one");
+}
+
+/** What the glass shows at each step, and that the time and the last step come and go by themselves. */
+void testNotices() {
+    World world;
+    auto isShown = [&](const Notice& notice, const std::string& what) {
+        SimulatedHardware fresh(WIDTH, HEIGHT, [] { return int64_t{0}; });
+        drawNotice(&fresh, WIDTH, HEIGHT, notice, false);
+        check(world.hardware.glass == fresh.glass, what);
+    };
+    const Notice address{Notice::Kind::ADDRESS, world.hardware.network};
+    world.run(100);
+    isShown(address, "first the address");
+    if (!world.showCode()) return;
+    const std::string code = world.loop->shownCode();
+    isShown({Notice::Kind::CODE, code, "", 120, 120}, "then the code");
+    world.run(5000);
+    isShown({Notice::Kind::CODE, code, "", 115, 120}, "with the time that is left");
+    world.hardware.pixelsShown = 0;
+    world.run(1000);
+    check(world.hardware.pixelsShown > 0 && world.hardware.pixelsShown < WIDTH * HEIGHT / 6, "only the time is drawn again");
+    world.type(code);
+    world.run(500);
+    isShown({Notice::Kind::CONFIRM}, "then the question");
+    world.run(1000);
+    world.bridge->board.onStatus = [](BoardStatus) {};
+    world.hardware.touch(true, 50, 50);
+    world.loop->step(1);
+    isShown({Notice::Kind::PAIRED}, "a tap says that it is paired");
+    world.hardware.touch(false, 50, 50);
+    world.bridge.reset();
+    world.run(12 * 1000);
+    isShown({Notice::Kind::PAIRED}, "until the bridge is back");
+    world.run(4000);
+    isShown({Notice::Kind::CONNECTING, world.hardware.network}, "or takes too long");
+    for (const std::string& line : world.hardware.lines) check(line.find(code) == std::string::npos, "the code is not in the log");
+
+    // With a key the steps are gone for good, also after a restart without a network, a bridge or a page.
+    std::fill(world.hardware.glass.begin(), world.hardware.glass.end(), uint16_t{0});
+    world.startBoard();
+    world.run(100);
+    isShown({Notice::Kind::START}, "a paired panel starts with a plain screen");
+    world.hardware.network.clear();
+    world.run(5000);
+    isShown({Notice::Kind::START}, "that waits for the network");
+    world.run(11 * 1000);
+    isShown({Notice::Kind::OFFLINE}, "and then says what is missing");
+    world.hardware.network = "192.168.1.50";
+    world.run(100);
+    const Notice connecting{Notice::Kind::CONNECTING, "192.168.1.50"};
+    isShown(connecting, "a paired panel does not ask to be added");
+    Wire stranger;
+    stranger.handle = callPort(world.port);
+    world.run(100);
+    stranger.say({mirror::Kind::PAIR, {}});
+    world.run(1000);
+    check(world.loop->shownCode().empty(), "nor does it show a code to whoever asks");
+    isShown(connecting, "whatever a stranger says");
+
+    World slow;
+    if (!slow.showCode()) return;
+    for (int second = 0; second < 125; second++) slow.run(1000);
+    SimulatedHardware fresh(WIDTH, HEIGHT, [] { return int64_t{0}; });
+    drawNotice(&fresh, WIDTH, HEIGHT, address, false);
+    check(slow.hardware.glass == fresh.glass, "when the time is up the address is back");
 }
 
 void testStrangerPairs() {
@@ -566,7 +641,8 @@ void testTampering() {
     };
     world.startBridge();
     world.hardware.lines.clear();
-    world.run(1000);
+    // No add-on sends a page here, so the first picture says so, after five seconds.
+    world.run(7000);
     check(world.hasLogged("bridge dropped: bad message"), "a changed picture is not drawn");
 }
 
@@ -640,6 +716,7 @@ int main() {
         {"pairing", testPairing},
         {"limits", testLimits},
         {"the panel's own network", testHotspot},
+        {"what the glass says", testNotices},
         {"a stranger who pairs", testStrangerPairs},
         {"somebody in the middle", testMiddle},
         {"tampering", testTampering},
