@@ -69,14 +69,25 @@ instead.
 
 **Add the panel:**
 
-1. Turn it on. It shows **NOT PAIRED** and its address. If it shows a name that starts with **PANEL** and a password, it
-   has no Wi-Fi yet: join that network with a phone and choose yours.
+1. Turn it on. It shows **Add this panel in the editor** and its address. If it shows a name that starts with **PANEL**
+   and a password, it has no Wi-Fi yet: join that network with a phone and choose yours.
 2. In the editor, press **ESP32 panels** beside **Enroll a tablet**. Type the address, choose a screen and press
    **Add**.
 3. The panel shows six digits. Type them in the editor and press **Pair**, then tap the panel.
 
 The panel then appears under **Tablets**, where you change its screen, rename or unpair it. Only one panel can be paired
 at a time, a code works for two minutes, and after a wrong code the panel makes you wait before the next one.
+
+**Turn the page.** If the panel hangs on its side or upside down, press **Rotate** next to it in the list of tablets,
+or in the settings of its screen, and choose **Portrait** or **Landscape**, or either the other way round. The page is laid
+out for its new shape, and the panel stays paired. Messages that the panel draws itself,
+such as its pairing code, do not turn. The window warns when the screen was designed for the other shape.
+
+**Settings.** A panel has no Settings of its own, so its navigation bar has no **Settings** button. Its brightness, standby,
+theme and night times are those of its screen. On a screen that only panels show, the editor hides what a panel cannot do,
+such as the kiosk lock, Assist, the screensaver, long presses and tiles it cannot draw. Nothing is lost: it is all back when
+a tablet shows the screen too. On a screen that a tablet shows as well, a tile that the panel leaves out says so in its
+settings.
 
 Pairing gives each panel a key of its own, and everything between the add-on and the panel is encrypted with it.
 **Unpair** or **Remove** deletes that key. To pair the panel again, reset it: hold the screen for ten seconds, let go,

@@ -19,6 +19,7 @@ import {
 import { intercomStacks } from '../model/intercomLayout'
 import { blindsRoomRows } from '../model/blindsOpenCount'
 import { lightsRoomRows } from '../model/lightsOnCount'
+import { isForPanelsOnly } from '../model/panelSupport'
 import { PREVIEW_THEME, accentStyleOf, activeTheme, usePreviewPalette } from '../model/palette'
 import { iconOf, nameOf, stateOf } from '../model/tiles'
 import type { Page, Screen, Tile, TileSource } from '../model/types'
@@ -364,7 +365,7 @@ const top = computed(() => {
 const nav = computed(() => {
   const bar = props.screen.navBar ?? {}
   const barH = gridLayout.value.navBar - 2
-  const count = visiblePages.value.length + 1
+  const count = navButtons.value.length
   const layout = bar.layout ?? 'spread'
   const barScale = barH / (navBar(props.device.w) - 2)
   const labels = bar.labels ?? 'both'
@@ -411,7 +412,10 @@ const navButtons = computed(() => [
     title: navPage.title,
     on: navPage.id === props.page.id,
   })),
-  { id: '_settings', icon: 'cog', title: 'Settings', on: false },
+  // A small panel has no Settings to open.
+  ...(isForPanelsOnly(props.screen.id)
+    ? []
+    : [{ id: '_settings', icon: 'cog', title: 'Settings', on: false }]),
 ])
 const drawer = computed(() => props.screen.drawer ?? {})
 const navShown = computed(() => props.screen.navBar?.show !== false)

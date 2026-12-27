@@ -3,12 +3,14 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { api } from '../api'
 import { state } from '../store'
 import { notificationError, type NotificationRequest, type NotificationResult } from '../model/notifications'
+import { isForPanelsOnly, withoutPanels } from '../model/panelSupport'
 import MdiIcon from './MdiIcon.vue'
 
 const props = defineProps<{ initialTargets: string[] }>()
 const emit = defineEmits<{ close: [] }>()
 const dialog = ref<HTMLDialogElement>()
-const recipients = computed(() => state.players.filter(player => player.screenId))
+const recipients = computed(() => withoutPanels(state.players).filter(player => player.screenId))
+const screens = computed(() => (state.layout?.screens ?? []).filter(screen => !isForPanelsOnly(screen.id)))
 const draft = reactive<NotificationRequest>({
   title: '', message: '', targets: [...props.initialTargets], all: false,
   presentation: 'banner', level: 'info', timeout: 10, wake: false,
@@ -80,9 +82,9 @@ async function send(): Promise<void> {
             <input v-model="draft.targets" type="checkbox" :value="player.deviceId" />
             {{ player.name }} <span class="muted">{{ player.online ? 'Online' : 'Offline · will be skipped' }}</span>
           </label>
-          <details v-if="state.layout?.screens.length">
+          <details v-if="screens.length">
             <summary>Target screens instead</summary>
-            <label v-for="screen in state.layout.screens" :key="screen.id" class="check">
+            <label v-for="screen in screens" :key="screen.id" class="check">
               <input v-model="draft.targets" type="checkbox" :value="screen.id" /> {{ screen.name }} · all its tablets
             </label>
           </details>

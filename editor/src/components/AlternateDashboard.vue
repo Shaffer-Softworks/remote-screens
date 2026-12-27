@@ -39,6 +39,7 @@ const {
   screens,
   waiting,
   adopted,
+  adoptedTablets,
   infoDeviceId,
   screenMenu,
   creating,
@@ -189,7 +190,7 @@ function openSettings(): void {
             <div class="pill-actions" role="group" aria-label="Tablet actions">
               <button class="ghost" :class="{ active: intercomOpen }" :aria-pressed="intercomOpen" @click="intercomOpen = !intercomOpen">Intercom</button>
               <button class="ghost" :class="{ active: adbOpen }" :aria-pressed="adbOpen" @click="adbOpen = !adbOpen">ADB</button>
-              <button class="ghost" :disabled="!adopted.length" @click="notificationTargets = []">Send notification</button>
+              <button class="ghost" :disabled="!adoptedTablets.length" @click="notificationTargets = []">Send notification</button>
               <a v-if="state.info?.playerApp" class="ghost" href="api/player.apk">Download app ({{ state.info.playerApp }})</a>
               <a v-else class="ghost" :href="playerReleaseUrl(state.info?.version)" target="_blank" rel="noopener">Download app</a>
               <button class="ghost" aria-haspopup="dialog" :aria-expanded="enrolling" @click="enrolling = true">Enroll a tablet</button>
@@ -227,7 +228,7 @@ function openSettings(): void {
             </div>
             <div v-for="player in adopted" :key="player.deviceId" class="device-row" :class="{ offline: !player.online }" role="row">
               <div class="device-name" role="cell">
-                <MdiIcon name="tablet" :size="22" />
+                <MdiIcon :name="player.panel ? 'monitor-small' : 'tablet'" :size="22" />
                 <div>
                   <button class="device-info-link" :data-device-info="player.deviceId" :aria-label="player.name + ' device info'" aria-haspopup="dialog" @click="infoDeviceId = player.deviceId">{{ player.name }}</button>
                   <small>{{ player.widthDp }} × {{ player.heightDp }} dp
@@ -241,7 +242,8 @@ function openSettings(): void {
               <span class="device-status" role="cell" :class="player.online ? (player.awake ? 'online' : 'standby') : 'offline'" :title="status(player)">
                 <span class="dot" /> {{ player.online ? (player.awake ? 'Online' : 'Standby') : 'Offline' }}
               </span>
-              <span class="battery" role="cell" :aria-label="player.battery != null ? player.battery + ' percent battery' : 'Battery unknown'" :class="{ charging: player.charging }">
+              <span v-if="player.panel" class="battery" role="cell" />
+              <span v-else class="battery" role="cell" :aria-label="player.battery != null ? player.battery + ' percent battery' : 'Battery unknown'" :class="{ charging: player.charging }">
                 <MdiIcon :name="player.battery == null ? 'battery-unknown' : player.charging ? 'battery-charging' : 'battery-outline'" :size="22" /> {{ player.battery != null ? player.battery + '%' : '—' }}
               </span>
               <div role="cell" class="assignment-cell">
@@ -251,12 +253,13 @@ function openSettings(): void {
                 </select>
               </div>
               <div class="device-actions" role="cell">
-                <button class="ghost identify" :disabled="!player.online" title="Flash this tablet's name on its display" @click="identify(player)">Identify</button>
+                <button v-if="player.panel && state.info?.esp32Panels" class="ghost identify" aria-haspopup="dialog" :aria-label="`Rotate ${player.name}`" @click="esp32PanelsOpen = true">Rotate</button>
+                <button v-else-if="!player.panel" class="ghost identify" :disabled="!player.online" title="Flash this tablet's name on its display" @click="identify(player)">Identify</button>
                 <div class="menu">
                   <button class="icon quiet" :aria-label="'Actions for ' + player.name" :aria-expanded="menu === player.deviceId" @click.stop="menu = menu === player.deviceId ? null : player.deviceId"><MdiIcon name="dots-vertical" :size="22" /></button>
                   <div v-if="menu === player.deviceId" class="card popup" @click.stop>
                     <button @click="menu = null; infoDeviceId = player.deviceId"><MdiIcon name="information-outline" :size="18" /> Device info</button>
-                    <button @click="notifyTablet(player)"><MdiIcon name="bell-outline" :size="18" /> Send notification</button>
+                    <button v-if="!player.panel" @click="notifyTablet(player)"><MdiIcon name="bell-outline" :size="18" /> Send notification</button>
                     <button @click="rename(player)"><MdiIcon name="pencil-outline" :size="18" /> Rename</button>
                     <button class="danger" @click="forget(player)"><MdiIcon name="link-off" :size="18" /> Unpair</button>
                   </div>

@@ -195,6 +195,7 @@ class PlayerHub(
             telemetryAt = session?.telemetryAt,
             media = session?.takeIf { it.capabilities.mediaPlayer }?.let { it.speaker ?: TabletMedia() },
             canRestart = session?.capabilities?.restart == true,
+            isPanel = record.isPanel,
         )
     }
 

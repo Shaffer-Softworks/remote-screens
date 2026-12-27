@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { api } from '../api'
 import SentryMappingsPanel from './SentryMappingsPanel.vue'
 import type { SentrySettings } from '../model/types'
+import { withoutPanels } from '../model/panelSupport'
 import { state, toast } from '../store'
 
 defineProps<{ expanded?: boolean }>()
@@ -21,7 +22,9 @@ const testError = ref('')
 const testing = ref(false)
 const testTablet = ref('')
 const testResult = ref<{ status: string; eventId?: string } | null>(null)
-const tablets = computed(() => state.players.filter(player => player.screenId && player.online))
+const tablets = computed(() =>
+  withoutPanels(state.players).filter(player => player.screenId && player.online),
+)
 const statusText: Record<string, string> = {
   accepted: 'Sentry accepted the test event. Search for its event ID in your Sentry project.',
   disabled: 'Sentry is disabled on this tablet. Save the configuration and retry.',

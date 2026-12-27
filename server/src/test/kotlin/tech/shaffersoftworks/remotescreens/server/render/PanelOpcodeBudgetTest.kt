@@ -24,6 +24,7 @@ import tech.shaffersoftworks.remotescreens.shared.NavBar
 import tech.shaffersoftworks.remotescreens.shared.Node
 import tech.shaffersoftworks.remotescreens.shared.NodeBinding
 import tech.shaffersoftworks.remotescreens.shared.NodeSize
+import tech.shaffersoftworks.remotescreens.shared.NodeStyle
 import tech.shaffersoftworks.remotescreens.shared.NodeTypes
 import tech.shaffersoftworks.remotescreens.shared.Page
 import tech.shaffersoftworks.remotescreens.shared.PlayerCapabilities
@@ -120,6 +121,32 @@ class PanelOpcodeBudgetTest : RenderFixture() {
     }
 
     @Test
+    fun whatOnlyATabletHasLeavesTheTopBar() {
+        val screen = panelScreen().copy(topBar = TopBar(wifi = true, battery = true, people = false))
+        val shown = screen.copy(settings = screen.settings.copy(assist = true, brightness = 40)).panelProfile()
+
+        assertEquals(TopBar(people = false), shown.topBar)
+        assertFalse(shown.settings.assist)
+        assertEquals(40, shown.settings.brightness)
+    }
+
+    @Test
+    fun theEditorHearsWhatAPanelDraws() {
+        val support = PanelSupport.CURRENT
+
+        for (type in NodeTypes.ALL) {
+            val shown = panelScreen().copy(
+                pages = listOf(Page(id = "home", title = "Home", root = Node(id = "part", type = type))),
+            ).panelProfile().pages.single().root
+
+            // Space that was asked for looks the same as space for a component that cannot be drawn.
+            assertEquals(type == "spacer" || shown?.type != "spacer", type in support.components, type)
+        }
+
+        assertEquals(setOf("button", "clock", "input_button", "scene", "script", "sensor"), support.tileKinds)
+    }
+
+    @Test
     fun aSecondPageStaysInOrder() {
         val clock = Node(
             id = "face",
@@ -172,7 +199,7 @@ class PanelOpcodeBudgetTest : RenderFixture() {
         val problems = freeFormComponents().mapNotNull { node ->
             val root = Node(id = "alone", type = "column", size = NodeSize("fill", "fill"), children = listOf(node))
             val page = Page(id = "home", title = "Home", root = root)
-            val drawn = DRAWN_BY_COMPONENT[node.type].orEmpty()
+            val drawn = DRAWN_BY_COMPONENT[node.type].orEmpty() + OUTLINE
             val unknown = unknownOpcodes(panelScreen().copy(pages = listOf(page)).panelProfile()) - drawn
 
             if (unknown.isEmpty()) null else "${node.type} (${node.id}): ${unknown.joinToString()}"
@@ -198,7 +225,7 @@ class PanelOpcodeBudgetTest : RenderFixture() {
             )
         }
 
-        val drawnByComponents = DRAWN_BY_COMPONENT.values.flatten().toSet()
+        val drawnByComponents = DRAWN_BY_COMPONENT.values.flatten().toSet() + OUTLINE
         val later = Node(id = "later", type = "hologram", size = NodeSize("dp:40", "dp:40"))
 
         val problems = (dressed + nested + later).mapNotNull { node ->
@@ -243,6 +270,24 @@ class PanelOpcodeBudgetTest : RenderFixture() {
         }
 
         assertTrue(problems.isEmpty(), problems.joinToString(separator = "\n"))
+    }
+
+    /** A component keeps its outline, and a rule's colour for it comes as a live value like any other. */
+    @Test
+    fun anOutlineAndItsRuleReachThePanel() {
+        val lampIsOff = Condition(entityId = LAMP, op = ConditionOp.OFF)
+        val rule = ColorRule(condition = lampIsOff, color = "#FF8800", target = ColorTarget.BORDER)
+        val framed = Node(id = "framed", type = "box", style = NodeStyle(border = 3f, borderColor = "accent"))
+        val ruled = Node(id = "ruled", type = "box", colorWhen = listOf(rule))
+        val root = Node(id = "root", type = "column", children = listOf(framed, ruled))
+        val screen = panelScreen().copy(pages = listOf(Page(id = "home", title = "Home", root = root))).panelProfile()
+        val shown = screen.pages.single().root ?: error("the page keeps its layout")
+        val doc = ScreenRenderer.render(screen, SMALL_PANEL, panelInput(screen))
+        val colors = doc.vars(ha.states.value).filterKeys { name -> "rule_border" in name }
+
+        assertEquals(listOf(framed.style, ruled.style), shown.children.map { node -> node.style })
+        assertTrue(OUTLINE in wireOpcodes(doc))
+        assertEquals(1, colors.size, "one colour that follows the rule")
     }
 
     @Test
@@ -539,6 +584,9 @@ class PanelOpcodeBudgetTest : RenderFixture() {
          * Nothing else may send it: what needs a turn to be right, such as a clock's hands, would be wrong.
          */
         val FAN_ICON_OPCODES = setOf("MatrixRotate#129")
+
+        /** The outline of a free-form component. A tile paints its own edge, so a grid page never sends it. */
+        const val OUTLINE = "BorderModifierOperation#107"
         const val LONG_PRESS = "MultiClickModifier#83"
         const val WRITE_PANEL_DOCUMENT = "WRITE_PANEL_RC"
 

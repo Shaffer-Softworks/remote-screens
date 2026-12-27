@@ -68,14 +68,15 @@ async function refresh(): Promise<void> {
         <span class="dot" :class="{ on: player.online }" />
         <div>
           <strong>{{ player.online ? (player.awake ? 'Online · Awake' : 'Online · Standby') : 'Offline' }}</strong>
-          <p v-if="!player.online">Live readings are unavailable while offline. Any values shown are last reported.</p>
+          <p v-if="player.panel">A small panel. It reports no sensors.</p>
+          <p v-else-if="!player.online">Live readings are unavailable while offline. Any values shown are last reported.</p>
           <p v-else-if="!player.telemetry">
             No sensor report available yet. This can happen when reporting is disabled, the player has just connected, or the app needs an update.
           </p>
           <p v-else>Sensor report: {{ infoTimestamp(player.telemetryAt) }}</p>
         </div>
       </div>
-      <p class="info-caption">Updates automatically with the device list. Not reported means the tablet has not supplied a value.</p>
+      <p class="info-caption">Updates automatically with the device list. Not reported means the device has not supplied a value.</p>
       <div class="info-sections">
         <section v-for="section in sections" :key="section.title" class="info-section">
           <h3><MdiIcon :name="section.icon" :size="20" /> {{ section.title }}</h3>

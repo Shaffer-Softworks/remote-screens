@@ -6,6 +6,7 @@ import type { CameraEntry } from '../model/cameraList'
 import { CAMERAS_OPTION, formatCameraList, parseCameraList } from '../model/cameraList'
 import { firstFree, fitsAt } from '../model/grid'
 import { moveTargets, moveTileToPage } from '../model/pages'
+import { drawsTile, offeredOn, offersTap, tileNote } from '../model/panelSupport'
 import { PERSON_SHAPES, shapeNote } from '../model/photoShapes'
 import { INK_SWATCHES, PASTEL_KEYS, pastel } from '../model/palette'
 import { iconOf, nameOf, newTileId, sizesOf, specOf } from '../model/tiles'
@@ -25,6 +26,9 @@ const entity = computed(() =>
 )
 const spec = computed(() => specOf(props.tile))
 const domain = computed(() => domainOf(props.tile))
+/** Set while panels alone show the screen: then only what they draw is offered. What is in use stays. */
+const support = computed(() => offeredOn(props.screen.id))
+const note = computed(() => tileNote(props.screen.id, props.page, props.tile))
 const others = computed(() => props.page.tiles.filter(tile => tile.id !== props.tile.id))
 /** Drawn as a page of its own, without a card (Tiles.kt `edgeToEdge`). */
 const edgeToEdge = computed(
@@ -143,9 +147,16 @@ const SHOW_AS: Record<string, { kind: string; label: string }[]> = {
     { kind: 'music', label: 'Music Assistant' },
   ],
 }
-const showAs = computed(() => (domain.value ? (SHOW_AS[domain.value] ?? []) : []))
+const showAs = computed(() =>
+  (domain.value ? (SHOW_AS[domain.value] ?? []) : []).filter(
+    choice =>
+      !support.value || choice.kind === props.tile.kind || drawsTile(support.value, { kind: choice.kind }),
+  ),
+)
 
-const sizes = computed(() => sizesOf(props.tile))
+const sizes = computed(() =>
+  sizesOf(props.tile).filter(size => !support.value || !size.full || !!props.tile.full),
+)
 const isSize = (size: { w: number; h: number; full: boolean }) =>
   size.full
     ? !!props.tile.full
@@ -170,6 +181,13 @@ function setKind(kind: string | undefined): void {
   if (!sizes.value.some(isSize))
     setSize(sizes.value.find(sizeOption => !sizeOption.full) ?? sizes.value[0])
 }
+
+/** An option that keeps a panel from drawing the tile is only there to turn it off. */
+const options = computed(() =>
+  (spec.value?.options ?? []).filter(
+    name => !support.value?.tileOptions.includes(name) || props.tile.options[name] === 'true',
+  ),
+)
 
 // Tap and hold.
 const TAPS: { type: TapType; label: string }[] = [
@@ -308,6 +326,7 @@ const pageTitle = (id: string) => props.screen.pages.find(page => page.id === id
       </button>
     </div>
     <p class="muted id">{{ tile.entityId ?? spec?.name ?? tile.kind }}</p>
+    <p v-if="note" class="panel-note" role="status">{{ note }}</p>
 
     <label v-if="tile.entityId && entities.length > 1" class="field">
       Entity
@@ -409,7 +428,7 @@ const pageTitle = (id: string) => props.screen.pages.find(page => page.id === id
         :value="tile.tap.type"
         @change="setTap('tap', ($event.target as HTMLSelectElement).value as TapType)"
       >
-        <option v-for="t in taps" :key="t.type" :value="t.type">
+        <option v-for="t in taps.filter(entry => offersTap(support, entry.type, tile.tap.type))" :key="t.type" :value="t.type">
           {{ t.type === 'default' ? `Default (${defaultTap})` : t.label }}
         </option>
       </select>
@@ -447,41 +466,43 @@ const pageTitle = (id: string) => props.screen.pages.find(page => page.id === id
       Ask to tap again first
     </label>
 
-    <label class="field">
-      Long press
-      <select
-        :value="tile.hold.type"
-        @change="setTap('hold', ($event.target as HTMLSelectElement).value as TapType)"
-      >
-        <option value="card">Open its card</option>
-        <option value="page">Go to a page</option>
-        <option value="url">Open a URL</option>
-        <option value="event">Fire an event</option>
-        <option value="none">Nothing</option>
-      </select>
-    </label>
-    <label v-if="tile.hold.type === 'page'" class="field">
-      Page
-      <select v-model="tile.hold.page">
-        <option v-for="p in screen.pages" :key="p.id" :value="p.id">{{ p.title }}</option>
-      </select>
-    </label>
-    <label v-if="tile.hold.type === 'url'" class="field">
-      URL
-      <input v-model="tile.hold.url" type="url" placeholder="https://" />
-    </label>
-    <label v-if="tile.hold.type === 'event'" class="field">
-      Event
-      <input v-model="tile.hold.event" type="text" placeholder="my_event" />
-    </label>
-    <label v-if="canConfirm('hold')" class="check">
-      <input
-        type="checkbox"
-        :checked="tile.hold.confirm === true"
-        @change="setConfirm('hold', ($event.target as HTMLInputElement).checked)"
-      />
-      Ask to tap again first
-    </label>
+    <template v-if="!support">
+      <label class="field">
+        Long press
+        <select
+          :value="tile.hold.type"
+          @change="setTap('hold', ($event.target as HTMLSelectElement).value as TapType)"
+        >
+          <option value="card">Open its card</option>
+          <option value="page">Go to a page</option>
+          <option value="url">Open a URL</option>
+          <option value="event">Fire an event</option>
+          <option value="none">Nothing</option>
+        </select>
+      </label>
+      <label v-if="tile.hold.type === 'page'" class="field">
+        Page
+        <select v-model="tile.hold.page">
+          <option v-for="p in screen.pages" :key="p.id" :value="p.id">{{ p.title }}</option>
+        </select>
+      </label>
+      <label v-if="tile.hold.type === 'url'" class="field">
+        URL
+        <input v-model="tile.hold.url" type="url" placeholder="https://" />
+      </label>
+      <label v-if="tile.hold.type === 'event'" class="field">
+        Event
+        <input v-model="tile.hold.event" type="text" placeholder="my_event" />
+      </label>
+      <label v-if="canConfirm('hold')" class="check">
+        <input
+          type="checkbox"
+          :checked="tile.hold.confirm === true"
+          @change="setConfirm('hold', ($event.target as HTMLInputElement).checked)"
+        />
+        Ask to tap again first
+      </label>
+    </template>
 
     <div v-if="isAlarmPage" class="field">
       <span class="label">Zones</span>
@@ -548,9 +569,9 @@ const pageTitle = (id: string) => props.screen.pages.find(page => page.id === id
       <button :disabled="!unusedCameras.length" @click="addCameraEntry">Add a camera</button>
     </div>
 
-    <div v-if="spec?.options.length" class="field">
+    <div v-if="options.length" class="field">
       <span class="label">Options</span>
-      <label v-for="o in spec.options" :key="o" class="check">
+      <label v-for="o in options" :key="o" class="check">
         <input
           type="checkbox"
           :checked="option(o)"
@@ -583,6 +604,12 @@ const pageTitle = (id: string) => props.screen.pages.find(page => page.id === id
 </template>
 
 <style scoped>
+.panel-note {
+  margin: 0;
+  color: var(--warning);
+  font-size: 13px;
+}
+
 .drawer {
   display: flex;
   flex-direction: column;

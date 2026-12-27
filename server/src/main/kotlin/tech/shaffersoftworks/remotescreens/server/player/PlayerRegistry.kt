@@ -1,6 +1,7 @@
 package tech.shaffersoftworks.remotescreens.server.player
 
 import tech.shaffersoftworks.remotescreens.server.data.layout.LayoutRepository
+import tech.shaffersoftworks.remotescreens.shared.PlayerCapabilities
 import tech.shaffersoftworks.remotescreens.shared.PlayerMessage
 import tech.shaffersoftworks.remotescreens.shared.PlayerRecord
 
@@ -36,6 +37,7 @@ class PlayerRegistry(private val layoutRepository: LayoutRepository) {
             widthDp = hello.widthDp,
             heightDp = hello.heightDp,
             appVersion = hello.appVersion,
+            isPanel = PlayerCapabilities.from(hello.capabilities).panel,
             lastSeen = nowMs,
             screenId = if (isTrusted) record?.screenId else null,
             tokenHash = if (isTrusted) record?.tokenHash else null,

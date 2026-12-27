@@ -51,6 +51,26 @@ export function permissionName(permission: string): string {
   return PERMISSIONS[key] ?? key.replaceAll('_', ' ').toLowerCase().replace(/^./, character => character.toUpperCase())
 }
 
+const APP_ROWS = ['Kiosk mode', 'App version code', 'Last sensor report']
+
+/** A small panel reports no sensors, and goes by a few of its screen's settings. */
+function panelSections(screen: Screen | undefined, device: DeviceInfoSection): DeviceInfoSection[] {
+  const sections = [{ ...device, icon: 'monitor-small', rows: device.rows.filter(row => !APP_ROWS.includes(row.label)) }]
+  if (!screen) return sections
+  const settings = screen.settings
+  sections.push({ title: 'Assigned screen settings', icon: 'monitor', rows: [
+    { label: 'Brightness', value: infoValue(settings.brightness, '%') },
+    { label: 'Dark mode', value: infoValue(settings.darkMode) },
+    { label: 'Standby after', value: infoValue(settings.standbyMinutes, 'min') },
+    { label: 'Standby brightness', value: infoValue(settings.standbyBrightness, '%') },
+    { label: 'Screen off in standby', value: infoValue(settings.standbyScreenOff ?? false) },
+    { label: 'Night start', value: infoValue(settings.nightStart ?? 'Not scheduled') },
+    { label: 'Night end', value: infoValue(settings.nightEnd ?? 'Not scheduled') },
+    { label: 'Dark mode at night', value: infoValue(settings.nightDark) },
+  ] })
+  return sections
+}
+
 export function deviceInfoSections(player: PlayerStatus, screen?: Screen): DeviceInfoSection[] {
   const telemetry = player.telemetry
   const battery = telemetry?.battery
@@ -121,6 +141,7 @@ export function deviceInfoSections(player: PlayerStatus, screen?: Screen): Devic
       row('Last fix', infoTimestamp(location?.fixedAt)),
     ]),
   ]
+  if (player.panel) return panelSections(screen, groups[0])
   if (screen) {
     const cfg = screen.settings
     groups.push(section('Assigned screen settings', 'monitor', [

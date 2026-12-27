@@ -2,7 +2,6 @@ package tech.shaffersoftworks.remotescreens.server.render
 
 import tech.shaffersoftworks.remotescreens.server.render.freeform.Spec
 import tech.shaffersoftworks.remotescreens.server.render.freeform.natural
-import tech.shaffersoftworks.remotescreens.shared.ColorTarget
 import tech.shaffersoftworks.remotescreens.shared.Drawer
 import tech.shaffersoftworks.remotescreens.shared.Node
 import tech.shaffersoftworks.remotescreens.shared.NodeBinding
@@ -20,6 +19,7 @@ import tech.shaffersoftworks.remotescreens.shared.TileKind
  * bottom bars, and long-press and page photos removed. A free-form page keeps its layout, with the components a
  * panel can't read simplified or left as empty space ([forPanel]). A grid keeps the tiles whose drawing stays
  * inside the opcode budget (no full-page panels, pictures, or maps).
+ * What only a tablet has goes from the top bar too: its battery, its Wi-Fi signal and the Assist key.
  * Page order is the navigation index, so the second button still opens the second page.
  */
 internal fun Screen.panelProfile(): Screen {
@@ -33,6 +33,8 @@ internal fun Screen.panelProfile(): Screen {
         pages = kept,
         homePage = home,
         drawer = Drawer(style = DRAWER_OFF),
+        topBar = topBar.copy(wifi = false, battery = false),
+        settings = settings.copy(assist = false),
     )
 }
 
@@ -59,15 +61,12 @@ private fun Node.forPanel(): Node = when {
     else -> space()
 }
 
-/** Without what a panel can't read: a long press, scrolling, gliding words, an outline, and fading in and out. */
+/** Without what a panel can't read: a long press, scrolling, gliding words, and fading in and out. */
 private fun Node.plain(): Node = copy(
     hold = if (hold == null) null else NO_ACTION,
     children = children.map { child -> child.forPanel() },
     tile = tile?.copy(hold = NO_ACTION),
     props = props - EFFECT_PROPS + (ANIMATE to ANIMATE_NONE),
-    // A slider paints its own outline, which a panel can read.
-    style = if (type == SLIDER) style else style.copy(border = 0f),
-    colorWhen = if (type == SLIDER) colorWhen else colorWhen.filter { rule -> rule.target != ColorTarget.BORDER },
 )
 
 /** A flow as one row. Its `alignment` goes across, as a row's `arrangement` does. */
@@ -122,7 +121,7 @@ private fun Tile.drawsOnPanel(): Boolean {
 
 private const val HOME_PAGE_ID = "home"
 private const val DRAWER_OFF = "off"
-private const val PANEL_TILE_CAP = 6
+internal const val PANEL_TILE_CAP = 6
 
 private const val TILE = "tile"
 private const val FLOW = "flow"
@@ -136,7 +135,7 @@ private const val ANIMATE_NONE = "none"
 
 private val NO_ACTION = TapAction(type = TapType.NONE)
 
-private val EFFECT_PROPS = setOf("scroll", "marquee")
+internal val EFFECT_PROPS = setOf("scroll", "marquee")
 
 private val PANEL_CONTAINERS = setOf("column", ROW, "box", "tabs")
 
@@ -150,7 +149,10 @@ private val PANEL_LEAVES = setOf(
     "stepper", "swatches", "switch", "text", "timerkeys", "todolist", "weather",
 )
 
-private val PANEL_KINDS = setOf(
+/** Every type that is not left as empty space. A flow becomes a row, and a tile depends on what is in it. */
+internal val PANEL_COMPONENTS = PANEL_CONTAINERS + PANEL_LEAVES + FLOW + TILE
+
+internal val PANEL_KINDS = setOf(
     TileKind.BUTTON,
     TileKind.CLOCK,
     TileKind.INPUT_BUTTON,
@@ -159,7 +161,7 @@ private val PANEL_KINDS = setOf(
     TileKind.SENSOR,
 )
 
-private val PANEL_DOMAINS = setOf(
+internal val PANEL_DOMAINS = setOf(
     "binary_sensor",
     "button",
     "cover",

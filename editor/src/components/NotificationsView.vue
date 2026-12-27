@@ -18,6 +18,7 @@ import {
   type NotificationKind,
   type NotificationLogSettings,
 } from '../model/notificationLog'
+import { withoutPanels } from '../model/panelSupport'
 import { attempt, state, toast } from '../store'
 import MdiIcon from './MdiIcon.vue'
 import { useNotificationLog } from './useNotificationLog'
@@ -36,7 +37,7 @@ const expandedId = ref<string | null>(null)
 const settingsOpen = ref(false)
 const busyId = ref<string | null>(null)
 
-const paired = computed(() => state.players.filter(player => player.screenId))
+const paired = computed(() => withoutPanels(state.players).filter(player => player.screenId))
 const columns = computed(() => tabletColumns(paired.value, allEntries.value))
 const stats = computed(() => logStats(allEntries.value))
 const isFiltered = computed(

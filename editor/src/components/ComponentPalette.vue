@@ -3,21 +3,24 @@ import { computed, inject, ref } from 'vue'
 import { DESIGN } from '../model/design'
 import { dragged } from '../model/drag'
 import { COMPONENTS, type ComponentSpec } from '../model/nodes'
+import { offeredOn, offersComponent } from '../model/panelSupport'
 import type { Page, Screen } from '../model/types'
 import EntityLibrary from './EntityLibrary.vue'
 import MdiIcon from './MdiIcon.vue'
 
-defineProps<{ screen: Screen; page: Page }>()
+const props = defineProps<{ screen: Screen; page: Page }>()
 const ctx = inject(DESIGN)!
 
 const tab = ref<'components' | 'entities'>('components')
 const query = ref('')
+const support = computed(() => offeredOn(props.screen.id))
 
 const groups = computed(() => {
   const needle = query.value.trim().toLowerCase()
   const by = new Map<string, ComponentSpec[]>()
   for (const spec of COMPONENTS) {
     if (needle && !spec.label.toLowerCase().includes(needle)) continue
+    if (support.value && !offersComponent(support.value, spec.id)) continue
     by.set(spec.group, [...(by.get(spec.group) ?? []), spec])
   }
   return [...by.entries()]
@@ -47,6 +50,9 @@ function drag(e: DragEvent, spec: ComponentSpec): void {
         aria-label="Search components"
       />
       <p class="muted hint">Drag onto the page or the tree, or click to add after the selection.</p>
+      <p v-if="support" class="muted hint">
+        Only what an ESP32 panel can draw is listed, as only panels show this screen.
+      </p>
       <section v-for="[group, items] in groups" :key="group">
         <h3>{{ group }}</h3>
         <div class="grid">

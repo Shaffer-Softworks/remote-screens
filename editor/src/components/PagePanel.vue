@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { api } from '../api'
 import type { Page, Screen } from '../model/types'
+import { isForPanelsOnly } from '../model/panelSupport'
 import { attempt } from '../store'
 import IconPicker from './IconPicker.vue'
 import MdiIcon from './MdiIcon.vue'
@@ -16,6 +17,8 @@ const emit = defineEmits<{
   addPage: [kind: NewPageKind]
 }>()
 
+/** A panel draws no picture behind a page. */
+const panelsOnly = computed(() => isForPanelsOnly(props.screen.id))
 const index = computed(() => props.screen.pages.indexOf(props.page))
 
 function shift(by: number): void {
@@ -64,7 +67,7 @@ const isHome = computed({
       <span class="label">Navigation bar icon</span>
       <IconPicker v-model="page.icon" :placeholder="isHome ? 'home' : 'view-dashboard'" />
     </div>
-    <div class="field">
+    <div v-if="!panelsOnly" class="field">
       <span class="label">Background image</span>
       <p class="muted note">
         A JPEG or PNG behind this page. The bars stay on top. Export and duplicate keep the file.

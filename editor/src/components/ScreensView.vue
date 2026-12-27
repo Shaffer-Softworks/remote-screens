@@ -39,6 +39,7 @@ const {
   screens,
   waiting,
   adopted,
+  adoptedTablets,
   settingsOpen,
   infoDeviceId,
   screenMenu,
@@ -225,7 +226,7 @@ function closeComposer(): void {
             <div class="segmented" role="group" aria-label="Tablet actions">
               <button :class="{ active: intercomOpen }" :aria-expanded="intercomOpen" aria-controls="intercom-desk" @click="intercomOpen = !intercomOpen"><MdiIcon name="microphone-outline" :size="20" /> Intercom</button>
               <button :class="{ active: adbOpen }" :aria-expanded="adbOpen" aria-controls="adb-panel" @click="adbOpen = !adbOpen"><MdiIcon name="console" :size="20" /> ADB</button>
-              <button :disabled="!adopted.length" @click="notificationTargets = []"><MdiIcon name="bell-outline" :size="20" /> Send notification</button>
+              <button :disabled="!adoptedTablets.length" @click="notificationTargets = []"><MdiIcon name="bell-outline" :size="20" /> Send notification</button>
             </div>
           </div>
 
@@ -268,7 +269,7 @@ function closeComposer(): void {
             </div>
             <div v-for="p in adopted" :key="p.deviceId" class="device-row" role="row">
               <div class="device-name" role="cell">
-                <MdiIcon name="tablet" :size="27" />
+                <MdiIcon :name="p.panel ? 'monitor-small' : 'tablet'" :size="27" />
                 <div><button class="device-info-link" :data-device-info="p.deviceId" :aria-label="p.name + ' device info'" aria-haspopup="dialog" @click="infoDeviceId = p.deviceId">{{ p.name }}</button><small>{{ p.widthDp }} × {{ p.heightDp }} dp
                   <span v-if="p.kiosk === 'locked' || p.kiosk === 'pinned'" class="kiosk-status" :title="p.online ? (p.kiosk === 'locked' ? 'Kiosk locked' : 'Kiosk pinned') : 'Last reported: kiosk ' + p.kiosk">
                     <MdiIcon :name="p.kiosk === 'locked' ? 'lock' : 'pin'" :size="15" />
@@ -279,18 +280,20 @@ function closeComposer(): void {
               <span class="device-status" role="cell" :class="p.online ? (p.awake ? 'online' : 'standby') : 'offline'" :title="status(p)">
                 <span class="dot" /> {{ p.online ? (p.awake ? 'Online' : 'Standby') : 'Offline' }}
               </span>
-              <span class="battery" role="cell" :aria-label="p.battery != null ? p.battery + ' percent battery' : 'Battery unknown'" :class="{ charging: p.charging }"><MdiIcon :name="p.battery == null ? 'battery-unknown' : p.charging ? 'battery-charging' : 'battery-outline'" :size="22" /> {{ p.battery != null ? p.battery + '%' : '—' }}</span>
+              <span v-if="p.panel" class="battery" role="cell" />
+              <span v-else class="battery" role="cell" :aria-label="p.battery != null ? p.battery + ' percent battery' : 'Battery unknown'" :class="{ charging: p.charging }"><MdiIcon :name="p.battery == null ? 'battery-unknown' : p.charging ? 'battery-charging' : 'battery-outline'" :size="22" /> {{ p.battery != null ? p.battery + '%' : '—' }}</span>
               <div role="cell" class="assignment-cell"><select class="screen-assignment" :value="p.screenId" :aria-label="'Screen shown on ' + p.name" @change="move(p, ($event.target as HTMLSelectElement).value)">
                 <option v-for="s in screens" :key="s.id" :value="s.id">{{ s.name }}</option>
                 <option v-if="!screens.some(s => s.id === p.screenId)" :value="p.screenId">{{ screenName(p.screenId) }}</option>
               </select></div>
               <div class="device-actions" role="cell">
-                <button class="identify" :disabled="!p.online" title="Flash this tablet's name on its display" @click="identify(p)"><MdiIcon name="crosshairs-gps" :size="18" /> Identify</button>
+                <button v-if="p.panel && state.info?.esp32Panels" class="identify" aria-haspopup="dialog" :aria-label="`Rotate ${p.name}`" @click="esp32PanelsOpen = true">Rotate</button>
+                <button v-else-if="!p.panel" class="identify" :disabled="!p.online" title="Flash this tablet's name on its display" @click="identify(p)"><MdiIcon name="crosshairs-gps" :size="18" /> Identify</button>
                 <div class="menu">
                   <button class="icon quiet" :aria-label="'Actions for ' + p.name" :aria-expanded="menu === p.deviceId" @click.stop="menu = menu === p.deviceId ? null : p.deviceId"><MdiIcon name="dots-vertical" :size="22" /></button>
                   <div v-if="menu === p.deviceId" class="card popup" @click.stop>
                     <button @click="menu = null; infoDeviceId = p.deviceId"><MdiIcon name="information-outline" :size="18" /> Device info</button>
-                    <button @click="notifyTablet(p)"><MdiIcon name="bell-outline" :size="18" /> Send notification</button>
+                    <button v-if="!p.panel" @click="notifyTablet(p)"><MdiIcon name="bell-outline" :size="18" /> Send notification</button>
                     <button @click="rename(p)"><MdiIcon name="pencil-outline" :size="18" /> Rename</button>
                     <button class="danger" @click="forget(p)"><MdiIcon name="link-off" :size="18" /> Unpair</button>
                   </div>

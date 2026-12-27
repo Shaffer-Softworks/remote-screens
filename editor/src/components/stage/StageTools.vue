@@ -21,7 +21,7 @@ const TOOLS: { id: Tool; label: string; icon: string }[] = [
 const props = defineProps<{ dashboard: ReturnType<typeof useScreenDashboard> }>()
 
 // The dashboard is made once by StageView and never replaced.
-const { adopted, intercomOpen, notificationTargets } = props.dashboard
+const { adoptedTablets, intercomOpen, notificationTargets } = props.dashboard
 
 const chosen = ref<Tool>('intercom')
 /** The tools seen so far. They stay while another is on show, so that nothing typed or running is lost. */
@@ -60,12 +60,12 @@ function choose(tool: Tool): void {
         <h1>Send a notification</h1>
         <p class="muted">
           {{
-            adopted.length
+            adoptedTablets.length
               ? 'Send a message to one or more tablets.'
               : 'Pair a tablet first, then you can send it a message.'
           }}
         </p>
-        <button class="primary" :disabled="!adopted.length" @click="notificationTargets = []">
+        <button class="primary" :disabled="!adoptedTablets.length" @click="notificationTargets = []">
           Write a notification
         </button>
       </section>
