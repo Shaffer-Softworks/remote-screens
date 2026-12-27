@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.77
+
+### What's Changed
+* chore(release): sync 0.8.77 on main by @github-actions[bot] in https://github.com/Shaffer-Softworks/remote-screens/pull/302
+* Bump postcss-selector-parser from 7.1.6 to 7.2.1 in /editor by @dependabot[bot] in https://github.com/Shaffer-Softworks/remote-screens/pull/299
+* Show screens on small ESP32 panels by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/303
+* Install Remote Screens on an ESP32 panel from the browser by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/304
+* Add scrolling, borders, rotation and a new pairing screen to ESP32 panels by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/305
+
+
+**Full Changelog**: https://github.com/Shaffer-Softworks/remote-screens/compare/v0.8.77...v0.9.77
+
 ## 0.8.77
 
 ### Highlights
