@@ -14,6 +14,9 @@ in [`../common`](../common), and nothing about a board is listed anywhere else.
    and the backlight's output is `backlight_output`. Leave out Wi-Fi, passwords, sensors, LVGL and anything that draws.
 5. Build it with [`install/build.py`](../install/build.py). The page then has the board, marked as untested.
 
+A touchscreen that feels pressure, with an XPT2046 for example, also needs `lift_delay: 60ms` under `remote_screens_mirror`, or
+a finger that presses lightly for a moment counts as two taps.
+
 The display needs RGB565 and sides from 120 to 1024 pixels, and the board needs touch, as pairing ends with a tap.
 
 ## Before it is `tested: true`

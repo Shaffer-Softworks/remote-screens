@@ -25,6 +25,9 @@ class RemoteScreensMirror : public Component, public touchscreen::TouchListener,
  public:
   void set_port(uint16_t port) { this->port_ = port; }
   void set_round(bool round) { this->round_ = round; }
+
+  /** A finger that is back within this time was never away. */
+  void set_lift_delay(uint32_t milliseconds) { this->lift_delay_ = milliseconds; }
   void set_display(display::Display *display, bool big_endian) {
     this->display_ = display;
     this->big_endian_ = big_endian;
@@ -62,6 +65,7 @@ class RemoteScreensMirror : public Component, public touchscreen::TouchListener,
 
  protected:
   void add_touch_(bool is_down);
+  void lift_();
   void place_(const touchscreen::TouchPoint &point);
 
   ESPPreferenceObject key_store_;
@@ -88,6 +92,8 @@ class RemoteScreensMirror : public Component, public touchscreen::TouchListener,
   int told_x_{0};
   int told_y_{0};
   uint32_t told_at_{0};
+  uint32_t lift_delay_{0};
+  bool is_lifting_{false};
   uint32_t frame_{0};
 };
 

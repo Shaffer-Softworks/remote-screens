@@ -21,6 +21,8 @@ static constexpr uint32_t TURN_MS = 20;
 /** Touches that nobody has taken yet. More than this means that the connection hangs. */
 static constexpr size_t TOUCH_LIMIT = 16;
 
+static const char *const LIFT = "lift";
+
 /** The bridge hears of a move of this many pixels, no more often than this. */
 static constexpr int MOVE_PIXELS = 8;
 static constexpr uint32_t MOVE_EVERY_MS = 40;
@@ -72,6 +74,13 @@ void RemoteScreensMirror::dump_config() {
 }
 
 void RemoteScreensMirror::touch(touchscreen::TouchPoint point) {
+  if (this->is_lifting_) {
+    this->is_lifting_ = false;
+    this->cancel_timeout(LIFT);
+    this->finger_ = point.id;
+    this->place_(point);
+    return;
+  }
   this->place_(point);
   this->is_down_ = true;
   this->finger_ = point.id;
@@ -102,6 +111,16 @@ void RemoteScreensMirror::update(const touchscreen::TouchPoints_t &points) {
 }
 
 void RemoteScreensMirror::release() {
+  if (this->lift_delay_ == 0) {
+    this->lift_();
+    return;
+  }
+  this->is_lifting_ = true;
+  this->set_timeout(LIFT, this->lift_delay_, [this]() { this->lift_(); });
+}
+
+void RemoteScreensMirror::lift_() {
+  this->is_lifting_ = false;
   this->is_down_ = false;
   this->add_touch_(false);
 }

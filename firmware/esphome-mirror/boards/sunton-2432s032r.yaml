@@ -1,0 +1,83 @@
+# The Sunton ESP32-2432S032R, one of the boards that are called Cheap Yellow Display. It has no PSRAM. Its touchscreen feels
+# pressure, and is on the same bus as the display. Its RGB LED is off, and a light of its own in Home Assistant.
+.board:
+  maker: Sunton
+  name: ESP32-2432S032R
+  screen: 3.2 inch, 240 × 320
+  link: https://github.com/rzeldent/platformio-espressif32-sunton
+  look_for: >-
+    One of the yellow boards, with a screen of 3.2 inch and an R at the end of the number on its back. The 2.8 inch model
+    (2432S028) stays dark with this, and the C models have another touch chip.
+  tested: false
+
+esp32:
+  board: esp32dev
+
+spi:
+  clk_pin: GPIO14
+  mosi_pin: GPIO13
+  miso_pin: GPIO12
+
+output:
+  - platform: ledc
+    id: backlight_output
+    pin: GPIO27
+    frequency: 1000Hz
+  # The LED lights on a low pin, so without these outputs it can glow by itself.
+  - platform: ledc
+    id: led_red
+    pin: GPIO4
+    inverted: true
+    frequency: 1000Hz
+  - platform: ledc
+    id: led_green
+    pin: GPIO16
+    inverted: true
+    frequency: 1000Hz
+  - platform: ledc
+    id: led_blue
+    pin: GPIO17
+    inverted: true
+    frequency: 1000Hz
+
+light:
+  - platform: rgb
+    name: LED
+    red: led_red
+    green: led_green
+    blue: led_blue
+    restore_mode: ALWAYS_OFF
+
+display:
+  - platform: mipi_spi
+    id: glass
+    model: ST7789V
+    data_rate: 40MHz
+    cs_pin: GPIO15
+    dc_pin: GPIO2
+    # Without this the picture is a negative. A board from another batch may need false.
+    invert_colors: true
+    update_interval: never
+    auto_clear_enabled: false
+
+touchscreen:
+  - platform: xpt2046
+    id: finger
+    display: glass
+    cs_pin: GPIO33
+    update_interval: 20ms
+    # A light press gives a wrong place, so it does not count.
+    threshold: 800
+    # Measured on one board, with five targets. They differ a little from one board to the next.
+    calibration:
+      x_min: 201
+      x_max: 3870
+      y_min: 402
+      y_max: 3936
+    transform:
+      mirror_x: true
+      mirror_y: true
+      swap_xy: false
+
+remote_screens_mirror:
+  lift_delay: 60ms
