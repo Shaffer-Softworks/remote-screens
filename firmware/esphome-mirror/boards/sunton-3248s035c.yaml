@@ -1,4 +1,4 @@
-# The Sunton ESP32-3248S035C. It has no PSRAM. Its RGB LED (GPIO 4, 16 and 17) is left alone.
+# The Sunton ESP32-3248S035C. It has no PSRAM. Its RGB LED is off, and a light of its own in Home Assistant.
 .board:
   maker: Sunton
   name: ESP32-3248S035C
@@ -25,6 +25,30 @@ output:
     id: backlight_output
     pin: GPIO27
     frequency: 1000Hz
+  # The LED lights on a low pin, so without these outputs it can glow by itself.
+  - platform: ledc
+    id: led_red
+    pin: GPIO4
+    inverted: true
+    frequency: 1000Hz
+  - platform: ledc
+    id: led_green
+    pin: GPIO16
+    inverted: true
+    frequency: 1000Hz
+  - platform: ledc
+    id: led_blue
+    pin: GPIO17
+    inverted: true
+    frequency: 1000Hz
+
+light:
+  - platform: rgb
+    name: LED
+    red: led_red
+    green: led_green
+    blue: led_blue
+    restore_mode: ALWAYS_OFF
 
 display:
   - platform: mipi_spi
