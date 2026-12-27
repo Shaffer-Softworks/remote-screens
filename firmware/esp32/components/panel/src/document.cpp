@@ -46,6 +46,7 @@ constexpr int OP_BACKGROUND = 55;
 constexpr int OP_PADDING = 58;
 constexpr int OP_CLICK = 59;
 constexpr int OP_HEIGHT = 67;
+constexpr int OP_BORDER = 107;
 constexpr int OP_TEXT = 102;
 constexpr int OP_PATH = 123;
 constexpr int OP_DRAW_PATH = 124;
@@ -228,6 +229,19 @@ private:
     std::string error_;
 };
 
+/** A colour written as red, green, blue and alpha, each from 0 to 1. */
+uint32_t readChannels(Reader* reader) {
+    auto channel = [reader]() {
+        float value = reader->f32();
+        float scaled = value <= 1.f ? value * CHANNEL_MAX : value;
+        return static_cast<uint32_t>(std::max(0, std::min(CHANNEL_MAX, static_cast<int>(std::lround(scaled)))));
+    };
+    uint32_t red = channel();
+    uint32_t green = channel();
+    uint32_t blue = channel();
+    return (channel() << 24) | (red << 16) | (green << 8) | blue;
+}
+
 int parameterKind(int id) {
     switch (id) {
         case P_FONT_SIZE:
@@ -325,7 +339,14 @@ void readPaint(Reader* reader, PanelNode* node) {
                 if (size > 0.f) node->fontSize = size;
                 break;
             }
-            case 5:
+            case 5: {
+                int bits = take();
+                std::memcpy(&node->paintStroke, &bits, sizeof(node->paintStroke));
+                break;
+            }
+            case 8:
+                node->paintStyle = command >> 16;
+                break;
             case 6:
             case 12:
             case 16:
@@ -435,20 +456,23 @@ bool readNode(Reader* reader, int op, PanelNode* node, PanelDocument* document) 
             node->backgroundColorId = reader->i32();
             reader->i32();
             reader->i32();
-            float red = reader->f32();
-            float green = reader->f32();
-            float blue = reader->f32();
-            float alpha = reader->f32();
+            uint32_t argb = readChannels(reader);
             reader->i32();
             node->hasBackground = true;
             node->backgroundIsRef = (flags & COLOR_REF) != 0;
-            if (!node->backgroundIsRef) {
-                auto channel = [](float value) {
-                    float scaled = value <= 1.f ? value * CHANNEL_MAX : value;
-                    return static_cast<uint32_t>(std::max(0, std::min(CHANNEL_MAX, static_cast<int>(std::lround(scaled)))));
-                };
-                node->backgroundArgb = (channel(alpha) << 24) | (channel(red) << 16) | (channel(green) << 8) | channel(blue);
-            }
+            if (!node->backgroundIsRef) node->backgroundArgb = argb;
+            break;
+        }
+        case OP_BORDER: {
+            int flags = reader->i32();
+            node->borderColorId = reader->i32();
+            node->borderOnEdge = reader->i32() == 0;
+            reader->i32();
+            node->borderWidth = reader->f32();
+            node->borderRadius = reader->f32();
+            node->borderArgb = readChannels(reader);
+            node->borderShape = reader->i32();
+            node->borderIsRef = (flags & COLOR_REF) != 0;
             break;
         }
         case OP_ROUNDED_CLIP: {
@@ -712,9 +736,13 @@ bool fills(int type) {
     return type < 0 || type == TYPE_FILL || type == TYPE_WEIGHT || type == TYPE_FILL_MAX_WIDTH || type == TYPE_FILL_MAX_HEIGHT;
 }
 
+/** Whether a side of [node] with no size of its own is as long as what is in it. Only a canvas has nothing to go by. */
+bool wraps(const PanelNode* node, int type) {
+    return type == TYPE_WRAP || (type < 0 && node->op != OP_CANVAS);
+}
+
 bool stretches(const PanelNode* node, int type) {
-    if ((node->op == OP_CORE_TEXT || node->op == OP_FIT_BOX) && type < 0) return false;
-    return fills(type);
+    return !wraps(node, type) && fills(type);
 }
 
 void absorb(PanelNode* node) {
@@ -735,6 +763,16 @@ void absorb(PanelNode* node) {
             node->backgroundIsRef = child.backgroundIsRef;
             node->backgroundColorId = child.backgroundColorId;
             node->backgroundArgb = child.backgroundArgb;
+            node->borderIsUnder = node->borderWidth != 0.f;
+        } else if (child.op == OP_BORDER) {
+            node->borderWidth = child.borderWidth;
+            node->borderRadius = child.borderRadius;
+            node->borderShape = child.borderShape;
+            node->borderOnEdge = child.borderOnEdge;
+            node->borderIsUnder = false;
+            node->borderIsRef = child.borderIsRef;
+            node->borderColorId = child.borderColorId;
+            node->borderArgb = child.borderArgb;
         } else if (child.op == OP_CONSTRAINTS) {
             node->minWidth = std::max(node->minWidth, child.minWidth);
         } else if (child.op == OP_ROUNDED_CLIP) {
@@ -793,7 +831,8 @@ std::vector<PanelNode*> layoutKids(PanelNode* node) {
 
 float textWidth(const PanelDocument* document, const PanelNode* node) {
     const std::string* text = document->text(node->textId);
-    if (text != nullptr && !text->empty()) {
+    if (text != nullptr && text->empty()) return 0;
+    if (text != nullptr) {
         float measured = panelTextWidth(text->c_str(), node->fontSize);
         if (measured > 0.f) return measured;
     }
@@ -818,6 +857,34 @@ void place(PanelDocument* document, PanelNode* node, Frame area);
 
 PanelNode* fitting(const PanelDocument* document, PanelNode* node, Frame inner);
 
+float along(const PanelDocument* document, PanelNode* node, Frame inner, bool horizontal);
+
+/** The child of a state layout that is on show, or -1 for a layout that shows them all. */
+int stateOf(const PanelDocument* document, const PanelNode* node) {
+    if (node->op != OP_STATE) return -1;
+    auto found = document->ints.find(node->indexId);
+    return found == document->ints.end() ? 0 : found->second;
+}
+
+/** What the children of [node] take up in [room]: one after the other along a row or column, or else the largest. */
+float contentOf(const PanelDocument* document, PanelNode* node, Frame room, bool horizontal) {
+    bool column = node->op == OP_COLUMN || node->op == OP_COLLAPSIBLE;
+    bool adds = horizontal ? node->op == OP_ROW : column;
+    int state = stateOf(document, node);
+    int index = 0;
+    int count = 0;
+    float total = 0;
+    for (PanelNode* kid : layoutKids(node)) {
+        bool isOther = state >= 0 && index++ != state;
+        if (isOther || (state < 0 && !kid->takesSpace)) continue;
+        float size = along(document, kid, room, horizontal);
+        total = adds ? total + size : std::max(total, size);
+        count++;
+    }
+    if (adds && count > 1) total += std::max(0.f, node->spacedBy) * static_cast<float>(count - 1);
+    return total;
+}
+
 /** The size [node] asks for in [inner]. */
 float along(const PanelDocument* document, PanelNode* node, Frame inner, bool horizontal) {
     int type = horizontal ? node->widthType : node->heightType;
@@ -825,20 +892,23 @@ float along(const PanelDocument* document, PanelNode* node, Frame inner, bool ho
     float value = document->resolve(horizontal ? node->widthValue : node->heightValue);
     if (type == TYPE_EXACT) return value;
     if (type == TYPE_EXACT_DP) return value * document->density;
-    if (type == TYPE_WRAP || (node->op == OP_CORE_TEXT && type < 0)) {
-        // A least width counts for the text's own size too, so a fit box and its child agree.
-        if (node->op == OP_CORE_TEXT) return horizontal ? std::max(document->resolve(node->minWidth), textWidth(document, node)) : textLine(node);
-    }
-    if (node->op == OP_FIT_BOX && (type == TYPE_WRAP || type < 0)) {
-        float before = document->resolve(horizontal ? node->padLeft : node->padTop);
-        float after = document->resolve(horizontal ? node->padRight : node->padBottom);
-        Frame room{0, 0, inner.w, inner.h};
-        (horizontal ? room.w : room.h) = std::max(0.f, available - before - after);
+    if (!wraps(node, type)) return available;
+    // A least width counts for the text's own size too, so a fit box and its child agree.
+    if (node->op == OP_CORE_TEXT) return horizontal ? std::max(document->resolve(node->minWidth), textWidth(document, node)) : textLine(node);
+    float across = document->resolve(node->padLeft) + document->resolve(node->padRight);
+    float down = document->resolve(node->padTop) + document->resolve(node->padBottom);
+    Frame room{0, 0, std::max(0.f, inner.w - across), std::max(0.f, inner.h - down)};
+    float content = 0;
+    if (node->op == OP_FIT_BOX) {
         PanelNode* child = fitting(document, node, room);
         if (child == nullptr) return 0;
-        return std::min(available, along(document, child, room, horizontal) + before + after);
+        content = along(document, child, room, horizontal);
+    } else {
+        content = contentOf(document, node, room, horizontal);
     }
-    return available;
+    float size = content + (horizontal ? across : down);
+    if (horizontal) size = std::max(size, document->resolve(node->minWidth));
+    return std::min(available, size);
 }
 
 /** The first child that fits in [inner], as in the Android player; with none, the last, which is the smallest. */
@@ -866,9 +936,7 @@ float startOf(int position, float room, float size) {
 void placeKids(PanelDocument* document, PanelNode* node, Frame inner) {
     std::vector<PanelNode*> kids = layoutKids(node);
     if (node->op == OP_STATE) {
-        int index = 0;
-        auto found = document->ints.find(node->indexId);
-        if (found != document->ints.end()) index = found->second;
+        int index = stateOf(document, node);
         int seen = 0;
         for (PanelNode* kid : kids) {
             kid->shown = seen == index;
@@ -895,8 +963,9 @@ void placeKids(PanelDocument* document, PanelNode* node, Frame inner) {
     if (!row && !column) {
         for (PanelNode* kid : kids) {
             if (!kid->takesSpace) continue;
-            float width = stretches(kid, kid->widthType) ? inner.w : along(document, kid, inner, true);
-            float height = stretches(kid, kid->heightType) ? inner.h : along(document, kid, inner, false);
+            // As in the Android player, nothing is larger than the box it is in.
+            float width = stretches(kid, kid->widthType) ? inner.w : std::min(inner.w, along(document, kid, inner, true));
+            float height = stretches(kid, kid->heightType) ? inner.h : std::min(inner.h, along(document, kid, inner, false));
             float x = inner.x;
             float y = inner.y;
             if (node->alignH == POS_END) x += inner.w - width;
@@ -947,7 +1016,7 @@ void placeKids(PanelDocument* document, PanelNode* node, Frame inner) {
         float main = stretch ? share : (row ? along(document, kid, inner, true) : along(document, kid, inner, false));
         float crossAvail = row ? inner.h : inner.w;
         bool crossFill = row ? stretches(kid, kid->heightType) : stretches(kid, kid->widthType);
-        float crossSize = crossFill ? crossAvail : (row ? along(document, kid, inner, false) : along(document, kid, inner, true));
+        float crossSize = crossFill ? crossAvail : std::min(crossAvail, along(document, kid, inner, !row));
         float cross = row ? inner.y : inner.x;
         if (crossAlign == POS_CENTER) cross += (crossAvail - crossSize) / 2.f;
         else if (crossAlign == POS_END || crossAlign == POS_BOTTOM) cross += crossAvail - crossSize;
@@ -999,7 +1068,8 @@ bool sizedBy(const PanelNode* node, const std::vector<int>& ids) {
 bool drawnWith(const PanelNode* node, const std::vector<int>& ids) {
     return contains(ids, node->textId) || contains(ids, node->textColorId) || contains(ids, node->indexId) ||
         (node->backgroundIsRef && contains(ids, node->backgroundColorId)) ||
-        (node->paintIsRef && contains(ids, node->paintColorId)) || names(ids, node->boxLeft) ||
+        (node->borderIsRef && contains(ids, node->borderColorId)) || names(ids, node->borderWidth) ||
+        names(ids, node->borderRadius) || (node->paintIsRef && contains(ids, node->paintColorId)) || names(ids, node->boxLeft) ||
         names(ids, node->boxTop) || names(ids, node->boxRight) || names(ids, node->boxBottom) ||
         names(ids, node->radiusX) || names(ids, node->radiusY) || names(ids, node->anchorX) ||
         names(ids, node->anchorY) || names(ids, node->panX) || names(ids, node->panY);
@@ -1028,10 +1098,12 @@ void include(PanelRect* rect, const PanelRect& more) {
 }
 
 PanelRect areaOf(const PanelNode* node) {
-    int left = static_cast<int>(std::floor(node->x));
-    int top = static_cast<int>(std::floor(node->y));
-    int right = static_cast<int>(std::ceil(node->x + node->w));
-    int bottom = static_cast<int>(std::ceil(node->y + node->h));
+    // An outline on the edge is half outside of it.
+    float outside = node->borderOnEdge && !isReference(node->borderWidth) ? node->borderWidth / 2.f : 0.f;
+    int left = static_cast<int>(std::floor(node->x - outside));
+    int top = static_cast<int>(std::floor(node->y - outside));
+    int right = static_cast<int>(std::ceil(node->x + node->w + outside));
+    int bottom = static_cast<int>(std::ceil(node->y + node->h + outside));
     return PanelRect{left, top, right - left, bottom - top};
 }
 

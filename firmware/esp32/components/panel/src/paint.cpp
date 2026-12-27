@@ -17,6 +17,12 @@ constexpr int ALIGN_CENTER = 3;
 constexpr int ALIGN_RIGHT = 2;
 constexpr float TEXT_WIDTH_FACTOR = 0.55f;
 constexpr float LINE_STROKE = 2.f;
+// The line of Android's own Roboto. The font here has the same letters in a taller line.
+constexpr float LINE_ASCENT = 1900.f / 2048.f;
+constexpr float LINE_DESCENT = 500.f / 2048.f;
+constexpr int SHAPE_CIRCLE = 1;
+constexpr int STYLE_OUTLINE = 1;
+constexpr int SHAPE_ROUNDED = 2;
 constexpr float TEXT_LINE_ROOM = 1.2f;
 constexpr float ROUNDING = 0.01f;
 constexpr float FONT_DPI = 96.f;
@@ -152,7 +158,8 @@ float pointSize(float pixelSize) {
     return std::max(1.f, pixelSize) * POINTS_PER_INCH / FONT_DPI;
 }
 
-bool measureText(const char* words, float pixelSize, float* width, float* line) {
+/** [line] is the height of a line, and [lift] how far above it the text has to start for its letters to sit right. */
+bool measureText(const char* words, float pixelSize, float* width, float* line, float* lift = nullptr) {
     if (!ensureEngine(nullptr)) return false;
     auto text = tvg::Text::gen();
     text->font("Roboto");
@@ -164,7 +171,8 @@ bool measureText(const char* words, float pixelSize, float* width, float* line) 
     if (line != nullptr) {
         tvg::TextMetrics metrics;
         if (text->metrics(metrics) != tvg::Result::Success) measured = false;
-        else *line = metrics.ascent - metrics.descent;
+        else *line = pixelSize * (LINE_ASCENT + LINE_DESCENT);
+        if (lift != nullptr) *lift = metrics.ascent - pixelSize * LINE_ASCENT;
     }
     if (measured && width != nullptr) {
         float advance = 0;
@@ -183,6 +191,14 @@ bool measureText(const char* words, float pixelSize, float* width, float* line) 
     }
     delete text;
     return measured;
+}
+
+/** Adds a box whose corners are made smaller together where they don't fit, so that a low one ends round, not pointed. */
+void appendRounded(tvg::Shape* shape, float left, float top, float width, float height, float radiusX, float radiusY) {
+    float fits = 1.f;
+    if (radiusX > 0.f) fits = std::min(fits, width / (2.f * radiusX));
+    if (radiusY > 0.f) fits = std::min(fits, height / (2.f * radiusY));
+    shape->appendRect(left, top, width, height, radiusX * fits, radiusY * fits);
 }
 
 /** The box around a drawing, and how round its own corners are. */
@@ -310,14 +326,63 @@ void addText(Surface* surface, const char* words, float size, uint32_t argb, flo
     surface->add(text, Bounds{x, y, x + width, y + size * TEXT_LINE_ROOM, 0});
 }
 
+/** What a drawing in a canvas is painted with. */
+struct Brush {
+    uint32_t color = 0xFF000000u;
+    float textSize = 0;
+    bool isOutline = false;
+    float stroke = 1.f;
+
+    void take(const PanelDocument* document, const PanelNode* node) {
+        if (node->hasPaint) {
+            color = node->paintIsRef ? document->colorOf(node->paintColorId, 0xFFFFFFFFu) : node->paintColor;
+            if (node->fontSize > 0.f) textSize = node->fontSize;
+        }
+        if (node->paintStyle >= 0) isOutline = node->paintStyle == STYLE_OUTLINE;
+        float width = document->resolve(node->paintStroke);
+        if (width >= 0.f) stroke = width;
+    }
+};
+
+/** The outline of [node], as the Android player draws it: inside its box, or half outside when it is on the edge. */
+void addBorder(Surface* surface, const PanelDocument* document, const PanelNode* node) {
+    float stroke = document->resolve(node->borderWidth);
+    Channels color = channelsOf(node->borderIsRef ? document->colorOf(node->borderColorId, node->borderArgb) : node->borderArgb);
+    if (!(stroke > 0.f) || color.alpha == 0 || node->w <= 0.f || node->h <= 0.f) return;
+    float half = std::min(node->w, node->h) / 2.f;
+    float radius = 0;
+    if (node->borderShape == SHAPE_CIRCLE) radius = half;
+    else if (node->borderShape == SHAPE_ROUNDED) radius = std::min(half, std::max(0.f, document->resolve(node->borderRadius)));
+    auto shape = tvg::Shape::gen();
+    float outside = 0;
+    if (!node->borderOnEdge && stroke >= half) {
+        shape->appendRect(node->x, node->y, node->w, node->h, radius, radius);
+        shape->fill(color.red, color.green, color.blue, color.alpha);
+    } else {
+        float inset = node->borderOnEdge ? 0.f : stroke / 2.f;
+        outside = stroke / 2.f - inset;
+        float corner = std::max(0.f, radius - inset);
+        shape->appendRect(node->x + inset, node->y + inset, node->w - 2.f * inset, node->h - 2.f * inset, corner, corner);
+        shape->strokeWidth(stroke);
+        shape->strokeJoin(tvg::StrokeJoin::Miter);
+        shape->strokeFill(color.red, color.green, color.blue, color.alpha);
+    }
+    surface->add(shape, Bounds{
+        node->x - outside,
+        node->y - outside,
+        node->x + node->w + outside,
+        node->y + node->h + outside,
+        radius,
+    });
+}
+
 void paintNode(
     Surface* surface,
     const PanelDocument* document,
     const PanelNode* node,
     float originX,
     float originY,
-    uint32_t* paintColor,
-    float* textSize
+    Brush* brush
 ) {
     if (!node->shown && node->op != 40 && node->op != 123 && node->op != 124 && node->op != 133) return;
     float nextX = originX;
@@ -326,13 +391,14 @@ void paintNode(
         nextX = node->x;
         nextY = node->y;
     }
+    if (node->borderIsUnder) addBorder(surface, document, node);
     if (node->hasBackground && node->w > 1.f && node->h > 1.f) {
         uint32_t argb = node->backgroundIsRef ? document->colorOf(node->backgroundColorId, node->backgroundArgb) : node->backgroundArgb;
         Channels color = channelsOf(argb);
         if (color.alpha > 0) {
             auto shape = tvg::Shape::gen();
             float radius = std::max(0.f, node->radius);
-            shape->appendRect(node->x, node->y, node->w, node->h, radius, radius);
+            appendRounded(shape, node->x, node->y, node->w, node->h, radius, radius);
             shape->fill(color.red, color.green, color.blue, color.alpha);
             float own = std::min(radius, std::min(node->w, node->h) / 2.f);
             surface->add(shape, Bounds{node->x, node->y, node->x + node->w, node->y + node->h, own});
@@ -343,6 +409,7 @@ void paintNode(
         float radius = std::min(node->radius, std::min(node->w, node->h) / 2.f);
         surface->clips.push_back(RoundedClip{Bounds{node->x, node->y, node->x + node->w, node->y + node->h, 0}, radius});
     }
+    if (!node->borderIsUnder) addBorder(surface, document, node);
     if (node->op == 239) {
         const std::string* words = document->text(node->textId);
         uint32_t argb = node->textColorId > 0 ? document->colorOf(node->textColorId, node->textColor) : node->textColor;
@@ -351,16 +418,15 @@ void paintNode(
         if (node->align == ALIGN_CENTER) left = node->x + (node->w - width) / 2.f;
         if (node->align == ALIGN_RIGHT) left = node->x + node->w - width;
         float line = 0;
-        if (!measureText(nullptr, node->fontSize, nullptr, &line) || line <= 0.f) line = node->fontSize;
-        float top = node->y + std::max(0.f, (node->h - line) / 2.f);
+        float lift = 0;
+        if (!measureText(nullptr, node->fontSize, nullptr, &line, &lift) || line <= 0.f) line = node->fontSize;
+        float top = node->y + std::max(0.f, (node->h - line) / 2.f) - lift;
         addText(surface, words == nullptr ? "" : words->c_str(), node->fontSize, argb, left, top, width);
     }
-    if (node->op == 40 && node->hasPaint) {
-        *paintColor = node->paintIsRef ? document->colorOf(node->paintColorId, 0xFFFFFFFFu) : node->paintColor;
-        if (node->fontSize > 0.f) *textSize = node->fontSize;
-    }
+    if (node->op == 205) brush->isOutline = false;
+    if (node->op == 40) brush->take(document, node);
     bool drawing = node->op == 42 || node->op == 51 || node->op == 56 || node->op == 46 || node->op == 47;
-    if (drawing && channelsOf(*paintColor).alpha > 0) {
+    if (drawing && channelsOf(brush->color).alpha > 0) {
         auto shape = tvg::Shape::gen();
         float left = originX + document->resolve(node->boxLeft);
         float top = originY + document->resolve(node->boxTop);
@@ -381,12 +447,17 @@ void paintNode(
             float width = right - left;
             float height = bottom - top;
             if (width > 0.5f && height > 0.5f) {
-                shape->appendRect(left, top, width, height, radiusX, radiusY);
+                appendRounded(shape, left, top, width, height, radiusX, radiusY);
             }
         }
-        Channels color = channelsOf(*paintColor);
+        Channels color = channelsOf(brush->color);
         if (node->op == 47) {
             shape->strokeWidth(LINE_STROKE);
+            shape->strokeFill(color.red, color.green, color.blue, color.alpha);
+        }
+        else if (brush->isOutline) {
+            shape->strokeWidth(brush->stroke);
+            shape->strokeJoin(tvg::StrokeJoin::Miter);
             shape->strokeFill(color.red, color.green, color.blue, color.alpha);
         }
         else shape->fill(color.red, color.green, color.blue, color.alpha);
@@ -394,31 +465,35 @@ void paintNode(
         if (node->op == 51 && radiusX == radiusY) drawn.radius = std::min(radiusX, std::min(right - left, bottom - top) / 2.f);
         if (node->op == 46) drawn = Bounds{left - radiusX, top - radiusY, left + radiusX, top + radiusY, 0};
         if (node->op == 47) drawn = Bounds{drawn.left - LINE_STROKE, drawn.top - LINE_STROKE, drawn.right + LINE_STROKE, drawn.bottom + LINE_STROKE, 0};
+        if (node->op != 47 && brush->isOutline) {
+            float half = brush->stroke / 2.f;
+            drawn = Bounds{drawn.left - half, drawn.top - half, drawn.right + half, drawn.bottom + half, drawn.radius > 0.f ? drawn.radius + half : 0.f};
+        }
         surface->add(shape, drawn);
     }
-    if (node->op == 124 && channelsOf(*paintColor).alpha > 0) {
+    if (node->op == 124 && channelsOf(brush->color).alpha > 0) {
         auto found = document->paths.find(node->pathId);
         if (found != document->paths.end()) {
             auto shape = tvg::Shape::gen();
             addPath(shape, found->second, originX, originY);
-            Channels color = channelsOf(*paintColor);
+            Channels color = channelsOf(brush->color);
             shape->fill(color.red, color.green, color.blue, color.alpha);
             surface->add(shape, surface->clips.empty() ? Bounds{} : boundsOf(shape));
         }
     }
     if (node->op == 133) {
         const std::string* words = document->text(node->textId);
-        float size = *textSize > 0.f ? *textSize : DEFAULT_TEXT_SIZE;
+        float size = brush->textSize > 0.f ? brush->textSize : DEFAULT_TEXT_SIZE;
         // The letters themselves are placed around the anchor, as on the Android player, not their line.
         Bounds ink;
         if (words != nullptr && measureInk(words->c_str(), size, &ink)) {
             float left = originX + document->resolve(node->anchorX) - (ink.right - ink.left) * (1.f + document->resolve(node->panX)) / 2.f - ink.left;
             float top = originY + document->resolve(node->anchorY) - (ink.bottom - ink.top) * (1.f - document->resolve(node->panY)) / 2.f - ink.top;
-            addText(surface, words->c_str(), size, *paintColor, left, top, ink.right);
+            addText(surface, words->c_str(), size, brush->color, left, top, ink.right);
         }
     }
     for (const PanelNode& child : node->children) {
-        paintNode(surface, document, &child, nextX, nextY, paintColor, textSize);
+        paintNode(surface, document, &child, nextX, nextY, brush);
     }
     if (clips) surface->clips.pop_back();
 }
@@ -467,10 +542,9 @@ bool panelPaint(PanelDocument* document, uint32_t* pixels, int width, int height
     if (canvas->target(pixels, static_cast<uint32_t>(width), static_cast<uint32_t>(width), static_cast<uint32_t>(height), tvg::ColorSpace::ABGR8888S) != tvg::Result::Success) {
         return false;
     }
-    uint32_t paintColor = 0xFF000000u;
-    float textSize = 0;
+    Brush brush;
     Surface surface{canvas, {}};
-    for (const PanelNode& root : document->roots) paintNode(&surface, document, &root, 0, 0, &paintColor, &textSize);
+    for (const PanelNode& root : document->roots) paintNode(&surface, document, &root, 0, 0, &brush);
     bool drew = canvas->draw(true) == tvg::Result::Success && canvas->sync() == tvg::Result::Success;
     delete canvas;
     if (!drew) return false;

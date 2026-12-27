@@ -67,6 +67,15 @@ struct PanelNode {
     int backgroundColorId = 0;
     uint32_t backgroundArgb = 0xFF000000;
     float radius = 0;
+    // The outline, drawn over the background unless that comes after it. A width of 0 is none.
+    float borderWidth = 0;
+    float borderRadius = 0;
+    int borderShape = 0;
+    bool borderOnEdge = false;
+    bool borderIsUnder = false;
+    bool borderIsRef = false;
+    int borderColorId = 0;
+    uint32_t borderArgb = 0;
     bool hasVisibility = false;
     int visibilityId = 0;
     int textId = 0;
@@ -88,6 +97,9 @@ struct PanelNode {
     int paintColorId = -1;
     bool hasPaint = false;
     bool paintIsRef = false;
+    // How a paint draws from here on: -1 when it does not say, 0 filled, 1 as an outline this wide.
+    int paintStyle = -1;
+    float paintStroke = -1;
     float x = 0;
     float y = 0;
     float w = 0;

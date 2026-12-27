@@ -543,6 +543,7 @@ struct Page : Writer {
         if (code == 205) word(0);
         if (code == 202 || code == 176 || code == 204) word(0).word(static_cast<uint32_t>(alignH)).word(static_cast<uint32_t>(alignV));
         if (code == 204) number(0);
+        if (code == 203) word(0).word(1).word(4).number(0);
         return *this;
     }
 
@@ -554,6 +555,12 @@ struct Page : Writer {
     Page& round(float radius) {
         op(54).number(radius).number(radius).number(radius).number(radius);
         return *this;
+    }
+
+    /** An outline in the colour [id] names, or in white when it is 0. [shape]: 0 square, 1 round ends, 2 rounded. */
+    Page& border(float width, float radius, int shape, int id = 0, bool onEdge = false) {
+        op(107).word(id > 0 ? 2 : 0).word(static_cast<uint32_t>(id)).word(onEdge ? 0 : 1).word(0).number(width).number(radius);
+        return number(1), number(1), number(1), number(1), word(static_cast<uint32_t>(shape)), *this;
     }
 
     Page& fill(float level) {
@@ -653,6 +660,144 @@ bool testRoundedClips() {
     passed &= check(at(60, 59) == BLACK && at(60, 60) == WHITE && at(60, 100) == WHITE, "and what hangs out below");
     passed &= check(at(1, 1) == BLACK, "what comes after the box is whole");
     passed &= check(at(9, 30) == WHITE && at(119, 119) == WHITE, "nothing is drawn outside");
+    return passed;
+}
+
+/** An outline follows the box and its corners, leaves the inside alone, takes no room, and changes colour with its variable. */
+bool testBorders() {
+    bool passed = true;
+    constexpr int LINE = 9;
+    for (bool onEdge : {false, true}) {
+        Page page;
+        page.header(120, 120);
+        page.op(138).word(LINE).word(0xFF00FF00u).named(LINE, 2, "line");
+        // A black page, and in its middle a box with no fill, a rounded one with a fill, and one that is all outline.
+        page.open(200).open(202, 2, 2).size(120, 120).fill(0);
+        page.open(202, 1, 4).size(100, 100).border(4, 0, 0, LINE, onEdge);
+        page.open(202, 2, 2).size(100, 100).open(202, 2, 2).size(60, 60).round(20).fill(1).border(6, 20, 2, LINE, onEdge);
+        page.open(202, 1, 4).size(8, 8).border(40, 0, 0).close(6);
+        PanelDocument document;
+        if (!loads(&document, page, "borders")) return false;
+        Painted painted = paint(&document);
+        std::string kind = onEdge ? " on the edge" : " inside";
+        auto at = [&](int x, int y) { return painted.at(document, x, y); };
+        constexpr uint32_t GREEN = 0xFF00FF00u;
+        // The square box starts at 10. On its edge the line goes from 8 to 12, inside from 10 to 14, corner included.
+        int first = onEdge ? 8 : 10;
+        for (int step = 0; step < 4; step++) {
+            passed &= check(at(first + step, 60) == GREEN && at(60, first + step) == GREEN, "the line" + kind);
+            passed &= check(at(first + step, first + step) == GREEN, "its corner" + kind);
+        }
+        passed &= check(at(first - 1, 60) == BLACK && at(first + 4, 60) == BLACK, "no wider" + kind);
+        passed &= check(at(20, 20) == BLACK, "a clear box stays clear" + kind);
+        // The rounded one starts at 30 and is cut to its own shape, so on the edge only the inner half shows.
+        passed &= check(at(29, 60) == BLACK && at(31, 60) == GREEN && at(35, 60) == (onEdge ? WHITE : GREEN), "a rounded line" + kind);
+        passed &= check(at(37, 60) == WHITE && at(31, 31) == BLACK && at(33, 33) == BLACK, "its fill and corner" + kind);
+        passed &= check(at(37, 37) == GREEN || onEdge, "the line goes round the corner" + kind);
+        const PanelNode* whole = findOp(document.roots, 202);
+        const PanelNode* inside = findOp(whole->children, 202);
+        passed &= check(inside->x == 10 && inside->w == 100, "a border takes no room" + kind);
+        // A live colour, and one that turns clear, are drawn again where they are and nowhere else.
+        for (const char* color : {"FFFF0000", "00000000", "FF0000FF"}) {
+            Painted before = paint(&document);
+            passed &= check(document.setVar("line", "c", color), "the colour changes" + kind);
+            Painted after = paint(&document);
+            passed &= check(before.pixels != after.pixels && missed(document, before, after) == 0, std::string("only the outline, in ") + color + kind);
+        }
+        if (!onEdge) passed &= check(at(60, 60) == WHITE, "a line as wide as its box fills it");
+    }
+    // Corners larger than a low box end it round: the straight part between them stays.
+    Page low;
+    low.header(100, 20);
+    low.open(200).open(202, 1, 4).size(100, 20).round(40).fill(1).close(2);
+    PanelDocument pill;
+    if (!loads(&pill, low, "pill")) return false;
+    Painted round = paint(&pill);
+    passed &= check(round.at(pill, 14, 1) == WHITE && round.at(pill, 1, 1) == BLACK, "a low box is a pill, not an oval");
+    // A fill that comes after the outline covers it, as in the Android player.
+    Page covered;
+    covered.header(40, 40);
+    covered.open(200).open(202, 1, 4).size(40, 40).border(4, 0, 0).fill(0).close(2);
+    PanelDocument document;
+    if (!loads(&document, covered, "covered")) return false;
+    passed &= check(paint(&document).at(document, 1, 20) == BLACK, "a later fill covers the outline");
+    return passed;
+}
+
+/** A drawing painted as an outline leaves its inside alone, and the next canvas fills again. */
+bool testOutlines() {
+    Page page;
+    page.header(120, 60);
+    page.open(200).open(203).size(120, 60).fill(0);
+    // A paint that draws outlines 4 wide, in white.
+    page.open(205).size(60, 60).op(40).word(5).word(4).word(WHITE).word(8 | 1 << 16).word(5).number(4);
+    page.op(51).number(10).number(10).number(50).number(50).number(8).number(8);
+    page.close();
+    page.open(205).size(60, 60).op(40).word(2).word(4).word(WHITE);
+    page.op(42).number(10).number(10).number(50).number(50);
+    page.close(3);
+    PanelDocument document;
+    if (!loads(&document, page, "outlines")) return false;
+    Painted painted = paint(&document);
+    auto at = [&](int x, int y) { return painted.at(document, x, y); };
+    bool passed = check(at(8, 30) == WHITE && at(11, 30) == WHITE && at(7, 30) == BLACK && at(12, 30) == BLACK, "an outline is as wide as it says");
+    passed &= check(at(30, 30) == BLACK, "and empty inside");
+    passed &= check(at(90, 30) == WHITE && at(69, 30) == BLACK, "the next canvas fills");
+    return passed;
+}
+
+/** A component with no size of its own is as large as what is in it and its padding, so its outline is too. */
+bool testWrappedSizes() {
+    bool passed = true;
+    for (int code : {202, 203, 204}) {
+        for (bool fills : {false, true}) {
+            Page page;
+            page.header(200, 200);
+            page.open(200).open(202, 1, 4).size(200, 200).open(code);
+            page.op(58).number(5).number(6).number(7).number(8);
+            page.border(2, 0, 0);
+            page.open(202).size(30, 20).close().open(202).size(40, 10);
+            // A child that takes all there is makes its parent do so too.
+            if (fills) page.op(16).word(1).number(1);
+            page.close(4);
+            PanelDocument document;
+            if (!loads(&document, page, "wrapped")) return false;
+            document.layout();
+            const PanelNode* outer = findOp(document.roots, 202);
+            const PanelNode* wrapped = findOp(outer->children, code);
+            float width = fills ? 200.f : (code == 203 ? 30.f + 40.f : 40.f) + 12.f;
+            float height = (code == 204 ? 30.f : 20.f) + 14.f;
+            std::string what = std::to_string(code) + " is " + std::to_string(wrapped->w) + " by " + std::to_string(wrapped->h);
+            passed &= check(std::fabs(wrapped->w - width) < 0.1f && std::fabs(wrapped->h - height) < 0.1f, what);
+            passed &= check(findOp(wrapped->children, 202)->x == 5 && findOp(wrapped->children, 202)->y == 6, what + ", inside its padding");
+        }
+    }
+    // What is larger than its box is made to fit, and stays inside.
+    for (int code : {202, 203}) {
+        Page tight;
+        tight.header(100, 100);
+        tight.open(200).open(code, 2, 2).size(100, 20).open(202).size(60, 50).close(3);
+        PanelDocument squeezed;
+        if (!loads(&squeezed, tight, "tight")) return false;
+        squeezed.layout();
+        const PanelNode* kid = findOp(findOp(squeezed.roots, code)->children, 202);
+        passed &= check(kid->y == 0 && kid->h == 20, "too tall for " + std::to_string(code) + ": " + std::to_string(kid->y) + ", " + std::to_string(kid->h));
+    }
+    passed &= check(std::fabs(panelTextLine(2048.f) - 2400.f) < 0.5f, "a line is as high as on Android");
+    // With nothing to show it has no size, and gets one with its words.
+    Page page;
+    page.header(200, 100);
+    page.text(5, "").named(5, 0, "words");
+    page.open(200).open(202, 1, 4).size(200, 100).fill(1).open(202).fill(0).op(239).word(5);
+    page.bytes.insert(page.bytes.end(), {0, 0});
+    page.close(4);
+    PanelDocument document;
+    if (!loads(&document, page, "empty words")) return false;
+    Painted before = paint(&document);
+    passed &= check(before.at(document, 0, 5) == WHITE, "no words, no box");
+    document.setVar("words", "s", "Lamp");
+    Painted after = paint(&document);
+    passed &= check(after.at(document, 0, 5) == BLACK && missed(document, before, after) == 0, "the box comes with its words");
     return passed;
 }
 
@@ -826,6 +971,9 @@ bool testFixes() {
     passed &= testStandby();
     passed &= testCurves();
     passed &= testRoundedClips();
+    passed &= testBorders();
+    passed &= testOutlines();
+    passed &= testWrappedSizes();
     passed &= testFitBox();
     passed &= testPixels();
     passed &= testAnchoredText();
