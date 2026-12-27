@@ -282,7 +282,7 @@ struct World {
     Picture wait(const Notice& notice) const {
         Turn turn(rotation, width, height);
         SimulatedHardware upright(turn.width, turn.height, [] { return int64_t{0}; });
-        drawNotice(&upright, turn.width, turn.height, notice, false);
+        drawNotice(&upright, turn.width, turn.height, notice);
         Picture glass;
         turn.toGlass(upright.glass, &glass);
         return glass;

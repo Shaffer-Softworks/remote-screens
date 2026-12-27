@@ -242,7 +242,7 @@ bool Bridge::drawWait() {
     shownWait = next;
     picture.resize(static_cast<size_t>(turn.width) * static_cast<size_t>(turn.height));
     PictureGlass glass(&picture, turn.width);
-    drawNotice(&glass, turn.width, turn.height, next, false);
+    drawNotice(&glass, turn.width, turn.height, next);
     page->isChanged = true;
     return true;
 }

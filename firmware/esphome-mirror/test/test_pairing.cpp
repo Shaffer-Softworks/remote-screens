@@ -429,7 +429,7 @@ void testNotices() {
     World world;
     auto isShown = [&](const Notice& notice, const std::string& what) {
         SimulatedHardware fresh(WIDTH, HEIGHT, [] { return int64_t{0}; });
-        drawNotice(&fresh, WIDTH, HEIGHT, notice, false);
+        drawNotice(&fresh, WIDTH, HEIGHT, notice);
         check(world.hardware.glass == fresh.glass, what);
     };
     const Notice address{Notice::Kind::ADDRESS, world.hardware.network};
@@ -485,7 +485,7 @@ void testNotices() {
     if (!slow.showCode()) return;
     for (int second = 0; second < 125; second++) slow.run(1000);
     SimulatedHardware fresh(WIDTH, HEIGHT, [] { return int64_t{0}; });
-    drawNotice(&fresh, WIDTH, HEIGHT, address, false);
+    drawNotice(&fresh, WIDTH, HEIGHT, address);
     check(slow.hardware.glass == fresh.glass, "when the time is up the address is back");
 }
 

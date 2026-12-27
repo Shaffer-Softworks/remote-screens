@@ -10,10 +10,9 @@ constexpr int FULL_SHADE = 15;
 constexpr int OPAQUE = 255;
 constexpr float MIDDLE = 0.5f;
 
-/** The corners of a tick and half the width of its line, as parts of its size. */
-constexpr float TICK_X[] = {0.28f, 0.44f, 0.73f};
-constexpr float TICK_Y[] = {0.52f, 0.67f, 0.36f};
-constexpr float TICK_HALF = 0.045f;
+/** The colours of the logo. Its lines go from the first at the top through the second to the third at the bottom. */
+constexpr int LOGO_LINE[3][3] = {{0x00, 0xD9, 0xFF}, {0x0A, 0x9B, 0xFF}, {0x0A, 0x72, 0xFF}};
+constexpr uint32_t LOGO_FIELD = 0x0A2F86;
 
 int coverageOf(float amount) {
     return static_cast<int>(std::clamp(amount, 0.0f, 1.0f) * OPAQUE);
@@ -91,28 +90,34 @@ void drawText(const Canvas& canvas, const Part& part, const Area& seen) {
     }
 }
 
-/** How far a point is from the line between two others. */
-float distance(float x, float y, float fromX, float fromY, float toX, float toY) {
-    float alongX = toX - fromX;
-    float alongY = toY - fromY;
-    float along = ((x - fromX) * alongX + (y - fromY) * alongY) / (alongX * alongX + alongY * alongY);
-    along = std::clamp(along, 0.0f, 1.0f);
-    return std::hypot(x - fromX - along * alongX, y - fromY - along * alongY);
+/** The colour of the logo's lines in row [y] of [size]. */
+uint32_t lineColor(int y, int size) {
+    int place = 2 * OPAQUE * y / size;
+    const int* from = LOGO_LINE[place / OPAQUE];
+    const int* to = from + 3;
+    uint32_t color = 0;
+    for (int part = 0; part < 3; part++) color = color << 8 | static_cast<uint32_t>(from[part] + (to[part] - from[part]) * (place % OPAQUE) / OPAQUE);
+    return color;
 }
 
-void drawTick(const Canvas& canvas, const Part& part, const Area& seen) {
-    float size = static_cast<float>(part.area.width);
+void drawLogo(const Canvas& canvas, const Part& part, const Area& seen) {
+    const Logo& logo = *part.logo;
     for (int y = seen.y; y < seen.y + seen.height; y++) {
-        for (int x = seen.x; x < seen.x + seen.width; x++) {
-            float across = static_cast<float>(x - part.area.x) + MIDDLE;
-            float down = static_cast<float>(y - part.area.y) + MIDDLE;
-            float nearest = size;
-            for (int line = 0; line < 2; line++) {
-                nearest = std::min(nearest, distance(across, down, TICK_X[line] * size, TICK_Y[line] * size,
-                                                     TICK_X[line + 1] * size, TICK_Y[line + 1] * size));
+        int row = y - part.area.y;
+        uint32_t line = lineColor(row, logo.size);
+        const uint8_t* run = logo.runs + logo.rows[row];
+        for (int x = part.area.x; x < part.area.x + logo.size; run++) {
+            bool isEdge = *run >= Logo::LINE_ON_CLEAR;
+            int count = isEdge ? 1 : *run % Logo::LONGEST + 1;
+            int kind = isEdge ? *run & ~FULL_SHADE : *run / Logo::LONGEST;
+            int coverage = isEdge ? (*run & FULL_SHADE) * OPAQUE / FULL_SHADE : OPAQUE;
+            int end = std::min(x + count, seen.x + seen.width);
+            for (int at = std::max(x, seen.x); at < end && kind != Logo::CLEAR; at++) {
+                if (kind == Logo::LINE_ON_FIELD) canvas.blend(at, y, LOGO_FIELD, OPAQUE);
+                bool isField = kind == Logo::FIELD || kind == Logo::FIELD_ON_CLEAR;
+                canvas.blend(at, y, isField ? LOGO_FIELD : line, coverage);
             }
-            int coverage = coverageOf(TICK_HALF * size + MIDDLE - nearest);
-            if (coverage > 0) canvas.blend(x, y, part.color, coverage);
+            x += count;
         }
     }
 }
@@ -143,7 +148,7 @@ void paint(Glass* glass, const std::vector<Part>& parts, const Area& area) {
             switch (part.kind) {
                 case Part::Kind::BOX: drawBox(canvas, part, seen); break;
                 case Part::Kind::TEXT: drawText(canvas, part, seen); break;
-                case Part::Kind::TICK: drawTick(canvas, part, seen); break;
+                case Part::Kind::LOGO: drawLogo(canvas, part, seen); break;
             }
         }
         glass->show({canvas.area.x, canvas.area.y, canvas.area.width, canvas.area.height, mirror::Encoding::RAW});

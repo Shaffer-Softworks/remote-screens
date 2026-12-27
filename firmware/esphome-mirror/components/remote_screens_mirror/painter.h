@@ -6,6 +6,7 @@
 
 #include "board_loop.h"
 #include "letters.h"
+#include "logo.h"
 
 struct Area {
     int x = 0;
@@ -16,7 +17,7 @@ struct Area {
 
 /** One thing on the glass. Later ones go over earlier ones. */
 struct Part {
-    enum class Kind { BOX, TEXT, TICK };
+    enum class Kind { BOX, TEXT, LOGO };
 
     Kind kind = Kind::BOX;
     Area area;
@@ -30,6 +31,9 @@ struct Part {
     /** Of a text, which is one line. */
     const Font* font = nullptr;
     std::string words;
+
+    /** Of a logo, which has colours of its own. */
+    const Logo* logo = nullptr;
 };
 
 /** The letter in [font], or null when it has none. */

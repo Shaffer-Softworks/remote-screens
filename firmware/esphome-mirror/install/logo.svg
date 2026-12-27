@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="560 328 384 384" width="384" height="384">
+  <defs>
+    <linearGradient id="line" x1="0" y1="333" x2="0" y2="705" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#00D9FF" />
+      <stop offset="0.5" stop-color="#0A9BFF" />
+      <stop offset="1" stop-color="#0A72FF" />
+    </linearGradient>
+    <mask id="cuts" maskUnits="userSpaceOnUse" x="560" y="328" width="384" height="384">
+      <path d="M560 328H944V712H560Z" fill="#fff" />
+      <path d="M688 330L658 360H672L700 330ZM812 678L782 708H812L842 678Z" fill="#000" />
+    </mask>
+  </defs>
+  <rect x="578" y="345" width="347" height="347" rx="42" fill="#0A2F86" mask="url(#cuts)" />
+  <g fill="none" stroke="url(#line)" stroke-width="26">
+    <path d="M660 346H621Q578 346 578 389V649Q578 692 621 692H785" />
+    <path d="M715 563L656 503V402L712 346H882Q925 346 925 389V649Q925 692 882 692H842" stroke-linejoin="round" />
+    <path d="M836 421H752A38 38 0 0 0 752 497H790L842 548V588Q842 626 804 626H658" stroke-linejoin="round" />
+  </g>
+  <g fill="url(#line)">
+    <path d="M659 333H686L659 359ZM784 679H809L784 705ZM843 679V705H815L835 685Q840 679 843 679Z" />
+    <circle cx="715" cy="563" r="23" />
+    <circle cx="836" cy="421" r="23" />
+    <circle cx="658" cy="625" r="23" />
+  </g>
+</svg>

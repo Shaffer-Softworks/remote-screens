@@ -245,7 +245,7 @@ void BoardLoop::finishPairing() {
     // The bridge has to connect again before the first page comes.
     notice = {Notice::Kind::PAIRED};
     startedAt = hardware->nowUs();
-    drawNotice(hardware, width, height, notice, false);
+    drawNotice(hardware, width, height, notice);
 }
 
 Notice BoardLoop::codeNotice() const {
@@ -258,7 +258,7 @@ void BoardLoop::ask(Question next, const Notice& asked) {
     question = next;
     askedAt = hardware->nowUs();
     hasPicture = false;
-    drawNotice(hardware, width, height, asked, false);
+    drawNotice(hardware, width, height, asked);
     shownSeconds = asked.secondsLeft;
     hardware->light(FULL_LIGHT);
     // Whatever comes after this has to be drawn on an empty glass.
@@ -423,9 +423,9 @@ void BoardLoop::keepNotice() {
     Notice next = nextNotice();
     if (next == notice) return;
     bool isFirst = !hasPicture && notice.kind == Notice::Kind::NONE;
-    drawNotice(hardware, width, height, next, hasPicture);
+    drawNotice(hardware, width, height, next);
     if (isFirst) hardware->light(FULL_LIGHT);
     // A notice of its own takes the place of the page.
-    if (!isBox(next)) hasPicture = false;
+    if (!isMark(next)) hasPicture = false;
     notice = next;
 }

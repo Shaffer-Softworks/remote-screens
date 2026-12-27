@@ -36,6 +36,7 @@ add_library(mirror_common STATIC
     ${COMPONENT}/mirror_protocol.cpp
     ${COMPONENT}/board_loop.cpp
     ${COMPONENT}/letters.cpp
+    ${COMPONENT}/logo.cpp
     ${COMPONENT}/notice.cpp
     ${COMPONENT}/painter.cpp
     ${COMPONENT}/secure.cpp

@@ -34,13 +34,23 @@ struct Look {
 
     /** Cards, bars and buttons get no wider, so that they stay together on a wide glass. */
     int widest;
+
+    /** In the middle: when the panel starts, when it is paired, and without a connection. */
+    const Logo* startLogo;
+    const Logo* pairedLogo;
+    const Logo* lostLogo;
+
+    /** With a title, in the corner of a page, and in the mark on somebody's page. */
+    const Logo* titleLogo;
+    const Logo* cornerLogo;
+    const Logo* markLogo;
 };
 
 constexpr Look LOOKS[] = {
-    {700, &FONT_20, &FONT_40, &FONT_30, &FONT_56, 40, 20, 16, 8, 84, 640},
-    {460, &FONT_18, &FONT_30, &FONT_24, &FONT_40, 28, 16, 12, 6, 60, 480},
-    {300, &FONT_14, &FONT_24, &FONT_20, &FONT_30, 22, 12, 10, 4, 42, 436},
-    {0, &FONT_12, &FONT_20, &FONT_18, &FONT_24, 14, 8, 8, 3, 34, 240},
+    {700, &FONT_20, &FONT_40, &FONT_30, &FONT_56, 40, 20, 16, 8, 84, 640, &LOGO_260, &LOGO_200, &LOGO_200, &LOGO_96, &LOGO_52, &LOGO_52},
+    {460, &FONT_18, &FONT_30, &FONT_24, &FONT_40, 28, 16, 12, 6, 60, 480, &LOGO_200, &LOGO_160, &LOGO_132, &LOGO_72, &LOGO_40, &LOGO_40},
+    {300, &FONT_14, &FONT_24, &FONT_20, &FONT_30, 22, 12, 10, 4, 42, 436, &LOGO_132, &LOGO_112, &LOGO_96, &LOGO_52, &LOGO_30, &LOGO_28},
+    {0, &FONT_12, &FONT_20, &FONT_18, &FONT_24, 14, 8, 8, 3, 34, 240, &LOGO_96, &LOGO_72, &LOGO_72, &LOGO_36, &LOGO_24, &LOGO_20},
 };
 
 /** From large to small, for words that have to fit on one line. */
@@ -60,7 +70,12 @@ struct Content {
     std::vector<Field> fields;
     std::string code;
     std::string button;
-    bool hasTick = false;
+
+    /** Of the look, in the middle above the title. Then the words are in the middle too. */
+    const Logo* Look::*largeLogo = nullptr;
+
+    /** With the logo next to it, for a low glass. Without one the logo is in the corner. */
+    std::string shortTitle;
     std::string hint;
 };
 
@@ -86,12 +101,13 @@ Content contentOf(const Notice& notice) {
             content.hint = "If it wasn't you, leave it. This closes by itself.";
             break;
         case Notice::Kind::PAIRED:
-            content.hasTick = true;
+            content.largeLogo = &Look::pairedLogo;
             content.title = "Paired";
             content.line = "Your page is on its way.";
             break;
         case Notice::Kind::HOTSPOT:
             content.title = "Connect this panel to Wi-Fi";
+            content.shortTitle = "Connect to Wi-Fi";
             content.fields = {{"Network", notice.value}, {"Password", notice.detail}};
             content.hint = "Join this network on your phone, then choose your own.";
             break;
@@ -101,19 +117,24 @@ Content contentOf(const Notice& notice) {
             content.hint = "To keep it paired, leave it. This closes by itself.";
             break;
         case Notice::Kind::CONNECTING:
-            content.title = "Connecting";
-            content.line = notice.value;
+            content.largeLogo = &Look::lostLogo;
+            content.title = "No connection";
+            content.line = "Trying again by itself. Your page comes back when the add-on answers.";
+            content.hint = "Panel address: " + notice.value;
             break;
         case Notice::Kind::OFFLINE:
-            content.title = "Offline";
-            content.line = "No network connection";
+            content.largeLogo = &Look::lostLogo;
+            content.title = "No connection";
+            content.line = "This panel is not on your network. It keeps trying by itself.";
             break;
         case Notice::Kind::RECONNECTING: content.title = "Reconnecting"; break;
         case Notice::Kind::START:
+            content.largeLogo = &Look::startLogo;
             content.title = "Remote Screens";
             content.line = "One moment.";
             break;
         case Notice::Kind::LOADING:
+            content.largeLogo = &Look::startLogo;
             content.title = "Loading your page";
             content.line = "Waiting for Remote Screens.";
             break;
@@ -166,7 +187,7 @@ public:
 
     void lines(const Font& font, const std::string& said, uint32_t color) {
         for (const std::string& line : wrap(font, said, width)) {
-            words(font, line, left, y, color);
+            words(font, line, isCentred ? left + (width - widthOf(font, line)) / 2 : left, y, color);
             y += font.lineHeight;
         }
     }
@@ -236,11 +257,22 @@ public:
         y += height;
     }
 
-    void tick() {
-        int size = look.digitWidth * 3 / 2;
-        box({left, y, size, size}, ACCENT, size / 2);
-        layout.parts.push_back({Part::Kind::TICK, {left, y, size, size}, PAGE, 0, nullptr, ""});
-        y += size;
+    void logo(const Logo& mark, int x, int top) {
+        Part part;
+        part.kind = Part::Kind::LOGO;
+        part.area = {x, top, mark.size, mark.size};
+        part.logo = &mark;
+        layout.parts.push_back(part);
+    }
+
+    /** Puts [mark] at the right end, from [top] down, unless something is there. The first part is the page itself. */
+    void cornerLogo(const Logo& mark, int top) {
+        int x = left + width - mark.size;
+        int room = look.gap / 2;
+        bool isTaken = std::any_of(layout.parts.begin() + 1, layout.parts.end(), [&](const Part& part) {
+            return part.area.x + part.area.width > x - room && part.area.y + part.area.height > top && part.area.y < top + mark.size + room;
+        });
+        if (!isTaken) logo(mark, x, top);
     }
 
     /** Moves everything from part [first] on by [by] pixels. */
@@ -254,16 +286,21 @@ public:
     const int left;
     const int width;
     const int blockWidth;
+    bool isCentred = false;
     int codeWidth = 0;
     int y = 0;
     NoticeLayout layout;
 };
 
-NoticeLayout layOutPage(const Content& content, const Notice& notice, const Look& look, int width, int height, bool hasHint) {
+NoticeLayout layOutPage(const Content& content, const Notice& notice, const Look& look, int width, int height, bool isLow, bool hasHint) {
     Placer placer(look, look.padding, width - 2 * look.padding);
+    placer.isCentred = content.largeLogo != nullptr;
     placer.box({0, 0, width, height}, PAGE, 0);
     placer.y = look.padding;
+    int corner = placer.y;
     if (content.step > 0) {
+        // Next to the number of the step, below the bars.
+        corner += look.bar + look.gap / 2;
         placer.steps(content.step);
         placer.y += look.gap;
     }
@@ -280,11 +317,21 @@ NoticeLayout layOutPage(const Content& content, const Notice& notice, const Look
 
     size_t middle = placer.layout.parts.size();
     placer.y = top;
-    if (content.hasTick) {
-        placer.tick();
-        placer.y += look.gap;
+    if (content.largeLogo != nullptr) {
+        const Logo& logo = *(look.*content.largeLogo);
+        placer.logo(logo, (width - logo.size) / 2, placer.y);
+        placer.y += logo.size + look.gap;
     }
-    placer.lines(*look.title, content.title, INK);
+    if (!content.shortTitle.empty()) placer.logo(*look.titleLogo, placer.left, placer.y);
+    if (!content.shortTitle.empty() && isLow) {
+        int size = look.titleLogo->size;
+        const Font& font = fontFor(*look.title, content.shortTitle, placer.width - size - look.gap);
+        placer.words(font, content.shortTitle, placer.left + size + look.gap, placer.y + (size - font.lineHeight) / 2, INK);
+        placer.y += size;
+    } else {
+        if (!content.shortTitle.empty()) placer.y += look.titleLogo->size + look.gap;
+        placer.lines(*look.title, content.title, INK);
+    }
     if (!content.line.empty()) {
         placer.y += look.gap / 2;
         placer.lines(*look.small, content.line, QUIET);
@@ -299,64 +346,53 @@ NoticeLayout layOutPage(const Content& content, const Notice& notice, const Look
     }
     int room = bottom - placer.y;
     placer.moveDown(middle, std::max(0, room / 2));
+    if (content.largeLogo == nullptr && content.shortTitle.empty()) placer.cornerLogo(*look.cornerLogo, corner);
     placer.layout.fits = room >= 0;
     return placer.layout;
 }
 
-NoticeLayout layOutBox(const Content& content, const Look& look, int width, int height, bool isOnPage) {
-    int margin = look.gap;
-    int boxWidth = std::min(width - 2 * margin, look.widest);
-    int boxHeight = look.title->lineHeight + look.small->lineHeight + 2 * look.gap;
-    int left = (width - boxWidth) / 2;
-    if (content.line.empty()) {
-        // Only a mark, where the box comes later.
-        Area mark{left, margin, widthOf(*look.small, content.title) + 2 * look.gap, look.small->lineHeight + look.gap};
-        Placer placer(look, left + look.gap, mark.width - 2 * look.gap);
-        placer.box(mark, CARD, 0);
-        placer.y = margin + look.gap / 2;
-        placer.lines(*look.small, content.title, INK);
-        placer.layout.box = mark;
-        return placer.layout;
-    }
-    int top = isOnPage ? margin : (height - boxHeight) / 2;
-    Placer placer(look, left + look.gap, boxWidth - 2 * look.gap);
-    if (!isOnPage) placer.box({0, 0, width, height}, PAGE, 0);
-    // The line around it keeps it apart from a page that is dark too. Its corners are square where the page shows through.
-    placer.box({left, top, boxWidth, boxHeight}, LINE, isOnPage ? 0 : look.radius);
-    placer.box({left + 2, top + 2, boxWidth - 4, boxHeight - 4}, CARD, isOnPage ? 0 : look.radius - 2);
-    placer.y = top + look.gap;
-    placer.lines(*look.title, content.title, INK);
-    placer.lines(*look.small, content.line, QUIET);
-    placer.layout.box = {left, top, boxWidth, boxHeight};
-    placer.layout.fits = placer.y <= top + boxHeight - look.gap;
+/** A mark in the corner of the page that is there. */
+NoticeLayout layOutMark(const Content& content, const Look& look) {
+    const Logo& logo = *look.markLogo;
+    int indent = look.gap + logo.size + look.gap / 2;
+    int height = std::max(look.small->lineHeight, logo.size) + look.gap;
+    Area mark{look.gap, look.gap, indent + widthOf(*look.small, content.title) + look.gap, height};
+    Placer placer(look, mark.x + indent, mark.width - indent - look.gap);
+    // Its corners are square, as the page shows through round ones.
+    placer.box(mark, CARD, 0);
+    placer.logo(logo, mark.x + look.gap, mark.y + (height - logo.size) / 2);
+    placer.y = mark.y + (height - look.small->lineHeight) / 2;
+    placer.lines(*look.small, content.title, INK);
+    placer.layout.box = mark;
     return placer.layout;
 }
 
 }  // namespace
 
-bool isBox(const Notice& notice) {
-    return notice.kind == Notice::Kind::RECONNECTING || notice.kind == Notice::Kind::CONNECTING || notice.kind == Notice::Kind::OFFLINE;
+bool isMark(const Notice& notice) {
+    return notice.kind == Notice::Kind::RECONNECTING;
 }
 
-NoticeLayout layOut(const Notice& notice, int width, int height, bool isOnPage) {
+NoticeLayout layOut(const Notice& notice, int width, int height) {
     Content content = contentOf(notice);
-    NoticeLayout layout;
     for (const Look& look : LOOKS) {
         if (look.from > std::min(width, height)) continue;
-        layout = isBox(notice) ? layOutBox(content, look, width, height, isOnPage) : layOutPage(content, notice, look, width, height, true);
-        if (layout.fits) return layout;
+        if (isMark(notice)) return layOutMark(content, look);
+        for (bool isLow : {false, true}) {
+            NoticeLayout layout = layOutPage(content, notice, look, width, height, isLow, true);
+            if (layout.fits) return layout;
+        }
     }
     // The advice at the bottom is what a very small glass can do without.
-    const Look& smallest = *std::prev(std::end(LOOKS));
-    return isBox(notice) ? layout : layOutPage(content, notice, smallest, width, height, false);
+    return layOutPage(content, notice, *std::prev(std::end(LOOKS)), width, height, true, false);
 }
 
-void drawNotice(Glass* glass, int width, int height, const Notice& notice, bool isOnPage) {
-    NoticeLayout layout = layOut(notice, width, height, isOnPage);
-    paint(glass, layout.parts, isBox(notice) && isOnPage ? layout.box : Area{0, 0, width, height});
+void drawNotice(Glass* glass, int width, int height, const Notice& notice) {
+    NoticeLayout layout = layOut(notice, width, height);
+    paint(glass, layout.parts, isMark(notice) ? layout.box : Area{0, 0, width, height});
 }
 
 void drawClock(Glass* glass, int width, int height, const Notice& notice) {
-    NoticeLayout layout = layOut(notice, width, height, false);
+    NoticeLayout layout = layOut(notice, width, height);
     paint(glass, layout.parts, layout.clock);
 }

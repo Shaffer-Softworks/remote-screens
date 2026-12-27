@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <arpa/inet.h>
 #include <fcntl.h>
 #include <netinet/in.h>
@@ -79,7 +80,9 @@ struct Door {
 
 /** The bridge with no size of its own, and an add-on that welcomes everybody. */
 struct World {
-    World() {
+    World() { startBridge(); }
+
+    void startBridge() {
         BridgeSettings settings;
         settings.server = "127.0.0.1:" + std::to_string(addon.port);
         settings.deviceId = "test";
@@ -276,30 +279,27 @@ void checkLayout(const NoticeLayout& layout, const std::string& name, int width,
         texts.push_back(part);
     }
     check(!texts.empty(), name + " says something");
+    bool hasLogo = std::any_of(layout.parts.begin(), layout.parts.end(), [](const Part& part) { return part.kind == Part::Kind::LOGO; });
+    check(hasLogo, name + " has the logo");
 }
 
 void testNotices() {
     for (const auto& size : NOTICE_SIZES) {
         for (const auto& known : NOTICES) {
             std::string name = std::string(known.first) + " at " + std::to_string(size.first) + "x" + std::to_string(size.second);
-            bool isMark = known.second.kind == Notice::Kind::RECONNECTING;
-            if (isMark) {
-                // It is only ever on a page, and what comes next has to cover it.
-                NoticeLayout mark = layOut(known.second, size.first, size.second, true);
-                checkLayout(mark, name, size.first, size.second);
-                check(isInside(mark.box, layOut({Notice::Kind::CONNECTING, "10.0.0.1"}, size.first, size.second, true).box), name + " is covered by the notice after it");
-                continue;
-            }
-            for (bool isOnPage : {false, true}) checkLayout(layOut(known.second, size.first, size.second, isOnPage), name, size.first, size.second);
+            checkLayout(layOut(known.second, size.first, size.second), name, size.first, size.second);
+            // This one is only ever on a page.
+            if (isMark(known.second)) continue;
             SimulatedHardware hardware(size.first, size.second, [] { return int64_t{0}; });
-            drawNotice(&hardware, size.first, size.second, known.second, false);
+            drawNotice(&hardware, size.first, size.second, known.second);
             check(hardware.pixelsShown == int64_t{size.first} * size.second, name + " is drawn once, over the whole glass");
         }
     }
     // On the smallest glass that a hello can have not everything fits, but nothing is drawn outside it.
     for (const auto& known : NOTICES) {
         SimulatedHardware hardware(120, 120, [] { return int64_t{0}; });
-        drawNotice(&hardware, 120, 120, known.second, false);
+        drawNotice(&hardware, 120, 120, known.second);
+        if (isMark(known.second)) continue;
         check(hardware.pixelsShown == 120 * 120, std::string(known.first) + " is drawn at 120x120");
     }
 }
@@ -310,13 +310,13 @@ void testNoticeClock() {
         SimulatedHardware hardware(size.first, size.second, [] { return int64_t{0}; });
         SimulatedHardware fresh(size.first, size.second, [] { return int64_t{0}; });
         Notice notice{Notice::Kind::CODE, "408888", "", 120, 120};
-        drawNotice(&hardware, size.first, size.second, notice, false);
+        drawNotice(&hardware, size.first, size.second, notice);
         for (int left : {119, 100, 99, 60, 59, 10, 9, 1, 0}) {
             notice.secondsLeft = left;
             hardware.pixelsShown = 0;
             drawClock(&hardware, size.first, size.second, notice);
             check(hardware.pixelsShown < size.first * size.second / 6, "only the time is drawn again" + name);
-            drawNotice(&fresh, size.first, size.second, notice, false);
+            drawNotice(&fresh, size.first, size.second, notice);
             check(hardware.glass == fresh.glass, "the time leaves nothing behind" + name);
         }
     }
@@ -330,11 +330,11 @@ void testNoticeOverPage() {
     Picture page = world.hardware->glass;
     check(world.hardware->frame > 0, "the bridge has drawn on the glass");
     world.bridge.reset();
-    // The glass as it has to look with [notice] over the page.
+    // The glass as it has to look with the mark of [notice] on the page.
     auto isOnlyChangedBy = [&](const Notice& notice) {
         SimulatedHardware expected(320, 480, [] { return int64_t{0}; });
         expected.glass = page;
-        drawNotice(&expected, 320, 480, notice, true);
+        drawNotice(&expected, 320, 480, notice);
         return expected.glass != page && world.hardware->glass == expected.glass;
     };
     world.run(3000);
@@ -346,18 +346,23 @@ void testNoticeOverPage() {
     check(isOnlyChangedBy({Notice::Kind::RECONNECTING}), "also without a network");
     world.hardware->network = "192.168.1.50";
     world.run(4000);
-    check(isOnlyChangedBy({Notice::Kind::CONNECTING, "192.168.1.50"}), "after fifteen seconds the address is there, on the page");
+    SimulatedHardware fresh(320, 480, [] { return int64_t{0}; });
+    drawNotice(&fresh, 320, 480, {Notice::Kind::CONNECTING, "192.168.1.50"});
+    check(world.hardware->glass == fresh.glass, "after fifteen seconds that takes the whole glass, with the address");
     world.hardware->network.clear();
     world.run(100);
     world.hardware->ownNetwork = {"PANEL-12AB34", "ABCDEFGH2345"};
     world.run(100);
-    SimulatedHardware fresh(320, 480, [] { return int64_t{0}; });
-    drawNotice(&fresh, 320, 480, {Notice::Kind::HOTSPOT, "PANEL-12AB34", "ABCDEFGH2345"}, false);
+    drawNotice(&fresh, 320, 480, {Notice::Kind::HOTSPOT, "PANEL-12AB34", "ABCDEFGH2345"});
     check(world.hardware->glass == fresh.glass, "setting up the network takes the whole glass");
     world.hardware->ownNetwork = {};
     world.run(100);
-    drawNotice(&fresh, 320, 480, {Notice::Kind::OFFLINE}, false);
+    drawNotice(&fresh, 320, 480, {Notice::Kind::OFFLINE});
     check(world.hardware->glass == fresh.glass, "and leaves nothing behind");
+    world.hardware->network = "192.168.1.50";
+    world.startBridge();
+    world.run(8000);
+    check(world.hardware->glass == page, "the whole page is back with the bridge");
 }
 
 }  // namespace
