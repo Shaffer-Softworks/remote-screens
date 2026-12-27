@@ -5,7 +5,10 @@ import { api } from '../api'
 import {
   canAskForCode,
   codeDigits,
+  hasOtherShape,
   panelMessage,
+  ROTATIONS,
+  rotationName,
   type Esp32PanelStatus,
 } from '../model/esp32Panel'
 import { state } from '../store'
@@ -83,6 +86,20 @@ async function sendCode(panel: Esp32PanelStatus): Promise<void> {
   await run(() => api.typeEsp32PanelCode(panel.deviceId, code))
 }
 
+async function rotate(panel: Esp32PanelStatus, event: Event): Promise<void> {
+  const list = event.target as HTMLSelectElement
+  const turned = await run(() => api.rotateEsp32Panel(panel.deviceId, Number(list.value)))
+  // A refused choice must not stay on show.
+  if (!turned) list.value = String(panel.rotation ?? 0)
+}
+
+/** The screen it shows, when that was designed for a page of the other shape. */
+function misfit(panel: Esp32PanelStatus): string | undefined {
+  const player = state.players.find(entry => entry.deviceId === panel.deviceId)
+  const screen = screens.value.find(entry => entry.id === player?.screenId)
+  return hasOtherShape(player, screen) ? screen?.name : undefined
+}
+
 async function remove(panel: Esp32PanelStatus): Promise<void> {
   if (!confirm(`Remove ${panel.name}? Its key is deleted, so it has to be reset and paired again.`)) return
   await run(() => api.removeEsp32Panel(panel.deviceId))
@@ -120,9 +137,19 @@ async function remove(panel: Esp32PanelStatus): Promise<void> {
             >
               Show a code
             </button>
+            <label class="rotation">
+              Rotation
+              <select :value="panel.rotation ?? 0" :disabled="busy" @change="rotate(panel, $event)">
+                <option v-for="degrees in ROTATIONS" :key="degrees" :value="degrees">{{ rotationName(degrees, panel) }}</option>
+              </select>
+            </label>
             <button class="danger" :disabled="busy" @click="remove(panel)">Remove</button>
           </div>
           <p role="status">{{ panelMessage(panel) }}</p>
+          <p v-if="misfit(panel)" class="misfit">
+            The screen {{ misfit(panel) }} was designed for the other shape, so parts of it may not fit. Turn
+            the panel, or choose or resize a screen.
+          </p>
           <form v-if="panel.state === 'waiting_for_code'" class="row" @submit.prevent="sendCode(panel)">
             <input
               class="code"
@@ -137,6 +164,11 @@ async function remove(panel: Esp32PanelStatus): Promise<void> {
           </form>
         </li>
       </ul>
+
+      <p v-if="panels.length" class="muted">
+        Rotation turns the page to the right. Messages that the panel draws itself, such as its pairing
+        code, stay as they are.
+      </p>
 
       <form class="add" @submit.prevent="add">
         <h3>Add a panel</h3>
@@ -207,6 +239,20 @@ async function remove(panel: Esp32PanelStatus): Promise<void> {
 
 .panel small {
   display: block;
+}
+
+.rotation {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rotation select {
+  width: auto;
+}
+
+.misfit {
+  color: var(--warning);
 }
 
 .code {

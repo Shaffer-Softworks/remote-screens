@@ -8,6 +8,7 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
+import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 import io.ktor.server.util.getOrFail
 import kotlinx.serialization.Serializable
@@ -19,6 +20,9 @@ data class AddEsp32PanelRequest(val address: String, val name: String = "", val 
 
 @Serializable
 data class Esp32PanelCodeRequest(val code: String)
+
+@Serializable
+data class Esp32PanelRotationRequest(val rotation: Int)
 
 /** Mounted only on the editor server, inside its ingress protection. */
 fun Route.esp32PanelRoutes(panels: Esp32PanelService) {
@@ -42,6 +46,11 @@ fun Route.esp32PanelRoutes(panels: Esp32PanelService) {
             post("/code") {
                 val request = call.receive<Esp32PanelCodeRequest>()
                 call.panelOperation { call.respond(panels.typeCode(call.parameters.getOrFail("id"), request.code)) }
+            }
+
+            put("/rotation") {
+                val request = call.receive<Esp32PanelRotationRequest>()
+                call.panelOperation { call.respond(panels.rotate(call.parameters.getOrFail("id"), request.rotation)) }
             }
 
             delete {

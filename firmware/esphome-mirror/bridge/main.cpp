@@ -17,11 +17,12 @@
  * The bridge as a program that the add-on's server starts, one for each panel. They talk over standard input and
  * output, one line at a time, so no key is in a file or on the command line.
  *
- * In, first the settings as `name value`: `server`, `name`, `device`, `board`, and when the panel is paired `key`, `token`
- * and `server_id`. Then `start`. After that `pair` for a new code on the panel, and `code` with what somebody typed.
+ * In, first the settings as `name value`: `server`, `name`, `device`, `board`, `rotation` in degrees, and when the
+ * panel is paired `key`, `token` and `server_id`. Then `start`. After that `pair` for a new code on the panel, `code` with
+ * what somebody typed, and `rotation` to turn the page.
  *
- * Out: `status` with one of the words below and for `wait` the seconds, `key` and `token` with what has to be kept, and
- * `log`. The program ends when its input does, so it never outlives the server.
+ * Out: `status` with one of the words below and for `wait` the seconds, `size` with the panel's own width and height, `key`
+ * and `token` with what has to be kept, and `log`. The program ends when its input does, so it never outlives the server.
  */
 namespace {
 
@@ -130,6 +131,7 @@ int main(int count, char** arguments) {
     settings.server = chosen["server"];
     settings.deviceId = chosen["device"];
     if (!chosen["name"].empty()) settings.name = chosen["name"];
+    settings.rotation = std::atoi(chosen["rotation"].c_str());
     std::string board = chosen["board"];
     bool isKeyRight = chosen["key"].empty() || mirror::readKey(chosen["key"], &settings.key);
     if (settings.server.empty() || settings.deviceId.empty() || board.empty() || !isKeyRight) {
@@ -149,10 +151,15 @@ int main(int count, char** arguments) {
         say(std::string("status ") + wordOf(status) + seconds);
     };
     bridge.begin();
+    bridge.board.onScreen = [onScreen = bridge.board.onScreen](const mirror::Hello& hello) {
+        say("size " + std::to_string(hello.width) + " " + std::to_string(hello.height));
+        onScreen(hello);
+    };
     while (!isStopped && !input.isOver) {
         while (input.next(&word, &rest)) {
             if (word == "pair") bridge.board.pair();
             if (word == "code") bridge.board.typeCode(rest, now());
+            if (word == "rotation") bridge.rotate(std::atoi(rest.c_str()));
         }
         bridge.step(WAIT_MS);
     }

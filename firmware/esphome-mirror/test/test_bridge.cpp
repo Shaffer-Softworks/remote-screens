@@ -11,9 +11,11 @@
 #include <iostream>
 #include <iterator>
 #include <memory>
+#include <numeric>
 #include <random>
 
 #include "bridge.h"
+#include "notice.h"
 #include "simulated_hardware.h"
 
 /** Runs the bridge, a small stand-in for the add-on and the board's own loop together, with one clock for all. */
@@ -224,9 +226,11 @@ struct Pages {
 };
 
 struct World {
-    explicit World(const char* boardKey = KEY)
-        : width(pages.document.width),
-          height(pages.document.height),
+    /** With a page turned by [rotation], the glass has the shape that the test page then fits. */
+    explicit World(const char* boardKey = KEY, int rotation = 0)
+        : rotation(rotation),
+          width(rotation % 180 == 0 ? pages.document.width : pages.document.height),
+          height(rotation % 180 == 0 ? pages.document.height : pages.document.width),
           hardware(width, height, [this] { return nowUs; }),
           loop(std::make_unique<BoardLoop>(&hardware, keyOf(boardKey), width, height)) {
         check(loop->listenOn(0, true), "the board listens");
@@ -241,6 +245,7 @@ struct World {
         settings.key = keyOf(KEY);
         settings.width = width;
         settings.height = height;
+        settings.rotation = rotation;
         bridge = std::make_unique<Bridge>(settings, saved);
         bridge->nowMs = [this] { return nowUs / 1000; };
         bridge->log = [this](const std::string& line) { log.push_back(line); };
@@ -272,6 +277,16 @@ struct World {
         while (nowUs < end) step();
     }
 
+    /** The glass with [notice] on it, turned as the page is. */
+    Picture wait(const Notice& notice) const {
+        Turn turn(rotation, width, height);
+        SimulatedHardware upright(turn.width, turn.height, [] { return int64_t{0}; });
+        drawNotice(&upright, turn.width, turn.height, notice, false);
+        Picture glass;
+        turn.toGlass(upright.glass, &glass);
+        return glass;
+    }
+
     void sendPage() {
         server.say("{\"type\":\"document\",\"slot\":\"main\",\"revision\":7,\"data\":\"" + base64(pages.bytes) + "\"}");
     }
@@ -290,6 +305,7 @@ struct World {
 
     int64_t nowUs = 1000 * 1000;
     Pages pages;
+    const int rotation;
     const int width;
     const int height;
     SimulatedHardware hardware;
@@ -462,7 +478,8 @@ void testDrops() {
     world.bridge.reset();
     world.server.drop();
     world.run(5000);
-    check(world.hardware.glass != world.pages.direct(0), "a notice appears when the bridge stays away");
+    check(world.hardware.glass != world.pages.direct(0), "a mark appears when the bridge stays away");
+    world.run(11 * 1000);
     Picture connecting = world.hardware.glass;
     world.hardware.network.clear();
     world.run(100);
@@ -529,6 +546,175 @@ void testStandby() {
     check(world.server.took("\"action\"") == 0, "the touch that wakes it presses nothing");
 }
 
+/** Where a place on the upright page is on a glass that it hangs turned on. Not made from [Turn], which it checks. */
+std::pair<int, int> onGlass(int degrees, int pageWidth, int pageHeight, int x, int y) {
+    if (degrees == 90) return {pageHeight - 1 - y, x};
+    if (degrees == 180) return {pageWidth - 1 - x, pageHeight - 1 - y};
+    if (degrees == 270) return {y, pageWidth - 1 - x};
+    return {x, y};
+}
+
+void testTurn() {
+    constexpr int GLASS_WIDTH = 32;
+    constexpr int GLASS_HEIGHT = 48;
+    std::mt19937 random(3);
+    for (int degrees : {0, 90, 180, 270, 45}) {
+        Turn turn(degrees, GLASS_WIDTH, GLASS_HEIGHT);
+        bool isSideways = degrees == 90 || degrees == 270;
+        check(turn.width == (isSideways ? GLASS_HEIGHT : GLASS_WIDTH) && turn.height == (isSideways ? GLASS_WIDTH : GLASS_HEIGHT), "a page on its side is wide");
+        Picture page(GLASS_WIDTH * GLASS_HEIGHT);
+        std::iota(page.begin(), page.end(), uint16_t{0});
+        std::shuffle(page.begin(), page.end(), random);
+        Picture glass;
+        turn.toGlass(page, &glass);
+        for (int y = 0; y < turn.height; y++) {
+            for (int x = 0; x < turn.width; x++) {
+                auto [glassX, glassY] = onGlass(degrees, turn.width, turn.height, x, y);
+                bool isThere = glass[static_cast<size_t>(glassY * GLASS_WIDTH + glassX)] == page[static_cast<size_t>(y * turn.width + x)];
+                mirror::Touch touch = turn.toPage({true, glassX, glassY, 9});
+                bool isTouched = touch.isDown && touch.x == x && touch.y == y && touch.frame == 9;
+                if (!check(isThere && isTouched, "each place of the page, corners too, is where it is seen, at " + std::to_string(degrees))) return;
+            }
+        }
+    }
+}
+
+void testRotation() {
+    for (int degrees : {90, 180, 270}) {
+        std::string at = " at " + std::to_string(degrees) + " degrees";
+        World world;
+        if (!world.begin()) return;
+        // The test page has one shape, so sideways the glass is the other way round.
+        auto glassOf = [&](const Picture& page) {
+            Picture glass;
+            Turn(degrees, world.width, world.height).toGlass(page, &glass);
+            return glass;
+        };
+        std::string wide = "\"widthDp\":" + std::to_string(degrees == 180 ? world.width : world.height);
+        world.server.took("");
+        world.bridge->rotate(degrees);
+        std::string hello;
+        bool isHeard = world.until([&] {
+            for (const std::string& text : world.server.messages) {
+                if (text.find("\"hello\"") != std::string::npos) hello = text;
+            }
+            return !hello.empty();
+        }, "the add-on hears of it" + at);
+        if (!isHeard) return;
+        check(hello.find(wide) != std::string::npos, "it hears the new shape" + at + ": " + hello);
+        check(hello.find("\"token\":\"secret\"") != std::string::npos, "the pairing stays" + at);
+        check(world.bridge->board.isReady() && world.status == BoardStatus::CONNECTED, "the board stays connected" + at);
+        world.server.say("{\"type\":\"welcome\",\"serverId\":\"server\"}");
+        world.sendPage();
+        if (degrees != 180) continue;
+        world.until([&] { return world.hardware.glass == glassOf(world.pages.direct(0)); }, "the page is on the glass" + at);
+        auto lamp = world.pages.find("lamp|");
+        auto finger = onGlass(degrees, world.width, world.height, lamp.first, lamp.second);
+        world.server.took("");
+        world.hardware.pixelsShown = 0;
+        world.hardware.touch(true, finger.first, finger.second);
+        world.until([&] { return world.hardware.pixelsShown > 0; }, "the tile lights up" + at, 200);
+        check(world.hardware.pixelsShown < world.width * world.height / 2, "only the tile is sent" + at);
+        world.step();
+        check(world.server.took("lamp|") == 1, "the tap reaches the tile under the finger" + at);
+        world.hardware.touch(false, finger.first, finger.second);
+        world.until([&] { return world.hardware.glass == glassOf(world.pages.direct(0)); }, "the tile goes back" + at, 500);
+        world.server.took("");
+        world.bridge->rotate(degrees);
+        world.run(500);
+        check(world.server.took("\"hello\"") == 0, "the same rotation again changes nothing");
+        world.bridge->rotate(0);
+        world.until([&] { return world.server.took("\"hello\"") > 0; }, "it turns back");
+        world.server.say("{\"type\":\"welcome\",\"serverId\":\"server\"}");
+        world.sendPage();
+        world.until([&] { return world.hardware.glass == world.pages.direct(0); }, "the page is upright again");
+    }
+}
+
+/** The page is as wide as the glass is high, so the whole of it is seen, and each corner can be touched. */
+void testSideways() {
+    for (int degrees : {90, 270}) {
+        World world(KEY, degrees);
+        std::string at = " at " + std::to_string(degrees) + " degrees";
+        auto isShown = [&] {
+            Picture glass;
+            Turn(degrees, world.hardware.width, world.pages.document.width).toGlass(world.pages.direct(0), &glass);
+            return world.hardware.glass == glass;
+        };
+        if (!world.until([&] { return world.server.took("\"hello\"") > 0; }, "the bridge says hello" + at)) return;
+        world.server.say("{\"type\":\"welcome\",\"token\":\"secret\",\"serverId\":\"server\"}");
+        world.sendPage();
+        if (!world.until(isShown, "a page on its side is on the glass" + at)) return;
+        auto lamp = world.pages.find("lamp|");
+        auto finger = onGlass(degrees, world.pages.document.width, world.pages.document.height, lamp.first, lamp.second);
+        world.server.took("");
+        world.hardware.touch(true, finger.first, finger.second);
+        world.run(50);
+        check(world.server.took("lamp|") == 1, "the tap reaches the tile under the finger" + at);
+        world.hardware.touch(false, finger.first, finger.second);
+        world.until(isShown, "the tile goes back" + at, 500);
+    }
+}
+
+/** While a page is on its way the glass keeps the one it has, and says something only when that takes long. */
+void testWaiting() {
+    World world;
+    if (!world.begin()) return;
+    const Picture page = world.hardware.glass;
+    auto isUntouched = [&](int milliseconds) {
+        world.hardware.pixelsShown = 0;
+        world.run(milliseconds);
+        return world.hardware.pixelsShown == 0 && world.hardware.glass == page;
+    };
+    // The bridge starts again, as with an update of the add-on.
+    world.hardware.brightness = 7;
+    world.bridge.reset();
+    world.server.drop();
+    world.startBridge();
+    world.until([&] { return world.status == BoardStatus::CONNECTED; }, "the board is back");
+    check(isUntouched(4500), "without a page nothing is drawn");
+    check(world.hardware.brightness == 7, "and the light stays as it is");
+    world.server.took("");
+    world.hardware.touch(true, 50, 50);
+    world.run(100);
+    world.hardware.touch(false, 50, 50);
+    world.run(1000);
+    check(world.server.took("\"action\"") == 0, "a tap on the old page does nothing");
+    check(world.hardware.glass == world.wait({Notice::Kind::LOADING}), "after five seconds it says that the page is loading");
+    check(world.hardware.brightness == 100, "with light to read it");
+    world.server.say("{\"type\":\"welcome\",\"serverId\":\"server\"}");
+    world.sendPage();
+    world.until([&] { return world.hardware.glass == page; }, "until the page is there");
+
+    // The board connects again to a bridge that has the page.
+    world.loop.reset();
+    std::fill(world.hardware.glass.begin(), world.hardware.glass.end(), uint16_t{0});
+    world.loop = std::make_unique<BoardLoop>(&world.hardware, keyOf(KEY), world.width, world.height);
+    world.loop->listenOn(0, true);
+    world.boardPort = world.loop->port();
+    world.until([&] { return world.hardware.glass == page; }, "then the page comes at once", 3000);
+
+    // The add-on takes the screen away, and gives another one before anybody can notice.
+    world.server.say("{\"type\":\"welcome\",\"pairingCode\":\"123456\",\"serverId\":\"server\"}");
+    check(isUntouched(3000), "a code is not shown at once");
+    world.sendPage();
+    check(isUntouched(8000), "nor after the next page came");
+
+    for (int degrees : {90, 180, 270}) {
+        World turned;
+        if (!turned.begin()) return;
+        Picture before = turned.hardware.glass;
+        turned.hardware.pixelsShown = 0;
+        turned.bridge->rotate(degrees);
+        turned.run(4000);
+        check(turned.hardware.pixelsShown == 0 && turned.hardware.glass == before, "turning keeps the page until the next one is there");
+    }
+    World sideways(KEY, 90);
+    sideways.until([&] { return sideways.status == BoardStatus::CONNECTED; }, "a turned board connects");
+    sideways.run(6000);
+    check(sideways.hardware.glass == sideways.wait({Notice::Kind::LOADING}), "the message is turned as the page is");
+}
+
 void testRefusal() {
     World world;
     for (int round = 0; round < 3; round++) {
@@ -540,8 +726,9 @@ void testRefusal() {
     Picture refused = world.hardware.glass;
     world.until([&] { return world.server.took("\"hello\"") > 0; }, "the bridge keeps trying");
     world.server.say("{\"type\":\"welcome\",\"pairingCode\":\"123456\",\"serverId\":\"server\"}");
-    world.run(200);
+    world.run(6000);
     check(world.hardware.glass != refused, "a pairing code is shown");
+    check(world.hardware.glass == world.wait({Notice::Kind::CHOOSE_SCREEN, "123456"}), "with what to do with it");
     std::string whole = "{\"type\":\"document\",\"slot\":\"main\",\"revision\":7,\"data\":\"" + base64(world.pages.bytes) + "\"}";
     // In fragments, with a ping in between.
     world.server.raw(FakeServer::frame(0x01, whole.substr(0, 1000)) + FakeServer::frame(0x89, "") + FakeServer::frame(0x80, whole.substr(1000)));
@@ -737,6 +924,10 @@ int main() {
         {"dropped connections", testDrops},
         {"silence", testSilence},
         {"standby", testStandby},
+        {"turning", testTurn},
+        {"rotation", testRotation},
+        {"a page on its side", testSideways},
+        {"waiting for a page", testWaiting},
         {"refusal and long messages", testRefusal},
         {"strangers and bad messages", testStrangers},
         {"wrong key", testWrongKey},

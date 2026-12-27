@@ -22,9 +22,16 @@ data class Esp32Panel(
     /** What the bridge shows as a player, and which add-on it is from. */
     val token: String? = null,
     val serverId: String? = null,
+    /** How far the page is turned to the right on the glass, one of [ROTATIONS]. The board itself does not know. */
+    val rotation: Int = 0,
 ) {
     /** Leaves out the secrets, so that a log line cannot hold them. */
     override fun toString(): String = "Esp32Panel($deviceId, $name, $address)"
+
+    companion object {
+        /** In degrees. */
+        val ROTATIONS = listOf(0, 90, 180, 270)
+    }
 }
 
 /** How it goes with a board. The names are the words that the bridge prints. */
@@ -101,4 +108,9 @@ data class Esp32PanelStatus(
     val waitSeconds: Int = 0,
     /** Whether it was paired once. It can be offline all the same. */
     @SerialName("paired") val isPaired: Boolean = false,
+    /** How far the page is turned to the right, in degrees. */
+    val rotation: Int = 0,
+    /** The board's own size in pixels, whichever way the page is turned; 0 until it has connected. */
+    val width: Int = 0,
+    val height: Int = 0,
 )

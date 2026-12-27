@@ -28,7 +28,7 @@ while read -r name value; do
   echo "${"$"}name ${"$"}value" >> "${"$"}0.input"
   case "${"$"}name" in
     key) paired=1 ;;
-    start) if [ -n "${"$"}paired" ]; then echo "status connected"; else echo "status unpaired"; fi ;;
+    start) if [ -n "${"$"}paired" ]; then echo "size 320 480"; echo "status connected"; else echo "status unpaired"; fi ;;
     pair) echo "status waiting_for_code" ;;
     code)
       if [ "${"$"}value" = 123456 ]; then
@@ -151,6 +151,28 @@ class Esp32PanelServiceTest {
 
         assertEquals("Back door", service.statuses().single().name)
         assertEquals("Back door", repository().panels.value.single().name)
+    }
+
+    @Test
+    fun `a turned page is kept and reaches the running bridge`() = runBlocking {
+        repository().add(pairedPanel())
+        val service = service()
+        service.start()
+        service.waitFor("esp32-1", Esp32PanelState.CONNECTED)
+
+        assertEquals(0, service.statuses().single().rotation)
+        assertEquals(320 to 480, service.statuses().single().let { it.width to it.height })
+        assertEquals(90, service.rotate("esp32-1", rotation = 90).rotation)
+        waitUntil { File("$script.input").readLines().contains("rotation 90") }
+        assertEquals(pairedPanel().copy(rotation = 90), repository().panels.value.single())
+        assertEquals(1, File("$script.runs").readLines().size)
+
+        for (rotation in listOf(-90, 45, 360)) {
+            assertFailsWith<IllegalArgumentException> { service.rotate("esp32-1", rotation) }
+        }
+
+        assertFailsWith<IllegalArgumentException> { service.rotate("tablet", rotation = 90) }
+        assertEquals(90, repository().panels.value.single().rotation)
     }
 
     @Test

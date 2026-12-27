@@ -32,6 +32,12 @@ public:
     /** Draws everything into [picture]. */
     void draw(Picture* picture);
 
+    /** False until the add-on sent a page. Then [draw] has only the [code] to show. */
+    bool hasDocument() const { return isReady; }
+
+    /** With this the add-on asks somebody to give the panel a screen. Empty when it does not. */
+    const std::string& code() const { return pairingCode; }
+
     /** True when [draw] would give something new since the last time. */
     bool isChanged = true;
 

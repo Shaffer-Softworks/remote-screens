@@ -30,6 +30,9 @@ private const val FRAME_LOG = "frame "
 sealed interface Esp32BridgeEvent {
     data class State(val state: Esp32PanelState, val waitSeconds: Int) : Esp32BridgeEvent
 
+    /** The board connected. This is its own size in pixels, whichever way the page is turned. */
+    data class Size(val width: Int, val height: Int) : Esp32BridgeEvent
+
     /** Both sides agreed on a key. */
     class Key(val key: String) : Esp32BridgeEvent
 
@@ -84,6 +87,11 @@ class Esp32Bridge(
 
     /** Hands over the [code] that somebody read on the board. It has to be six digits. */
     suspend fun typeCode(code: String) = commands.send("code $code")
+
+    /** Turns the page to [degrees]. One that does not run now reads it from the saved board when it starts. */
+    fun rotate(degrees: Int) {
+        commands.trySend("rotation $degrees")
+    }
 
     /** Runs the bridge until it is cancelled, or the board is no longer saved. */
     suspend fun keepRunning() {
@@ -163,6 +171,12 @@ class Esp32Bridge(
                 onEvent(Esp32BridgeEvent.State(state, seconds))
             }
 
+            "size" -> {
+                val sides = rest.split(' ').mapNotNull(String::toIntOrNull)
+
+                if (sides.size == 2) onEvent(Esp32BridgeEvent.Size(width = sides[0], height = sides[1]))
+            }
+
             "key" -> onEvent(Esp32BridgeEvent.Key(rest))
             "token" -> onEvent(Esp32BridgeEvent.Token(rest.substringBefore(' '), rest.substringAfter(' ')))
             "log" -> if (rest.startsWith(FRAME_LOG)) {
@@ -185,6 +199,7 @@ class Esp32Bridge(
             "key" to panel.key,
             "token" to panel.token,
             "server_id" to panel.serverId,
+            "rotation" to panel.rotation.toString(),
         )
 
         val lines = values.mapNotNull { (name, value) ->
