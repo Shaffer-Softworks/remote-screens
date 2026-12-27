@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.9.77
+
+### Highlights
+* **Small ESP32 touchscreens can show a screen (trial).** The add-on draws the page and sends it to the panel as pictures, and the panel sends your taps back. Press **ESP32 panels** beside **Enroll a tablet** to add one: type the address on its screen, type the six digits it shows, then tap the panel. Everything between the add-on and the panel is encrypted.
+* **Set up a panel from the browser.** Open the [install page](https://shaffer-softworks.github.io/remote-screens/) in Chrome or Edge on a computer, connect the panel by USB, choose your exact board and enter your Wi-Fi. If you use ESPHome, you can [add the panel to your own configuration](https://github.com/Shaffer-Softworks/remote-screens/tree/main/firmware/esphome-mirror#with-your-own-esphome-configuration) instead.
+* **Scroll and turn pages on panels.** Swipe to move a free-form row or column that is set to scroll. **Rotate** in the list of tablets turns the page for a panel that hangs on its side or upside down.
+
+### Supported boards
+* **Sunton ESP32-3248S035C**, 3.5 inch: tested. Its LED is off, and is a light of its own in Home Assistant.
+* **QDtech E32R32P**, 3.2 inch, with "ESP32-32E" on its back: runs on one real board, but not fully tested.
+* **Waveshare ESP32-S3-Touch-LCD-7**, 7 inch, and **Waveshare ESP32-P4-WIFI6-Touch-LCD-4B**, 4 inch: this firmware has not run on a real board yet.
+
+### What panels cannot do yet
+* Panels do not show notifications. An alert that wakes the screen only lights it up, and the notification log still says it was sent.
+* A tile that opens a pop-up does nothing when you tap it.
+* A swipe moves a row or column in one jump, and does not follow your finger. One that is too long and not set to scroll is cut off.
+* Some tiles and settings are left out. On a screen that only panels show, the editor hides what they cannot do.
+* The panel's own messages, such as its pairing code, do not turn with the page.
+* A panel needs a touchscreen to be paired.
+
+### Security note
+* The keys of your panels are in the add-on's data, so they are in its backups too. Somebody who has the panel in hand can read its key over USB.
+
+### What's Changed
+* chore(release): sync 0.8.77 on main by @github-actions[bot] in https://github.com/Shaffer-Softworks/remote-screens/pull/302
+* Bump postcss-selector-parser from 7.1.6 to 7.2.1 in /editor by @dependabot[bot] in https://github.com/Shaffer-Softworks/remote-screens/pull/299
+* Show screens on small ESP32 panels by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/303
+* Install Remote Screens on an ESP32 panel from the browser by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/304
+* Add scrolling, borders, rotation and a new pairing screen to ESP32 panels by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/305
+
+
+**Full Changelog**: https://github.com/Shaffer-Softworks/remote-screens/compare/v0.8.77...v0.9.77
+
 ## 0.8.77
 
 ### Highlights
