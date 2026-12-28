@@ -287,13 +287,26 @@ describe('a panel among the devices', () => {
     }
   })
 
-  it('is no choice for notifications or ADB', async () => {
+  it('is no choice for ADB', async () => {
     shownOn('tablet', 'panel')
-    for (const component of [NotificationComposer, AdbPanel]) {
-      const page = await html(component, { initialTargets: [] })
-      expect(page).toContain('Test tablet')
-      expect(page).not.toContain('Test panel')
-    }
+    const page = await html(AdbPanel)
+    expect(page).toContain('Test tablet')
+    expect(page).not.toContain('Test panel')
+  })
+
+  it('gets notifications, with a camera only where a tablet gets them too', async () => {
+    shownOn('tablet', 'panel')
+    const offered = await html(NotificationComposer, { initialTargets: [] })
+    expect(offered).toContain('Test tablet')
+    expect(offered).toContain('Test panel')
+    const summaryFor = async (...initialTargets: string[]) =>
+      (await html(NotificationComposer, { initialTargets })).includes('Camera, icon, actions and tag')
+    expect(await summaryFor()).toBe(true)
+    expect(await summaryFor('panel')).toBe(false)
+    expect(await summaryFor('panel', 'tablet')).toBe(true)
+    expect(await summaryFor(screen.id)).toBe(true)
+    shownOn('panel')
+    expect(await summaryFor(screen.id)).toBe(false)
   })
 
   it('shows only what it reports', async () => {

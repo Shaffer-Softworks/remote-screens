@@ -11,6 +11,15 @@ namespace {
 constexpr int PAGE_UNKNOWN = -1;
 constexpr char PAGE_TURN[] = "_|page|";
 constexpr char PAGE_VARIABLE[] = "page";
+constexpr char ALERT_SLOT[] = "alert";
+
+/** What an alert's cross does, and what the add-on hears when an alert closes by itself. */
+constexpr char ALERT_DISMISS[] = "alert|dismiss";
+constexpr char ALERT_ENDED[] = "_|close";
+
+/** What a banner's tiles do: the number of a button follows the first. */
+constexpr char BANNER_BUTTON[] = "banner|button|";
+constexpr char BANNER_DISMISS[] = "banner|dismiss";
 constexpr uint32_t PAIR_PAPER = 0xFF101418u;
 constexpr uint32_t PAIR_INK = 0xFFFFFFFFu;
 constexpr int PAIR_SCALE = 4;
@@ -75,6 +84,23 @@ uint32_t lighten(uint32_t pixel) {
     return result;
 }
 
+bool startsWith(const std::string& text, const char* start) {
+    return text.compare(0, std::strlen(start), start) == 0;
+}
+
+/** [over] on top of [under], which is opaque. */
+uint32_t blend(uint32_t under, uint32_t over) {
+    uint32_t alpha = over >> 24;
+    if (alpha == 0xFF) return over;
+    if (alpha == 0) return under;
+    uint32_t result = 0xFF000000u;
+    for (int shift = 0; shift < 24; shift += 8) {
+        uint32_t part = (over >> shift & 0xFF) * alpha + (under >> shift & 0xFF) * (0xFF - alpha);
+        result |= (part + 0x7F) / 0xFF << shift;
+    }
+    return result;
+}
+
 /** RGB565 from a pixel with red in the lowest byte. */
 uint16_t pack565(uint32_t pixel) {
     uint32_t red = pixel & 0xFF;
@@ -94,7 +120,20 @@ Page::Page(int width, int height, std::function<void(const std::string&)> send)
 
 void Page::message(const std::string& type, const std::string& json, int64_t nowMs) {
     if (type == "document") {
-        takeDocument(json);
+        takeDocument(json, nowMs);
+        return;
+    }
+    if (type == "notification_banner") {
+        takeBanner(json, nowMs);
+        return;
+    }
+    if (type == "notification_clear") {
+        close(&banner);
+        return;
+    }
+    if (type == "close") {
+        std::string slot;
+        if (panelTakeClose(json, &slot) && slot == ALERT_SLOT) close(&alert);
         return;
     }
     if (type == "settings") {
@@ -122,6 +161,9 @@ void Page::message(const std::string& type, const std::string& json, int64_t now
 void Page::welcome(const std::string& code) {
     reportedPage = PAGE_UNKNOWN;
     reportedAwake = true;
+    // The add-on begins afresh: it knows of no alert or banner here.
+    close(&alert);
+    close(&banner);
     if (code.empty()) return;
     isReady = false;
     pairingCode = code;
@@ -130,14 +172,84 @@ void Page::welcome(const std::string& code) {
     layout++;
 }
 
-void Page::takeDocument(const std::string& json) {
+bool Page::Overlay::load(const std::string& encoded) {
+    std::vector<uint8_t> bytes;
+    std::string problem = "bad encoding";
+    if (!panelDecodeBase64(encoded, &bytes) || !document.load(bytes.data(), bytes.size(), &problem)) {
+        std::cerr << "alert rejected: " << problem << std::endl;
+        return false;
+    }
+    document.wrapsText = true;
+    document.layout();
+    return true;
+}
+
+void Page::open(Overlay* overlay, Overlay next) {
+    *overlay = std::move(next);
+    overlay->isOpen = true;
+    isFollowing = false;
+    clearPress();
+    isChanged = true;
+    layout++;
+}
+
+void Page::close(Overlay* overlay) {
+    if (!overlay->isOpen) return;
+    *overlay = Overlay{};
+    isFollowing = false;
+    clearPress();
+    isChanged = true;
+    layout++;
+}
+
+void Page::takeAlert(const std::string& json, const std::string& encoded, int nextRevision, int64_t nowMs) {
+    PanelAlert settings;
+    Overlay next;
+    if (!panelTakeAlert(json, &settings)) return;
+    // The same alert drawn again, but it has just closed by itself here.
+    if (!settings.restartsTimeout && !alert.isOpen) return;
+    if (!next.load(encoded)) return;
+    if (!settings.restartsTimeout) next.endsAt = alert.endsAt;
+    else next.startTimer(settings.timeout, nowMs);
+    alertRevision = nextRevision;
+    close(&banner);
+    open(&alert, std::move(next));
+    if (settings.wakesPanel) standby.wake(nowMs);
+}
+
+void Page::takeBanner(const std::string& json, int64_t nowMs) {
+    PanelBanner settings;
+    Overlay next;
+    if (!panelTakeBanner(json, &settings) || settings.document.empty() || !next.load(settings.document)) return;
+    next.startTimer(settings.timeout, nowMs);
+    bannerId = settings.id;
+    open(&banner, std::move(next));
+}
+
+void Page::answerBanner(int button) {
+    close(&banner);
+    send(panelNotificationAction(bannerId, button));
+}
+
+const Page::Overlay* Page::overlayAt(int x, int y) const {
+    if (alert.isOpen) return &alert;
+    PanelRect sight;
+    return banner.isOpen && tileAt(banner.document, x, y, &sight) != nullptr ? &banner : nullptr;
+}
+
+void Page::takeDocument(const std::string& json, int64_t nowMs) {
     std::string type;
     std::string code;
     std::string slot;
     std::string encoded;
     int nextRevision = 0;
     std::vector<std::tuple<std::string, std::string, std::string>> vars;
-    if (!panelTakeMessage(json, &type, &code, &slot, &nextRevision, &encoded, &vars) || slot != "main") return;
+    if (!panelTakeMessage(json, &type, &code, &slot, &nextRevision, &encoded, &vars)) return;
+    if (slot == ALERT_SLOT) {
+        takeAlert(json, encoded, nextRevision, nowMs);
+        return;
+    }
+    if (slot != "main") return;
     std::vector<uint8_t> bytes;
     PanelDocument next;
     std::string problem = "bad encoding";
@@ -191,16 +303,30 @@ bool Page::wake(int64_t nowMs) {
     return standby.wake(nowMs);
 }
 
-const PanelNode* Page::tileAt(int x, int y, PanelRect* sight) const {
+const PanelNode* Page::tileAt(const PanelDocument& shown, int x, int y, PanelRect* sight) const {
     const PanelNode* tile = nullptr;
     PanelRect all{0, 0, width, height};
-    for (const PanelNode& root : document.roots) {
-        findTile(document, root, static_cast<float>(x), static_cast<float>(y), all, &tile, sight);
+    for (const PanelNode& root : shown.roots) {
+        findTile(shown, root, static_cast<float>(x), static_cast<float>(y), all, &tile, sight);
     }
     return tile;
 }
 
 void Page::act(const std::string& action) {
+    if (banner.isOpen && startsWith(action, BANNER_BUTTON)) {
+        answerBanner(std::max(0, std::atoi(action.c_str() + std::strlen(BANNER_BUTTON))));
+        return;
+    }
+    if (banner.isOpen && startsWith(action, BANNER_DISMISS)) {
+        answerBanner(-1);
+        return;
+    }
+    if (alert.isOpen) {
+        send(panelAction(alertRevision, action, page, ALERT_SLOT));
+        // The add-on closes it too, but the cross has to work without it.
+        if (startsWith(action, ALERT_DISMISS)) close(&alert);
+        return;
+    }
     if (action.compare(0, sizeof(PAGE_TURN) - 1, PAGE_TURN) == 0) {
         applyVars({{PAGE_VARIABLE, "int", std::to_string(std::max(0, std::atoi(action.c_str() + sizeof(PAGE_TURN) - 1)))}});
         reportedPage = page;
@@ -214,18 +340,22 @@ void Page::press(int x, int y, int64_t nowMs, bool canTap) {
     isFollowing = false;
     waitingAction.clear();
     // The touch that wakes the panel presses nothing: it was dark.
-    if (wake(nowMs) || !isReady) return;
-    isFollowing = true;
+    if (wake(nowMs) || !hasPicture()) return;
+    const Overlay* overlay = overlayAt(x, y);
+    if (overlay == nullptr && !isReady) return;
+    // Nothing scrolls in an alert or a banner, nor under a finger that landed on one.
+    isFollowing = overlay == nullptr;
     downX = x;
     downY = y;
     if (!canTap) return;
     PanelRect sight;
-    const PanelNode* tile = tileAt(x, y, &sight);
+    const PanelNode* tile = tileAt(overlay == nullptr ? document : overlay->document, x, y, &sight);
     if (tile == nullptr) return;
     std::string action = tile->action;
     float atX = static_cast<float>(x);
     float atY = static_cast<float>(y);
-    bool waits = document.scrollerAt(atX, atY, false, 0) != 0 || document.scrollerAt(atX, atY, true, 0) != 0;
+    bool scrolls = document.scrollerAt(atX, atY, false, 0) != 0 || document.scrollerAt(atX, atY, true, 0) != 0;
+    bool waits = overlay == nullptr && scrolls;
     if (!waits && action.compare(0, sizeof(PAGE_TURN) - 1, PAGE_TURN) == 0) {
         act(action);
         return;
@@ -275,7 +405,7 @@ void Page::release(int x, int y, int64_t nowMs) {
     std::string slider = sliderOf(action);
     if (!slider.empty()) {
         PanelRect sight;
-        const PanelNode* tile = tileAt(x, y, &sight);
+        const PanelNode* tile = tileAt(document, x, y, &sight);
         if (tile != nullptr && sliderOf(tile->action) == slider) action = tile->action;
     }
     release(nowMs);
@@ -296,6 +426,18 @@ void Page::clearPress() {
 
 void Page::tick(int64_t nowMs) {
     if (isPressed && nowMs >= clearAt) clearPress();
+    for (Overlay* overlay : {&alert, &banner}) {
+        if (!overlay->isOpen || overlay->endsAt == 0) continue;
+        if (!isSeen) overlay->endsAt += nowMs - tickedAt;
+        if (nowMs < overlay->endsAt) continue;
+        if (overlay == &banner) {
+            answerBanner(-1);
+            continue;
+        }
+        send(panelAction(alertRevision, ALERT_ENDED, page, ALERT_SLOT));
+        close(&alert);
+    }
+    tickedAt = nowMs;
     standby.tick(nowMs, !isReady);
     brightness = standby.brightness(!isReady);
     if (!isReady || reportedAwake == standby.isAwake) return;
@@ -309,9 +451,21 @@ void Page::tick(int64_t nowMs) {
     send(panelState(reportedAwake, page));
 }
 
+void Page::drawOverlay(Overlay* overlay) {
+    if (!overlay->isDrawn) {
+        overlay->pixels.assign(composed.size(), 0);
+        PanelFrame frame;
+        if (!panelPaint(&overlay->document, overlay->pixels.data(), width, height, "", &frame)) std::cerr << "drawing failed" << std::endl;
+        overlay->isDrawn = true;
+    }
+    std::transform(composed.begin(), composed.end(), overlay->pixels.begin(), composed.begin(), blend);
+}
+
 void Page::draw(Picture* picture) {
     isChanged = false;
-    if (isReady) {
+    if (alert.isOpen) {
+        composed.assign(pixels.size(), PAIR_PAPER);
+    } else if (isReady) {
         document.layout();
         PanelFrame frame;
         if (!panelPaint(&document, pixels.data(), width, height, "", &frame)) std::cerr << "drawing failed" << std::endl;
@@ -321,6 +475,8 @@ void Page::draw(Picture* picture) {
         const char* words = pairingCode.empty() ? "PAIR" : pairingCode.c_str();
         panelDrawText(composed.data(), width, height, width, words, PAIR_LEFT, height / 2, PAIR_SCALE, PAIR_INK);
     }
+    if (alert.isOpen) drawOverlay(&alert);
+    else if (banner.isOpen) drawOverlay(&banner);
     if (isPressed) {
         int lastY = std::min(pressedSight.y + pressedSight.h, static_cast<int>(bottom));
         int lastX = std::min(pressedSight.x + pressedSight.w, static_cast<int>(right));

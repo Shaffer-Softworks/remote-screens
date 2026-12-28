@@ -1,5 +1,7 @@
 package tech.shaffersoftworks.remotescreens.server.player
 
+import kotlinx.coroutines.CancellationException
+import org.slf4j.LoggerFactory
 import tech.shaffersoftworks.remotescreens.server.notifications.NotificationLog
 import tech.shaffersoftworks.remotescreens.server.notifications.NotificationSource
 import tech.shaffersoftworks.remotescreens.server.notifications.Recipient
@@ -8,12 +10,11 @@ import tech.shaffersoftworks.remotescreens.server.notifications.toLogEntry
 import tech.shaffersoftworks.remotescreens.server.render.Alert
 import tech.shaffersoftworks.remotescreens.server.render.AlertButton
 import tech.shaffersoftworks.remotescreens.shared.DeliveryStatus
+import tech.shaffersoftworks.remotescreens.shared.LayoutData
 import tech.shaffersoftworks.remotescreens.shared.NotificationDelivery
 import tech.shaffersoftworks.remotescreens.shared.NotificationRequest
 import tech.shaffersoftworks.remotescreens.shared.NotificationResult
-import tech.shaffersoftworks.remotescreens.shared.LayoutData
-import kotlinx.coroutines.CancellationException
-import org.slf4j.LoggerFactory
+import java.util.concurrent.ConcurrentHashMap
 
 /** A connected tablet a notification can go to. [PlayerSession] is one. */
 interface NotificationTarget {
@@ -42,6 +43,9 @@ class NotificationService(
 ) {
     private val logger = LoggerFactory.getLogger(NotificationService::class.java)
 
+    /** The panels whose board is out of reach. Their bridges, which are the players here, stay connected. */
+    private val boardsAway: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
     /** A queued copy dropped without being delivered is logged as expired or replaced, never left "queued". */
     private val queue = NotificationQueue(
         onDropped = { deviceId, item, reason ->
@@ -53,6 +57,12 @@ class NotificationService(
             item.logId?.let { id -> log.settleQueued(id = id, deviceId = deviceId, status = status) }
         },
     )
+
+    fun isBoardAway(deviceId: String): Boolean = deviceId in boardsAway
+
+    /** Notes whether the board of the panel [deviceId] is out of reach. Returns whether that is new. */
+    fun markBoard(deviceId: String, isAway: Boolean): Boolean =
+        if (isAway) boardsAway.add(deviceId) else boardsAway.remove(deviceId)
 
     /**
      * Sends [request] to every paired tablet it targets. A tablet that is connected ([connected] finds it) gets it
@@ -80,7 +90,8 @@ class NotificationService(
         )
 
         val deliveries = recipients.map { player ->
-            val target = connected(player.deviceId)?.takeIf { it.screenId == player.screenId }
+            val target = connected(player.deviceId)
+                ?.takeIf { it.screenId == player.screenId && !isBoardAway(it.deviceId) }
 
             val status = if (target == null) {
                 queue.enqueue(deviceId = player.deviceId, request = request, logId = logId)
@@ -102,21 +113,28 @@ class NotificationService(
     }
 
     /**
-     * Delivers what was queued for [target] while it was away, oldest first. Nothing while it is not paired. When
-     * one fails, it and those after it go back on the queue for the next connect.
+     * Delivers what was queued for [target] while it was away, oldest first. Nothing while it is not paired, or while
+     * the board of a panel is away. When one fails, it and those after it go back on the queue for the next connect.
      */
     suspend fun deliverQueued(target: NotificationTarget) {
-        if (target.screenId == null) return
+        if (target.screenId == null || isBoardAway(target.deviceId)) return
 
         val items = queue.drain(target.deviceId)
 
         for ([index, item] in items.withIndex()) {
-            val failure = runCatching { target.deliverNotification(queue.deliveryRequest(item), item.logId) }
-                .exceptionOrNull()
+            val delivery = runCatching { target.deliverNotification(queue.deliveryRequest(item), item.logId) }
+            val failure = delivery.exceptionOrNull()
 
             if (failure == null) {
+                val status = delivery.getOrThrow().toTabletStatus()
+
                 item.logId?.let { id ->
-                    log.update(id = id, deviceId = target.deviceId, status = TabletStatus.SENT, detail = "reconnected")
+                    log.update(
+                        id = id,
+                        deviceId = target.deviceId,
+                        status = status,
+                        detail = if (status == TabletStatus.SENT) "reconnected" else null,
+                    )
                 }
 
                 continue

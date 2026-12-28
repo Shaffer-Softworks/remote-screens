@@ -38,11 +38,20 @@ public:
     bool wake(int64_t nowMs);
     void tick(int64_t nowMs);
 
+    /**
+     * Whether somebody can see the panel. While its board is away, an alert or a banner waits with closing by itself.
+     * Say it before each [tick].
+     */
+    void setSeen(bool next) { isSeen = next; }
+
     /** Draws everything into [picture]. */
     void draw(Picture* picture);
 
-    /** False until the add-on sent a page. Then [draw] has only the [code] to show. */
+    /** False until the add-on sent a page. */
     bool hasDocument() const { return isReady; }
+
+    /** False when [draw] has only the [code] to show: no page, and no alert or banner either. */
+    bool hasPicture() const { return isReady || alert.isOpen || banner.isOpen; }
 
     /** With this the add-on asks somebody to give the panel a screen. Empty when it does not. */
     const std::string& code() const { return pairingCode; }
@@ -55,13 +64,40 @@ public:
     int brightness = 100;
 
 private:
-    void takeDocument(const std::string& json);
+    /** Something over the page: an alert, which takes all of it, or a banner. It does not change while it is open. */
+    struct Overlay {
+        bool isOpen = false;
+        PanelDocument document;
+        std::vector<uint32_t> pixels;
+        bool isDrawn = false;
+
+        /** When it closes by itself, or 0 for never. */
+        int64_t endsAt = 0;
+
+        bool load(const std::string& encoded);
+        void startTimer(int seconds, int64_t nowMs) { endsAt = seconds > 0 ? nowMs + int64_t{seconds} * 1000 : 0; }
+    };
+
+    void takeDocument(const std::string& json, int64_t nowMs);
+    void takeAlert(const std::string& json, const std::string& encoded, int nextRevision, int64_t nowMs);
+    void takeBanner(const std::string& json, int64_t nowMs);
+
+    /** Shows [next] in place of what [overlay] had. */
+    void open(Overlay* overlay, Overlay next);
+    void close(Overlay* overlay);
+
+    /** Closes the banner and tells the add-on why. See [panelNotificationAction]. */
+    void answerBanner(int button);
+
+    /** The alert or banner that a finger at a point is on, or nullptr when it is on the page. */
+    const Overlay* overlayAt(int x, int y) const;
+    void drawOverlay(Overlay* overlay);
     bool applyVars(const std::vector<std::tuple<std::string, std::string, std::string>>& vars);
     void clearPress();
     void act(const std::string& action);
 
-    /** The tile at a point and the part of the page that shows it. */
-    const PanelNode* tileAt(int x, int y, PanelRect* sight) const;
+    /** The tile of [shown] at a point and the part of the page that shows it. */
+    const PanelNode* tileAt(const PanelDocument& shown, int x, int y, PanelRect* sight) const;
 
     const int width;
     const int height;
@@ -78,6 +114,13 @@ private:
     std::string pairingCode;
     PanelSign sign = PanelSign::NONE;
     PanelStandby standby;
+
+    Overlay alert;
+    int alertRevision = 0;
+    Overlay banner;
+    std::string bannerId;
+    bool isSeen = true;
+    int64_t tickedAt = 0;
 
     /** From when a finger lands until it has swiped or let go. */
     bool isFollowing = false;

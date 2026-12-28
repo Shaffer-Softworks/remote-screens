@@ -37,7 +37,9 @@ const expandedId = ref<string | null>(null)
 const settingsOpen = ref(false)
 const busyId = ref<string | null>(null)
 
-const paired = computed(() => withoutPanels(state.players).filter(player => player.screenId))
+const paired = computed(() => state.players.filter(player => player.screenId))
+/** Only the Android app has the shade. */
+const tablets = computed(() => withoutPanels(paired.value))
 const columns = computed(() => tabletColumns(paired.value, allEntries.value))
 const stats = computed(() => logStats(allEntries.value))
 const isFiltered = computed(
@@ -116,9 +118,9 @@ function hasShade(deviceId: string): boolean {
 }
 
 function toggleShade(deviceId: string, isChecked: boolean): void {
-  const current = settings.value.allTablets ? paired.value.map(player => player.deviceId) : settings.value.shadeTablets
+  const current = settings.value.allTablets ? tablets.value.map(player => player.deviceId) : settings.value.shadeTablets
   const next = isChecked ? [...new Set([...current, deviceId])] : current.filter(id => id !== deviceId)
-  const isEveryone = paired.value.every(player => next.includes(player.deviceId))
+  const isEveryone = tablets.value.every(player => next.includes(player.deviceId))
   void saveSettings({ allTablets: isEveryone, shadeTablets: isEveryone ? [] : next })
 }
 
@@ -301,11 +303,11 @@ function itemCount(count: number, word: string): string {
         </label>
         <fieldset class="shade-tablets" :disabled="!settings.showPullTab">
           <legend class="muted">Tablets with the shade</legend>
-          <label v-for="player in paired" :key="player.deviceId" class="check">
+          <label v-for="player in tablets" :key="player.deviceId" class="check">
             <input type="checkbox" :checked="hasShade(player.deviceId)" @change="toggleShade(player.deviceId, ($event.target as HTMLInputElement).checked)" />
             <span>{{ player.name }}</span>
           </label>
-          <p v-if="!paired.length" class="muted">No paired tablets yet.</p>
+          <p v-if="!tablets.length" class="muted">No paired tablets yet.</p>
           <small class="muted">Tablets need player app with the shade; older apps keep banners and alerts only.</small>
         </fieldset>
         <button class="danger" :disabled="!allEntries.length" @click="clearLog"><MdiIcon name="delete-outline" :size="18" /> Clear the log</button>

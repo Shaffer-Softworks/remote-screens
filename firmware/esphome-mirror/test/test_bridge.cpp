@@ -1083,7 +1083,198 @@ void testAddresses() {
 
 }  // namespace
 
-int main() {
+/** An alert or a banner as the add-on sends it. The board of these tests is larger than what they are drawn for. */
+struct Notifications {
+    Pages alert{MIRROR_ALERTS "/alert.rc"};
+    Pages plain{MIRROR_ALERTS "/alert_plain.rc"};
+    Pages banner{MIRROR_ALERTS "/banner.rc"};
+
+    /** As the panel lays them out, for [Pages::find]. */
+    Notifications() {
+        for (Pages* drawing : {&alert, &plain, &banner}) drawing->document.wrapsText = true;
+    }
+
+    static std::string alertOf(const Pages& drawing, int revision, const std::string& rest = "") {
+        return "{\"type\":\"document\",\"slot\":\"alert\",\"rev\":" + std::to_string(revision) + rest + ",\"data\":\"" + base64(drawing.bytes) + "\"}";
+    }
+    std::string bannerOf(const std::string& id, int timeout) const {
+        return "{\"type\":\"notification_banner\",\"id\":\"" + id + "\",\"title\":\"T\",\"timeout\":" + std::to_string(timeout) +
+            ",\"document\":\"" + base64(banner.bytes) + "\"}";
+    }
+};
+
+void tap(World* world, std::pair<int, int> at) {
+    world->hardware.touch(true, at.first, at.second);
+    world->run(150);
+    world->hardware.touch(false, at.first, at.second);
+    world->run(150);
+}
+
+void testAlerts() {
+    World world;
+    Notifications sent;
+    if (!world.begin()) return;
+    const Picture page = world.pages.direct(0);
+    auto isPage = [&] { return world.hardware.glass == page; };
+    auto lamp = world.pages.find("lamp|");
+    world.server.took("");
+
+    world.server.say(Notifications::alertOf(sent.alert, 3));
+    world.until([&] { return !isPage(); }, "an alert comes over the page", 500);
+    world.run(200);
+    Picture first = world.hardware.glass;
+    world.run(30 * 1000);
+    check(world.hardware.glass == first, "an alert without an end stays");
+    tap(&world, sent.alert.find("alert|button|1"));
+    bool isButton = std::any_of(world.server.messages.begin(), world.server.messages.end(), [](const std::string& text) {
+        return text.find("\"slot\":\"alert\"") != std::string::npos && text.find("\"rev\":3") != std::string::npos && text.find("alert|button|1") != std::string::npos;
+    });
+    check(isButton && world.server.took("\"action\"") == 1, "a button reaches the add-on once, with its slot and revision");
+    world.server.say("{\"type\":\"close\",\"slot\":\"alert\"}");
+    world.until(isPage, "the add-on closes the alert and the page is back", 500);
+
+    world.server.say(Notifications::alertOf(sent.plain, 4, ",\"timeout\":5"));
+    world.until([&] { return !isPage(); }, "a second alert comes", 500);
+    world.server.say("{\"type\":\"vars\",\"vars\":[]}");
+    world.run(4000);
+    check(!isPage() && world.server.took("_|close") == 0, "it stays for its time");
+    world.until(isPage, "it closes by itself", 1500);
+    world.run(50);
+    check(world.server.took("_|close") == 1, "the add-on hears that it closed by itself");
+
+    // Drawn again, as when the theme changes: its time goes on, and it does not come back once it has closed.
+    world.server.say(Notifications::alertOf(sent.plain, 5, ",\"timeout\":5"));
+    world.run(3000);
+    world.server.say(Notifications::alertOf(sent.alert, 6, ",\"restartTimeout\":false"));
+    world.run(1000);
+    check(!isPage(), "the alert drawn again is there");
+    world.until(isPage, "it still closes at its own time", 1500);
+    world.server.say(Notifications::alertOf(sent.alert, 7, ",\"restartTimeout\":false"));
+    world.run(300);
+    check(isPage(), "what closed by itself does not come back");
+
+    // Several at once: the last one is on show, and nothing is left behind it.
+    world.server.took("");
+    for (int revision = 8; revision < 12; revision++) world.server.say(Notifications::alertOf(revision % 2 == 0 ? sent.plain : sent.alert, revision));
+    world.run(500);
+    check(world.hardware.glass == first, "the last of several alerts is on show");
+    tap(&world, sent.alert.find("alert|dismiss"));
+    check(world.server.took("\"rev\":11") == 1, "the cross closes the last one");
+    check(isPage(), "it closes at once, without waiting for the add-on");
+    tap(&world, lamp);
+    check(world.server.took("lamp|") == 1, "the page takes taps again");
+    world.until(isPage, "the tile goes back", 500);
+
+    world.server.say(Notifications::alertOf(sent.plain, 12));
+    world.run(300);
+    world.server.drop();
+    world.run(300);
+    check(!isPage(), "an alert stays when the add-on is gone");
+    world.until([&] { return world.server.took("\"hello\"") > 0; }, "the bridge connects again");
+    world.server.say("{\"type\":\"welcome\",\"serverId\":\"server\"}");
+    world.sendPage();
+    world.until(isPage, "the add-on that comes back begins without it");
+}
+
+void testAlertsInTheDark() {
+    World world;
+    Notifications sent;
+    if (!world.begin()) return;
+    world.server.say("{\"type\":\"settings\",\"settings\":{\"brightness\":70,\"standbyMinutes\":1}}");
+    world.run(61 * 1000);
+    check(world.hardware.brightness == 0, "the panel is in standby");
+    world.server.say(Notifications::alertOf(sent.alert, 3, ",\"wakeOnShow\":false"));
+    world.run(300);
+    check(world.hardware.brightness == 0, "a silent alert leaves it dark");
+    world.server.took("");
+    tap(&world, sent.alert.find("alert|button|0"));
+    check(world.hardware.brightness == 70 && world.server.took("\"action\"") == 0, "the touch that wakes it presses no button");
+    tap(&world, sent.alert.find("alert|button|0"));
+    check(world.server.took("alert|button|0") == 1, "the next one does");
+    world.server.say("{\"type\":\"close\",\"slot\":\"alert\"}");
+    world.run(61 * 1000);
+    check(world.hardware.brightness == 0, "the panel is in standby again");
+    world.server.say(Notifications::alertOf(sent.alert, 4));
+    world.until([&] { return world.hardware.brightness == 70; }, "an alert wakes it", 300);
+}
+
+void testBanners() {
+    World world;
+    Notifications sent;
+    if (!world.begin()) return;
+    const Picture page = world.pages.direct(0);
+    auto isPage = [&] { return world.hardware.glass == page; };
+    int width = world.width;
+    auto lamp = world.pages.find("lamp|");
+    world.server.took("");
+    world.server.say(sent.bannerOf("one", 10));
+    world.until([&] { return !isPage(); }, "a banner comes over the page", 500);
+    size_t below = static_cast<size_t>(width) * static_cast<size_t>(sent.banner.document.height);
+    check(std::equal(page.begin() + static_cast<long>(below), page.end(), world.hardware.glass.begin() + static_cast<long>(below)), "the page is still there around it");
+    world.until(isPage, "it closes by itself", 10 * 1000);
+    world.run(50);
+    check(world.server.took("\"id\":\"one\"") == 1, "the add-on hears of it once");
+
+    world.server.say(sent.bannerOf("two", 60));
+    world.run(300);
+    auto beside = lamp;
+    for (int y = sent.banner.document.height; y < world.height && beside == lamp; y += 4) {
+        if (world.pages.document.hit(static_cast<float>(lamp.first), static_cast<float>(y)).rfind("lamp|", 0) == 0) beside.second = y;
+    }
+    if (beside != lamp) {
+        tap(&world, beside);
+        check(world.server.took("lamp|") == 1, "a tap beside the banner is for the page");
+        check(!isPage(), "and leaves the banner");
+    }
+    tap(&world, sent.banner.find("banner|button|0"));
+    check(world.server.took("\"id\":\"two\",\"button\":0") == 1, "its button reaches the add-on");
+    world.until(isPage, "and closes it", 300);
+
+    world.server.say(sent.bannerOf("three", 60));
+    world.server.say(sent.bannerOf("four", 60));
+    world.run(300);
+    tap(&world, sent.banner.find("banner|dismiss"));
+    bool isPlain = std::any_of(world.server.messages.begin(), world.server.messages.end(), [](const std::string& text) {
+        return text.find("\"id\":\"four\"") != std::string::npos && text.find("button") == std::string::npos;
+    });
+    check(isPlain && world.server.took("notification_action") == 1, "a tap on the last of two closes it");
+    world.until(isPage, "nothing is left of either", 300);
+
+    world.server.say(sent.bannerOf("five", 60));
+    world.run(300);
+    world.server.say("{\"type\":\"notification_clear\"}");
+    world.until(isPage, "the add-on clears it", 300);
+    world.server.say(sent.bannerOf("six", 60));
+    world.run(300);
+    world.server.say(Notifications::alertOf(sent.alert, 3));
+    world.run(300);
+    world.server.say("{\"type\":\"close\",\"slot\":\"alert\"}");
+    world.until(isPage, "an alert takes the place of a banner", 300);
+}
+
+/** While its board is gone nobody sees an alert, so its time stands still. */
+void testAlertsWithoutTheBoard() {
+    World world;
+    Notifications sent;
+    if (!world.begin()) return;
+    const Picture page = world.pages.direct(0);
+    auto isPage = [&] { return world.hardware.glass == page; };
+    world.server.say(Notifications::alertOf(sent.alert, 3, ",\"timeout\":20"));
+    world.run(1000);
+    world.server.took("");
+    world.loop.reset();
+    world.run(25 * 1000);
+    check(world.server.took("_|close") == 0, "it does not run out while the board is gone");
+    world.loop = std::make_unique<BoardLoop>(&world.hardware, keyOf(KEY), world.width, world.height);
+    check(world.loop->listenOn(world.boardPort, true), "the board is back");
+    world.until([&] { return world.status == BoardStatus::CONNECTED; }, "the bridge finds it", 60 * 1000);
+    world.run(1000);
+    check(!isPage(), "the alert is still there");
+    world.until(isPage, "and then runs out", 25 * 1000);
+}
+
+/** With a word it runs only the tests that have it in their names. */
+int main(int count, char** arguments) {
     std::signal(SIGPIPE, SIG_IGN);
     std::vector<uint8_t> font = readFile(MIRROR_FONT_PATH);
     panelSetFont(font.data(), font.size());
@@ -1104,10 +1295,15 @@ int main() {
         {"waiting for a page", testWaiting},
         {"refusal and long messages", testRefusal},
         {"strangers and bad messages", testStrangers},
+        {"alerts", testAlerts},
+        {"alerts in the dark", testAlertsInTheDark},
+        {"banners", testBanners},
+        {"alerts without the board", testAlertsWithoutTheBoard},
         {"wrong key", testWrongKey},
         {"addresses", testAddresses},
     };
     for (const auto& test : tests) {
+        if (count > 1 && std::strstr(test.first, arguments[1]) == nullptr) continue;
         int before = failures;
         test.second();
         std::cout << (failures == before ? "passed: " : "FAILED: ") << test.first << std::endl;

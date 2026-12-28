@@ -26,13 +26,33 @@ class NotificationCenter internal constructor(
     private val adoptedSessions: (List<String>) -> List<PlayerSession>,
     private val allSessions: () -> Collection<PlayerSession>,
     private val notify: suspend (NotificationRequest, NotificationSource) -> NotificationResult,
+    private val service: NotificationService,
 ) {
-    /** Logs [alert], shown on [shownOn] and not sent to the other paired tablets it targets. Returns its log id. */
-    fun logAlert(alert: Alert, source: NotificationSource, shownOn: List<PlayerSession>): String {
-        val shownIds = shownOn.map { it.hello.deviceId }.toSet()
+    /**
+     * Tells whether the board that the panel [deviceId] shows its page on is out of reach. Meanwhile nobody would see a
+     * notification there: it waits in the queue, and is delivered here once the board is back.
+     */
+    suspend fun setBoardAway(deviceId: String, isAway: Boolean) {
+        val isBack = service.markBoard(deviceId, isAway) && !isAway
+
+        if (isBack) allSessions().find { it.deviceId == deviceId }?.let { session -> service.deliverQueued(session) }
+    }
+
+    /**
+     * Logs [alert] for every paired tablet it targets: shown on those of [online] that can show one, unsupported on the
+     * rest of them, and not sent to the others. Returns its log id.
+     */
+    fun logAlert(alert: Alert, source: NotificationSource, online: List<PlayerSession>): String {
+        val (capable, others) = online.partition { it.capabilities.showsAlerts }
+        val capableIds = capable.map { it.hello.deviceId }.toSet()
+        val otherIds = others.map { it.hello.deviceId }.toSet()
 
         return record(alert.toLogEntry(source), pairedPlayersFor(alert.targets)) { recipient ->
-            if (recipient.deviceId in shownIds) TabletStatus.SENT else TabletStatus.OFFLINE
+            when (recipient.deviceId) {
+                in capableIds -> TabletStatus.SENT
+                in otherIds -> TabletStatus.UNSUPPORTED
+                else -> TabletStatus.OFFLINE
+            }
         }
     }
 

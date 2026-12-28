@@ -17,6 +17,9 @@ constexpr int ALIGN_CENTER = 3;
 constexpr int ALIGN_RIGHT = 2;
 constexpr float TEXT_WIDTH_FACTOR = 0.55f;
 constexpr float LINE_STROKE = 2.f;
+constexpr char ELLIPSIS[] = "…";
+/** For the rounding between how wide a text is and how much room it was given for that. */
+constexpr float LINE_SLACK = 0.5f;
 // In grey that lets through what is behind it, to show on a light and on a dark page.
 constexpr float BAR_WIDTH = 3.f;
 constexpr float BAR_SHORTEST = 24.f;
@@ -196,6 +199,50 @@ bool measureText(const char* words, float pixelSize, float* width, float* line, 
     }
     delete text;
     return measured;
+}
+
+/** Where a letter ends in its text, and how far it takes the line. */
+struct Letter {
+    size_t end;
+    float advance;
+};
+
+/** The letters of [words], one after the other. */
+std::vector<Letter> lettersOf(const std::string& words, float pixelSize) {
+    std::vector<Letter> letters;
+    bool hasFont = ensureEngine(nullptr);
+    auto text = tvg::Text::gen();
+    text->font("Roboto");
+    hasFont = hasFont && text->size(pointSize(pixelSize)) == tvg::Result::Success;
+    size_t at = 0;
+    while (at < words.size()) {
+        tvg::GlyphMetrics glyph;
+        const char* cursor = words.c_str() + at;
+        const char* next = nullptr;
+        if (hasFont && text->metrics(cursor, glyph, &next) == tvg::Result::Success && next != nullptr && next > cursor) {
+            at = std::min(words.size(), at + static_cast<size_t>(next - cursor));
+            letters.push_back({at, glyph.advance});
+            continue;
+        }
+        at++;
+        while (at < words.size() && (static_cast<uint8_t>(words[at]) & 0xC0) == 0x80) at++;
+        letters.push_back({at, pixelSize * TEXT_WIDTH_FACTOR});
+    }
+    delete text;
+    return letters;
+}
+
+/** [words] with "…" at its end, and as much of the rest as fits in [width] with it. */
+std::string shortened(const std::string& words, float pixelSize, float width) {
+    float room = width - panelTextWidth(ELLIPSIS, pixelSize);
+    size_t end = 0;
+    for (const Letter& letter : lettersOf(words, pixelSize)) {
+        room -= letter.advance;
+        if (room < 0.f) break;
+        end = letter.end;
+    }
+    while (end > 0 && words[end - 1] == ' ') end--;
+    return words.substr(0, end) + ELLIPSIS;
 }
 
 /** Adds a box whose corners are made smaller together where they don't fit, so that a low one ends round, not pointed. */
@@ -433,15 +480,27 @@ void paintNode(
     if (node->op == 239) {
         const std::string* words = document->text(node->textId);
         uint32_t argb = node->textColorId > 0 ? document->colorOf(node->textColorId, node->textColor) : node->textColor;
-        float width = estimatedWidth(document, node);
-        float left = node->x;
-        if (node->align == ALIGN_CENTER) left = node->x + (node->w - width) / 2.f;
-        if (node->align == ALIGN_RIGHT) left = node->x + node->w - width;
+        auto leftOf = [node](float width) {
+            if (node->align == ALIGN_CENTER) return node->x + (node->w - width) / 2.f;
+            if (node->align == ALIGN_RIGHT) return node->x + node->w - width;
+            return node->x;
+        };
         float line = 0;
         float lift = 0;
         if (!measureText(nullptr, node->fontSize, nullptr, &line, &lift) || line <= 0.f) line = node->fontSize;
-        float top = node->y + std::max(0.f, (node->h - line) / 2.f) - lift;
-        addText(surface, words == nullptr ? "" : words->c_str(), node->fontSize, argb, left, top, width);
+        if (document->wrapsText && words != nullptr) {
+            std::vector<std::string> lines = panelTextLines(*words, node->fontSize, node->w, node->maxLines);
+            float top = node->y + std::max(0.f, (node->h - line * static_cast<float>(lines.size())) / 2.f) - lift;
+            for (const std::string& part : lines) {
+                float width = panelTextWidth(part.c_str(), node->fontSize);
+                addText(surface, part.c_str(), node->fontSize, argb, leftOf(width), top, width);
+                top += line;
+            }
+        } else {
+            float width = estimatedWidth(document, node);
+            float top = node->y + std::max(0.f, (node->h - line) / 2.f) - lift;
+            addText(surface, words == nullptr ? "" : words->c_str(), node->fontSize, argb, leftOf(width), top, width);
+        }
     }
     if (node->op == 205) brush->isOutline = false;
     if (node->op == 40) brush->take(document, node);
@@ -556,6 +615,60 @@ float panelTextWidth(const char* words, float pixelSize) {
     float width = 0;
     if (words == nullptr || !measureText(words, pixelSize, &width, nullptr)) return 0;
     return width;
+}
+
+std::vector<std::string> panelTextLines(const std::string& words, float pixelSize, float width, int most) {
+    std::vector<std::string> lines;
+    std::vector<Letter> letters = lettersOf(words, pixelSize);
+    size_t start = 0;
+    size_t next = 0;
+    while (next < letters.size()) {
+        if (static_cast<int>(lines.size()) + 1 >= most) {
+            // The last one there may be takes all that is left, up to where the text itself starts a new line.
+            size_t end = std::min(words.find('\n', start), words.size());
+            std::string rest = words.substr(start, end - start);
+            while (!rest.empty() && rest.back() == ' ') rest.pop_back();
+            bool isAll = words.find_first_not_of(" \n", end) == std::string::npos;
+            bool fits = isAll && panelTextWidth(rest.c_str(), pixelSize) <= width + LINE_SLACK;
+            lines.push_back(fits ? rest : shortened(rest, pixelSize, width));
+            return lines;
+        }
+        float used = 0;
+        size_t end = start;
+        size_t space = 0;
+        size_t afterSpace = 0;
+        bool isBroken = false;
+        while (next < letters.size()) {
+            size_t from = next == 0 ? 0 : letters[next - 1].end;
+            bool isSpace = words[from] == ' ';
+            if (words[from] == '\n') {
+                next++;
+                isBroken = true;
+                break;
+            }
+            if (isSpace) {
+                space = end;
+                afterSpace = next + 1;
+            }
+            // A space may hang over the edge. At least one letter goes on each line, however narrow it is.
+            if (!isSpace && used + letters[next].advance > width + LINE_SLACK && end > start) {
+                if (afterSpace > 0) {
+                    end = space;
+                    next = afterSpace;
+                }
+                isBroken = true;
+                break;
+            }
+            used += letters[next].advance;
+            end = letters[next].end;
+            next++;
+        }
+        while (end > start && words[end - 1] == ' ') end--;
+        lines.push_back(words.substr(start, end - start));
+        if (!isBroken) break;
+        start = next == 0 ? 0 : letters[next - 1].end;
+    }
+    return lines;
 }
 
 float panelTextLine(float pixelSize) {

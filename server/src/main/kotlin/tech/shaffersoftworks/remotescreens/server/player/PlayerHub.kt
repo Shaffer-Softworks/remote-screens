@@ -1,18 +1,5 @@
 package tech.shaffersoftworks.remotescreens.server.player
 
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistant
-import tech.shaffersoftworks.remotescreens.server.data.layout.LayoutRepository
-import tech.shaffersoftworks.remotescreens.server.notifications.NotificationLog
-import tech.shaffersoftworks.remotescreens.server.notifications.NotificationSource
-import tech.shaffersoftworks.remotescreens.server.render.Alert
-import tech.shaffersoftworks.remotescreens.shared.NotificationRequest
-import tech.shaffersoftworks.remotescreens.shared.NotificationResult
-import tech.shaffersoftworks.remotescreens.shared.PlayerCapabilities
-import tech.shaffersoftworks.remotescreens.shared.PlayerMessage
-import tech.shaffersoftworks.remotescreens.shared.Protocol
-import tech.shaffersoftworks.remotescreens.shared.Screen
-import tech.shaffersoftworks.remotescreens.shared.ServerMessage
-import tech.shaffersoftworks.remotescreens.shared.TabletMedia
 import io.ktor.websocket.Frame
 import io.ktor.websocket.WebSocketSession
 import io.ktor.websocket.close
@@ -24,7 +11,20 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import org.slf4j.LoggerFactory
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistant
+import tech.shaffersoftworks.remotescreens.server.data.layout.LayoutRepository
+import tech.shaffersoftworks.remotescreens.server.notifications.NotificationLog
+import tech.shaffersoftworks.remotescreens.server.notifications.NotificationSource
+import tech.shaffersoftworks.remotescreens.server.render.Alert
 import tech.shaffersoftworks.remotescreens.shared.CrashTestResult
+import tech.shaffersoftworks.remotescreens.shared.NotificationRequest
+import tech.shaffersoftworks.remotescreens.shared.NotificationResult
+import tech.shaffersoftworks.remotescreens.shared.PlayerCapabilities
+import tech.shaffersoftworks.remotescreens.shared.PlayerMessage
+import tech.shaffersoftworks.remotescreens.shared.Protocol
+import tech.shaffersoftworks.remotescreens.shared.Screen
+import tech.shaffersoftworks.remotescreens.shared.ServerMessage
+import tech.shaffersoftworks.remotescreens.shared.TabletMedia
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -71,6 +71,7 @@ class PlayerHub(
         adoptedSessions = ::sessionsFor,
         allSessions = { sessions.values },
         notify = ::notify,
+        service = notificationService,
     )
 
     /** Every notification sent and what each tablet did with it. */
@@ -228,6 +229,7 @@ class PlayerHub(
     /** Removes the saved player [deviceId]. A connected player is greeted again and shows a pairing code. */
     suspend fun removePlayer(deviceId: String) {
         registry.remove(deviceId)
+        notificationService.markBoard(deviceId, isAway = false)
         sessions[deviceId]?.greetPlayer()
         playersChanged.notifyChanged()
     }
@@ -287,14 +289,14 @@ class PlayerHub(
     ): NotificationResult = notificationService.notify(request, source) { deviceId -> sessions[deviceId] }
 
     /**
-     * Shows [alert] on every adopted player it targets, and logs it: shown on those connected, not sent to the
-     * paired ones that are away (an alert from `show_alert` does not wait for them).
+     * Shows [alert] on every adopted player it targets that can show one, and logs it: shown on those connected, not
+     * sent to the paired ones that are away (an alert from `show_alert` does not wait for them).
      */
     suspend fun showAlert(alert: Alert, source: NotificationSource = NotificationSource.AUTOMATION) {
-        val shownOn = sessionsFor(alert.targets)
-        val logId = notifications.logAlert(alert = alert, source = source, shownOn = shownOn)
+        val online = sessionsFor(alert.targets).filterNot { notificationService.isBoardAway(it.deviceId) }
+        val logId = notifications.logAlert(alert = alert, source = source, online = online)
 
-        for (session in shownOn) {
+        for (session in online.filter { it.capabilities.showsAlerts }) {
             session.showAlert(alert, logId)
         }
     }

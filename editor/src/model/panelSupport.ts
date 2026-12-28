@@ -9,7 +9,7 @@ import type { Node, Page, PanelSupport, PlayerStatus, TapType, Tile } from './ty
 import { domainOf } from './types'
 import { playersOf, state } from '../store'
 
-/** The devices that do what only the Android app does: notifications, intercom, ADB, and naming themselves. */
+/** The devices that do what only the Android app does: the notification shade, intercom, ADB, and naming themselves. */
 export const withoutPanels = (players: PlayerStatus[]): PlayerStatus[] =>
   players.filter(player => !player.panel)
 

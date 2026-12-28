@@ -13,6 +13,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderDataRepository
 import tech.shaffersoftworks.remotescreens.server.render.freeform.FreeFormFixture
+import tech.shaffersoftworks.remotescreens.server.render.notifications.PanelNotificationRenderer
 import tech.shaffersoftworks.remotescreens.server.render.theme.Palette
 import tech.shaffersoftworks.remotescreens.server.render.theme.Themes
 import tech.shaffersoftworks.remotescreens.shared.ColorRule
@@ -36,7 +37,6 @@ import tech.shaffersoftworks.remotescreens.shared.TileKind
 import tech.shaffersoftworks.remotescreens.shared.TopBar
 import java.io.ByteArrayInputStream
 import java.io.File
-import java.util.ArrayList
 import java.util.Collections
 import java.util.IdentityHashMap
 import kotlin.test.Test
@@ -382,6 +382,67 @@ class PanelOpcodeBudgetTest : RenderFixture() {
         assertDrawsOnPanel(slate.forPanel(), palette = Themes.SLATE)
     }
 
+    /** At every size and in every built-in theme: one operation too many and the panel shows nothing at all. */
+    @Test
+    fun alertsAndBannersStayInsideThePanelOpcodeSet() {
+        val levels = listOf("info", "warning", "danger")
+
+        val alerts = levels.flatMap { level ->
+            (0..MOST_BUTTONS).map { count ->
+                ALERT.copy(level = level, camera = "camera.front_door", buttons = ALERT.buttons.take(count))
+            }
+        } + Alert(title = "Mail")
+
+        val problems = (DEVICES + UPRIGHT_PANEL).flatMap { device ->
+            Themes.BUILTIN.values.map { it.second }.flatMap { palette ->
+                val input = panelInput(panelScreen(), palette)
+
+                alerts.flatMap { alert ->
+                    refusedIn(PanelNotificationRenderer.alert(alert, device, input)) +
+                        refusedIn(PanelNotificationRenderer.banner(alert, device, input))
+                }
+            }
+        }
+
+        assertEquals(emptySet(), problems.toSet())
+    }
+
+    private fun refusedIn(doc: RenderedDoc): Set<String> =
+        parsedOpcodes(doc) - PANEL_OPCODES + (wireOpcodes(doc) - WIRE_OPCODES) - OUTLINE
+
+    /** What the firmware's tests show and tap: an alert with three buttons, one without any, and a banner. */
+    @Test
+    fun theAlertsOfTheFirmwareTestsNameTheirTaps() {
+        val input = panelInput(panelScreen())
+
+        val documents = mapOf(
+            "alert.rc" to PanelNotificationRenderer.alert(ALERT, SMALL_PANEL, input),
+            "alert_plain.rc" to PanelNotificationRenderer.alert(ALERT.copy(buttons = emptyList()), SMALL_PANEL, input),
+            "banner.rc" to PanelNotificationRenderer.banner(
+                alert = ALERT.copy(buttons = ALERT.buttons.take(1)),
+                device = SMALL_PANEL,
+                input = input,
+            ),
+        )
+
+        for ([name, doc] in documents) {
+            writePanelDocument(SMALL_PANEL, doc.bytes, File(PANEL_DOCUMENT).resolveSibling(name))
+        }
+
+        assertEquals(
+            setOf("alert|dismiss", "alert|button|0", "alert|button|1", "alert|button|2"),
+            tapsOf(documents.getValue("alert.rc")),
+        )
+
+        assertEquals(setOf("alert|dismiss"), tapsOf(documents.getValue("alert_plain.rc")))
+        assertEquals(setOf("banner|dismiss", "banner|button|0"), tapsOf(documents.getValue("banner.rc")))
+    }
+
+    private fun tapsOf(doc: RenderedDoc): Set<String> =
+        Regex("(alert|banner)\\|(dismiss|button\\|[0-9])").findAll(doc.bytes.toString(Charsets.ISO_8859_1))
+            .map { it.value }
+            .toSet()
+
     /** As a panel with the newest firmware gets it. */
     private fun Screen.forPanel(): Screen = panelProfile(canScroll = true)
 
@@ -578,10 +639,8 @@ class PanelOpcodeBudgetTest : RenderFixture() {
         return found
     }
 
-    private fun writePanelDocument(device: Device, bytes: ByteArray) {
+    private fun writePanelDocument(device: Device, bytes: ByteArray, out: File = File(PANEL_DOCUMENT)) {
         if (device != SMALL_PANEL || System.getenv(WRITE_PANEL_DOCUMENT) != "1") return
-
-        val out = File(PANEL_DOCUMENT)
 
         out.parentFile?.mkdirs()
         out.writeBytes(bytes)
@@ -594,6 +653,19 @@ class PanelOpcodeBudgetTest : RenderFixture() {
         /** The real board. */
         val BOARD = Device(widthDp = 720, heightDp = 720, density = 1f)
         val DEVICES = listOf(SMALL_PANEL, BOARD)
+
+        /** The smallest board, the way it hangs most. */
+        val UPRIGHT_PANEL = Device(widthDp = 240, heightDp = 320, density = 1f)
+        const val MOST_BUTTONS = 3
+
+        val ALERT = Alert(
+            title = "Water leak in the basement",
+            message = "The sensor behind the washing machine is wet. The main valve is still open.",
+            level = "danger",
+            timeout = 0,
+            buttons = listOf("Close valve", "Snooze", "Acknowledge").map { AlertButton(title = it) },
+        )
+
         const val PANEL_COLUMNS = 2
         const val PANEL_ROWS = 2
         const val PANEL_BYTE_BUDGET = 96 * 1024

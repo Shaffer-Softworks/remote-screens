@@ -184,6 +184,7 @@ class PlayerSession(
         sendFailures = sendFailures::get,
         record = { logId, status, detail -> notificationLog.update(logId, hello.deviceId, status, detail) },
         showLoggedAlert = { alert, logId -> documents.showAlert(alert, logId) },
+        drawBanner = { alert -> documents.drawBanner(alert) },
     )
     private val shade: SessionShade = SessionShade(
         link = link,
