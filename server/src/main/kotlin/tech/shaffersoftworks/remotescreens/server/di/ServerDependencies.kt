@@ -1,5 +1,10 @@
 package tech.shaffersoftworks.remotescreens.server.di
 
+import io.ktor.client.HttpClient
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import tech.shaffersoftworks.remotescreens.server.assist.AssistRuns
 import tech.shaffersoftworks.remotescreens.server.assist.DemoAssistRuns
 import tech.shaffersoftworks.remotescreens.server.assist.HomeAssistRuns
@@ -13,15 +18,18 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoLa
 import tech.shaffersoftworks.remotescreens.server.data.layout.LayoutRepository
 import tech.shaffersoftworks.remotescreens.server.data.pictures.BackgroundStore
 import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureRepository
-import tech.shaffersoftworks.remotescreens.server.data.screensaver.ScreensaverPhotos
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderDataRepository
+import tech.shaffersoftworks.remotescreens.server.data.screensaver.ScreensaverPhotos
 import tech.shaffersoftworks.remotescreens.server.data.security.ApiKeyRepository
 import tech.shaffersoftworks.remotescreens.server.data.security.ServerIdRepository
+import tech.shaffersoftworks.remotescreens.server.esp32.Esp32PanelFinder
 import tech.shaffersoftworks.remotescreens.server.esp32.Esp32PanelRepository
 import tech.shaffersoftworks.remotescreens.server.esp32.Esp32PanelService
 import tech.shaffersoftworks.remotescreens.server.esp32.HubEsp32Players
+import tech.shaffersoftworks.remotescreens.server.esp32.MdnsEsp32PanelFinder
 import tech.shaffersoftworks.remotescreens.server.esp32.findEsp32Bridge
 import tech.shaffersoftworks.remotescreens.server.i18n.LanguageRepository
+import tech.shaffersoftworks.remotescreens.server.intercom.SignalingService
 import tech.shaffersoftworks.remotescreens.server.network.siteLocalAddress
 import tech.shaffersoftworks.remotescreens.server.notifications.NotificationLog
 import tech.shaffersoftworks.remotescreens.server.player.NotificationService
@@ -33,20 +41,14 @@ import tech.shaffersoftworks.remotescreens.server.player.ScreenClock
 import tech.shaffersoftworks.remotescreens.server.player.ScreenTicker
 import tech.shaffersoftworks.remotescreens.server.player.TabletStackRetracer
 import tech.shaffersoftworks.remotescreens.server.player.action.ActionRouter
+import tech.shaffersoftworks.remotescreens.server.render.freeform.liveTemplates
+import tech.shaffersoftworks.remotescreens.server.service.AdbService
 import tech.shaffersoftworks.remotescreens.server.service.CameraStreamService
 import tech.shaffersoftworks.remotescreens.server.service.EnrollmentService
 import tech.shaffersoftworks.remotescreens.server.service.HomeAssistantCatalogService
 import tech.shaffersoftworks.remotescreens.server.service.ScreenService
-import tech.shaffersoftworks.remotescreens.server.service.ThemeService
-import tech.shaffersoftworks.remotescreens.server.intercom.SignalingService
-import io.ktor.client.HttpClient
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
-import tech.shaffersoftworks.remotescreens.server.render.freeform.liveTemplates
-import tech.shaffersoftworks.remotescreens.server.service.AdbService
 import tech.shaffersoftworks.remotescreens.server.service.SentryMappingService
+import tech.shaffersoftworks.remotescreens.server.service.ThemeService
 
 /** The composition root: every long-lived object of the server, built once and wired by hand. */
 class ServerDependencies(
@@ -155,6 +157,8 @@ class ServerDependencies(
         launcher = findEsp32Bridge(config.esp32BridgeDir),
         players = HubEsp32Players(playerHub, layoutRepository),
         playerPort = config.playerPort,
+        // The demo home has no panels of its own, and must not show those of the home it runs in.
+        finder = if (config.isDemo) Esp32PanelFinder { emptyList() } else MdnsEsp32PanelFinder(scope),
         scope = scope,
     )
 

@@ -42,6 +42,8 @@ done
 echo ended >> "${"$"}0.ended"
 """
 
+private val FOUND = FoundEsp32Panel(name = "remote-screens-78d5f8", address = "10.0.0.5", board = "E32R32P")
+
 class Esp32PanelServiceTest {
     @get:Rule
     val folder = TemporaryFolder()
@@ -177,6 +179,15 @@ class Esp32PanelServiceTest {
     }
 
     @Test
+    fun `looking for panels adds none and starts no bridge`() = runBlocking {
+        val service = service()
+
+        assertEquals(listOf(FOUND), service.find())
+        assertEquals(emptyList(), service.statuses())
+        assertFalse(File("$script.runs").exists())
+    }
+
+    @Test
     fun `removing a tablet is left to the player hub`() = runBlocking {
         service().remove("tablet")
 
@@ -189,6 +200,7 @@ class Esp32PanelServiceTest {
         service.start()
 
         assertFalse(service.isAvailable)
+        assertTrue(service.find().isEmpty())
         assertFailsWith<IllegalStateException> { service.add("10.0.0.5", name = "", screenId = "porch") }
         assertNull(findEsp32Bridge(folder.root))
     }
@@ -212,6 +224,7 @@ class Esp32PanelServiceTest {
         launcher = launcher,
         players = players,
         playerPort = 1,
+        finder = Esp32PanelFinder { listOf(FOUND) },
         scope = scope,
         ioDispatcher = Dispatchers.IO,
     )

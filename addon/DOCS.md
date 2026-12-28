@@ -596,13 +596,17 @@ If you use ESPHome, you can add the panel [to your own configuration](https://gi
 
 1. Make a screen for it in the editor, if you have none yet.
 2. Press **ESP32 panels** beside **Enroll a tablet**.
-3. Type the address that the panel shows, choose the screen and press **Add**.
+3. Under **Add a panel**, choose the panel whose address is on its screen. Then choose the screen to show and press **Add**.
 4. The panel shows six digits. Type them in the editor and press **Pair**.
 5. The panel asks whether that was you. Tap it.
 
 ![The panel shows its address, then a code, then asks for a tap](https://raw.githubusercontent.com/Shaffer-Softworks/remote-screens/main/docs/screenshots/panel-pairing.png)
 
 The panel then appears under **Tablets**, where you change its screen, rename or unpair it.
+
+**Is your panel not listed?** Press **Look again**, or type the address that the panel shows. The add-on only finds panels on
+the same network as Home Assistant, and only with the ready-made firmware. With your own ESPHome configuration, type the
+address. The list can also show a panel that is paired with another add-on, and choosing it does not take it over.
 
 You can pair one panel at a time, and a code works for two minutes. After a wrong code, the panel makes you wait before the
 next one: five seconds at first, and longer each time.

@@ -40,8 +40,8 @@ interface Esp32Players {
 }
 
 /**
- * The ESP32 boards: adding one by its address, pairing it with the code it shows, and removing it. Each saved board
- * has a bridge process of its own, see [Esp32Bridge].
+ * The ESP32 boards: finding one on the network, adding it by its address, pairing it with the code it shows,
+ * and removing it. Each saved board has a bridge process of its own, see [Esp32Bridge].
  *
  * Pairing makes a key that is never sent: the board and the bridge each work it out, and the six digits prove that
  * nobody sits between them. The board allows one attempt at a time, each for two minutes, with a growing wait after a
@@ -54,6 +54,7 @@ class Esp32PanelService(
     private val launcher: Esp32BridgeLauncher?,
     private val players: Esp32Players,
     private val playerPort: Int,
+    private val finder: Esp32PanelFinder,
     private val scope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher = serverIoDispatcher(),
 ) {
@@ -78,6 +79,12 @@ class Esp32PanelService(
     }
 
     fun statuses(): List<Esp32PanelStatus> = repository.panels.value.map(::status)
+
+    /**
+     * The boards that announce themselves on the network, those that were added already among them. This takes some
+     * seconds.
+     */
+    suspend fun find(): List<FoundEsp32Panel> = if (isAvailable) finder.find() else emptyList()
 
     /** Saves a board at [address] and asks it for a code. It gets the screen [screenId] once it is paired. */
     suspend fun add(address: String, name: String, screenId: String): Esp32PanelStatus = mutex.withLock {

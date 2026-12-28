@@ -33,6 +33,25 @@ export interface Esp32PanelStatus {
   height?: number
 }
 
+/** A panel that says on the network that it is there. It does not say whether it is paired. */
+export interface FoundEsp32Panel {
+  name: string
+  address: string
+  board: string
+}
+
+/** The [found] panels that are not in the list of [added] ones. People add one by its number or by its name. */
+export function panelsToAdd(
+  found: FoundEsp32Panel[],
+  added: Pick<Esp32PanelStatus, 'address'>[],
+): FoundEsp32Panel[] {
+  const hosts = new Set(added.map(panel => panel.address.toLowerCase().replace(/:\d+$/, '')))
+  return found.filter(panel => {
+    const name = panel.name.toLowerCase()
+    return ![panel.address, name, `${name}.local`].some(host => hosts.has(host))
+  })
+}
+
 /** In degrees. */
 export const ROTATIONS = [0, 90, 180, 270]
 
