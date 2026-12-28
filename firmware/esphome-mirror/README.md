@@ -1,11 +1,22 @@
 # Remote Screens mirror for ESPHome
 
+> **Only want to set up a panel?** Use the [install page](https://shaffer-softworks.github.io/remote-screens/), then follow
+> [the user guide](../../addon/DOCS.md#esp32-panels). This page is for developers and ESPHome users.
+
 An ESPHome component that shows a Remote Screens page on a small ESP32 board, and the bridge that draws the page for it.
 ESPHome brings the drivers for the display and touch, Wi-Fi, updates and the connection to Home Assistant. The component
 only receives pieces of picture, puts them on the display and sends touches back.
 
-This is a trial. It runs on the Sunton ESP32-3248S035C, with ESPHome 2026.7.3. The Waveshare example only builds, and has not
-run on a board. [`../mirror`](../mirror) is firmware for the Sunton board without ESPHome.
+This is a trial, built with ESPHome 2026.7.3. These boards have an image on the install page:
+
+| Board | Screen | Tried on a real board |
+| ----- | ------ | --------------------- |
+| Sunton ESP32-3248S035C | 3.5 inch, 320 × 480 | Yes |
+| QDtech E32R32P | 3.2 inch, 240 × 320 | Yes |
+| Waveshare ESP32-S3-Touch-LCD-7 | 7 inch, 800 × 480 | Yes |
+| Waveshare ESP32-P4-WIFI6-Touch-LCD-4B | 4 inch, 720 × 720 | Not yet |
+
+The Waveshare file in `examples` is for another board, the ESP32-S3 with a 4 inch screen. It only builds, and has not run on a board. [`../mirror`](../mirror) is firmware for the Sunton board without ESPHome.
 
 ## Files
 

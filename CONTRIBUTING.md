@@ -1,5 +1,15 @@
 # Contributing
 
+The quickest way in is the [demo home](docs/DEMO.md): it needs no Home Assistant and no tablet.
+
+| I want to… | Go to |
+| ---------- | ----- |
+| Set up my computer | [Prerequisites](#prerequisites) |
+| Build and test | [Day-to-day](#day-to-day) |
+| See server-drawn pages in Android Studio | [Server UI previews](#server-ui-previews) |
+| Publish a version | [Releases](#releases) |
+| Change the documentation | [Docs](#docs) |
+
 ## Prerequisites
 
 - JDK **21**
@@ -14,9 +24,9 @@ Player work can use the Android skills in `.cursor/skills/` (the same copies are
 ## Day-to-day
 
 ```sh
-./gradlew :shared:test :server:test
-./gradlew :server:installDist
-./gradlew :player:assembleDebug
+./gradlew :shared:test :server:test        # server and shared tests
+./gradlew :server:installDist              # the server, in server/build/install/server/bin/server
+./gradlew :player:assembleDebug            # the tablet app
 cd editor && npm ci && npm test && npm run build
 ```
 
@@ -84,10 +94,19 @@ the same key. The workflow reads it from these repository secrets:
 | `PLAYER_KEY_ALIAS` | The key's alias |
 | `PLAYER_KEY_PASSWORD` | The key's password |
 
+QR enrollment checks the APK's signing certificate. `tools/package_addon.sh` writes its checksum to `version.json`
+when `apksigner` (Android SDK build tools, which need Java) is found. Without it, the add-on sends a checksum of the
+APK file instead, which also works.
+
 ## Docs
 
-- User guide in-repo: [`addon/DOCS.md`](addon/DOCS.md) (also shown in the Supervisor add-on panel)
-- Deep guide: [GitHub Wiki](https://github.com/Shaffer-Softworks/remote-screens/wiki)
+Write for somebody who has never seen Remote Screens: say what to do before how it works, one step per line, with the
+words that are on the buttons. Put pictures of a made-up home beside the steps, never of a real one.
+
+- User guide in-repo: [`addon/DOCS.md`](addon/DOCS.md). Home Assistant shows it in the add-on panel, so it has to make
+  sense by itself, and its pictures need full `raw.githubusercontent.com` addresses
+- The same subjects with more pictures: [GitHub Wiki](https://github.com/Shaffer-Softworks/remote-screens/wiki)
+- Pictures: [`docs/SCREENSHOTS.md`](docs/SCREENSHOTS.md)
 - Server flows, document model and glossary: [`docs/SERVER.md`](docs/SERVER.md)
 - Remote Compose notes: [`docs/REMOTE_COMPOSE.md`](docs/REMOTE_COMPOSE.md)
 - Notifications: [`docs/NOTIFICATIONS.md`](docs/NOTIFICATIONS.md)

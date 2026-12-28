@@ -1,5 +1,8 @@
 # Screen orientation
 
+> **A tablet that turns back to portrait after it wakes:** run
+> `adb shell wm set-ignore-orientation-request false`. The rest of this page explains why.
+
 A screen's **Orientation** is `ScreenSettings.orientation` in `shared/.../Layout.kt`: `0` follows the tablet,
 `1` locks portrait, `2` locks landscape. Anything else is stored as `0`. The editor offers the same three
 choices under the screen's settings.

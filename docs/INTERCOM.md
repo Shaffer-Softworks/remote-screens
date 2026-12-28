@@ -1,5 +1,8 @@
 # Intercom
 
+> **In short:** add the **Intercom** panel to a page of each tablet, open that page on both, choose the other one and press
+> **Call**. In a browser, you need Home Assistant over HTTPS. Calls only work inside your home network.
+
 Call between Remote Screens tablets, the editor, and a Home Assistant dashboard on your local network.
 Audio travels directly between the two ends using WebRTC; the add-on handles signaling.
 
