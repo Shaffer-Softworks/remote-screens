@@ -1,0 +1,827 @@
+{
+ "id": "home",
+ "title": "Home",
+ "icon": "home",
+ "tiles": [],
+ "root": {
+  "id": "home-1280-0",
+  "type": "row",
+  "children": [
+   {
+    "id": "home-1280-1",
+    "type": "column",
+    "children": [
+     {
+      "id": "home-1280-2",
+      "type": "column",
+      "children": [
+       {
+        "id": "home-1280-3",
+        "type": "clock",
+        "children": [],
+        "props": {
+         "show": "both",
+         "fontSize": "56"
+        },
+        "size": {
+         "width": "fill",
+         "height": "wrap"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "home-1280-4",
+        "type": "weather",
+        "children": [],
+        "props": {
+         "text": "Temperature outside now"
+        },
+        "size": {
+         "width": "fill",
+         "height": "dp:104"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        },
+        "bind": {
+         "entityId": "weather.home"
+        }
+       },
+       {
+        "id": "home-1280-6",
+        "type": "forecast",
+        "children": [],
+        "props": {
+         "days": "4"
+        },
+        "size": {
+         "width": "fill",
+         "height": "dp:72"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        },
+        "bind": {
+         "entityId": "weather.home"
+        }
+       }
+      ],
+      "props": {
+       "gap": "8",
+       "label": "Clock and weather"
+      },
+      "size": {
+       "width": "fill",
+       "height": "dp:352"
+      },
+      "style": {
+       "padding": 16,
+       "corner": 16,
+       "background": "card",
+       "border": 1,
+       "borderColor": "card_edge"
+      }
+     },
+     {
+      "id": "home-1280-7",
+      "type": "column",
+      "children": [
+       {
+        "id": "home-1280-8",
+        "type": "text",
+        "children": [],
+        "props": {
+         "text": "Next up",
+         "fontSize": "18",
+         "weight": "600"
+        },
+        "size": {
+         "width": "fill",
+         "height": "wrap"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "home-1280-9",
+        "type": "nextevent",
+        "children": [],
+        "props": {},
+        "size": {
+         "width": "fill",
+         "height": "dp:180"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       }
+      ],
+      "props": {
+       "gap": "8",
+       "label": "Next up"
+      },
+      "size": {
+       "width": "fill",
+       "height": "dp:244"
+      },
+      "style": {
+       "padding": 16,
+       "corner": 16,
+       "background": "card",
+       "border": 1,
+       "borderColor": "card_edge"
+      }
+     }
+    ],
+    "props": {
+     "gap": "12",
+     "scroll": "true"
+    },
+    "size": {
+     "width": "weight:2",
+     "height": "fill"
+    },
+    "style": {
+     "padding": 0,
+     "corner": 0
+    }
+   },
+   {
+    "id": "home-1280-10",
+    "type": "column",
+    "children": [
+     {
+      "id": "home-1280-11",
+      "type": "tabs",
+      "children": [
+       {
+        "id": "home-1280-12",
+        "type": "column",
+        "children": [
+         {
+          "id": "home-1280-13",
+          "type": "row",
+          "children": [
+           {
+            "id": "home-1280-14",
+            "type": "icon",
+            "children": [],
+            "props": {
+             "icon": "sofa",
+             "size": "28",
+             "color": "ink_soft"
+            },
+            "size": {
+             "width": "wrap",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "home-1280-15",
+            "type": "column",
+            "children": [
+             {
+              "id": "home-1280-16",
+              "type": "text",
+              "children": [],
+              "props": {
+               "text": "Living room",
+               "fontSize": "16",
+               "weight": "500"
+              },
+              "size": {
+               "width": "fill",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "home-1280-17",
+              "type": "text",
+              "children": [],
+              "props": {
+               "text": "Link a light",
+               "fontSize": "13",
+               "color": "ink_soft"
+              },
+              "size": {
+               "width": "fill",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              },
+              "bind": {
+               "entityId": "light.living_room"
+              }
+             }
+            ],
+            "props": {
+             "gap": "2"
+            },
+            "size": {
+             "width": "weight:1",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "home-1280-18",
+            "type": "slider",
+            "children": [],
+            "props": {},
+            "size": {
+             "width": "weight:1",
+             "height": "dp:28"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 14,
+             "background": "track"
+            },
+            "bind": {
+             "entityId": "light.living_room"
+            }
+           },
+           {
+            "id": "home-1280-19",
+            "type": "switch",
+            "children": [],
+            "props": {},
+            "size": {
+             "width": "wrap",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            },
+            "bind": {
+             "entityId": "light.living_room"
+            }
+           }
+          ],
+          "props": {
+           "gap": "12",
+           "alignment": "center",
+           "label": "Room 1"
+          },
+          "size": {
+           "width": "fill",
+           "height": "dp:76"
+          },
+          "style": {
+           "padding": 12,
+           "corner": 16,
+           "background": "card",
+           "border": 1,
+           "borderColor": "card_edge"
+          }
+         },
+         {
+          "id": "home-1280-20",
+          "type": "row",
+          "children": [
+           {
+            "id": "home-1280-21",
+            "type": "icon",
+            "children": [],
+            "props": {
+             "icon": "sofa",
+             "size": "28",
+             "color": "ink_soft"
+            },
+            "size": {
+             "width": "wrap",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "home-1280-22",
+            "type": "column",
+            "children": [
+             {
+              "id": "home-1280-23",
+              "type": "text",
+              "children": [],
+              "props": {
+               "text": "Kitchen",
+               "fontSize": "16",
+               "weight": "500"
+              },
+              "size": {
+               "width": "fill",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "home-1280-24",
+              "type": "text",
+              "children": [],
+              "props": {
+               "text": "Link a light",
+               "fontSize": "13",
+               "color": "ink_soft"
+              },
+              "size": {
+               "width": "fill",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              },
+              "bind": {
+               "entityId": "light.kitchen"
+              }
+             }
+            ],
+            "props": {
+             "gap": "2"
+            },
+            "size": {
+             "width": "weight:1",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "home-1280-25",
+            "type": "slider",
+            "children": [],
+            "props": {},
+            "size": {
+             "width": "weight:1",
+             "height": "dp:28"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 14,
+             "background": "track"
+            },
+            "bind": {
+             "entityId": "light.kitchen"
+            }
+           },
+           {
+            "id": "home-1280-26",
+            "type": "switch",
+            "children": [],
+            "props": {},
+            "size": {
+             "width": "wrap",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            },
+            "bind": {
+             "entityId": "light.kitchen"
+            }
+           }
+          ],
+          "props": {
+           "gap": "12",
+           "alignment": "center",
+           "label": "Room 2"
+          },
+          "size": {
+           "width": "fill",
+           "height": "dp:76"
+          },
+          "style": {
+           "padding": 12,
+           "corner": 16,
+           "background": "card",
+           "border": 1,
+           "borderColor": "card_edge"
+          }
+         },
+         {
+          "id": "home-1280-27",
+          "type": "row",
+          "children": [
+           {
+            "id": "home-1280-28",
+            "type": "icon",
+            "children": [],
+            "props": {
+             "icon": "sofa",
+             "size": "28",
+             "color": "ink_soft"
+            },
+            "size": {
+             "width": "wrap",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "home-1280-29",
+            "type": "column",
+            "children": [
+             {
+              "id": "home-1280-30",
+              "type": "text",
+              "children": [],
+              "props": {
+               "text": "Bedroom",
+               "fontSize": "16",
+               "weight": "500"
+              },
+              "size": {
+               "width": "fill",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              }
+             },
+             {
+              "id": "home-1280-31",
+              "type": "text",
+              "children": [],
+              "props": {
+               "text": "Link a light",
+               "fontSize": "13",
+               "color": "ink_soft"
+              },
+              "size": {
+               "width": "fill",
+               "height": "wrap"
+              },
+              "style": {
+               "padding": 0,
+               "corner": 0
+              },
+              "bind": {
+               "entityId": "light.bedroom"
+              }
+             }
+            ],
+            "props": {
+             "gap": "2"
+            },
+            "size": {
+             "width": "weight:1",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            }
+           },
+           {
+            "id": "home-1280-32",
+            "type": "slider",
+            "children": [],
+            "props": {},
+            "size": {
+             "width": "weight:1",
+             "height": "dp:28"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 14,
+             "background": "track"
+            },
+            "bind": {
+             "entityId": "light.bedroom"
+            }
+           },
+           {
+            "id": "home-1280-33",
+            "type": "switch",
+            "children": [],
+            "props": {},
+            "size": {
+             "width": "wrap",
+             "height": "wrap"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            },
+            "bind": {
+             "entityId": "light.bedroom"
+            }
+           }
+          ],
+          "props": {
+           "gap": "12",
+           "alignment": "center",
+           "label": "Room 3"
+          },
+          "size": {
+           "width": "fill",
+           "height": "dp:76"
+          },
+          "style": {
+           "padding": 12,
+           "corner": 16,
+           "background": "card",
+           "border": 1,
+           "borderColor": "card_edge"
+          }
+         }
+        ],
+        "props": {
+         "gap": "10",
+         "label": "Rooms",
+         "scroll": "true"
+        },
+        "size": {
+         "width": "fill",
+         "height": "fill"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "home-1280-34",
+        "type": "column",
+        "children": [
+         {
+          "id": "home-1280-36",
+          "type": "row",
+          "children": [
+           {
+            "id": "home-1280-37",
+            "type": "button",
+            "children": [],
+            "props": {
+             "text": "Movie night",
+             "icon": "palette-outline"
+            },
+            "size": {
+             "width": "weight:1",
+             "height": "fill"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            },
+            "bind": {
+             "entityId": "scene.movie_night"
+            }
+           },
+           {
+            "id": "home-1280-38",
+            "type": "button",
+            "children": [],
+            "props": {
+             "text": "Good night",
+             "icon": "palette-outline"
+            },
+            "size": {
+             "width": "weight:1",
+             "height": "fill"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 0
+            },
+            "bind": {
+             "entityId": "script.good_night"
+            }
+           }
+          ],
+          "props": {
+           "gap": "10",
+           "alignment": "center"
+          },
+          "size": {
+           "width": "fill",
+           "height": "dp:52"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         }
+        ],
+        "props": {
+         "gap": "10",
+         "label": "Scenes",
+         "scroll": "true"
+        },
+        "size": {
+         "width": "fill",
+         "height": "fill"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "home-1280-42",
+        "type": "column",
+        "children": [
+         {
+          "id": "home-1280-44",
+          "type": "row",
+          "children": [
+           {
+            "id": "home-1280-45",
+            "type": "image",
+            "children": [],
+            "props": {},
+            "size": {
+             "width": "weight:1",
+             "height": "fill"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 12
+            },
+            "bind": {
+             "entityId": "camera.front_door"
+            }
+           },
+           {
+            "id": "home-1280-46",
+            "type": "image",
+            "children": [],
+            "props": {},
+            "size": {
+             "width": "weight:1",
+             "height": "fill"
+            },
+            "style": {
+             "padding": 0,
+             "corner": 12
+            },
+            "bind": {
+             "entityId": "camera.driveway"
+            }
+           }
+          ],
+          "props": {
+           "gap": "10",
+           "alignment": "center"
+          },
+          "size": {
+           "width": "fill",
+           "height": "dp:180"
+          },
+          "style": {
+           "padding": 0,
+           "corner": 0
+          }
+         }
+        ],
+        "props": {
+         "gap": "10",
+         "label": "Cameras",
+         "scroll": "true"
+        },
+        "size": {
+         "width": "fill",
+         "height": "fill"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       }
+      ],
+      "props": {
+       "labels": "Rooms,Scenes,Cameras",
+       "gap": "12",
+       "body": "below"
+      },
+      "size": {
+       "width": "fill",
+       "height": "fill"
+      },
+      "style": {
+       "padding": 0,
+       "corner": 0
+      }
+     },
+     {
+      "id": "home-1280-47",
+      "type": "row",
+      "children": [
+       {
+        "id": "home-1280-48",
+        "type": "text",
+        "children": [],
+        "props": {
+         "text": "",
+         "fontSize": "13",
+         "color": "ink_soft"
+        },
+        "size": {
+         "width": "fill",
+         "height": "wrap"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        }
+       },
+       {
+        "id": "home-1280-49",
+        "type": "button",
+        "children": [],
+        "props": {
+         "text": "All off",
+         "icon": "power"
+        },
+        "size": {
+         "width": "wrap",
+         "height": "dp:48"
+        },
+        "style": {
+         "padding": 0,
+         "corner": 0
+        },
+        "tap": {
+         "type": "action",
+         "service": "light.turn_off",
+         "data": {
+          "entity_id": "all"
+         }
+        }
+       }
+      ],
+      "props": {
+       "gap": "12",
+       "alignment": "center",
+       "label": "All off"
+      },
+      "size": {
+       "width": "fill",
+       "height": "dp:52"
+      },
+      "style": {
+       "padding": 0,
+       "corner": 0
+      }
+     }
+    ],
+    "props": {
+     "gap": "12"
+    },
+    "size": {
+     "width": "weight:3",
+     "height": "fill"
+    },
+    "style": {
+     "padding": 0,
+     "corner": 0
+    }
+   }
+  ],
+  "props": {
+   "gap": "16"
+  },
+  "size": {
+   "width": "fill",
+   "height": "fill"
+  },
+  "style": {
+   "padding": 16,
+   "corner": 0
+  }
+ }
+}
