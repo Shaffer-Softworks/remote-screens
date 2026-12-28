@@ -1,12 +1,12 @@
 package tech.shaffersoftworks.remotescreens.server.routes.model
 
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import tech.shaffersoftworks.remotescreens.server.player.PlayerStatus
 import tech.shaffersoftworks.remotescreens.server.render.PanelSupport
 import tech.shaffersoftworks.remotescreens.shared.MediaAction
 import tech.shaffersoftworks.remotescreens.shared.ScreenSettings
 import tech.shaffersoftworks.remotescreens.shared.ServerMessage
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
 
 @Serializable
 data class ServerInfoResponse(
@@ -37,6 +37,26 @@ data class EntityResponse(
     val unit: String?,
     /** `#RRGGBB` from the entity's `rgb_color`, when Home Assistant sends one. */
     val rgb: String? = null,
+)
+
+/** What the editor's canvas shows on a free-form page besides the listed entities, see [ReadingsResponse]. */
+@Serializable
+data class ReadingsRequest(
+    val templates: Set<String> = emptySet(),
+    val entityIds: Set<String> = emptySet(),
+    /** The attributes to read of each entity. */
+    val attributes: Map<String, Set<String>> = emptyMap(),
+)
+
+/** The readings of a [ReadingsRequest]. What Home Assistant has no value for is left out. */
+@Serializable
+data class ReadingsResponse(
+    /** The rendered text by template. Only the templates of saved screens are rendered. */
+    val templates: Map<String, String>,
+    /** The state by entity, also of entities the registry hides. */
+    val states: Map<String, String>,
+    /** The attributes' text by entity, then by attribute. */
+    val attributes: Map<String, Map<String, String>>,
 )
 
 @Serializable

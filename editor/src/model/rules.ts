@@ -1,7 +1,10 @@
-// Show-when and colour-when rules on tiles and components (Layout.kt `Condition`, `ColorRule`). The add-on works
-// them out from Home Assistant states; the editor only edits and describes them.
+// Show-when, colour-when and text-when rules on tiles and components (Layout.kt `Condition`, `ColorRule`, `TextRule`).
+// The add-on works them out for the tablets (server/.../render/Rules.kt). `holds` does the same for the canvas of a
+// free-form page: keep the two in step.
 
-import type { ColorRule, ColorTarget, Condition, ConditionOp, TextRule } from './types'
+import { CATALOGUE } from '../generated/catalogue'
+import { stateIn, type CanvasStates } from './readings'
+import type { ColorRule, ColorTarget, Condition, ConditionOp, Node, TextRule } from './types'
 
 export const OPS: { op: ConditionOp; label: string }[] = [
   { op: 'on', label: 'is on' },
@@ -70,4 +73,90 @@ export function problemOf(condition: Condition, hasOwn: boolean): string | undef
 /** A text rule to start from: other words while the component's own entity is on. */
 export function newTextRule(): TextRule {
   return { condition: newCondition(), text: '' }
+}
+
+const NO_STATE = ['unavailable', 'unknown']
+
+/** Whether [entityId] in [state] reads as on, as its tile would light up. */
+export function readsAsOn(entityId: string, state: string): boolean {
+  return (CATALOGUE[entityId.split('.')[0]]?.onStates ?? ['on']).includes(state)
+}
+
+/** [text] as a number, or undefined when it is not one. */
+function numberOf(text: string | undefined): number | undefined {
+  const trimmed = text?.trim()
+  const value = Number(trimmed)
+  return trimmed && !Number.isNaN(value) ? value : undefined
+}
+
+/** Whether [condition] holds in [states]. Without an entity it tests [ownEntityId]; with neither it fails. */
+export function holds(condition: Condition, states: CanvasStates, ownEntityId?: string): boolean {
+  const entityId = condition.entityId?.trim() || ownEntityId
+  if (!entityId) return false
+  const state = stateIn(states, entityId)
+  const available = state !== undefined && !NO_STATE.includes(state)
+  const attribute = condition.attribute?.trim()
+  const reading = attribute ? states.readings.attributes[entityId]?.[attribute] : state
+  const wanted = (condition.value ?? '').trim()
+  const same = reading?.toLowerCase() === wanted.toLowerCase()
+  const number = numberOf(reading)
+  const limit = numberOf(wanted)
+  switch (condition.op) {
+    case 'unavailable':
+      return !available
+    case 'on':
+      return available && readsAsOn(entityId, state)
+    case 'off':
+      return available && !readsAsOn(entityId, state)
+    case 'is':
+      return same
+    case 'is_not':
+      return !same
+    case 'above':
+      return number !== undefined && limit !== undefined && number > limit
+    case 'below':
+      return number !== undefined && limit !== undefined && number < limit
+  }
+}
+
+/** Whether every one of [node]'s show-when conditions holds. */
+export function isShown(node: Node, states: CanvasStates): boolean {
+  return (node.showWhen ?? []).every(condition => holds(condition, states, node.bind?.entityId))
+}
+
+/** The words of the first of [node]'s text rules that holds, or undefined when none does. */
+export function ruledText(node: Node, states: CanvasStates): string | undefined {
+  return node.textWhen?.find(rule => holds(rule.condition, states, node.bind?.entityId))?.text
+}
+
+/** The outline the add-on gives a component without one when a rule colours its border (FreeForm.kt). */
+const RULED_BORDER_DP = 2
+
+/** [node] in the colours its rules give it now: for each part the first rule that holds. */
+export function inRuledColors(node: Node, states: CanvasStates): Node {
+  if (!node.colorWhen?.length) return node
+  const colorFor = (target: ColorTarget) =>
+    node.colorWhen?.find(
+      rule =>
+        (rule.target ?? 'background') === target && holds(rule.condition, states, node.bind?.entityId),
+    )?.color
+  const background = colorFor('background')
+  const borderColor = colorFor('border')
+  const color = colorFor('color')
+  const props = { ...node.props }
+  if (color) {
+    props.color = color
+    // A rule also wins over the colours an icon has for on and off.
+    delete props.colorOn
+    delete props.colorOff
+  }
+  return {
+    ...node,
+    props,
+    style: {
+      ...node.style,
+      ...(background ? { background } : {}),
+      ...(borderColor ? { borderColor, border: node.style.border || RULED_BORDER_DP } : {}),
+    },
+  }
 }

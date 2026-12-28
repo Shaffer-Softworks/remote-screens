@@ -1,7 +1,5 @@
 package tech.shaffersoftworks.remotescreens.server.data.homeassistant
 
-import java.util.Locale
-import kotlin.math.roundToInt
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -9,6 +7,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
+import java.util.Locale
+import kotlin.math.roundToInt
 
 data class HomeAssistantEvent(val type: String, val data: JsonObject)
 
@@ -83,6 +83,10 @@ data class EntityState(
     fun attributeText(key: String): String? = (attributes[key] as? JsonPrimitive)
         ?.takeIf { it.isString || it.doubleOrNull != null || it.booleanOrNull != null }
         ?.content
+
+    /** Any attribute the layout names as a rule reads it: a single value as text, a list or an object as JSON. */
+    fun attributeReading(key: String): String? = attributes[key]
+        ?.let { element -> (element as? JsonPrimitive)?.content ?: element.toString() }
 
     /** A numeric attribute the layout names. */
     fun attributeNumber(key: String): Double? = (attributes[key] as? JsonPrimitive)?.doubleOrNull

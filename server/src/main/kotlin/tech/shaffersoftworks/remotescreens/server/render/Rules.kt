@@ -1,7 +1,6 @@
 package tech.shaffersoftworks.remotescreens.server.render
 
 import androidx.compose.remote.creation.dsl.RcInteger
-import kotlinx.serialization.json.JsonPrimitive
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Availability
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.render.theme.Pastel
@@ -43,14 +42,8 @@ fun Condition.holds(
 /** The state, or the attribute the condition names, as text; null when the entity or attribute is missing. */
 private fun Condition.reading(entityState: EntityState?): String? {
     val name = attribute?.ifBlank { null }
-    val element = if (name == null) null else entityState?.attributes?.get(name)
 
-    return when {
-        entityState == null -> null
-        name == null -> entityState.state
-        element is JsonPrimitive -> element.content
-        else -> element?.toString()
-    }
+    return if (name == null) entityState?.state else entityState?.attributeReading(name)
 }
 
 /** [reading] against the value as numbers, or null when either is not a number. */

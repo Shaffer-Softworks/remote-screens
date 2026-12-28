@@ -1,6 +1,6 @@
 ---
 description: Home Assistant templates in free-form text — render_template subscriptions as made-up template.<hash> states (Dec 2026)
-globs: server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/data/homeassistant/Templates.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/data/homeassistant/HomeAssistantClient.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/render/freeform/FreeFormTemplates.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/render/freeform/FreeFormNodes.kt,editor/src/components/AttributesPanel.vue
+globs: server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/data/homeassistant/Templates.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/data/homeassistant/HomeAssistantClient.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/render/freeform/FreeFormTemplates.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/render/freeform/FreeFormNodes.kt,editor/src/components/AttributesPanel.vue,editor/src/model/readings.ts,editor/src/model/rules.ts
 alwaysApply: false
 ---
 
@@ -12,6 +12,13 @@ alwaysApply: false
 - Each rendering is stored in the normal states map as a made-up `EntityState` with id `templateEntityId(template)` = `template.` + 16 hex of SHA-256. So `bindValues` and `sendChangedVars` update the text with no rebuild, like any entity.
 - `HomeAssistantCatalogService` filters `isTemplateEntityId` out of the entity list. `loadInitialState` keeps template states when it reloads `get_states`.
 - No rendering yet, or an error, shows "" (the error goes to the add-on log). `DemoHome` cannot run Jinja and shows the template text itself.
+
+## In the editor
+
+- The canvas and the thumbnails get rendered templates, attributes, and the states of entities `/api/entities` leaves out from `POST /api/readings` (`HomeAssistantCatalogService.readings`). `store.ts` asks when a page needs something else, and every 10 seconds.
+- Only saved templates are followed, so an unsaved one has no reading and `NodeView.vue` shows it in angle brackets.
+- `holds` in `editor/src/model/rules.ts` repeats `Condition.holds` in `Rules.kt` for the canvas. Keep the two in step. `onStates` comes from the generated catalogue.
+- A component hidden by `showWhen` is not drawn unless it, or something in it, is selected; then it is dimmed. Grid tiles do not follow their rules in the editor.
 
 ## Gotchas
 

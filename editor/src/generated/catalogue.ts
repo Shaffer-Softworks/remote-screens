@@ -4,6 +4,7 @@ export interface TypeSpec {
   icon: string
   iconOn: string | null
   toggle: boolean
+  onStates: string[]
   tap: string
   card: string
   controls: string[]
@@ -19,6 +20,14 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "shield-off",
     "iconOn": "shield-lock",
     "toggle": false,
+    "onStates": [
+      "armed_away",
+      "armed_home",
+      "armed_night",
+      "armed_vacation",
+      "armed_custom_bypass",
+      "triggered"
+    ],
     "tap": "card",
     "card": "alarm",
     "controls": [],
@@ -43,6 +52,9 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "robot-off",
     "iconOn": "robot",
     "toggle": true,
+    "onStates": [
+      "on"
+    ],
     "tap": "toggle",
     "card": "toggle",
     "controls": [],
@@ -62,6 +74,9 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "checkbox-blank-circle-outline",
     "iconOn": "checkbox-marked-circle",
     "toggle": false,
+    "onStates": [
+      "on"
+    ],
     "tap": "card",
     "card": "history",
     "controls": [],
@@ -78,6 +93,7 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "gesture-tap-button",
     "iconOn": null,
     "toggle": false,
+    "onStates": [],
     "tap": "action",
     "card": "none",
     "controls": [],
@@ -96,6 +112,7 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "calendar",
     "iconOn": null,
     "toggle": false,
+    "onStates": [],
     "tap": "card",
     "card": "calendar",
     "controls": [],
@@ -114,6 +131,7 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "cctv",
     "iconOn": null,
     "toggle": false,
+    "onStates": [],
     "tap": "card",
     "card": "camera",
     "controls": [],
@@ -135,6 +153,14 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "thermostat",
     "iconOn": null,
     "toggle": false,
+    "onStates": [
+      "heat",
+      "cool",
+      "heat_cool",
+      "auto",
+      "dry",
+      "fan_only"
+    ],
     "tap": "card",
     "card": "climate",
     "controls": [
@@ -165,6 +191,7 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "counter",
     "iconOn": null,
     "toggle": false,
+    "onStates": [],
     "tap": "card",
     "card": "counter",
     "controls": [
@@ -187,6 +214,10 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "window-shutter",
     "iconOn": "window-shutter-open",
     "toggle": true,
+    "onStates": [
+      "open",
+      "opening"
+    ],
     "tap": "toggle",
     "card": "cover",
     "controls": [
@@ -218,6 +249,7 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "calendar",
     "iconOn": null,
     "toggle": false,
+    "onStates": [],
     "tap": "card",
     "card": "input_datetime",
     "controls": [],
@@ -236,6 +268,7 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "calendar-clock",
     "iconOn": null,
     "toggle": false,
+    "onStates": [],
     "tap": "card",
     "card": "input_datetime",
     "controls": [],
@@ -254,6 +287,9 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "map-marker",
     "iconOn": null,
     "toggle": false,
+    "onStates": [
+      "home"
+    ],
     "tap": "card",
     "card": "map",
     "controls": [],
@@ -271,6 +307,7 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "bell-ring-outline",
     "iconOn": null,
     "toggle": false,
+    "onStates": [],
     "tap": "card",
     "card": "history",
     "controls": [],
@@ -287,6 +324,9 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "fan-off",
     "iconOn": "fan",
     "toggle": true,
+    "onStates": [
+      "on"
+    ],
     "tap": "toggle",
     "card": "fan",
     "controls": [
@@ -314,6 +354,18 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "help-circle-outline",
     "iconOn": null,
     "toggle": true,
+    "onStates": [
+      "on",
+      "open",
+      "opening",
+      "home",
+      "locked",
+      "playing",
+      "active",
+      "heat",
+      "cool",
+      "auto"
+    ],
     "tap": "toggle",
     "card": "toggle",
     "controls": [],
@@ -334,6 +386,9 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "air-humidifier-off",
     "iconOn": "air-humidifier",
     "toggle": true,
+    "onStates": [
+      "on"
+    ],
     "tap": "toggle",
     "card": "humidifier",
     "controls": [
@@ -357,6 +412,9 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "toggle-switch-outline",
     "iconOn": "toggle-switch",
     "toggle": true,
+    "onStates": [
+      "on"
+    ],
     "tap": "toggle",
     "card": "toggle",
     "controls": [],
@@ -378,6 +436,7 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "gesture-tap-button",
     "iconOn": null,
     "toggle": false,
+    "onStates": [],
     "tap": "action",
     "card": "none",
     "controls": [],
@@ -396,6 +455,7 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "calendar-clock",
     "iconOn": null,
     "toggle": false,
+    "onStates": [],
     "tap": "card",
     "card": "input_datetime",
     "controls": [],
@@ -414,6 +474,7 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "ray-vertex",
     "iconOn": null,
     "toggle": false,
+    "onStates": [],
     "tap": "card",
     "card": "number",
     "controls": [
@@ -435,6 +496,7 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "format-list-bulleted",
     "iconOn": null,
     "toggle": false,
+    "onStates": [],
     "tap": "card",
     "card": "select",
     "controls": [],
@@ -453,6 +515,7 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "form-textbox",
     "iconOn": null,
     "toggle": false,
+    "onStates": [],
     "tap": "card",
     "card": "input_text",
     "controls": [],
@@ -473,6 +536,10 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "robot-mower",
     "iconOn": null,
     "toggle": false,
+    "onStates": [
+      "mowing",
+      "returning"
+    ],
     "tap": "card",
     "card": "lawn_mower",
     "controls": [],
@@ -494,6 +561,9 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "lightbulb",
     "iconOn": "lightbulb-on",
     "toggle": true,
+    "onStates": [
+      "on"
+    ],
     "tap": "toggle",
     "card": "light",
     "controls": [
@@ -524,6 +594,9 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "lock-open-variant",
     "iconOn": "lock",
     "toggle": true,
+    "onStates": [
+      "locked"
+    ],
     "tap": "toggle",
     "card": "lock",
     "controls": [],
@@ -547,6 +620,12 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "speaker",
     "iconOn": "speaker-play",
     "toggle": false,
+    "onStates": [
+      "playing",
+      "paused",
+      "on",
+      "buffering"
+    ],
     "tap": "card",
     "card": "media",
     "controls": [
@@ -581,6 +660,7 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "ray-vertex",
     "iconOn": null,
     "toggle": false,
+    "onStates": [],
     "tap": "card",
     "card": "number",
     "controls": [
@@ -602,6 +682,9 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "account",
     "iconOn": null,
     "toggle": false,
+    "onStates": [
+      "home"
+    ],
     "tap": "card",
     "card": "map",
     "controls": [],
@@ -621,6 +704,9 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "remote-off",
     "iconOn": "remote",
     "toggle": true,
+    "onStates": [
+      "on"
+    ],
     "tap": "toggle",
     "card": "toggle",
     "controls": [],
@@ -642,6 +728,7 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "palette",
     "iconOn": null,
     "toggle": false,
+    "onStates": [],
     "tap": "action",
     "card": "none",
     "controls": [],
@@ -663,6 +750,9 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "script-text",
     "iconOn": "script-text-play",
     "toggle": false,
+    "onStates": [
+      "on"
+    ],
     "tap": "action",
     "card": "none",
     "controls": [],
@@ -685,6 +775,7 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "format-list-bulleted",
     "iconOn": null,
     "toggle": false,
+    "onStates": [],
     "tap": "card",
     "card": "select",
     "controls": [],
@@ -703,6 +794,7 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "eye",
     "iconOn": null,
     "toggle": false,
+    "onStates": [],
     "tap": "card",
     "card": "history",
     "controls": [],
@@ -723,6 +815,9 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "bullhorn-outline",
     "iconOn": "bullhorn",
     "toggle": true,
+    "onStates": [
+      "on"
+    ],
     "tap": "toggle",
     "card": "siren",
     "controls": [],
@@ -744,6 +839,9 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "weather-night",
     "iconOn": "weather-sunny",
     "toggle": false,
+    "onStates": [
+      "above_horizon"
+    ],
     "tap": "card",
     "card": "history",
     "controls": [],
@@ -760,6 +858,9 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "toggle-switch-variant-off",
     "iconOn": "toggle-switch-variant",
     "toggle": true,
+    "onStates": [
+      "on"
+    ],
     "tap": "toggle",
     "card": "toggle",
     "controls": [],
@@ -783,6 +884,7 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "form-textbox",
     "iconOn": null,
     "toggle": false,
+    "onStates": [],
     "tap": "card",
     "card": "input_text",
     "controls": [],
@@ -803,6 +905,7 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "clock-outline",
     "iconOn": null,
     "toggle": false,
+    "onStates": [],
     "tap": "card",
     "card": "input_datetime",
     "controls": [],
@@ -821,6 +924,10 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "timer-outline",
     "iconOn": "timer",
     "toggle": true,
+    "onStates": [
+      "active",
+      "paused"
+    ],
     "tap": "card",
     "card": "timer",
     "controls": [],
@@ -843,6 +950,7 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "checkbox-marked-outline",
     "iconOn": null,
     "toggle": false,
+    "onStates": [],
     "tap": "card",
     "card": "todo",
     "controls": [],
@@ -863,6 +971,9 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "package-variant-closed-check",
     "iconOn": "package-up",
     "toggle": false,
+    "onStates": [
+      "on"
+    ],
     "tap": "action",
     "card": "none",
     "controls": [],
@@ -882,6 +993,10 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "robot-vacuum",
     "iconOn": null,
     "toggle": false,
+    "onStates": [
+      "cleaning",
+      "returning"
+    ],
     "tap": "card",
     "card": "vacuum",
     "controls": [],
@@ -907,6 +1022,10 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "pipe-valve",
     "iconOn": "pipe-valve",
     "toggle": true,
+    "onStates": [
+      "open",
+      "opening"
+    ],
     "tap": "toggle",
     "card": "valve",
     "controls": [
@@ -932,6 +1051,15 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "water-boiler",
     "iconOn": "water-boiler",
     "toggle": true,
+    "onStates": [
+      "on",
+      "eco",
+      "electric",
+      "performance",
+      "high_demand",
+      "heat_pump",
+      "gas"
+    ],
     "tap": "card",
     "card": "water_heater",
     "controls": [
@@ -956,6 +1084,7 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "weather-partly-cloudy",
     "iconOn": null,
     "toggle": false,
+    "onStates": [],
     "tap": "card",
     "card": "weather",
     "controls": [],
@@ -975,6 +1104,7 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "clock-outline",
     "iconOn": null,
     "toggle": false,
+    "onStates": [],
     "tap": "card",
     "card": "none",
     "controls": [],
@@ -993,6 +1123,7 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "bed-clock",
     "iconOn": null,
     "toggle": false,
+    "onStates": [],
     "tap": "card",
     "card": "none",
     "controls": [],
@@ -1008,6 +1139,7 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "arrow-right-circle",
     "iconOn": null,
     "toggle": false,
+    "onStates": [],
     "tap": "card",
     "card": "none",
     "controls": [],
@@ -1024,6 +1156,7 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "chart-line",
     "iconOn": null,
     "toggle": false,
+    "onStates": [],
     "tap": "card",
     "card": "history",
     "controls": [],
@@ -1041,6 +1174,7 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "lightning-bolt",
     "iconOn": null,
     "toggle": false,
+    "onStates": [],
     "tap": "card",
     "card": "energy",
     "controls": [],
@@ -1057,6 +1191,7 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "chart-box",
     "iconOn": null,
     "toggle": false,
+    "onStates": [],
     "tap": "card",
     "card": "none",
     "controls": [],
@@ -1072,6 +1207,7 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "map",
     "iconOn": null,
     "toggle": false,
+    "onStates": [],
     "tap": "card",
     "card": "map",
     "controls": [],
@@ -1088,6 +1224,7 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "playlist-music",
     "iconOn": null,
     "toggle": false,
+    "onStates": [],
     "tap": "card",
     "card": "none",
     "controls": [],
@@ -1105,6 +1242,7 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "music",
     "iconOn": null,
     "toggle": false,
+    "onStates": [],
     "tap": "card",
     "card": "none",
     "controls": [],
@@ -1120,6 +1258,7 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "home-variant",
     "iconOn": null,
     "toggle": false,
+    "onStates": [],
     "tap": "card",
     "card": "none",
     "controls": [],
@@ -1135,6 +1274,7 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "lightbulb-group",
     "iconOn": null,
     "toggle": false,
+    "onStates": [],
     "tap": "card",
     "card": "none",
     "controls": [],
@@ -1150,6 +1290,7 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "blinds",
     "iconOn": null,
     "toggle": false,
+    "onStates": [],
     "tap": "card",
     "card": "none",
     "controls": [],
@@ -1165,6 +1306,7 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "shield-home",
     "iconOn": null,
     "toggle": false,
+    "onStates": [],
     "tap": "card",
     "card": "none",
     "controls": [],
@@ -1180,6 +1322,7 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "cctv",
     "iconOn": null,
     "toggle": false,
+    "onStates": [],
     "tap": "card",
     "card": "none",
     "controls": [],
@@ -1195,6 +1338,7 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "phone",
     "iconOn": null,
     "toggle": false,
+    "onStates": [],
     "tap": "card",
     "card": "none",
     "controls": [],
@@ -1210,6 +1354,7 @@ export const CATALOGUE: Record<string, TypeSpec> = {
     "icon": "microphone",
     "iconOn": null,
     "toggle": false,
+    "onStates": [],
     "tap": "card",
     "card": "none",
     "controls": [],
