@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Small ESP32 boards that show a screen: add one by its address, pair it with the code it shows, and remove it.
+// Small ESP32 boards that show a screen: find one on the network or add it by its address, pair it with the code it shows, and remove it.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { api } from '../api'
 import {
@@ -7,9 +7,11 @@ import {
   codeDigits,
   hasOtherShape,
   panelMessage,
+  panelsToAdd,
   ROTATIONS,
   rotationName,
   type Esp32PanelStatus,
+  type FoundEsp32Panel,
 } from '../model/esp32Panel'
 import { state } from '../store'
 import MdiIcon from './MdiIcon.vue'
@@ -20,6 +22,10 @@ const NEW_PANEL_URL = 'https://github.com/Shaffer-Softworks/remote-screens/blob/
 const emit = defineEmits<{ close: [] }>()
 const dialog = ref<HTMLDialogElement>()
 const panels = ref<Esp32PanelStatus[]>([])
+/** What the last search found, or null when it failed or an older add-on cannot search. */
+const found = ref<FoundEsp32Panel[] | null>([])
+const searching = ref(false)
+const choices = computed(() => panelsToAdd(found.value ?? [], panels.value))
 const screens = computed(() => state.layout?.screens ?? [])
 const address = ref('')
 const name = ref('')
@@ -35,6 +41,7 @@ onMounted(() => {
   trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null
   dialog.value?.showModal()
   void refresh()
+  void search()
   polling = setInterval(refresh, POLL_MS)
 })
 
@@ -49,6 +56,18 @@ async function refresh(): Promise<void> {
     panels.value = await api.esp32Panels()
   } catch {
     // the next poll tries again
+  }
+}
+
+async function search(): Promise<void> {
+  if (searching.value) return
+  searching.value = true
+  try {
+    found.value = await api.findEsp32Panels()
+  } catch {
+    found.value = null
+  } finally {
+    searching.value = false
   }
 }
 
@@ -171,7 +190,30 @@ async function remove(panel: Esp32PanelStatus): Promise<void> {
       </p>
 
       <form class="add" @submit.prevent="add">
-        <h3>Add a panel</h3>
+        <div class="row">
+          <h3 class="grow">Add a panel</h3>
+          <button type="button" :disabled="searching" @click="search">Look again</button>
+        </div>
+        <p role="status" class="muted">
+          <template v-if="searching">Looking for panels on your network…</template>
+          <template v-else-if="choices.length">
+            Found on your network. Choose the one whose address is on its screen.
+          </template>
+          <template v-else>No new panels found. Type the address that the panel shows.</template>
+        </p>
+        <ul v-if="choices.length" class="found" aria-label="Panels on your network">
+          <li v-for="choice in choices" :key="choice.name">
+            <button
+              type="button"
+              class="choice"
+              :aria-pressed="address.trim() === choice.address"
+              @click="address = choice.address"
+            >
+              <strong>{{ choice.address }}</strong>
+              <small class="muted">{{ choice.board }} · {{ choice.name }}</small>
+            </button>
+          </li>
+        </ul>
         <div class="row fields">
           <label class="field grow">
             Panel address
@@ -239,6 +281,30 @@ async function remove(panel: Esp32PanelStatus): Promise<void> {
 
 .panel small {
   display: block;
+}
+
+.found {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The home page has a button style of its own, which a class alone does not beat. */
+.found button.choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  height: auto;
+  padding: 10px 14px;
+  text-align: left;
+}
+
+.found button.choice[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .rotation {

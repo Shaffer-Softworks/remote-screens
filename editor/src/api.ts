@@ -14,7 +14,7 @@ import type {
   Screen,
   Theme,
 } from './model/types'
-import type { Esp32PanelStatus } from './model/esp32Panel'
+import type { Esp32PanelStatus, FoundEsp32Panel } from './model/esp32Panel'
 import type { Readings, ReadingsRequest } from './model/readings'
 import type { ScreenFile } from './model/screenFile'
 import type { NotificationRequest, NotificationResult } from './model/notifications'
@@ -126,6 +126,8 @@ export const api = {
   forgetPlayer: (deviceId: string) =>
     call<void>('DELETE', `players/${encodeURIComponent(deviceId)}`),
   esp32Panels: () => call<Esp32PanelStatus[]>('GET', 'esp32-panels'),
+  /** Looks for panels on the network, which takes some seconds. */
+  findEsp32Panels: () => call<FoundEsp32Panel[]>('GET', 'esp32-panels/found'),
   addEsp32Panel: (address: string, name: string, screenId: string) =>
     call<Esp32PanelStatus>('POST', 'esp32-panels', { address, name, screenId }),
   pairEsp32Panel: (deviceId: string) =>

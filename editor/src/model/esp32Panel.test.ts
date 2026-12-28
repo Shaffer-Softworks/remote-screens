@@ -5,7 +5,7 @@ import { dashboardPlayers, dashboardScreens, dashboardThemes } from '../../dev/d
 import Esp32PanelsDialog from '../components/Esp32PanelsDialog.vue'
 import ScreensView from '../components/ScreensView.vue'
 import { state } from '../store'
-import { canAskForCode, codeDigits, hasOtherShape, panelMessage, ROTATIONS, rotationName } from './esp32Panel'
+import { canAskForCode, codeDigits, hasOtherShape, panelMessage, panelsToAdd, ROTATIONS, rotationName } from './esp32Panel'
 import { setThemes } from './palette'
 
 vi.mock('./icons', () => ({ iconPath: () => '' }))
@@ -43,6 +43,15 @@ describe('ESP32 panels', () => {
   it('takes the digits of a typed code', () => {
     expect(codeDigits(' 123-456 ')).toBe('123456')
     expect(codeDigits('12345678')).toBe('123456')
+  })
+
+  it('offers the panels it found, except those that were added', () => {
+    const porch = { name: 'remote-screens-78d5f8', address: '10.0.0.5', board: 'ESP32-3248S035C' }
+    const desk = { name: 'remote-screens-c4d664', address: '10.0.0.50', board: 'E32R32P' }
+    expect(panelsToAdd([porch, desk], [])).toEqual([porch, desk])
+    expect(panelsToAdd([porch, desk], [{ address: '10.0.0.5' }])).toEqual([desk])
+    expect(panelsToAdd([porch, desk], [{ address: '10.0.0.5:18300' }])).toEqual([desk])
+    expect(panelsToAdd([porch, desk], [{ address: 'Remote-Screens-C4D664.local' }])).toEqual([porch])
   })
 
   it('names a rotation after the shape of the page', () => {

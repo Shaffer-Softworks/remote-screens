@@ -29,6 +29,8 @@ fun Route.esp32PanelRoutes(panels: Esp32PanelService) {
     route("/esp32-panels") {
         get { call.respond(panels.statuses()) }
 
+        get("/found") { call.respond(panels.find()) }
+
         post {
             val request = call.receive<AddEsp32PanelRequest>()
 
