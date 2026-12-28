@@ -5,7 +5,7 @@
   screen: 7 inch, 800 × 480
   link: https://www.waveshare.com/wiki/ESP32-S3-Touch-LCD-7
   look_for: Not for the 7B, which has 1024 × 600. Use the USB socket marked UART. The backlight goes on and off but does not dim.
-  tested: false
+  tested: true
 
 esp32:
   variant: esp32s3
