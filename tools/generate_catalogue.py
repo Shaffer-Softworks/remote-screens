@@ -133,6 +133,7 @@ def typescript(types):
             "icon": s["icon"],
             "iconOn": s.get("icon_on"),
             "toggle": s.get("toggle", False),
+            "onStates": s.get("on_states", []),
             "tap": s.get("tap", "card"),
             "card": s.get("card", "none"),
             "controls": s.get("controls", []),
@@ -145,7 +146,7 @@ def typescript(types):
     return (
         f"// {HEADER}\n"
         "export interface TypeSpec {\n  name: string\n  icon: string\n  iconOn: string | null\n  toggle: boolean\n"
-        "  tap: string\n  card: string\n  controls: string[]\n  sizes: string[]\n  options: string[]\n  verbs: string[]\n"
+        "  onStates: string[]\n  tap: string\n  card: string\n  controls: string[]\n  sizes: string[]\n  options: string[]\n  verbs: string[]\n"
         "  needsEntity: boolean\n}\n\n"
         f"export const CATALOGUE: Record<string, TypeSpec> = {body}\n"
     )

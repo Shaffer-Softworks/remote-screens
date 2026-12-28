@@ -357,7 +357,11 @@ A free-form **Text** that is not bound to an entity can show a **Home Assistant 
 such as `{{ states('sensor.outdoor_temperature') }}°` or `{{ now().strftime('%H:%M') }}`. The add-on asks Home
 Assistant to render it and updates the text on the tablet whenever the result changes, without redrawing the page.
 A template that does not render yet, or has an error, shows nothing; the error is in the add-on log. The editor shows
-the template in angle brackets, and the demo mode shows the template itself.
+the rendered text too. Until you save a new or changed template, it shows the template in angle brackets instead. The
+demo mode shows the template itself.
+
+On a free-form page, the editor also follows the show-when, colour-when and text-when rules. A component whose rules
+hide it now is left out of the canvas. Select it in the tree to see it, dimmed.
 
 The editor's toolbar has a preview select (the eye icon): live states, or every entity on the canvas on, off or
 unavailable, to check show-when and colour-when rules without touching the real devices. The entity library keeps

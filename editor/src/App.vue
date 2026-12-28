@@ -5,7 +5,7 @@ import ScreensView from './components/ScreensView.vue'
 import ScreenEditor from './components/ScreenEditor.vue'
 import StageView from './components/stage/StageView.vue'
 import { dashboardLayout } from './model/dashboardLayout'
-import { dirty, editing, load, open, pollPlayers, state } from './store'
+import { dirty, editing, load, open, pollPlayers, pollReadings, state } from './store'
 import type { Screen } from './model/types'
 
 function edit(screen: Screen | null): void {
@@ -20,6 +20,7 @@ function beforeUnload(e: BeforeUnloadEvent): void {
 onMounted(() => {
   load()
   pollPlayers()
+  pollReadings()
   window.addEventListener('beforeunload', beforeUnload)
 })
 onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))

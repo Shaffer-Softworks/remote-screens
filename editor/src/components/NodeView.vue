@@ -7,13 +7,15 @@ import { computed, inject, ref, watchEffect, type CSSProperties } from 'vue'
 import { CATALOGUE } from '../generated/catalogue'
 import { DESIGN } from '../model/design'
 import { dragged } from '../model/drag'
-import { isContainer, paddingOf, type Where } from '../model/nodes'
+import { find, isContainer, paddingOf, type Where } from '../model/nodes'
 import { MOCK_FORECAST_CONDITIONS } from '../model/haWeatherIcons'
+import { CLIMATE_TARGET } from '../model/readings'
+import { inRuledColors, isShown, ruledText } from '../model/rules'
 import { accentStyleOf, usePreviewPalette } from '../model/palette'
 import { iconOf, nameOf, stateOf } from '../model/tiles'
 import type { EntityInfo, Node } from '../model/types'
 import { domainOf, kindOf } from '../model/types'
-import { canvasEntities, entityById } from '../store'
+import { canvasEntities, canvasStates, entityById } from '../store'
 import HaWeatherIcon from './HaWeatherIcon.vue'
 import MdiIcon from './MdiIcon.vue'
 
@@ -56,12 +58,21 @@ const ALIGN: Record<string, string> = {
   bottom: 'flex-end',
 }
 
-const viewNode = computed(() => props.node)
+/** The component in the colours its rules give it now. */
+const viewNode = computed(() => inRuledColors(props.node, canvasStates.value))
 const entity = computed(() =>
   viewNode.value.bind ? entityById.value.get(viewNode.value.bind.entityId) : undefined,
 )
 const on = computed(() => !!entity.value && ON_STATES.includes(entity.value.state))
 const selected = computed(() => ctx.selectedId.value === viewNode.value.id)
+const shown = computed(() => isShown(props.node, canvasStates.value))
+/** A component its rules hide now is left out, as on the tablet, unless it or something in it is selected. */
+const drawn = computed(() => {
+  if (props.node.hidden) return false
+  if (shown.value || props.isRoot) return true
+  const selectedId = ctx.selectedId?.value
+  return !!selectedId && !!find(props.node, selectedId)
+})
 const hint = computed(() =>
   ctx.hint.value?.targetId === viewNode.value.id ? ctx.hint.value.where : null,
 )
@@ -108,6 +119,7 @@ const style = computed<CSSProperties>(() => {
   const nodeProps = viewNode.value.props
   if (viewNode.value.bind && nodeProps.showWhen && (nodeProps.showWhen === 'on') !== on.value)
     css.opacity = 0.35
+  if (!shown.value) css.opacity = 0.35
   const embeddedTile = viewNode.value.tile
   if (embeddedTile?.color) {
     Object.assign(
@@ -522,18 +534,29 @@ const chosenWord = computed(() => {
   return choiceWords.value.find(word => word.toLowerCase() === stateLower) ?? choiceWords.value[0]
 })
 
+/** An attribute of the bound entity, or its name in angle brackets until the add-on has sent it. */
+function attributeText(entityId: string, attribute: string | undefined): string {
+  const reading = canvasStates.value.readings.attributes[entityId]?.[attribute ?? '']
+  return reading ?? `‹${attribute ?? 'attribute'}›`
+}
+
 const text = computed(() => {
+  const ruled = ruledText(viewNode.value, canvasStates.value)
+  if (ruled !== undefined) return ruled
   const bind = viewNode.value.bind
   if (!bind) {
     const template = viewNode.value.props.template
-    return template ? `‹${template}›` : (viewNode.value.props.text ?? '')
+    if (!template) return viewNode.value.props.text ?? ''
+    return canvasStates.value.readings.templates[template] ?? `‹${template}›`
   }
   const ent = entity.value
   let shown: string
   if (!ent) shown = `‹${bind.entityId}›`
   else if (bind.format === 'name') shown = ent.name
+  else if (bind.format === 'value' && ent.domain === 'climate')
+    shown = `${attributeText(bind.entityId, CLIMATE_TARGET)}°`
   else if (bind.format === 'value') shown = ent.unit ? `${ent.state} ${ent.unit}` : ent.state
-  else if (bind.format === 'attribute') shown = `‹${bind.attribute ?? 'attribute'}›`
+  else if (bind.format === 'attribute') shown = attributeText(bind.entityId, bind.attribute)
   else shown = stateOf(ent) || ent.state
   return bind.prefix + shown + bind.suffix
 })
@@ -790,7 +813,7 @@ function end(): void {
 
 <template>
   <div
-    v-if="!node.hidden"
+    v-if="drawn"
     ref="el"
     class="node"
     :class="[
@@ -852,10 +875,10 @@ function end(): void {
       v-else-if="node.type === 'slider'"
       class="track"
       :style="{
-        background: colorOf(node.props.track) ?? colorOf('track'),
+        background: colorOf(viewNode.props.track) ?? colorOf('track'),
         border:
-          node.style.border && node.style.border > 0
-            ? `${node.style.border}px solid ${colorOf(node.style.borderColor ?? 'divider') ?? colorOf('divider')}`
+          viewNode.style.border && viewNode.style.border > 0
+            ? `${viewNode.style.border}px solid ${colorOf(viewNode.style.borderColor ?? 'divider') ?? colorOf('divider')}`
             : undefined,
         boxSizing: 'border-box',
       }"
@@ -864,7 +887,7 @@ function end(): void {
         :class="{ filled: sliderFill > 0 }"
         :style="{
           width: `${sliderFill}%`,
-          background: pastel(node.props.color, node.bind?.entityId.split('.')[0]).color,
+          background: pastel(viewNode.props.color, node.bind?.entityId.split('.')[0]).color,
         }"
       />
       <span v-if="!node.bind" class="hint">Bind an entity</span>
@@ -955,7 +978,7 @@ function end(): void {
         <polyline
           points="0,30 10,26 20,28 30,18 40,20 50,12 60,16 70,10 80,14 90,8 100,12"
           fill="none"
-          :stroke="colorOf(node.props.color) ?? colorOf('blue')"
+          :stroke="colorOf(viewNode.props.color) ?? colorOf('blue')"
           stroke-width="2"
           vector-effect="non-scaling-stroke"
         />
@@ -1006,7 +1029,7 @@ function end(): void {
             :cx="gauge.size / 2"
             :cy="gauge.size / 2"
             :r="gauge.radius"
-            :stroke="colorOf(node.props.color) ?? accent"
+            :stroke="colorOf(viewNode.props.color) ?? accent"
             :stroke-dasharray="`${gauge.fill} 9999`"
           />
         </g>
@@ -1025,7 +1048,7 @@ function end(): void {
       :height="Number(node.props.size ?? 160)"
       stroke-linecap="round"
     >
-      <circle cx="50" cy="50" r="50" :fill="colorOf(node.props.color ?? 'card')" />
+      <circle cx="50" cy="50" r="50" :fill="colorOf(viewNode.props.color ?? 'card')" />
       <line
         v-for="i in 12"
         :key="i"
@@ -1247,7 +1270,7 @@ function end(): void {
               :cx="gauge.size / 2"
               :cy="gauge.size / 2"
               :r="gauge.radius"
-              :stroke="colorOf(node.props.color) ?? accent"
+              :stroke="colorOf(viewNode.props.color) ?? accent"
               :stroke-dasharray="`${gauge.fill} 9999`"
             />
           </g>

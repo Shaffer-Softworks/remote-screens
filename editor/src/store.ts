@@ -1,10 +1,17 @@
 // What the editor knows: the add-on's layouts and players, Home Assistant's entities and areas, and the screen
 // being edited (a copy until it is saved).
 
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { api } from './api'
 import { setThemes } from './model/palette'
 import { previewEntity, type PreviewStates } from './model/previewStates'
+import {
+  isEmptyRequest,
+  NO_READINGS,
+  readingsFor,
+  type CanvasStates,
+  type Readings,
+} from './model/readings'
 import type { AreaInfo, EntityInfo, Info, LayoutData, PlayerStatus, Screen } from './model/types'
 
 export const state = reactive({
@@ -38,6 +45,50 @@ export const canvasEntities = computed(() =>
 
 /** [canvasEntities] by id. */
 export const entityById = computed(() => new Map(canvasEntities.value.map(e => [e.entityId, e])))
+
+/** Rendered templates and attributes for the free-form pages, as the add-on last sent them. */
+const readings = shallowRef<Readings>(NO_READINGS)
+
+/** What the rules on the canvas are tested against. */
+export const canvasStates = computed<CanvasStates>(() => ({
+  entities: entityById.value,
+  readings: readings.value,
+}))
+
+/** What the canvas and the thumbnails need, as JSON so that an edit elsewhere on a page does not ask again. */
+const readingsNeeded = computed(() => {
+  const screens = [...(state.layout?.screens ?? []), ...(editing.value ? [editing.value] : [])]
+  const roots = screens.flatMap(screen => screen.pages).flatMap(page => page.root ?? [])
+  const request = readingsFor(roots, new Set(state.entities.map(entity => entity.entityId)))
+  return isEmptyRequest(request) ? '' : JSON.stringify(request)
+})
+
+async function refreshReadings(): Promise<void> {
+  if (!readingsNeeded.value || document.hidden) return
+  try {
+    readings.value = await api.readings(JSON.parse(readingsNeeded.value))
+  } catch {
+    // the canvas keeps what it has, and the next round tries again
+  }
+}
+
+const READINGS_WAIT_MS = 400
+const READINGS_EVERY_MS = 10_000
+let readingsPolling: ReturnType<typeof setInterval> | undefined
+/** Keeps [canvasStates] up to date: soon after a page needs something else, and every few seconds. */
+export function pollReadings(): void {
+  if (readingsPolling) return
+  let waiting: ReturnType<typeof setTimeout> | undefined
+  readingsPolling = setInterval(refreshReadings, READINGS_EVERY_MS)
+  watch(
+    readingsNeeded,
+    () => {
+      clearTimeout(waiting)
+      waiting = setTimeout(refreshReadings, READINGS_WAIT_MS)
+    },
+    { immediate: true },
+  )
+}
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined
 export function toast(message: string): void {

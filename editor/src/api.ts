@@ -15,6 +15,7 @@ import type {
   Theme,
 } from './model/types'
 import type { Esp32PanelStatus } from './model/esp32Panel'
+import type { Readings, ReadingsRequest } from './model/readings'
 import type { ScreenFile } from './model/screenFile'
 import type { NotificationRequest, NotificationResult } from './model/notifications'
 import {
@@ -143,6 +144,7 @@ export const api = {
     call<void>('POST', `players/${encodeURIComponent(deviceId)}/preview`, screen),
   enrollment: (request: EnrollmentRequest) => call<Enrollment>('POST', 'enrollment', request),
   entities: () => call<EntityInfo[]>('GET', 'entities'),
+  readings: (request: ReadingsRequest) => call<Readings>('POST', 'readings', request),
   areas: () => call<AreaInfo[]>('GET', 'areas'),
   searchIcons: (query: string) => call<string[]>('GET', `icons?q=${encodeURIComponent(query)}`),
   iconPaths: (names: string[]) =>
