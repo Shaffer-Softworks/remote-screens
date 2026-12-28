@@ -1,16 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { api } from '../api'
-import { state } from '../store'
+import { playersOf, state } from '../store'
 import { notificationError, type NotificationRequest, type NotificationResult } from '../model/notifications'
-import { isForPanelsOnly, withoutPanels } from '../model/panelSupport'
 import MdiIcon from './MdiIcon.vue'
 
 const props = defineProps<{ initialTargets: string[] }>()
 const emit = defineEmits<{ close: [] }>()
 const dialog = ref<HTMLDialogElement>()
-const recipients = computed(() => withoutPanels(state.players).filter(player => player.screenId))
-const screens = computed(() => (state.layout?.screens ?? []).filter(screen => !isForPanelsOnly(screen.id)))
+const recipients = computed(() => state.players.filter(player => player.screenId))
+const screens = computed(() => state.layout?.screens ?? [])
 const draft = reactive<NotificationRequest>({
   title: '', message: '', targets: [...props.initialTargets], all: false,
   presentation: 'banner', level: 'info', timeout: 10, wake: false,
@@ -21,6 +20,13 @@ const sending = ref(false)
 const error = ref('')
 const result = ref<NotificationResult>()
 const acknowledged = computed(() => draft.presentation === 'alert' && untilAcknowledged.value)
+/** An ESP32 panel shows no camera picture, so there is no choice of one when it goes to panels alone. */
+const panelsOnly = computed(() => {
+  const chosen = draft.all
+    ? recipients.value
+    : draft.targets.flatMap(id => [...recipients.value.filter(player => player.deviceId === id), ...playersOf(id)])
+  return chosen.length > 0 && chosen.every(player => player.panel)
+})
 watch(() => draft.presentation, presentation => {
   draft.timeout = presentation === 'banner' ? 10 : 30
   untilAcknowledged.value = false
@@ -40,7 +46,7 @@ async function send(): Promise<void> {
   let request: NotificationRequest
   try {
     request = {
-      ...draft, title: draft.title.trim(), timeout: acknowledged.value ? 0 : draft.timeout,
+      ...draft, camera: panelsOnly.value ? undefined : draft.camera, title: draft.title.trim(), timeout: acknowledged.value ? 0 : draft.timeout,
       buttons: buttons.map(button => {
         const data: unknown = button.data.trim() ? JSON.parse(button.data) : undefined
         if (data !== undefined && (data === null || typeof data !== 'object' || Array.isArray(data)))
@@ -73,10 +79,10 @@ async function send(): Promise<void> {
         <h2 id="notification-title" class="grow">Send notification</h2>
         <button type="button" :disabled="sending" @click="close">Close</button>
       </header>
-      <p class="muted">Send immediately to connected tablets. Offline tablets are skipped.</p>
+      <p class="muted">Send immediately to connected tablets and ESP32 panels. Offline ones are skipped.</p>
       <fieldset :disabled="sending">
         <legend>Recipients</legend>
-        <label class="check"><input v-model="draft.all" type="checkbox" /> All paired tablets</label>
+        <label class="check"><input v-model="draft.all" type="checkbox" /> All paired tablets and panels</label>
         <div v-if="!draft.all" class="recipient-list">
           <label v-for="player in recipients" :key="player.deviceId" class="check">
             <input v-model="draft.targets" type="checkbox" :value="player.deviceId" />
@@ -85,7 +91,7 @@ async function send(): Promise<void> {
           <details v-if="screens.length">
             <summary>Target screens instead</summary>
             <label v-for="screen in screens" :key="screen.id" class="check">
-              <input v-model="draft.targets" type="checkbox" :value="screen.id" /> {{ screen.name }} · all its tablets
+              <input v-model="draft.targets" type="checkbox" :value="screen.id" /> {{ screen.name }} · all its tablets and panels
             </label>
           </details>
         </div>
@@ -110,9 +116,9 @@ async function send(): Promise<void> {
         </label>
         <label class="check"><input v-model="draft.wake" type="checkbox" /> Wake screen</label>
         <details>
-          <summary>Camera, icon, actions and tag</summary>
+          <summary>{{ panelsOnly ? 'Icon, actions and tag' : 'Camera, icon, actions and tag' }}</summary>
           <label class="field">Icon<input v-model="draft.icon" placeholder="mdi:bell-ring" /></label>
-          <label v-if="draft.presentation === 'alert'" class="field">Camera entity<input v-model="draft.camera" placeholder="camera.front_door" /></label>
+          <label v-if="draft.presentation === 'alert' && !panelsOnly" class="field">Camera entity<input v-model="draft.camera" placeholder="camera.front_door" /></label>
           <label class="field">Tag<input v-model="draft.tag" placeholder="laundry" /></label>
           <p class="muted">Buttons fire remote_screens_alert_action and can optionally call a Home Assistant service.</p>
           <section v-for="(button, index) in buttons" :key="index" class="button-fields">
@@ -137,7 +143,7 @@ async function send(): Promise<void> {
       </section>
       <p v-if="error" role="alert" class="error">{{ error }}</p>
       <section v-if="result" aria-live="polite">
-        <p v-if="!result.devices.length">No paired tablets match these recipients.</p>
+        <p v-if="!result.devices.length">No paired tablets or panels match these recipients.</p>
         <p v-else>Dispatch results (sent means sent to the connection, not read):</p>
         <ul>
           <li v-for="device in result.devices" :key="device.deviceId">
@@ -145,7 +151,7 @@ async function send(): Promise<void> {
               device.status === 'unsupported'
                 ? 'Unsupported · update the player or use an alert with wake enabled'
                 : device.status === 'queued'
-                  ? 'Queued · will deliver when the tablet reconnects'
+                  ? 'Queued · will deliver when it reconnects'
                   : device.status
             }}
           </li>

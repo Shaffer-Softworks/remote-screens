@@ -1,5 +1,7 @@
 package tech.shaffersoftworks.remotescreens.server.player
 
+import kotlinx.coroutines.runBlocking
+import org.junit.Test
 import tech.shaffersoftworks.remotescreens.server.notifications.TabletStatus
 import tech.shaffersoftworks.remotescreens.shared.DeliveryStatus
 import tech.shaffersoftworks.remotescreens.shared.LayoutData
@@ -8,8 +10,6 @@ import tech.shaffersoftworks.remotescreens.shared.NotificationDelivery
 import tech.shaffersoftworks.remotescreens.shared.NotificationRequest
 import tech.shaffersoftworks.remotescreens.shared.PlayerRecord
 import tech.shaffersoftworks.remotescreens.shared.Screen
-import kotlinx.coroutines.runBlocking
-import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
@@ -62,6 +62,14 @@ class NotificationServiceTest {
         service.deliverQueued(hall)
 
         assertEquals(1, hall.received.size)
+    }
+
+    @Test
+    fun aQueuedNotificationThatCannotBeShownIsNotLoggedAsSent() = runBlocking {
+        service.notify(banner) { null }
+        service.deliverQueued(FakeTablet("hall", "home", status = DeliveryStatus.UNSUPPORTED))
+
+        assertEquals(TabletStatus.UNSUPPORTED, service.log.list().single().deliveries.single().status)
     }
 
     private val banner = NotificationRequest("Laundry", targets = listOf("hall"))

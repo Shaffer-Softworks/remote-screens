@@ -89,7 +89,7 @@ void Bridge::begin() {
     board.onTouch = [this](const mirror::Touch& touch) { onTouch(touch); };
     board.onShown = [this](const mirror::Shown& shown, int64_t milliseconds) { onShown(shown, milliseconds); };
     server.onOpen = [this] {
-        isWaiting = server.send(panelHello(settings.deviceId, settings.name, turn.width, turn.height, 1, pairing.token, canScroll));
+        isWaiting = server.send(panelHello(settings.deviceId, settings.name, turn.width, turn.height, 1, pairing.token, canScroll, true));
     };
     server.onText = [this](const std::string& json) { onText(json); };
     server.onGone = [this](bool wasClosed) {
@@ -153,6 +153,7 @@ void Bridge::step(int waitMs) {
     if (page == nullptr) return;
     server.step(nowMs());
     page->setSign(link.sign(nowMs(), true, isWelcomed, refusals));
+    page->setSeen(board.isReady());
     page->tick(nowMs());
     show();
 }
@@ -209,9 +210,10 @@ void Bridge::show() {
         waitingSince = 0;
         return;
     }
-    bool hasPage = page->hasDocument();
+    bool hasPage = page->hasPicture();
     if (hasPage) {
-        waitingSince = 0;
+        // After an alert without a page behind it, the notice comes back at once.
+        if (page->hasDocument()) waitingSince = 0;
         shownWait = {};
     } else if (!drawWait()) {
         // Nor does its light change: the page may be dimmed for the night.

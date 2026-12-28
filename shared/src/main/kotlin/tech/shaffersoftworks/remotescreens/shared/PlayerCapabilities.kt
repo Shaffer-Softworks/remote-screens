@@ -47,7 +47,8 @@ data class PlayerCapabilities(
 
     /**
      * [Protocol.CAPABILITY_NOTIFICATIONS], since Oct 2026: banners and notification clears. Without it, only an
-     * alert that wakes the screen is delivered; anything else is reported `unsupported`.
+     * alert that wakes the screen is delivered; anything else is reported `unsupported`. A [panel] without it, whose
+     * program is older, can't show an alert either: see [showsAlerts].
      */
     val notifications: Boolean = false,
 
@@ -93,6 +94,9 @@ data class PlayerCapabilities(
      */
     val panelScroll: Boolean = false,
 ) {
+    /** Whether the player opens an alert. Every tablet does, since the first version. */
+    val showsAlerts: Boolean get() = notifications || !panel
+
     companion object {
         /** A player that sent no capabilities. */
         val NONE = PlayerCapabilities()

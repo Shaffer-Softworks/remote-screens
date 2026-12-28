@@ -125,6 +125,7 @@ class Esp32PanelServiceTest {
         assertTrue(File("$script.input").readLines().contains("key abc123"))
         // It was paired before, so it keeps the screen that somebody may have given it since.
         assertTrue(players.screens.isEmpty())
+        waitUntil { players.away["esp32-1"] == false }
     }
 
     @Test
@@ -226,12 +227,19 @@ class Esp32PanelServiceTest {
         val screens = ConcurrentHashMap<String, String>()
         val removed = mutableListOf<String>()
 
+        /** Whether each board was away, as it was told. */
+        val away = ConcurrentHashMap<String, Boolean>()
+
         override fun hasScreen(screenId: String): Boolean = screenId == "porch"
 
         override suspend fun adopt(deviceId: String, screenId: String, name: String): Boolean {
             screens[deviceId] = screenId
 
             return true
+        }
+
+        override suspend fun setBoardAway(deviceId: String, isAway: Boolean) {
+            away[deviceId] = isAway
         }
 
         override suspend fun remove(deviceId: String) {

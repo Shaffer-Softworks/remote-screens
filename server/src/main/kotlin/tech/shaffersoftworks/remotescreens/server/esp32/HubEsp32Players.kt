@@ -14,5 +14,8 @@ class HubEsp32Players(private val hub: PlayerHub, private val layoutRepository: 
         return isWaiting && hub.assignScreen(codeOrDeviceId = deviceId, screenId = screenId, name = name)
     }
 
+    override suspend fun setBoardAway(deviceId: String, isAway: Boolean) =
+        hub.notifications.setBoardAway(deviceId, isAway)
+
     override suspend fun remove(deviceId: String) = hub.removePlayer(deviceId)
 }

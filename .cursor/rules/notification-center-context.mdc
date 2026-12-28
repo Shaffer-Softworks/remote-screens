@@ -1,6 +1,6 @@
 ---
 description: Notification center — the add-on's notification log, the tablet's pull tab, top-bar bell and shade, the editor's Notifications tab (Dec 2026)
-globs: server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/notifications/*.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/render/notifications/*.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/player/session/SessionShade.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/render/chrome/TopBar.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/routes/NotificationRoutes.kt,player/src/main/kotlin/tech/shaffersoftworks/remotescreens/player/ui/views/NotificationPullTab.kt,editor/src/components/NotificationsView.vue,editor/src/components/useNotificationLog.ts,editor/src/model/notificationLog.ts
+globs: server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/notifications/*.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/render/notifications/*.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/player/session/SessionShade.kt,firmware/mirror/bridge/page.cpp,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/render/chrome/TopBar.kt,server/src/main/kotlin/tech/shaffersoftworks/remotescreens/server/routes/NotificationRoutes.kt,player/src/main/kotlin/tech/shaffersoftworks/remotescreens/player/ui/views/NotificationPullTab.kt,editor/src/components/NotificationsView.vue,editor/src/components/useNotificationLog.ts,editor/src/model/notificationLog.ts
 alwaysApply: false
 ---
 
@@ -35,7 +35,8 @@ with the shade show a pull tab and a pull-down shade; the editor has a Notificat
   the event at the moment it expired, since the queue only drops it when that tablet reconnects or gets something
   new. On load, every queued copy becomes expired with detail "add-on restarted" (the queue is in memory). Both use
   `offlineTtlMs` (duration; an hour for an alert that waits to be acknowledged).
-- `PlayerHub.showAlert(alert, source)` (`show_alert`, editor `/api/alert`) logs sent or offline per paired tablet.
+- `PlayerHub.showAlert(alert, source)` (`show_alert`, editor `/api/alert`) logs sent, unsupported or offline per paired
+  tablet.
 - `PlayerHub.sendMedia` logs announce actions when `logAnnouncements` is on; a `MediaStatus` that starts announcing
   marks the latest announcement on that tablet played (10-minute window).
 - `AlertState.alertLogId` / `bannerLogId` tie the shown alert and banner to the log. Alert buttons, acknowledge
@@ -83,13 +84,26 @@ every tablet that shows it), `POST /notifications/log/{id}/resend` (to the origi
   (`logStats` counts only `queued`).
 - `NotificationsView`: stat cards, filters (server-side), one column per tablet, row detail with button presses and
   per-tablet timeline, Clear everywhere / Send again / Copy as service call, empty state, settings aside.
-- `NotificationComposer` is unchanged and opened from the view.
+- `NotificationComposer` is opened from the view. It offers ESP32 panels too, and hides the camera when only panels get it.
+  The shade's settings list tablets only.
+
+## ESP32 panels
+
+- A panel shows notifications when it says capability `notifications` (`PlayerCapabilities.showsAlerts`). The bridge in the
+  add-on says it, so boards need no new firmware. A panel without it gets nothing, and the log says unsupported.
+- `PanelNotificationRenderer` draws both, inside the opcodes a panel knows (`PanelOpcodeBudgetTest`). An alert is the
+  document of `Slot.ALERT`; a banner is `NotificationBanner.document`. No camera, at most three buttons.
+- The bridge (`firmware/mirror/bridge/page.cpp`) puts them over the page, counts their time and answers. The time stands
+  still while the board is away. `NotificationCenter.setBoardAway` queues notifications until the board is back.
+- The panel player wraps text only for these two (`PanelDocument.wrapsText`), so pages keep their look.
+- After a change to the renderer, write the firmware's test files again:
+  `WRITE_PANEL_RC=1 ./gradlew :server:test --tests '*PanelOpcodeBudgetTest'`.
 
 ## Verify
 
 ```bash
 ./gradlew :shared:test --tests '*NotificationShadeProtocolTest' --tests '*PlayerCapabilitiesTest' \
   :server:test --tests '*NotificationLogTest' --tests '*NotificationShadeRendererTest' --tests '*NotificationRouteTest' \
-  --tests '*NotificationServiceTest' :player:testDebugUnitTest --tests '*PlayerCapabilitiesHelloTest'
+  --tests '*NotificationServiceTest' --tests '*PanelNotificationTest' --tests '*PanelOpcodeBudgetTest' :player:testDebugUnitTest --tests '*PlayerCapabilitiesHelloTest'
 cd editor && npx vitest run src/model/notificationLog.test.ts
 ```

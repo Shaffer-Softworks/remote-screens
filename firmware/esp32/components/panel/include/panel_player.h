@@ -1,5 +1,6 @@
 #pragma once
 
+#include <climits>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -102,6 +103,7 @@ struct PanelNode {
     uint32_t textColor = 0xFF000000;
     int textColorId = -1;
     int align = 1;
+    int maxLines = INT_MAX;
     int indexId = 0;
     float spacedBy = 0;
     int alignH = 1;
@@ -160,6 +162,12 @@ struct PanelDocument {
     std::unordered_map<int, PanelScroll> scrolls;
     PanelRect dirty{0, 0, 0, 0};
 
+    /**
+     * Whether a text goes on in a next line, up to its own most, and ends in "…" when even that is too short. Pages do
+     * without: their texts are one line each, as they were laid out for. Call [layout] after changing it.
+     */
+    bool wrapsText = false;
+
     bool load(const uint8_t* bytes, size_t size, std::string* error);
     bool setVar(const std::string& name, const std::string& type, const std::string& value);
     void layout();
@@ -200,6 +208,12 @@ void panelSetFont(const uint8_t* bytes, size_t size);
 /** Width of [words] in pixels, or 0 when the font is not ready. */
 float panelTextWidth(const char* words, float pixelSize);
 
+/**
+ * [words] cut into lines no wider than [width], at the spaces where it can. What does not fit in [most] lines is left
+ * out, and "…" stands for it.
+ */
+std::vector<std::string> panelTextLines(const std::string& words, float pixelSize, float width, int most);
+
 /** Line height of a label in pixels, or 0 when the font is not ready. */
 float panelTextLine(float pixelSize);
 
@@ -231,11 +245,15 @@ std::string panelHello(
     int heightDp,
     float density,
     const std::string& token = "",
-    bool canScroll = false
+    bool canScroll = false,
+    bool canNotify = false
 );
 
-/** A tap on [page], from document [revision]. */
-std::string panelAction(int revision, const std::string& metadata, int page);
+/** A tap on [page], from document [revision] in [slot]. */
+std::string panelAction(int revision, const std::string& metadata, int page, const char* slot = "main");
+
+/** Tells the add-on that the banner [id] is gone: by its button number [button], or with -1 by a tap or by itself. */
+std::string panelNotificationAction(const std::string& id, int button = -1);
 
 /** Tells the add-on that the panel turned to page [index]. */
 std::string panelPage(int index);
@@ -267,6 +285,28 @@ struct PanelSettings {
 
 /** Reads a `settings` message. False when it has none. */
 bool panelTakeSettings(const std::string& json, PanelSettings* settings);
+
+/** What a `document` message says about an alert besides its picture. The add-on leaves out what is at its default. */
+struct PanelAlert {
+    /** Seconds until it closes by itself, or 0 for never. */
+    int timeout = 0;
+    bool wakesPanel = true;
+
+    /** False for the same alert drawn again: its time goes on. */
+    bool restartsTimeout = true;
+};
+bool panelTakeAlert(const std::string& json, PanelAlert* alert);
+
+/** A `notification_banner` message. [document] is base64, and empty from an add-on that does not draw it for panels. */
+struct PanelBanner {
+    std::string id;
+    std::string document;
+    int timeout = 10;
+};
+bool panelTakeBanner(const std::string& json, PanelBanner* banner);
+
+/** Reads the slot that a `close` message closes. */
+bool panelTakeClose(const std::string& json, std::string* slot);
 
 /** Reads a `wake` message: true in [awake] wakes the panel, false sends it to standby. */
 bool panelTakeWake(const std::string& json, bool* awake);

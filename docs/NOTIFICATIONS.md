@@ -55,6 +55,10 @@ If HA reports “Action not found,” check that the updated custom integration 
   Close, outside tap, and Back dismiss without acknowledging.
 - **Wake screen:** off by default. Enable to wake a connected tablet from standby. Notifications are silent.
 
+**ESP32 panels** show banners and alerts too, drawn for their small glass: an alert fills it, and a banner is a card at
+the top. The add-on draws both, so the panel needs no new firmware. A panel leaves out the camera, and it has no
+notification shade. The time of an alert stands still while the panel is not connected.
+
 One banner and one alert can exist on a tablet. New messages replace the previous message of the
 same presentation. An alert hides a banner; the banner's expiry continues while hidden.
 Reconnection clears any banner that was already on the tablet, then delivers queued offline

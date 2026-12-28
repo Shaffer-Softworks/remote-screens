@@ -32,6 +32,9 @@ interface Esp32Players {
     /** Gives the connected, unpaired player [deviceId] its screen. False while it is not there yet. */
     suspend fun adopt(deviceId: String, screenId: String, name: String): Boolean
 
+    /** Tells whether the board of the player [deviceId] is out of reach, so that nobody sees what is sent to it. */
+    suspend fun setBoardAway(deviceId: String, isAway: Boolean)
+
     /** Forgets the player [deviceId] and its token. */
     suspend fun remove(deviceId: String)
 }
@@ -61,6 +64,7 @@ class Esp32PanelService(
     private val states = ConcurrentHashMap<String, Esp32BridgeEvent.State>()
     private val sizes = ConcurrentHashMap<String, Esp32BridgeEvent.Size>()
     private val mutex = Mutex()
+    private val boards = Mutex()
     private val random = SecureRandom()
 
     /** Whether boards can be added here. */
@@ -170,6 +174,7 @@ class Esp32PanelService(
         when (event) {
             is Esp32BridgeEvent.State -> {
                 states[deviceId] = event
+                followBoard(deviceId)
 
                 if (event.state == Esp32PanelState.CONNECTED) giveScreen(deviceId)
             }
@@ -180,6 +185,17 @@ class Esp32PanelService(
 
             is Esp32BridgeEvent.Token -> repository.update(deviceId) { panel ->
                 panel.copy(token = event.token.ifEmpty { null }, serverId = event.serverId.ifEmpty { null })
+            }
+        }
+    }
+
+    /** Tells the players of the state as it is by then, so a state that is already over is never the last word. */
+    private fun followBoard(deviceId: String) {
+        scope.launch {
+            boards.withLock {
+                val isAway = stateOf(deviceId).state != Esp32PanelState.CONNECTED
+
+                if (states.containsKey(deviceId)) players.setBoardAway(deviceId = deviceId, isAway = isAway)
             }
         }
     }

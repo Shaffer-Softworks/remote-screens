@@ -675,6 +675,12 @@ sealed interface ServerMessage {
         val timeout: Int = 10,
         val iconPath: String = "",
         val topInsetDp: Float = 0f,
+        /**
+         * The banner drawn as a Remote Compose document of the whole screen, base64, for a player with
+         * [Protocol.CAPABILITY_PANEL]: it has no banner of its own. Its taps are `banner|button|<index>` and
+         * `banner|dismiss`, which the player answers with a [PlayerMessage.NotificationAction].
+         */
+        val document: String? = null,
     ) : ServerMessage
 
     @Serializable

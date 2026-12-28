@@ -162,7 +162,7 @@ function kioskNote(player: PlayerStatus): string {
           >
             Identify
           </button>
-          <button v-if="!player.panel" @click="notifyTablet(player)">Notify</button>
+          <button @click="notifyTablet(player)">Notify</button>
           <button
             v-if="player.panel && state.info?.esp32Panels"
             aria-haspopup="dialog"

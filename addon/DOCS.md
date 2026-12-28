@@ -454,7 +454,8 @@ Send one from **Tablets → Send notification**, from a tablet's menu, or with `
 
 - A **banner** is small, and the page stays usable. An **alert** covers the page, and can have a camera and up to two
   buttons.
-- Send it to chosen tablets, to every tablet that shows a screen, or to all paired tablets.
+- Send it to chosen tablets, to every tablet that shows a screen, or to all paired tablets. ESP32 panels get them too,
+  without the camera.
 - Notifications are silent, and **Wake screen** is off unless you turn it on.
 - An offline tablet gets it when it reconnects, if it has not expired. Alerts that wait for someone are kept for an hour.
   The queue is lost when the add-on restarts.
@@ -628,7 +629,8 @@ too. On a shared screen, a tile that the panel leaves out says so in its setting
 | **Look** | Your themes, and light and dark | Background photos, gliding text and animations |
 | **Touch** | Taps, and swiping a row or column that is set to scroll | Long presses |
 | **Screen** | Brightness, standby, and night times | Screensaver, Settings page, kiosk lock |
-| **Other** | | Alerts and banners, Assist, intercom and sound |
+| **Notifications** | Banners, and alerts with up to three buttons | Camera pictures, and the list of past notifications |
+| **Other** | | Assist, intercom and sound |
 
 ### Use it
 
@@ -637,6 +639,9 @@ too. On a shared screen, a tile that the panel leaves out says so in its setting
   the pairing code, do not turn.
 - **Scroll.** Swipe a free-form row or column that is set to scroll. It moves by about what is in sight for each swipe, and
   a thin bar shows where you are. A button in it works when you let go.
+- **Close a notification.** Tap a banner to close it. Close an alert with a button or the cross, or, when it has no
+  buttons, with a tap anywhere. Both also close by themselves when their time is up, and the page comes back. In standby,
+  the first touch only wakes the panel.
 - **Change the brightness and standby.** A panel has no Settings page. Brightness, standby, theme and night times are those
   of its screen.
 
