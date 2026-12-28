@@ -71,7 +71,8 @@ adb shell am start -n tech.shaffersoftworks.remotescreens.player/.MainActivity -
    banner leaves dashboard controls usable, the alert hides it, and Close/Back restores the page.
    Repeat in portrait, landscape, light/dark mode, large text, and kiosk lock. Check long text and both action buttons.
 6. Put the tablet in standby: a notification with Wake off must leave it asleep; Wake on must wake it.
-   Disconnect one tablet and target its screen: verify per-tablet sent/offline results, with no replay after reconnect.
+   Disconnect one tablet and target its screen: its result must be queued, and the others sent. Connect it again before
+   the notification expires: it must show then, once.
 7. Send a persistent alert with Acknowledge and a tag. Verify only pressing Acknowledge produces
    the action event; Close, outside tap, and Back must not. Replace a banner before its expiry and check the old timer
    cannot dismiss its replacement. Repeat while camera and calendar overlays and intercom are active.

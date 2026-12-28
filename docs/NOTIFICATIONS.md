@@ -1,5 +1,24 @@
 # Device notifications
 
+| A banner | An alert |
+| --- | --- |
+| ![A banner over the page](screenshots/player-banner.png) | ![An alert with a camera and buttons](screenshots/player-alert.png) |
+| Small, and the page stays usable | Covers the page, with an optional camera and buttons |
+
+**The shortest way to send one** from an automation or **Developer tools → Actions**:
+
+```yaml
+action: remote_screens.send_notification
+data:
+  all: true
+  title: Laundry is ready
+  presentation: banner
+```
+
+**Jump to:** [what you need](#update-all-three-components) · [how they look](#appearance) ·
+[the list of past notifications](#notification-center) · [more examples](#home-assistant) ·
+[API](#api-and-compatibility)
+
 Send a silent banner or modal alert from **Tablets → Send notification**, a tablet's menu,
 or Home Assistant's `remote_screens.send_notification` action. Delivery uses the existing local
 player connection; no cloud account or Android notification permission is needed.
@@ -43,6 +62,10 @@ notifications (at most one pending banner and one pending alert per tablet; the 
 replaces an earlier queued item). Wake is kept only for items queued within the last five minutes.
 
 ## Notification center
+
+| On the tablet | In the editor |
+| --- | --- |
+| ![The list of notifications on a tablet](screenshots/player-shade.png) | ![The Notifications tab in the editor](screenshots/notifications.png) |
 
 Every banner, alert and spoken announcement is logged with what each tablet did with it: sent,
 queued, offline, pressed a button, acknowledged, closed or played. The log is kept in the add-on's

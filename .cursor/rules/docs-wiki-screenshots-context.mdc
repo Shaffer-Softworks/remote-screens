@@ -1,6 +1,6 @@
 ---
 description: Docs, GitHub Wiki, screenshot capture, and Shaffer-Softworks ownership (PR #65)
-globs: README.md,CONTRIBUTING.md,addon/DOCS.md,addon/CHANGELOG.md,addon/Dockerfile,repository.yaml,docker/compose.yaml,docs/**/*,tools/capture_screenshots.mjs,tools/capture_player_screenshots.sh,editor/src/components/ScreensView.vue
+globs: README.md,CONTRIBUTING.md,addon/DOCS.md,addon/CHANGELOG.md,addon/Dockerfile,repository.yaml,docker/compose.yaml,docs/**/*,tools/capture_screenshots.mjs,tools/capture_player_screenshots.py,tools/capture_panel_screenshots.py,tools/docs_demo_layout.py,tools/docs_home_page.json,tools/make_docs_artwork.mjs,editor/src/components/ScreensView.vue
 alwaysApply: false
 ---
 
@@ -12,14 +12,17 @@ alwaysApply: false
 - **Integration:** the Home Assistant integration is in `Shaffer-Softworks/remote-screens-ha`, with its own versions and HACS releases. Do not add `custom_components/` or `hacs.json` here again.
 - **GitHub Wiki:** enabled and published at https://github.com/Shaffer-Softworks/remote-screens/wiki (sidebar + Installation, Pairing, Editor, Free-form, Architecture, Demo, Screenshots, Troubleshooting, …). Wiki git remote only exists after the first page is created in the GitHub UI; then push to `remote-screens.wiki.git`.
 - **In-repo docs:** `addon/DOCS.md` (Supervisor panel — must stay self-contained), `CONTRIBUTING.md`, `docs/DEMO.md`, `docs/SCREENSHOTS.md`, `docs/TESTING.md`, `docs/REMOTE_COMPOSE.md`, `docs/SERVER.md` (server flows, document model, glossary). README links the wiki and embeds live screenshots.
-- **Screenshots:** under `docs/screenshots/` — `editor-*`, `player-*`, `screens.png`, `themes.png`. No concept mockup JPGs. Wiki embeds via `https://raw.githubusercontent.com/Shaffer-Softworks/remote-screens/main/docs/screenshots/<file>.png` (after merge to `main`).
+- **Screenshots:** under `docs/screenshots/` — inventory in `docs/SCREENSHOTS.md`. Always from the demo home, never a real one. Keep file names: the live wiki loads them from `main`. No concept mockup JPGs. Wiki embeds via `https://raw.githubusercontent.com/Shaffer-Softworks/remote-screens/main/docs/screenshots/<file>.png` (after merge to `main`).
 
 ## Capture tooling
 
-- Editor: `node tools/capture_screenshots.mjs http://localhost:18099` (Playwright). Needs demo server; `editor-enroll.png` needs `REMOTE_SCREENS_APK` so `playerApp` is advertised.
-- Player: `tools/capture_player_screenshots.sh` against **Pixel_Tablet** (2560×1600 nav tap coords). Prefer Device Manager if CLI emulator dies.
+- Steps: `docs/SCREENSHOTS.md`. `tools/docs_demo_layout.py` fills the demo server first (it replaces the demo screen).
+- Editor: `node tools/capture_screenshots.mjs http://localhost:18099` (Playwright). `editor-enroll.png` needs `REMOTE_SCREENS_APK` so `playerApp` is advertised.
+- Player: `python3 tools/capture_player_screenshots.py [picture…]` against a 2560×1600 emulator. It gives each picture a small screen, because a big document can draw a red triangle on the emulator.
+- ESP32 panels: `python3 tools/capture_panel_screenshots.py <build folder>`, with the simulated board and `REMOTE_SCREENS_ESP32_BRIDGE`. No real panel.
+- README artwork (banner and features): `node tools/make_docs_artwork.mjs`, after both.
+- Run the demo server with `REMOTE_SCREENS_MDNS=0`, so tablets in use do not find it.
 - Demo: `REMOTE_SCREENS_DEMO=1` … see `docs/DEMO.md`. Emulator→host: usually `10.0.2.2:18100`; after wipe with no route, `adb reverse tcp:18100 tcp:18100` and `PLAYER_HOST=127.0.0.1`. Keep the demo server in a long-lived shell (`block_until_ms: 0`) so it is not killed when the agent turn ends.
-- Dismiss Android “Viewing full screen / Got it” before final player shots.
 
 ## Source split
 
@@ -28,6 +31,10 @@ alwaysApply: false
 | `addon/DOCS.md` | End-user / Supervisor add-on panel |
 | GitHub Wiki | Deep browsable guide |
 | `docs/*.md` | Maintainer notes (demo, screenshots, testing, Remote Compose) |
+
+`docs/NOTIFICATIONS.md` and `docs/INTERCOM.md` have the same text as the wiki's Device-notifications and Intercom pages. Change both.
+
+Write for somebody new: what to do before how it works, one step per line, the words that are on the buttons.
 
 Do not add a second GitHub Pages / MkDocs site unless asked.
 

@@ -1,5 +1,8 @@
 # ADB development and tablet management
 
+> **Only want to manage a tablet from the editor?** The [user guide](../addon/DOCS.md#managing-a-tablet-with-adb) has the
+> steps. This page is for developers.
+
 ## Android Studio and local development
 
 The player module exposes tasks in the **adb** Gradle group. Use the Android SDK's
