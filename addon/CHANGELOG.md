@@ -2,6 +2,13 @@
 
 ## 0.10.78
 
+### Fixes
+* **ESP32 panels no longer reconnect over and over on a large screen.** All pages of a screen go to a panel in one message. A message over 256 KB was refused, so the panel connected and dropped every couple of seconds. This could start after the update to 0.10.77. The limit is now 4 MB.
+* **The log says why.** If a screen is ever over the new limit, the add-on log says so and suggests a smaller screen for that panel.
+
+### Updating
+* Update the add-on to get this fix. The panel firmware has no changes of its own in this version, so your panels do not need the new firmware for it.
+
 ### What's Changed
 * chore(release): sync 0.10.77 on main by @github-actions[bot] in https://github.com/Shaffer-Softworks/remote-screens/pull/317
 * Raise the mirror server message limit to 4 MB and log why a connectio… by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/318
@@ -10,6 +17,23 @@
 **Full Changelog**: https://github.com/Shaffer-Softworks/remote-screens/compare/v0.10.77...v0.10.78
 
 ## 0.10.77
+
+### Highlights
+* **Notifications on ESP32 panels.** Panels now show banners, and alerts with up to three buttons. Choose panels as well as tablets in **Send a notification**. If a panel is offline, its notifications wait and are delivered when it is back, unless they expire first. The notification log now shows whether the panel really got them.
+* **Cards on ESP32 panels.** A tile can open the card of its device, such as a light with brightness, colours and effects. Choose **Open its card** under **Tap**. The card fills the panel; swipe up for the rest and tap the arrow at the top left to go back. **Go to page** tiles work on panels too.
+* **Find panels automatically.** The **ESP32 panels** window lists the panels on your network, so you no longer have to type an address. Press **Look again** to search once more. It finds only panels with the ready-made firmware on the same network as Home Assistant. For others, type the address as before.
+* **Live values in the editor.** The canvas shows current readings from Home Assistant, and follows your rules for when to show something and which colour or text to use. A component that its rules hide is left out until you select it.
+* **Smaller bars.** The top bar and the navigation bar can now be as low as 24 dp. On a very low bottom bar, each icon sits beside its name.
+
+### Other changes
+* The **QDtech E32R32P** (3.2 inch) and **Waveshare ESP32-S3-Touch-LCD-7** (7 inch) are now marked as tested on a real board. The Waveshare ESP32-P4-WIFI6-Touch-LCD-4B (4 inch) is still untested.
+* The user guide is rewritten for new readers, with getting-started steps, a troubleshooting table and new pictures.
+
+### What panels cannot do yet
+* ESP32 panels are still a trial.
+* Notifications on a panel have no camera pictures, and there is no list of past ones.
+* Cards of cameras, of people and places on the map, and of energy do not open on a panel.
+* Some tiles are left out, such as media players, thermostats and cameras. The user guide lists what a panel can show.
 
 ### What's Changed
 * chore(release): sync 0.9.77 on main by @github-actions[bot] in https://github.com/Shaffer-Softworks/remote-screens/pull/306
