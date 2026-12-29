@@ -61,6 +61,9 @@ import kotlin.test.assertTrue
 import io.ktor.client.plugins.websocket.WebSockets as ClientWebSockets
 
 class NotificationRouteTest {
+    /** The page the player shows now: the hub may send it again right after the player connects. */
+    private var mainRevision = 0
+
     private fun withHub(test: suspend (HttpClient, ServerDependencies) -> Unit) = testApplication {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val http = HttpClient()
@@ -153,11 +156,30 @@ class NotificationRouteTest {
                 val frame = incoming.receive() as? Frame.Text
                 val message = frame?.let { Protocol.decodeServer(it.readText()) }
 
+                if (message is ServerMessage.Document && message.slot == Slot.MAIN) mainRevision = message.rev
+
                 if (message != null && predicate(message)) found = message
             }
 
             found
         }
+
+    /** Taps [ref] on the page and waits for [predicate]. Taps again when a newer page arrives: that tap was too old. */
+    private suspend fun DefaultWebSocketSession.tapMainUntil(
+        ref: ActionRef,
+        predicate: (ServerMessage) -> Boolean,
+    ): ServerMessage {
+        var answer: ServerMessage
+
+        do {
+            val tapped = mainRevision
+
+            send(Frame.Text(Protocol.encode(PlayerMessage.Action(Slot.MAIN, tapped, ref.encode()))))
+            answer = untilMessage { predicate(it) || mainRevision != tapped }
+        } while (!predicate(answer))
+
+        return answer
+    }
 
     @Test
     fun offlineRecipientsAreQueuedAndUnpairedTabletsExcluded() = withHub { client, _ ->
@@ -457,7 +479,7 @@ class NotificationRouteTest {
         dependencies.playerHub.start()
 
         client.webSocket("/player") {
-            val main = hello(shade = true, bar = true)
+            hello(shade = true, bar = true)
 
             val tab = untilMessage { it is ServerMessage.NotificationTab } as ServerMessage.NotificationTab
 
@@ -477,10 +499,9 @@ class NotificationRouteTest {
             assertEquals(Vars.VISIBLE.toString(), values[Vars.NOTIFICATION_QUIET])
             assertEquals(Vars.GONE.toString(), values[Vars.NOTIFICATION_NEEDS_YOU])
 
-            val open = ActionRef(tile = "shade", verb = Verb.SHADE_OPEN).encode()
-
-            send(Frame.Text(Protocol.encode(PlayerMessage.Action(Slot.MAIN, main.rev, open))))
-            untilMessage { it is ServerMessage.Document && it.slot == Slot.OVERLAY }
+            tapMainUntil(ActionRef(tile = "shade", verb = Verb.SHADE_OPEN)) {
+                it is ServerMessage.Document && it.slot == Slot.OVERLAY
+            }
         }
     }
 

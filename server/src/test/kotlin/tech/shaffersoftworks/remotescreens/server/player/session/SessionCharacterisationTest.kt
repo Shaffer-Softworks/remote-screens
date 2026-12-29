@@ -1,5 +1,8 @@
 package tech.shaffersoftworks.remotescreens.server.player.session
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Test
@@ -63,6 +66,25 @@ class SessionCharacterisationTest {
         assertTrue(harness.sent<ServerMessage.Document>().isEmpty())
         assertNull(harness.session.screenId)
         assertEquals(PAIRING_CODE, harness.session.pairingCode)
+    }
+
+    /** The tablet shows what comes last, and a tap on an older one is ignored. A large one takes longer to pack. */
+    @Test
+    fun aSmallDocumentDoesNotOvertakeALargeOne() = runBlocking {
+        val small = harness.screen
+        val large = small.copy(pages = List(LARGE_PAGES) { small.pages.single().copy(id = "page-$it") })
+        harness.session.greetPlayer()
+
+        repeat(ROUNDS) {
+            val first = launch(Dispatchers.Default) { harness.session.showPreview(large) }
+            val second = launch(Dispatchers.Default) { harness.session.showPreview(small) }
+
+            joinAll(first, second)
+        }
+
+        val revisions = harness.sent<ServerMessage.Document>().map { it.rev }
+        assertTrue(revisions.size > ROUNDS)
+        assertEquals(revisions.sorted(), revisions)
     }
 
     @Test
@@ -193,5 +215,10 @@ class SessionCharacterisationTest {
         assertTrue(status.lastSeen > 0)
         assertNotNull(harness.sent<ServerMessage.Welcome>().singleOrNull())
         assertEquals(Slot.MAIN, harness.sent<ServerMessage.Document>().single().slot)
+    }
+
+    private companion object {
+        const val ROUNDS = 40
+        const val LARGE_PAGES = 40
     }
 }

@@ -618,7 +618,10 @@ next one: five seconds at first, and longer each time.
 - **Give the panel a screen of its own.** A page made for a tablet does not fit on 3.5 inches.
 - **Use few, large tiles.** On the two small boards, two columns and two or three rows are comfortable. On a page of tiles
   a panel draws only the first six.
-- **Use more pages instead of fuller ones.** The bottom bar and page buttons work as on a tablet.
+- **Use more pages instead of fuller ones.** The bottom bar and page buttons work as on a tablet, and so does a
+  **Go to page** tile, which opens the page you choose for it.
+- **Let a tile open its card.** Choose **Open its card** under **Tap**, and the page needs only one tile for a light with
+  brightness, colours and effects.
 - **On the 7 inch panel, try a free-form page** with a clock, the weather and a few sliders.
 
 On a screen that only panels show, the editor hides what a panel cannot do. It is all back when a tablet shows the screen
@@ -628,8 +631,9 @@ too. On a shared screen, a tile that the panel leaves out says so in its setting
 
 | | Works | Is left out |
 | --- | --- | --- |
-| **Tiles** | Lights, switches, fans, covers, locks, scenes, scripts, buttons, sensors, numbers and the clock | Full-page panels, media players, thermostats, cameras, weather, maps, tiles with a graph, and other kinds |
+| **Tiles** | Lights, switches, fans, covers, locks, scenes, scripts, buttons, sensors, numbers, navigation and the clock | Full-page panels, media players, thermostats, cameras, weather, maps, tiles with a graph, and other kinds |
 | **Free-form pages** | Text, icons, buttons, switches, sliders, clock, weather, forecast, graphs, calendar events, to-do lists, timers, keypads, tabs and more | Photos, camera pictures and the analog clock. They leave an empty space |
+| **Cards** | Those of most devices: lights, fans, covers, locks, thermostats, media players, alarms, weather, the history of a sensor and more | Cards of cameras, of people and places on the map, and of energy. A tap does nothing there |
 | **Look** | Your themes, and light and dark | Background photos, gliding text and animations |
 | **Touch** | Taps, and swiping a row or column that is set to scroll | Long presses |
 | **Screen** | Brightness, standby, and night times | Screensaver, Settings page, kiosk lock |
@@ -643,6 +647,8 @@ too. On a shared screen, a tile that the panel leaves out says so in its setting
   the pairing code, do not turn.
 - **Scroll.** Swipe a free-form row or column that is set to scroll. It moves by about what is in sight for each swipe, and
   a thin bar shows where you are. A button in it works when you let go.
+- **Open a card.** Tap a tile that opens one. The card fills the panel. Swipe up for the rest of it, and tap the arrow at
+  the top left to go back. The card also closes when the panel goes to standby.
 - **Close a notification.** Tap a banner to close it. Close an alert with a button or the cross, or, when it has no
   buttons, with a tap anywhere. Both also close by themselves when their time is up, and the page comes back. In standby,
   the first touch only wakes the panel.
@@ -683,7 +689,7 @@ The panel works without this step, but then you get no updates over Wi-Fi.
 | **This panel needs an update** | Install the current firmware, then pair it |
 | **This panel's firmware is newer than this add-on** | Update the add-on |
 | An empty space where something should be | A panel cannot draw that part. See [what a panel can show](#what-a-panel-can-show) |
-| It does not scroll | Update the firmware. Firmware from before December 2026 cannot scroll |
+| It does not scroll, or you cannot reach the end of a card | Update the firmware. Firmware from before December 2026 cannot scroll |
 
 ### Security
 

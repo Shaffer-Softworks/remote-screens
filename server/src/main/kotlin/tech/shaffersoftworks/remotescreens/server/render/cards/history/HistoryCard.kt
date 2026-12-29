@@ -3,12 +3,12 @@
 package tech.shaffersoftworks.remotescreens.server.render.cards.history
 
 import androidx.compose.remote.creation.dsl.Modifier
-import androidx.compose.remote.creation.dsl.fillMaxWidth
 import androidx.compose.remote.creation.dsl.horizontalWeight
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
-import tech.shaffersoftworks.remotescreens.server.render.surfaceColor
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardChrome
+import tech.shaffersoftworks.remotescreens.server.render.cards.cardWidth
 import tech.shaffersoftworks.remotescreens.server.render.cards.media.PLAY_KEY_DP
+import tech.shaffersoftworks.remotescreens.server.render.surfaceColor
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
@@ -29,7 +29,7 @@ internal fun DocContext.historyCard(entityId: String, width: Float, height: Floa
         val min = points.minBy { it.second }
         val unit = entityState.common.unitOfMeasurement.orEmpty()
 
-        rcScope.Row(Modifier.fillMaxWidth()) {
+        rcScope.Row(cardWidth()) {
             val doc = this@historyCard
 
             doc.label(

@@ -43,6 +43,7 @@ const support: PanelSupport = {
   tileDomains: ['light', 'sensor'],
   tileOptions: ['graph', 'stream', 'map'],
   droppedProps: ['marquee'],
+  kindsWithoutCard: ['camera', 'person'],
   maxTiles: 2,
 }
 
@@ -228,10 +229,17 @@ describe('what a panel draws', () => {
   })
 
   it('keeps a tap that is in use in its list', () => {
-    expect(offersTap(null, 'card')).toBe(true)
-    expect(offersTap(support, 'card')).toBe(false)
-    expect(offersTap(support, 'card', 'card')).toBe(true)
+    expect(offersTap(null, 'url')).toBe(true)
+    expect(offersTap(support, 'url')).toBe(false)
+    expect(offersTap(support, 'url', 'url')).toBe(true)
     expect(offersTap(support, 'toggle')).toBe(true)
+  })
+
+  it('offers to open a card that a panel can show', () => {
+    expect(offersTap(support, 'card', undefined, 'light')).toBe(true)
+    expect(offersTap(support, 'card', undefined, 'camera')).toBe(false)
+    expect(offersTap(support, 'card', 'card', 'camera')).toBe(true)
+    expect(offersTap(null, 'card', undefined, 'camera')).toBe(true)
   })
 
   it('says so where a screen on a panel already uses something else', () => {

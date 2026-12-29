@@ -9,13 +9,19 @@
 namespace {
 
 constexpr int PAGE_UNKNOWN = -1;
+
+/** What a tile does that the panel does by itself, without the add-on. A number or a name follows the first three. */
 constexpr char PAGE_TURN[] = "_|page|";
+constexpr char PAGE_BACK[] = "_|back|";
+constexpr char CHOICE[] = "_|set|";
+constexpr char NOTHING[] = "_|noop";
+constexpr char CLOSE[] = "_|close";
 constexpr char PAGE_VARIABLE[] = "page";
 constexpr char ALERT_SLOT[] = "alert";
+constexpr char CARD_SLOT[] = "overlay";
 
-/** What an alert's cross does, and what the add-on hears when an alert closes by itself. */
+/** What an alert's cross does. */
 constexpr char ALERT_DISMISS[] = "alert|dismiss";
-constexpr char ALERT_ENDED[] = "_|close";
 
 /** What a banner's tiles do: the number of a button follows the first. */
 constexpr char BANNER_BUTTON[] = "banner|button|";
@@ -41,13 +47,19 @@ constexpr uint32_t PRESS_WHITE = 56;
 constexpr int SWIPE_LEAST = 24;
 
 /** What a slider's steps do, in the middle of "tile|verb|value". The finger may slide from one to the next. */
-constexpr const char* SLIDER_VERBS[] = {"|brightness|", "|percentage|", "|position|", "|volume|", "|value|"};
+constexpr const char* SLIDER_VERBS[] = {
+    "|brightness|", "|percentage|", "|position|", "|tilt|", "|volume|", "|value|", "|humidity|", "|temperature|",
+};
 
 /** The part of [action] that all steps of one slider share, or nothing when it is no slider's. */
 std::string sliderOf(const std::string& action) {
     for (const char* verb : SLIDER_VERBS) {
         size_t at = action.find(verb);
-        if (at != std::string::npos && action.find('|') == at) return action.substr(0, at + std::strlen(verb));
+        if (at == std::string::npos || action.find('|') != at) continue;
+        size_t value = at + std::strlen(verb);
+        // The keys beside a slider do the same with a step up or down.
+        bool isStep = value < action.size() && (action[value] == '+' || action[value] == '-');
+        return isStep ? std::string{} : action.substr(0, value);
     }
     return {};
 }
@@ -86,6 +98,10 @@ uint32_t lighten(uint32_t pixel) {
 
 bool startsWith(const std::string& text, const char* start) {
     return text.compare(0, std::strlen(start), start) == 0;
+}
+
+bool isPageTurn(const std::string& action) {
+    return startsWith(action, PAGE_TURN) || startsWith(action, PAGE_BACK);
 }
 
 /** [over] on top of [under], which is opaque. */
@@ -133,7 +149,9 @@ void Page::message(const std::string& type, const std::string& json, int64_t now
     }
     if (type == "close") {
         std::string slot;
-        if (panelTakeClose(json, &slot) && slot == ALERT_SLOT) close(&alert);
+        if (!panelTakeClose(json, &slot)) return;
+        if (slot == ALERT_SLOT) close(&alert);
+        if (slot == CARD_SLOT) close(&card);
         return;
     }
     if (type == "settings") {
@@ -144,7 +162,7 @@ void Page::message(const std::string& type, const std::string& json, int64_t now
     if (type == "vars" && isReady) {
         std::string ignored;
         int number = 0;
-        std::vector<std::tuple<std::string, std::string, std::string>> vars;
+        PanelVars vars;
         if (panelTakeMessage(json, &ignored, &ignored, &ignored, &number, &ignored, &vars)) applyVars(vars);
         return;
     }
@@ -161,7 +179,8 @@ void Page::message(const std::string& type, const std::string& json, int64_t now
 void Page::welcome(const std::string& code) {
     reportedPage = PAGE_UNKNOWN;
     reportedAwake = true;
-    // The add-on begins afresh: it knows of no alert or banner here.
+    // The add-on begins afresh: it knows of no card, alert or banner here.
+    close(&card);
     close(&alert);
     close(&banner);
     if (code.empty()) return;
@@ -176,7 +195,7 @@ bool Page::Overlay::load(const std::string& encoded) {
     std::vector<uint8_t> bytes;
     std::string problem = "bad encoding";
     if (!panelDecodeBase64(encoded, &bytes) || !document.load(bytes.data(), bytes.size(), &problem)) {
-        std::cerr << "alert rejected: " << problem << std::endl;
+        std::cerr << "overlay rejected: " << problem << std::endl;
         return false;
     }
     document.wrapsText = true;
@@ -211,10 +230,27 @@ void Page::takeAlert(const std::string& json, const std::string& encoded, int ne
     if (!next.load(encoded)) return;
     if (!settings.restartsTimeout) next.endsAt = alert.endsAt;
     else next.startTimer(settings.timeout, nowMs);
-    alertRevision = nextRevision;
+    next.revision = nextRevision;
     close(&banner);
     open(&alert, std::move(next));
     if (settings.wakesPanel) standby.wake(nowMs);
+}
+
+void Page::takeCard(const std::string& encoded, int nextRevision, const PanelVars& vars) {
+    Overlay next;
+    if (!isReady || !next.load(encoded)) return;
+    for (const auto& var : vars) next.document.setVar(std::get<0>(var), std::get<1>(var), std::get<2>(var));
+    next.document.layout();
+    // The same card built again, as when a light has other effects.
+    if (card.isOpen) next.document.keepScrolls(card.document);
+    next.revision = nextRevision;
+    open(&card, std::move(next));
+}
+
+void Page::leaveCard() {
+    if (!card.isOpen) return;
+    send(panelAction(card.revision, CLOSE, page, CARD_SLOT));
+    close(&card);
 }
 
 void Page::takeBanner(const std::string& json, int64_t nowMs) {
@@ -243,10 +279,14 @@ void Page::takeDocument(const std::string& json, int64_t nowMs) {
     std::string slot;
     std::string encoded;
     int nextRevision = 0;
-    std::vector<std::tuple<std::string, std::string, std::string>> vars;
+    PanelVars vars;
     if (!panelTakeMessage(json, &type, &code, &slot, &nextRevision, &encoded, &vars)) return;
     if (slot == ALERT_SLOT) {
         takeAlert(json, encoded, nextRevision, nowMs);
+        return;
+    }
+    if (slot == CARD_SLOT) {
+        takeCard(encoded, nextRevision, vars);
         return;
     }
     if (slot != "main") return;
@@ -267,6 +307,7 @@ void Page::takeDocument(const std::string& json, int64_t nowMs) {
     layout++;
     page = document.page();
     applyVars(vars);
+    for (const auto& choice : choices) document.setVar(choice.first, "int", choice.second);
     if (page == pageBefore) document.keepScrolls(before);
     // Drawn before the add-on heard of the last page turn.
     if (reportedPage != PAGE_UNKNOWN && reportedPage != page) {
@@ -275,9 +316,14 @@ void Page::takeDocument(const std::string& json, int64_t nowMs) {
     }
 }
 
-bool Page::applyVars(const std::vector<std::tuple<std::string, std::string, std::string>>& vars) {
+bool Page::applyVars(const PanelVars& vars) {
     bool anyChanged = false;
     for (const auto& var : vars) {
+        if (card.isOpen && card.document.setVar(std::get<0>(var), std::get<1>(var), std::get<2>(var))) {
+            // A longer name can move everything under it.
+            card.document.dirty = PanelRect{0, 0, width, height};
+            anyChanged = true;
+        }
         if (!document.setVar(std::get<0>(var), std::get<1>(var), std::get<2>(var))) continue;
         anyChanged = true;
         if (std::get<0>(var) == PAGE_VARIABLE) document.dirty = PanelRect{0, 0, width, height};
@@ -312,6 +358,20 @@ const PanelNode* Page::tileAt(const PanelDocument& shown, int x, int y, PanelRec
     return tile;
 }
 
+void Page::turnTo(int next) {
+    applyVars({{PAGE_VARIABLE, "int", std::to_string(std::max(0, next))}});
+    reportedPage = page;
+    send(panelPage(page));
+}
+
+void Page::setChoice(const std::string& choice) {
+    size_t end = choice.find('|');
+    if (end == std::string::npos) return;
+    std::string name = choice.substr(0, end);
+    choices[name] = std::to_string(std::atoi(choice.c_str() + end + 1));
+    applyVars({{name, "int", choices[name]}});
+}
+
 void Page::act(const std::string& action) {
     if (banner.isOpen && startsWith(action, BANNER_BUTTON)) {
         answerBanner(std::max(0, std::atoi(action.c_str() + std::strlen(BANNER_BUTTON))));
@@ -322,15 +382,23 @@ void Page::act(const std::string& action) {
         return;
     }
     if (alert.isOpen) {
-        send(panelAction(alertRevision, action, page, ALERT_SLOT));
+        send(panelAction(alert.revision, action, page, ALERT_SLOT));
         // The add-on closes it too, but the cross has to work without it.
         if (startsWith(action, ALERT_DISMISS)) close(&alert);
         return;
     }
-    if (action.compare(0, sizeof(PAGE_TURN) - 1, PAGE_TURN) == 0) {
-        applyVars({{PAGE_VARIABLE, "int", std::to_string(std::max(0, std::atoi(action.c_str() + sizeof(PAGE_TURN) - 1)))}});
-        reportedPage = page;
-        send(panelPage(page));
+    if (startsWith(action, NOTHING)) return;
+    if (card.isOpen) {
+        if (startsWith(action, CLOSE)) leaveCard();
+        else send(panelAction(card.revision, action, page, CARD_SLOT));
+        return;
+    }
+    if (isPageTurn(action)) {
+        turnTo(std::atoi(action.c_str() + action.rfind('|') + 1));
+        return;
+    }
+    if (startsWith(action, CHOICE)) {
+        setChoice(action.substr(std::strlen(CHOICE)));
         return;
     }
     send(panelAction(revision, action, page));
@@ -349,14 +417,14 @@ void Page::press(int x, int y, int64_t nowMs, bool canTap) {
     downY = y;
     if (!canTap) return;
     PanelRect sight;
-    const PanelNode* tile = tileAt(overlay == nullptr ? document : overlay->document, x, y, &sight);
+    const PanelNode* tile = tileAt(overlay == nullptr ? surface() : overlay->document, x, y, &sight);
     if (tile == nullptr) return;
     std::string action = tile->action;
     float atX = static_cast<float>(x);
     float atY = static_cast<float>(y);
-    bool scrolls = document.scrollerAt(atX, atY, false, 0) != 0 || document.scrollerAt(atX, atY, true, 0) != 0;
+    bool scrolls = surface().scrollerAt(atX, atY, false, 0) != 0 || surface().scrollerAt(atX, atY, true, 0) != 0;
     bool waits = overlay == nullptr && scrolls;
-    if (!waits && action.compare(0, sizeof(PAGE_TURN) - 1, PAGE_TURN) == 0) {
+    if (!waits && (isPageTurn(action) || startsWith(action, CLOSE))) {
         act(action);
         return;
     }
@@ -383,9 +451,9 @@ void Page::move(int x, int y, int64_t nowMs) {
     if (std::abs(length) < SWIPE_LEAST) return;
     // Content follows the finger, so a swipe up shows what comes later.
     int direction = length < 0 ? 1 : -1;
-    int id = document.scrollerAt(static_cast<float>(downX), static_cast<float>(downY), isRow, direction);
+    int id = surface().scrollerAt(static_cast<float>(downX), static_cast<float>(downY), isRow, direction);
     if (id != 0) {
-        document.scroll(id, direction);
+        surface().scroll(id, direction);
         clearPress();
         isFollowing = false;
         isChanged = true;
@@ -405,7 +473,7 @@ void Page::release(int x, int y, int64_t nowMs) {
     std::string slider = sliderOf(action);
     if (!slider.empty()) {
         PanelRect sight;
-        const PanelNode* tile = tileAt(document, x, y, &sight);
+        const PanelNode* tile = tileAt(surface(), x, y, &sight);
         if (tile != nullptr && sliderOf(tile->action) == slider) action = tile->action;
     }
     release(nowMs);
@@ -434,7 +502,7 @@ void Page::tick(int64_t nowMs) {
             answerBanner(-1);
             continue;
         }
-        send(panelAction(alertRevision, ALERT_ENDED, page, ALERT_SLOT));
+        send(panelAction(alert.revision, CLOSE, page, ALERT_SLOT));
         close(&alert);
     }
     tickedAt = nowMs;
@@ -442,6 +510,7 @@ void Page::tick(int64_t nowMs) {
     brightness = standby.brightness(!isReady);
     if (!isReady || reportedAwake == standby.isAwake) return;
     reportedAwake = standby.isAwake;
+    if (!reportedAwake) leaveCard();
     // Whoever wakes it finds the page as it begins.
     if (!reportedAwake && document.resetScrolls()) {
         isFollowing = false;
@@ -466,10 +535,12 @@ void Page::draw(Picture* picture) {
     if (alert.isOpen) {
         composed.assign(pixels.size(), PAIR_PAPER);
     } else if (isReady) {
-        document.layout();
+        std::vector<uint32_t>& shown = card.isOpen ? card.pixels : pixels;
+        shown.resize(pixels.size(), PAIR_PAPER);
+        surface().layout();
         PanelFrame frame;
-        if (!panelPaint(&document, pixels.data(), width, height, "", &frame)) std::cerr << "drawing failed" << std::endl;
-        composed = pixels;
+        if (!panelPaint(&surface(), shown.data(), width, height, "", &frame)) std::cerr << "drawing failed" << std::endl;
+        composed = shown;
     } else {
         composed.assign(pixels.size(), PAIR_PAPER);
         const char* words = pairingCode.empty() ? "PAIR" : pairingCode.c_str();

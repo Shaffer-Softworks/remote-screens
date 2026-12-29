@@ -2,13 +2,18 @@
 
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "panel_player.h"
 
 /** One frame as the board shows it: RGB565 in this computer's own byte order, row by row. */
 using Picture = std::vector<uint16_t>;
+
+/** Name, type and value of each variable that a message sets. */
+using PanelVars = std::vector<std::tuple<std::string, std::string, std::string>>;
 
 /** What the panel shows and does, as `main.cpp` of the panel firmware does it, but without the hardware. */
 class Page {
@@ -50,7 +55,7 @@ public:
     /** False until the add-on sent a page. */
     bool hasDocument() const { return isReady; }
 
-    /** False when [draw] has only the [code] to show: no page, and no alert or banner either. */
+    /** False when [draw] has only the [code] to show: no page, and no alert or banner either. A card needs a page. */
     bool hasPicture() const { return isReady || alert.isOpen || banner.isOpen; }
 
     /** With this the add-on asks somebody to give the panel a screen. Empty when it does not. */
@@ -64,10 +69,11 @@ public:
     int brightness = 100;
 
 private:
-    /** Something over the page: an alert, which takes all of it, or a banner. It does not change while it is open. */
+    /** Something over the page: a card or an alert, which take all of it, or a banner. Only a card changes while open. */
     struct Overlay {
         bool isOpen = false;
         PanelDocument document;
+        int revision = 0;
         std::vector<uint32_t> pixels;
         bool isDrawn = false;
 
@@ -80,19 +86,30 @@ private:
 
     void takeDocument(const std::string& json, int64_t nowMs);
     void takeAlert(const std::string& json, const std::string& encoded, int nextRevision, int64_t nowMs);
+    void takeCard(const std::string& encoded, int nextRevision, const PanelVars& vars);
     void takeBanner(const std::string& json, int64_t nowMs);
 
     /** Shows [next] in place of what [overlay] had. */
     void open(Overlay* overlay, Overlay next);
     void close(Overlay* overlay);
 
+    /** Closes the card and tells the add-on, which would go on sending it what changes. */
+    void leaveCard();
+
     /** Closes the banner and tells the add-on why. See [panelNotificationAction]. */
     void answerBanner(int button);
 
-    /** The alert or banner that a finger at a point is on, or nullptr when it is on the page. */
+    /** The alert or banner that a finger at a point is on, or nullptr when it is on the card or the page. */
     const Overlay* overlayAt(int x, int y) const;
     void drawOverlay(Overlay* overlay);
-    bool applyVars(const std::vector<std::tuple<std::string, std::string, std::string>>& vars);
+
+    /** What is under any alert or banner: the card, or else the page. */
+    PanelDocument& surface() { return card.isOpen ? card.document : document; }
+    bool applyVars(const PanelVars& vars);
+    void turnTo(int next);
+
+    /** Keeps "name|number", such as the tab that somebody chose. The add-on does not know of it. */
+    void setChoice(const std::string& choice);
     void clearPress();
     void act(const std::string& action);
 
@@ -115,12 +132,15 @@ private:
     PanelSign sign = PanelSign::NONE;
     PanelStandby standby;
 
+    Overlay card;
     Overlay alert;
-    int alertRevision = 0;
     Overlay banner;
     std::string bannerId;
     bool isSeen = true;
     int64_t tickedAt = 0;
+
+    /** What [setChoice] kept, for when the page is built again. */
+    std::map<std::string, std::string> choices;
 
     /** From when a finger lands until it has swiped or let go. */
     bool isFollowing = false;

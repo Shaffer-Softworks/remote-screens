@@ -1,6 +1,7 @@
 package tech.shaffersoftworks.remotescreens.server.render
 
 import kotlinx.serialization.Serializable
+import tech.shaffersoftworks.remotescreens.server.render.cards.PanelCardRenderer
 import tech.shaffersoftworks.remotescreens.shared.Tile
 
 /**
@@ -18,6 +19,8 @@ data class PanelSupport(
     val tileOptions: Set<String>,
     /** Properties of a component that are dropped. */
     val droppedProps: Set<String>,
+    /** The kinds and domains whose card a panel can't show, so nothing opens it. */
+    val kindsWithoutCard: Set<String>,
     /** How many tiles of a grid page are drawn. */
     val maxTiles: Int,
 ) {
@@ -28,6 +31,7 @@ data class PanelSupport(
             tileDomains = PANEL_DOMAINS,
             tileOptions = setOf(Tile.OPTION_STREAM, Tile.OPTION_MAP, Tile.OPTION_GRAPH),
             droppedProps = setOf(MARQUEE),
+            kindsWithoutCard = PanelCardRenderer.KINDS_WITHOUT_CARD,
             maxTiles = PANEL_TILE_CAP,
         )
     }

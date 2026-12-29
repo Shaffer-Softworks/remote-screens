@@ -10,7 +10,6 @@ import androidx.compose.remote.creation.dsl.RcTextAlign
 import androidx.compose.remote.creation.dsl.RcVerticalPositioning
 import androidx.compose.remote.creation.dsl.background
 import androidx.compose.remote.creation.dsl.clip
-import androidx.compose.remote.creation.dsl.fillMaxWidth
 import androidx.compose.remote.creation.dsl.size
 import androidx.compose.remote.creation.dsl.width
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.ControlVerb
@@ -22,8 +21,9 @@ import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardChrome
 import tech.shaffersoftworks.remotescreens.server.render.cards.bar
-import tech.shaffersoftworks.remotescreens.server.render.cards.flowKeys
+import tech.shaffersoftworks.remotescreens.server.render.cards.cardWidth
 import tech.shaffersoftworks.remotescreens.server.render.cards.entityAction
+import tech.shaffersoftworks.remotescreens.server.render.cards.flowKeys
 import tech.shaffersoftworks.remotescreens.server.render.cards.section
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
@@ -48,7 +48,9 @@ private const val ART_REFRESH_S = 0
  */
 internal fun DocContext.mediaCard(entityId: String, entityState: EntityState?, width: Float) {
     val art = minOf(width, MEDIA_ART_MAX_DP)
-    mediaArtwork(entityId, art)
+
+    if (cardSizes.panelWidth == null) mediaArtwork(entityId, art)
+
     bindNowPlaying(entityId)
     registerPrediction(entityAction(entityId, "play_pause"), entityId)
     nowPlaying(entityId, art)
@@ -100,19 +102,22 @@ internal fun playbackVisibility(current: EntityState?, isPlaying: Boolean): Int 
 private fun DocContext.nowPlaying(entityId: String, artDp: Float) {
     val px = units.px(artDp).toInt()
 
-    rcScope.Column(Modifier.fillMaxWidth(), horizontal = RcHorizontalPositioning.Center) {
+    rcScope.Column(cardWidth(), horizontal = RcHorizontalPositioning.Center) {
         val doc = this@nowPlaying
 
-        Image(
-            image = doc.image(name = "art.card.$entityId", width = px, height = px),
-            modifier = Modifier.size(
-                doc.units.px(artDp),
-                doc.units.px(artDp)
-            ).clip(doc.rounded(CardChrome.PANEL_PAD_DP)),
-            contentScale = RcContentScale.Crop,
-        )
+        // A panel draws no pictures.
+        if (doc.cardSizes.panelWidth == null) {
+            Image(
+                image = doc.image(name = "art.card.$entityId", width = px, height = px),
+                modifier = Modifier.size(
+                    doc.units.px(artDp),
+                    doc.units.px(artDp)
+                ).clip(doc.rounded(CardChrome.PANEL_PAD_DP)),
+                contentScale = RcContentScale.Crop,
+            )
 
-        doc.spacer(CardChrome.HEADER_GAP_DP)
+            doc.spacer(CardChrome.HEADER_GAP_DP)
+        }
 
         doc.label(
             text = doc.text(Vars.entity(entityId, "title")),
@@ -141,9 +146,9 @@ private fun DocContext.transport(entityId: String) {
     ) {
         val doc = this@transport
         doc.mediaKey(entityId = entityId, verb = "previous", icon = "skip-previous")
-        Spacer(Modifier.width(doc.units.px(CardChrome.SECTION_TITLE_GAP_DP)))
+        Spacer(Modifier.width(doc.units.px(CardChrome.MEDIA_KEY_GAP_DP)))
         doc.playPauseKey(entityId)
-        Spacer(Modifier.width(doc.units.px(CardChrome.SECTION_TITLE_GAP_DP)))
+        Spacer(Modifier.width(doc.units.px(CardChrome.MEDIA_KEY_GAP_DP)))
         doc.mediaKey(entityId = entityId, verb = "next", icon = "skip-next")
     }
 }
@@ -152,8 +157,8 @@ private fun DocContext.mediaKey(entityId: String, verb: String, icon: String) {
     key(
         ref = entityAction(entityId, verb),
         icon = icon,
-        heightDp = CardChrome.MEDIA_CTRL_DP,
-        widthDp = CardChrome.MEDIA_CTRL_DP,
+        heightDp = cardSizes.mediaKey,
+        widthDp = cardSizes.mediaKey,
         round = true,
     )
 }
@@ -161,8 +166,8 @@ private fun DocContext.mediaKey(entityId: String, verb: String, icon: String) {
 private fun DocContext.playPauseKey(entityId: String) {
     rcScope.Box(
         modifier = withTapAction(
-            Modifier.size(units.px(PLAY_KEY_DP), units.px(PLAY_KEY_DP))
-                .clip(rounded(PLAY_KEY_DP / 2f))
+            Modifier.size(units.px(cardSizes.playKey), units.px(cardSizes.playKey))
+                .clip(rounded(cardSizes.playKey / 2f))
                 .background(role(Role.KEY_ON)),
             entityAction(entityId, "play_pause"),
         ),
@@ -215,7 +220,7 @@ private fun DocContext.mediaLibrary(entityId: String) {
             text = title,
             icon = "play-circle-outline",
             heightDp = CardChrome.FLOW_KEY_H_DP,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = cardWidth(),
         )
 
         spacer(CardChrome.ROW_GAP_DP)

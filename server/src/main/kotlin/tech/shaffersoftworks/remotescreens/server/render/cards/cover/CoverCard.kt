@@ -2,20 +2,17 @@
 
 package tech.shaffersoftworks.remotescreens.server.render.cards.cover
 
-import androidx.compose.remote.creation.dsl.Modifier
-import androidx.compose.remote.creation.dsl.fillMaxWidth
-import androidx.compose.remote.creation.dsl.horizontalWeight
-import androidx.compose.remote.creation.dsl.width
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.ControlVerb
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.HaRenderFlags
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardChrome
+import tech.shaffersoftworks.remotescreens.server.render.cards.CardKey
 import tech.shaffersoftworks.remotescreens.server.render.cards.bar
 import tech.shaffersoftworks.remotescreens.server.render.cards.entityAction
+import tech.shaffersoftworks.remotescreens.server.render.cards.keyRow
 import tech.shaffersoftworks.remotescreens.server.render.cards.section
-import tech.shaffersoftworks.remotescreens.server.render.widgets.key
 import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
 import tech.shaffersoftworks.remotescreens.shared.VarValue
 
@@ -30,37 +27,13 @@ internal fun DocContext.coverCard(entityId: String, entityState: EntityState?, w
     spacer(CardChrome.FLOW_PAD_DP)
     val verbs = coverKeyVerbs(entityState)
 
-    rcScope.Row(Modifier.fillMaxWidth()) {
-        val doc = this@coverCard
-
-        doc.key(
-            ref = entityAction(entityId, verbs.open),
-            text = doc.i18n.t("ui.open"),
-            icon = "arrow-up",
-            heightDp = 56f,
-            modifier = Modifier.horizontalWeight(1f),
-        )
-
-        Spacer(Modifier.width(doc.units.px(CardChrome.PANEL_CORNER_DP)))
-
-        doc.key(
-            ref = entityAction(entityId, verbs.stop),
-            text = doc.i18n.t("ui.stop"),
-            icon = "stop",
-            heightDp = 56f,
-            modifier = Modifier.horizontalWeight(1f),
-        )
-
-        Spacer(Modifier.width(doc.units.px(CardChrome.PANEL_CORNER_DP)))
-
-        doc.key(
-            ref = entityAction(entityId, verbs.close),
-            text = doc.i18n.t("ui.close_cover"),
-            icon = "arrow-down",
-            heightDp = 56f,
-            modifier = Modifier.horizontalWeight(1f),
-        )
-    }
+    keyRow(
+        listOf(
+            CardKey(ref = entityAction(entityId, verbs.open), word = i18n.t("ui.open"), icon = "arrow-up"),
+            CardKey(ref = entityAction(entityId, verbs.stop), word = i18n.t("ui.stop"), icon = "stop"),
+            CardKey(ref = entityAction(entityId, verbs.close), word = i18n.t("ui.close_cover"), icon = "arrow-down"),
+        ),
+    )
 
     val canSetShade = entityState?.supports(HaRenderFlags.COVER_POSITION_FLAG) == true
 

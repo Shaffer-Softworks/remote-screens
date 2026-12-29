@@ -12,6 +12,7 @@ import tech.shaffersoftworks.remotescreens.server.render.RenderInput
 import tech.shaffersoftworks.remotescreens.server.render.RenderedDoc
 import tech.shaffersoftworks.remotescreens.server.render.ScreenRenderer
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardRenderer
+import tech.shaffersoftworks.remotescreens.server.render.cards.PanelCardRenderer
 import tech.shaffersoftworks.remotescreens.server.render.notifications.PanelNotificationRenderer
 import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveAssist
 import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveEnergyDashboard
@@ -120,21 +121,23 @@ internal class SessionDocument(
             return
         }
 
-        val shown = installShownDocument(
-            slot = slot,
-            renderedDoc = renderedDoc,
-            builder = builder,
-            states = states,
-            keepsSentPictures = !force,
-        )
-
-        sendDocumentMessage(
-            shown = shown,
-            states = states,
-            timeoutSeconds = timeoutSeconds,
-            wakeOnShow = wakeOnShow,
-            restartTimeout = force,
-        )
+        val shown = slots.inOrder {
+            installShownDocument(
+                slot = slot,
+                renderedDoc = renderedDoc,
+                builder = builder,
+                states = states,
+                keepsSentPictures = !force,
+            ).also { installed ->
+                sendDocumentMessage(
+                    shown = installed,
+                    states = states,
+                    timeoutSeconds = timeoutSeconds,
+                    wakeOnShow = wakeOnShow,
+                    restartTimeout = force,
+                )
+            }
+        }
 
         sendLiveAttachments(
             shown = shown,
@@ -402,17 +405,26 @@ internal class SessionDocument(
                 panels = values.panels(screen?.id),
             )
 
-
-            // The page area: the card sits between the bars like the page's own dialogs do.
-            CardRenderer.render(
-                entityId = entityId ?: "card.$kind",
-                kind = kind,
-                device = link.device,
-                input = renderInput(renderData),
-                topInsetDp = screen?.let { Grid.topBarHeight(it.topBar) } ?: 0f,
-                bottomInsetDp = screen?.let { Grid.navBarHeight(it.navBar, link.device.widthDp.toFloat()) } ?: 0f,
-                colorKey = accent,
-            )
+            if (link.capabilities.panel) {
+                PanelCardRenderer.render(
+                    entityId = entityId ?: "card.$kind",
+                    kind = kind,
+                    device = link.device,
+                    input = renderInput(renderData),
+                    colorKey = accent,
+                )
+            } else {
+                // The page area: the card sits between the bars like the page's own dialogs do.
+                CardRenderer.render(
+                    entityId = entityId ?: "card.$kind",
+                    kind = kind,
+                    device = link.device,
+                    input = renderInput(renderData),
+                    topInsetDp = screen?.let { Grid.topBarHeight(it.topBar) } ?: 0f,
+                    bottomInsetDp = screen?.let { Grid.navBarHeight(it.navBar, link.device.widthDp.toFloat()) } ?: 0f,
+                    colorKey = accent,
+                )
+            }
         }
 
         val renderedDoc = slots.build { build() } ?: return

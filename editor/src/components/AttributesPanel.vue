@@ -10,6 +10,7 @@ import { nodeNote, offeredOn, offersTap } from '../model/panelSupport'
 import { BACKGROUND_SWATCHES, INK_SWATCHES, PASTEL_KEYS, colorOf, pastel } from '../model/palette'
 import { iconOf, specOf } from '../model/tiles'
 import type { BindFormat, Node, PaddingSide, Screen, TapAction, TapType } from '../model/types'
+import { kindOf } from '../model/types'
 import { entityById, state } from '../store'
 import ColorSwatches from './ColorSwatches.vue'
 import IconPicker from './IconPicker.vue'
@@ -271,6 +272,9 @@ const FORMATS: { value: BindFormat; label: string }[] = [
 
 // The card of a `tile` component.
 const tile = computed(() => currentNode.value.tile)
+
+/** What a tap on the component would open the card of. */
+const tapKind = computed(() => kindOf(tile.value ?? { entityId: currentNode.value.bind?.entityId }))
 const tileEntity = computed(() =>
   tile.value?.entityId ? entityById.value.get(tile.value.entityId) : undefined,
 )
@@ -1527,7 +1531,7 @@ const typeIcon = computed(() =>
         >
           <option value="">Default ({{ tapDefault }})</option>
           <option
-            v-for="tap in TAPS.filter(entry => entry.type !== 'default' && offersTap(support, entry.type, tapOf('tap') || undefined))"
+            v-for="tap in TAPS.filter(entry => entry.type !== 'default' && offersTap(support, entry.type, tapOf('tap') || undefined, tapKind))"
             :key="tap.type"
             :value="tap.type"
           >

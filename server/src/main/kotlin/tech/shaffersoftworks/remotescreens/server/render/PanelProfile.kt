@@ -159,6 +159,7 @@ internal val PANEL_KINDS = setOf(
     TileKind.BUTTON,
     TileKind.CLOCK,
     TileKind.INPUT_BUTTON,
+    TileKind.NAV,
     TileKind.SCENE,
     TileKind.SCRIPT,
     TileKind.SENSOR,

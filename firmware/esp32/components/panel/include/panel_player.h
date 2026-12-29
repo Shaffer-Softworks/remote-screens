@@ -246,7 +246,8 @@ std::string panelHello(
     float density,
     const std::string& token = "",
     bool canScroll = false,
-    bool canNotify = false
+    bool canNotify = false,
+    bool canOpenCards = false
 );
 
 /** A tap on [page], from document [revision] in [slot]. */

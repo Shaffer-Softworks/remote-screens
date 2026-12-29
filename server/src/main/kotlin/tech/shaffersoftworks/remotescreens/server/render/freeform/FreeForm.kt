@@ -24,6 +24,7 @@ import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.KEY_SHOWN
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.bindEntity
+import tech.shaffersoftworks.remotescreens.server.render.cards.withoutMissingCard
 import tech.shaffersoftworks.remotescreens.server.render.ruleColor
 import tech.shaffersoftworks.remotescreens.server.render.shownWhen
 import tech.shaffersoftworks.remotescreens.server.render.theme.Pastel
@@ -305,12 +306,10 @@ internal fun DocContext.refs(node: Node, pages: Pages): Pair<ActionRef?, ActionR
 
     val spec = Catalogue.of(tile.effectiveKind())
 
-    val tap = tapRef(
-        tile = tile,
-        action = tile.tap,
-        spec = spec,
-        pageIndex = pages.index,
-        hold = false
+    val tap = withoutMissingCard(
+        ref = tapRef(tile = tile, action = tile.tap, spec = spec, pageIndex = pages.index, hold = false),
+        kind = tile.effectiveKind(),
+        entityId = tile.entityId,
     )
 
     val hold = tapRef(

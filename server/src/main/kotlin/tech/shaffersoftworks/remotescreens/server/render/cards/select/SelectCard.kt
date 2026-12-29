@@ -2,13 +2,12 @@
 
 package tech.shaffersoftworks.remotescreens.server.render.cards.select
 
-import androidx.compose.remote.creation.dsl.Modifier
-import androidx.compose.remote.creation.dsl.fillMaxWidth
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.bindChoices
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardChrome
+import tech.shaffersoftworks.remotescreens.server.render.cards.cardWidth
 import tech.shaffersoftworks.remotescreens.server.render.cards.entityAction
 import tech.shaffersoftworks.remotescreens.server.render.widgets.key
 import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
@@ -24,8 +23,8 @@ internal fun DocContext.selectCard(entityId: String, entityState: EntityState?) 
         key(
             ref = entityAction(entityId = entityId, verb = "option", arg = o),
             text = o,
-            heightDp = CardChrome.LEVEL_BAR_H_DP,
-            modifier = Modifier.fillMaxWidth(),
+            heightDp = CardChrome.WIDE_KEY_H_DP,
+            modifier = cardWidth(),
             bg = color(Vars.option(scope = entityId, group = "option", index = i, key = Vars.KEY_BG)),
             ink = color(Vars.option(scope = entityId, group = "option", index = i, key = Vars.KEY_INK)),
         )

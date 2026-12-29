@@ -95,7 +95,8 @@ every tablet that shows it), `POST /notifications/log/{id}/resend` (to the origi
   document of `Slot.ALERT`; a banner is `NotificationBanner.document`. No camera, at most three buttons.
 - The bridge (`firmware/mirror/bridge/page.cpp`) puts them over the page, counts their time and answers. The time stands
   still while the board is away. `NotificationCenter.setBoardAway` queues notifications until the board is back.
-- The panel player wraps text only for these two (`PanelDocument.wrapsText`), so pages keep their look.
+- The panel player wraps text only for these two and for cards (`PanelDocument.wrapsText`), so pages keep their look.
+- Both come over an open card (`Slot.OVERLAY`) and leave it open.
 - After a change to the renderer, write the firmware's test files again:
   `WRITE_PANEL_RC=1 ./gradlew :server:test --tests '*PanelOpcodeBudgetTest'`.
 

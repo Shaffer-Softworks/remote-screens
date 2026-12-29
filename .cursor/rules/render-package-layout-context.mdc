@@ -18,7 +18,7 @@ alwaysApply: false
 | `render.panels.<feature>` | Full-page tiles (`alarm`, `blinds`, `calendar`, `cameras`, `energy`, `energydashboard`, `home`, `intercom`, `lights`, `music`, `security`, `thermostat`, `vacuum`, `weather`). Each keeps its `*Panel`, `*Bind`, `*Metrics` together. A card or diagram the page draws (`vacuumCard`, `energyFlow`) lives in that panel package |
 | `render.notifications` | `NotificationShadeRenderer`: the tablet's notification shade, drawn into the overlay slot from a `notifications.ShadeView` |
 | `render.freeform` | Free-form renderer: `FreeForm`, `FreeFormBlocks`, `FreeFormNodes`, `FreeFormLayout`, `FreeFormMedia`, ... |
-| `render.cards` | Shared card shell only: `CardRenderer` (dispatch) and `CardChrome` (padding, keys, bars). One entity card is `render.cards.<type>` (`light`, `climate`, `media`, `camera`, …), and that package also holds the matching grid tile |
+| `render.cards` | Shared card shell only: `CardRenderer` (dispatch), `CardChrome` (padding, keys, bars), `PanelCardRenderer` (the same card bodies over the whole glass of an ESP32 panel, and `NOT_ON_PANEL`) and `CardSizes` (`doc.cardSizes`: a tablet's sizes, or a panel's). One entity card is `render.cards.<type>` (`light`, `climate`, `media`, `camera`, …), and that package also holds the matching grid tile |
 | `render.tiles` | Shared tile chrome and dispatch: `Tiles`, `EntityTile`, `TileChrome`, `TileBox`. A tile with no card is `render.tiles.<type>` (`clock`, `bedside`, `nav`, `person`, `favourite`). There is no grab-bag tile file |
 
 Tests mirror the package: `CalendarPanelTest` is in `render.panels.calendar`, `ThemesTest` in `render.theme`, `FreeFormTest` in `render.freeform`. `RenderTest` stays at the root.
@@ -30,6 +30,7 @@ Tests mirror the package: `CalendarPanelTest` is in `render.panels.calendar`, `T
 - Known cross-links, not layering: panels take `tiles.TileBox` (Home also uses `tiles.person.bindWhere` and `tiles.person.photo`, Weather uses `cards.CardChrome`), and `widgets` and `ThermostatDial` use `freeform.colorForKey`.
 - A new panel gets its own `panels/<feature>/` folder. A metrics object only one panel uses stays in that panel's folder.
 - A new entity card gets `cards/<type>/`, and its grid tile goes in that same package. A tile with no card gets `tiles/<type>/`. Do not add another multi-type card or tile file.
+- A card body is drawn on tablets and ESP32 panels. Take sizes that differ from `cardSizes`, widths from `cardWidth()`, and rows of keys from `keyRow`, `keyRows` or `flowKeys`: a panel knows no flow and no pictures. `PanelOpcodeBudgetTest` draws every demo card at every panel size, and writes the firmware's test files with `WRITE_PANEL_RC=1`.
 - `ThemesTest` still rejects hex colours anywhere under `render/`; new fixed colours go in `theme/Color.kt`.
 
 ## Moving files

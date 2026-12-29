@@ -17,6 +17,7 @@ import java.util.concurrent.ConcurrentHashMap
 internal class SlotDocuments {
     private val shown = ConcurrentHashMap<Slot, ShownDocument>()
     private val buildLock = Mutex()
+    private val sendLock = Mutex()
     private var lastRevision = 0
 
     /** The document in [slot], or null when it is empty. */
@@ -63,4 +64,10 @@ internal class SlotDocuments {
 
     /** Runs [build] while no other build for this tablet runs. */
     suspend fun <T> build(build: suspend () -> T): T = buildLock.withLock { build() }
+
+    /**
+     * Runs [send], which installs a document and sends it, while no other does. Two at once could arrive in the other
+     * order: the player would show the older one, whose every tap is ignored.
+     */
+    suspend fun <T> inOrder(send: suspend () -> T): T = sendLock.withLock { send() }
 }

@@ -538,6 +538,8 @@ export interface PanelSupport {
   tileOptions: string[]
   /** Properties of a component that are dropped. */
   droppedProps: string[]
+  /** The kinds and domains whose card a panel cannot show. */
+  kindsWithoutCard: string[]
   /** How many tiles of a grid page are drawn. */
   maxTiles: number
 }

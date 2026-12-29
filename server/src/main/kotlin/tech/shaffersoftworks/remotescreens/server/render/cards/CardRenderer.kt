@@ -86,7 +86,7 @@ object CardRenderer {
         colorKey: String? = null,
     ): RenderedDoc {
         val entityState = input.states[entityId]
-        val card = resolveCardType(kind = kind, entityId = entityId)
+        val card = cardTypeOf(kind = kind, entityId = entityId)
 
         val panelW = minOf(
             device.widthDp - CardChrome.PANEL_MARGIN_DP,
@@ -101,21 +101,7 @@ object CardRenderer {
             description = entityState?.name ?: entityId,
             newContext = { input.context(device) },
         ) { docContext ->
-            if (card != CardType.ENERGY) docContext.bindEntity(entityId)
-
-            val fallback = Pastel.forDomain(entityState?.domain?.value)
-
-            docContext.withTileAccent(colorKey = colorKey, fallback = fallback) {
-                val chosen = colorKey?.let { accent(it, fallback) }
-
-                bindTileColors(
-                    tileId = TILE,
-                    entityId = entityId,
-                    accent = chosen ?: fallback.argb,
-                    alwaysOn = card in ALWAYS_ON_CARDS,
-                    explicitColor = colorKey != null,
-                )
-
+            inCardColors(docContext, card, entityId, entityState, colorKey) {
                 Box(Modifier.fillMaxSize()) {
                     Column(
                         docContext.withTapAction(
@@ -157,6 +143,35 @@ object CardRenderer {
         return RenderedDoc(bytes, docContext)
     }
 
+    /** Binds the entity and the card's colours, and draws [content] in them. [colorKey] is as for [render]. */
+    @Suppress("LongParameterList")
+    internal fun inCardColors(
+        docContext: DocContext,
+        card: CardType,
+        entityId: String,
+        entityState: EntityState?,
+        colorKey: String?,
+        content: () -> Unit,
+    ) {
+        if (card != CardType.ENERGY) docContext.bindEntity(entityId)
+
+        val fallback = Pastel.forDomain(entityState?.domain?.value)
+
+        docContext.withTileAccent(colorKey = colorKey, fallback = fallback) {
+            val chosen = colorKey?.let { accent(it, fallback) }
+
+            bindTileColors(
+                tileId = TILE,
+                entityId = entityId,
+                accent = chosen ?: fallback.argb,
+                alwaysOn = card in ALWAYS_ON_CARDS,
+                explicitColor = colorKey != null,
+            )
+
+            content()
+        }
+    }
+
     private fun DocContext.cardPanel(
         card: CardType,
         entityId: String,
@@ -179,12 +194,14 @@ object CardRenderer {
             doc.spacer(CardChrome.SECTION_GAP_DP)
 
             Column(Modifier.fillMaxWidth().verticalWeight(1f).keptVerticalScroll("card.$entityId")) {
-                doc.renderCardBody(
+                body(
+                    docContext = doc,
                     card = card,
                     entityId = entityId,
                     entityState = entityState,
                     bodyWidthDp = panelW - CardChrome.CLOSE_KEY_DP,
-                    panelHeightDp = panelH,
+                    historyHeightDp = panelH - HISTORY_RESERVE_DP,
+                    pictureHeightDp = panelH - CardChrome.CAMERA_RESERVE_DP,
                 )
             }
         }
@@ -195,7 +212,8 @@ object CardRenderer {
 
     private val ALWAYS_ON_CARDS = setOf(CardType.CAMERA, CardType.MAP, CardType.ENERGY, CardType.HISTORY)
 
-    private fun resolveCardType(kind: String?, entityId: String): CardType {
+    /** The card that [entityId] opens, which [kind] can decide. See [render]. */
+    internal fun cardTypeOf(kind: String?, entityId: String): CardType {
         val spec = Catalogue.of(kind ?: EntityId(entityId).domain.value)
 
         return when (kind) {
@@ -205,13 +223,33 @@ object CardRenderer {
         }
     }
 
-    @Suppress("CyclomaticComplexMethod")
+    /** What is under the card's header. A history takes [historyHeightDp], and a picture [pictureHeightDp]. */
+    @Suppress("LongParameterList")
+    internal fun body(
+        docContext: DocContext,
+        card: CardType,
+        entityId: String,
+        entityState: EntityState?,
+        bodyWidthDp: Float,
+        historyHeightDp: Float,
+        pictureHeightDp: Float,
+    ) = docContext.renderCardBody(
+        card = card,
+        entityId = entityId,
+        entityState = entityState,
+        bodyWidthDp = bodyWidthDp,
+        historyHeightDp = historyHeightDp,
+        pictureHeightDp = pictureHeightDp,
+    )
+
+    @Suppress("CyclomaticComplexMethod", "LongParameterList")
     private fun DocContext.renderCardBody(
         card: CardType,
         entityId: String,
         entityState: EntityState?,
         bodyWidthDp: Float,
-        panelHeightDp: Float,
+        historyHeightDp: Float,
+        pictureHeightDp: Float,
     ) {
         when (card) {
             CardType.LIGHT -> lightCard(entityId = entityId, entityState = entityState, width = bodyWidthDp)
@@ -225,12 +263,12 @@ object CardRenderer {
             CardType.HISTORY -> historyCard(
                 entityId = entityId,
                 width = bodyWidthDp,
-                height = panelHeightDp - HISTORY_RESERVE_DP
+                height = historyHeightDp,
             )
             CardType.CAMERA -> cameraCard(
                 entityId = entityId,
                 width = bodyWidthDp,
-                height = panelHeightDp - CardChrome.CAMERA_RESERVE_DP,
+                height = pictureHeightDp,
             )
             CardType.ALARM -> alarmCard(entityId = entityId, entityState = entityState, width = bodyWidthDp)
             CardType.SELECT -> selectCard(entityId, entityState)
@@ -258,11 +296,11 @@ object CardRenderer {
             CardType.MAP -> mapCard(
                 entityId = entityId,
                 width = bodyWidthDp,
-                height = panelHeightDp - CardChrome.CAMERA_RESERVE_DP,
+                height = pictureHeightDp,
             )
             CardType.ENERGY -> energyFlow(
                 wDp = bodyWidthDp,
-                hDp = panelHeightDp - CardChrome.CAMERA_RESERVE_DP,
+                hDp = pictureHeightDp,
                 compact = false,
             )
             CardType.TOGGLE, CardType.NONE -> toggleCard(entityId, entityState)
