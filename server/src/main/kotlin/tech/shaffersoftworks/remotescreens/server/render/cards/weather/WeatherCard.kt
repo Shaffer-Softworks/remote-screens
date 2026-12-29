@@ -6,23 +6,23 @@ import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcColor
 import androidx.compose.remote.creation.dsl.RcPaintStyle
 import androidx.compose.remote.creation.dsl.RcVerticalPositioning
-import androidx.compose.remote.creation.dsl.fillMaxWidth
 import androidx.compose.remote.creation.dsl.padding
 import androidx.compose.remote.creation.dsl.size
 import androidx.compose.remote.creation.dsl.width
-import java.time.ZoneId
-import kotlin.math.roundToInt
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.Forecast
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardChrome
+import tech.shaffersoftworks.remotescreens.server.render.cards.cardWidth
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
 import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
 import tech.shaffersoftworks.remotescreens.server.render.widgets.weatherStateIcon
+import java.time.ZoneId
+import kotlin.math.roundToInt
 
 internal const val WEATHER_REFRESH_S = 1800
 private const val FORECAST_DAYS = 7
@@ -59,12 +59,12 @@ private fun DocContext.currentWeather(entityId: String, entityState: EntityState
     val ink = role(Role.INK)
     val soft = role(Role.INK_SOFT)
 
-    rcScope.Row(Modifier.fillMaxWidth(), vertical = RcVerticalPositioning.Center) {
+    rcScope.Row(cardWidth(), vertical = RcVerticalPositioning.Center) {
         val doc = this@currentWeather
 
         doc.weatherStateIcon(
             condition = entityState?.state.orEmpty(),
-            sizeDp = CardChrome.STEPPER_KEY_DP,
+            sizeDp = cardSizes.stepperKey,
             fallbackColor = ink
         )
 
@@ -73,14 +73,18 @@ private fun DocContext.currentWeather(entityId: String, entityState: EntityState
         Column {
             doc.label(
                 text = doc.text(Vars.entity(entityId, Vars.KEY_VALUE)),
-                sp = Type.DISPLAY,
+                sp = cardSizes.display,
                 color = ink,
                 weight = Weight.NORMAL,
             )
 
-            doc.label(text = doc.weatherDetails(entityState), sp = Type.BODY, color = soft)
+            if (!doc.cardSizes.isCompact) {
+                doc.label(text = doc.weatherDetails(entityState), sp = Type.BODY, color = soft)
+            }
         }
     }
+
+    if (cardSizes.isCompact) label(text = weatherDetails(entityState), sp = Type.BODY, color = soft)
 }
 
 private fun DocContext.weatherDetails(entityState: EntityState?): String {
@@ -99,7 +103,7 @@ private fun DocContext.forecastDay(day: Forecast, zone: ZoneId, width: Float, lo
     val soft = role(Role.INK_SOFT)
 
     rcScope.Row(
-        Modifier.fillMaxWidth().padding(
+        cardWidth().padding(
             start = 0f,
             top = units.px(CardChrome.ROW_GAP_DP),
             end = 0f,
@@ -128,7 +132,9 @@ private fun DocContext.forecastDay(day: Forecast, zone: ZoneId, width: Float, lo
         )
 
         doc.degreeLabel(temperature = day.low, color = soft, weight = Weight.NORMAL)
-        doc.temperatureRange(day = day, width = width, low = low, high = high)
+
+        if (!doc.cardSizes.isCompact) doc.temperatureRange(day = day, width = width, low = low, high = high)
+
         doc.degreeLabel(temperature = day.high, color = ink, weight = Weight.SEMI_BOLD)
     }
 }

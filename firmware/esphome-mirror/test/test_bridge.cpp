@@ -1252,6 +1252,130 @@ void testBanners() {
     world.until(isPage, "an alert takes the place of a banner", 300);
 }
 
+std::string cardOf(const Pages& card, int revision, const std::string& vars = "") {
+    return "{\"type\":\"document\",\"slot\":\"overlay\",\"rev\":" + std::to_string(revision) + ",\"vars\":[" + vars + "],\"data\":\"" + base64(card.bytes) + "\"}";
+}
+
+/** A card, which is as large as the page it opens over. */
+void testCards() {
+    World world(KEY, 0, MIRROR_ALERTS "/links.rc");
+    Pages card{MIRROR_ALERTS "/card.rc"};
+    Notifications sent;
+    card.document.wrapsText = true;
+    world.server.say("{\"type\":\"settings\",\"settings\":{\"brightness\":70,\"standbyMinutes\":1}}");
+    if (!world.begin()) return;
+    const Picture page = world.pages.direct(0);
+    auto isPage = [&] { return world.hardware.glass == page; };
+    auto swipeUp = [&] {
+        world.hardware.touch(true, 100, 200);
+        world.run(60);
+        world.hardware.move(100, 120);
+        world.run(60);
+        world.hardware.touch(false, 100, 120);
+        world.run(400);
+    };
+    auto back = card.find("_|close");
+    world.server.took("");
+
+    world.server.say(cardOf(card, 3));
+    world.until([&] { return !isPage(); }, "a card comes over the page", 500);
+    world.run(200);
+    Picture first = world.hardware.glass;
+    tap(&world, card.find("e:light.living_room|toggle"));
+    bool isKey = std::any_of(world.server.messages.begin(), world.server.messages.end(), [](const std::string& text) {
+        return text.find("\"slot\":\"overlay\"") != std::string::npos && text.find("\"rev\":3") != std::string::npos;
+    });
+    check(isKey && world.server.took("e:light.living_room|toggle") == 1, "its key reaches the add-on once, with its slot and revision");
+    world.run(500);
+
+    // A value for the card, which the page does not know.
+    std::string name = "{\"name\":\"e.light.living_room.name\",\"type\":\"s\",\"value\":\"Desk\"}";
+    world.server.say("{\"type\":\"vars\",\"vars\":[" + name + "]}");
+    world.until([&] { return world.hardware.glass != first; }, "a new value changes the card", 500);
+
+    // It scrolls, and stays there when it is built again.
+    world.server.say(cardOf(card, 4));
+    world.until([&] { return world.hardware.glass == first; }, "the card built again is as it was", 500);
+    swipeUp();
+    Picture scrolled = world.hardware.glass;
+    check(scrolled != first && world.server.took("\"action\"") == 0, "a swipe scrolls the card and presses nothing");
+    world.server.say(cardOf(card, 5));
+    world.run(300);
+    check(world.hardware.glass == scrolled, "the card built again stays where it is");
+
+    // What comes over it leaves it open.
+    world.server.say(sent.bannerOf("b", 5));
+    world.until([&] { return world.hardware.glass != scrolled; }, "a banner comes over the card", 500);
+    world.until([&] { return world.hardware.glass == scrolled; }, "and leaves the card", 6500);
+    world.server.say(Notifications::alertOf(sent.alert, 8));
+    world.until([&] { return world.hardware.glass != scrolled; }, "an alert comes over the card", 500);
+    world.run(200);
+    tap(&world, sent.alert.find("alert|dismiss"));
+    world.until([&] { return world.hardware.glass == scrolled; }, "the card is there after the alert", 500);
+    world.server.took("");
+
+    tap(&world, back);
+    check(isPage(), "its key goes back to the page at once");
+    check(world.server.took("_|close") == 1, "the add-on hears that it closed");
+    tap(&world, back);
+    check(world.server.took("_|close") == 0, "the page has no such key");
+
+    world.server.say(cardOf(card, 9));
+    world.until([&] { return world.hardware.glass == first; }, "a card opens where it begins", 500);
+    world.server.say("{\"type\":\"close\",\"slot\":\"overlay\"}");
+    world.until(isPage, "the add-on closes it", 500);
+
+    world.server.say(cardOf(card, 10));
+    world.run(300);
+    world.server.took("");
+    world.server.say("{\"type\":\"settings\",\"settings\":{\"brightness\":70,\"standbyMinutes\":1}}");
+    world.run(62 * 1000);
+    check(world.hardware.brightness == 0 && world.server.took("_|close") == 1, "it closes when the panel goes dark");
+    tap(&world, back);
+    world.until(isPage, "whoever wakes the panel finds the page", 500);
+
+    world.server.say(cardOf(card, 11));
+    world.run(300);
+    check(!isPage(), "a card is there again");
+    world.server.drop();
+    world.until([&] { return world.server.took("\"hello\"") > 0; }, "the bridge connects again");
+    world.server.say("{\"type\":\"welcome\",\"serverId\":\"server\"}");
+    world.sendPage();
+    world.until(isPage, "the add-on that comes back begins without it");
+}
+
+/** What a tap does without the add-on: to another page, back, and to another tab. */
+void testLinks() {
+    World world(KEY, 0, MIRROR_ALERTS "/links.rc");
+    if (!world.begin()) return;
+    world.server.took("");
+    tap(&world, world.pages.find("_|page|1"));
+    world.until([&] { return world.hardware.glass == world.pages.direct(1); }, "a key goes to its page", 500);
+    check(world.server.took("\"action\"") == 0, "the page turns without the add-on");
+    world.pages.document.setVar("page", "int", "1");
+    tap(&world, world.pages.find("_|back|0"));
+    world.until([&] { return world.hardware.glass == world.pages.direct(0); }, "the key in the bar goes back", 500);
+    check(world.server.took("\"action\"") == 0, "going back needs no add-on either");
+
+    world.pages.document.setVar("page", "int", "0");
+    world.pages.document.layout();
+    std::pair<int, int> second{0, 0};
+    for (int x = 2; x < world.width; x += 4) {
+        for (int y = 2; y < world.height; y += 4) {
+            std::string action = world.pages.document.hit(static_cast<float>(x), static_cast<float>(y));
+            if (action.rfind("_|set|", 0) == 0 && action.back() == '1') second = {x, y};
+        }
+    }
+    check(second.first > 0, "the test page has a second tab");
+    tap(&world, second);
+    world.run(300);
+    Picture other = world.hardware.glass;
+    check(other != world.pages.direct(0) && world.server.took("\"action\"") == 0, "a tab opens without the add-on");
+    world.sendPage();
+    world.run(300);
+    check(world.hardware.glass == other, "the page built again keeps its tab");
+}
+
 /** While its board is gone nobody sees an alert, so its time stands still. */
 void testAlertsWithoutTheBoard() {
     World world;
@@ -1299,6 +1423,8 @@ int main(int count, char** arguments) {
         {"alerts in the dark", testAlertsInTheDark},
         {"banners", testBanners},
         {"alerts without the board", testAlertsWithoutTheBoard},
+        {"cards", testCards},
+        {"links between pages", testLinks},
         {"wrong key", testWrongKey},
         {"addresses", testAddresses},
     };

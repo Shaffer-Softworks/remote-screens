@@ -51,12 +51,20 @@ export function offersComponent(support: PanelSupport, id: string): boolean {
   return !!node && drawsNode(support, node) && !support.droppedProps.some(name => name in node.props)
 }
 
-/** Opens a card or a web page over the page, which only the app can. */
-const APP_TAPS: TapType[] = ['card', 'url']
-
-/** Whether to offer the tap [type]. The one in use stays, or its list would show nothing. */
-export const offersTap = (support: PanelSupport | null, type: TapType, current?: TapType): boolean =>
-  !support || type === current || !APP_TAPS.includes(type)
+/**
+ * Whether to offer the tap [type] on something that is a [kind]. Only the app opens a web page, and a panel cannot
+ * show every card. The tap in use stays, or its list would show nothing.
+ */
+export function offersTap(
+  support: PanelSupport | null,
+  type: TapType,
+  current?: TapType,
+  kind = '',
+): boolean {
+  if (!support || type === current) return true
+  if (type === 'card') return !support.kindsWithoutCard.includes(kind)
+  return type !== 'url'
+}
 
 /** What to say about a component that a panel showing this screen does not draw or scroll, or undefined. */
 export function nodeNote(screenId: string, node: Node): string | undefined {

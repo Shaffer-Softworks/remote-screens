@@ -2,7 +2,6 @@
 
 package tech.shaffersoftworks.remotescreens.server.render.cards.calendar
 
-import java.time.ZoneId
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardChrome
@@ -13,6 +12,9 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
 import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
+import java.time.ZoneId
+
+private const val PANEL_TITLE_LINES = 3
 
 /**
  * Calendar card: the next event from the entity's state and attributes (`message`, `start_time`, `all_day`,
@@ -34,9 +36,10 @@ internal fun DocContext.calendarCard(
 
     label(
         text = event?.title ?: i18n.t("ui.no_events"),
-        sp = Type.DISPLAY,
+        sp = cardSizes.display,
         color = role(Role.INK),
         weight = Weight.SEMI_BOLD,
+        lines = if (cardSizes.panelWidth != null) PANEL_TITLE_LINES else 1,
     )
 
     spacer(CardChrome.FLOW_PAD_DP)

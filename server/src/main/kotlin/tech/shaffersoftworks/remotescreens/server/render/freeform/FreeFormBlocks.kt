@@ -26,6 +26,7 @@ import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.EntityPresenter
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.bindEntity
+import tech.shaffersoftworks.remotescreens.server.render.cards.cardRef
 import tech.shaffersoftworks.remotescreens.server.render.panels.calendar.calendarEvent
 import tech.shaffersoftworks.remotescreens.server.render.panels.calendar.isToday
 import tech.shaffersoftworks.remotescreens.server.render.panels.calendar.nextCalendarEvent
@@ -51,7 +52,6 @@ import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Node
 import tech.shaffersoftworks.remotescreens.shared.Tile
 import tech.shaffersoftworks.remotescreens.shared.VarValue
-import tech.shaffersoftworks.remotescreens.shared.Verb
 import java.time.ZoneId
 import kotlin.math.roundToInt
 
@@ -322,7 +322,7 @@ private fun DocContext.eventsNode(node: Node, self: Dims, axis: Axis, pages: Pag
                     else -> doc.i18n.fullWeekday(event.start) + " · " + doc.i18n.time(event.start)
                 }
 
-                Column(doc.withTapAction(Modifier.fillMaxWidth(), ActionRef("e:$calendarId", Verb.CARD))) {
+                Column(doc.withTapAction(Modifier.fillMaxWidth(), cardRef(calendarId))) {
                     doc.label(
                         text = event.title,
                         sp = Type.BODY,
@@ -364,7 +364,7 @@ private fun DocContext.mediaBarNode(node: Node, self: Dims, axis: Axis, pages: P
         }
 
         Row(Modifier.fillMaxWidth(), vertical = RcVerticalPositioning.Center) {
-            val infoTap = if (openCard) ActionRef("e:$id", Verb.CARD) else null
+            val infoTap = if (openCard) cardRef(id) else null
 
             Row(
                 doc.withTapAction(Modifier.horizontalWeight(1f), infoTap),
@@ -663,7 +663,7 @@ private fun DocContext.presenceNode(node: Node, self: Dims, axis: Axis, pages: P
                 Row(
                     doc.withTapAction(
                         Modifier.padding(doc.units.px(BlockMetrics.PRESENCE_PAD_DP)),
-                        ActionRef("e:$personId", Verb.CARD),
+                        cardRef(personId),
                     ),
                     vertical = RcVerticalPositioning.Center,
                 ) {
@@ -708,7 +708,7 @@ private fun DocContext.weatherNowNode(node: Node, self: Dims, axis: Axis, pages:
 
     if (id != null) bindWeatherNow(node, id)
 
-    val cardRef = id?.let { ActionRef("e:$it", Verb.CARD) }
+    val cardRef = id?.let { cardRef(it) }
 
     rcScope.Column(
         withTapAction(
@@ -795,7 +795,7 @@ private fun DocContext.nextEventNode(node: Node, self: Dims, axis: Axis, pages: 
     val ink = node.props["ink"]?.let { colorForKey(it) } ?: role(Role.INK)
     val metaInk = node.props["ink"]?.let { colorForKey(it) } ?: role(Role.INK_SOFT)
     val calendarId = bindNextEventLeaf(node = node, calendars = calendars, zone = zone)
-    val cardRef = calendarId?.let { ActionRef("e:$it", Verb.CARD) }
+    val cardRef = calendarId?.let { cardRef(it) }
 
     rcScope.Column(
         withTapAction(

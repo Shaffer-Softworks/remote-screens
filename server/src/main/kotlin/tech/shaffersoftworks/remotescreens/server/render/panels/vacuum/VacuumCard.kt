@@ -9,21 +9,21 @@ import androidx.compose.remote.creation.dsl.RcRowHorizontalPositioning
 import androidx.compose.remote.creation.dsl.RcVerticalPositioning
 import androidx.compose.remote.creation.dsl.background
 import androidx.compose.remote.creation.dsl.clip
-import androidx.compose.remote.creation.dsl.fillMaxWidth
 import androidx.compose.remote.creation.dsl.height
 import androidx.compose.remote.creation.dsl.horizontalWeight
 import androidx.compose.remote.creation.dsl.padding
-import androidx.compose.remote.creation.dsl.size
 import androidx.compose.remote.creation.dsl.width
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityId
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.feature.vacuum.VacuumUiState
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardChrome
-import tech.shaffersoftworks.remotescreens.server.render.cards.flowKeys
+import tech.shaffersoftworks.remotescreens.server.render.cards.CardKey
+import tech.shaffersoftworks.remotescreens.server.render.cards.cardWidth
 import tech.shaffersoftworks.remotescreens.server.render.cards.entityAction
+import tech.shaffersoftworks.remotescreens.server.render.cards.flowKeys
+import tech.shaffersoftworks.remotescreens.server.render.cards.keyRow
 import tech.shaffersoftworks.remotescreens.server.render.cards.section
-import tech.shaffersoftworks.remotescreens.server.render.panels.vacuum.vacuumRoomsDialog
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.widgets.KEY_CORNER_DIVISOR
 import tech.shaffersoftworks.remotescreens.server.render.widgets.KEY_ICON_DP
@@ -37,8 +37,6 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
 import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Verb
-
-private const val VACUUM_ACTION_KEY_DP = 56f
 
 private data class VacuumAction(val verb: String, val labelKey: String, val icon: String)
 
@@ -62,23 +60,11 @@ internal fun DocContext.vacuumCard(
 ) {
     spacer(CardChrome.FLOW_PAD_DP)
 
-    rcScope.Row(Modifier.fillMaxWidth()) {
-        val doc = this@vacuumCard
-
-        VACUUM_ACTIONS.forEachIndexed { index, action ->
-            if (index > 0) {
-                Spacer(Modifier.width(doc.units.px(CardChrome.PANEL_CORNER_DP)))
-            }
-
-            doc.key(
-                ref = entityAction(entityId, action.verb),
-                text = doc.i18n.t(action.labelKey),
-                icon = action.icon,
-                heightDp = VACUUM_ACTION_KEY_DP,
-                modifier = Modifier.horizontalWeight(1f),
-            )
-        }
-    }
+    keyRow(
+        VACUUM_ACTIONS.map { action ->
+            CardKey(ref = entityAction(entityId, action.verb), word = i18n.t(action.labelKey), icon = action.icon)
+        },
+    )
 
     spacer(CardChrome.PANEL_CORNER_DP)
     vacuumLocateRow(entityId = entityId, uiTileId = uiTileId, ui = ui)
@@ -126,9 +112,10 @@ private fun DocContext.vacuumLocateRow(entityId: String, uiTileId: String, ui: V
         ).joinToString("|")
     }
 
-    val vacuumRooms = data.vacuumRooms[entityId]
+    // The dialog with the rooms is a tablet's.
+    val vacuumRooms = data.vacuumRooms[entityId].takeIf { cardSizes.panelWidth == null }
 
-    rcScope.Row(Modifier.fillMaxWidth()) {
+    rcScope.Row(cardWidth()) {
         val doc = this@vacuumLocateRow
 
         doc.key(

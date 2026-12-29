@@ -2,7 +2,6 @@
 
 package tech.shaffersoftworks.remotescreens.server.render
 
-import androidx.compose.remote.creation.dsl.remoteNamedBitmap
 import androidx.compose.remote.creation.dsl.RcColor
 import androidx.compose.remote.creation.dsl.RcFloat
 import androidx.compose.remote.creation.dsl.RcImage
@@ -10,26 +9,28 @@ import androidx.compose.remote.creation.dsl.RcInteger
 import androidx.compose.remote.creation.dsl.RcPath
 import androidx.compose.remote.creation.dsl.RcScope
 import androidx.compose.remote.creation.dsl.RcText
+import androidx.compose.remote.creation.dsl.remoteNamedBitmap
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistantConfig
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderData
 import tech.shaffersoftworks.remotescreens.server.i18n.I18n
+import tech.shaffersoftworks.remotescreens.server.render.cards.CardSizes
+import tech.shaffersoftworks.remotescreens.server.render.freeform.accent
 import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveOverlay
 import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveVideo
+import tech.shaffersoftworks.remotescreens.server.render.panels.intercom.IntercomView
 import tech.shaffersoftworks.remotescreens.server.render.theme.Palette
 import tech.shaffersoftworks.remotescreens.server.render.theme.Pastel
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.theme.Units
-import tech.shaffersoftworks.remotescreens.server.render.freeform.accent
 import tech.shaffersoftworks.remotescreens.server.render.theme.darkenAccent
 import tech.shaffersoftworks.remotescreens.server.render.theme.softenAccent
-import tech.shaffersoftworks.remotescreens.server.render.panels.intercom.IntercomView
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Icons
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
+import tech.shaffersoftworks.remotescreens.shared.PlayerCapabilities
 import tech.shaffersoftworks.remotescreens.shared.VarValue
 import java.awt.image.BufferedImage
-import tech.shaffersoftworks.remotescreens.shared.PlayerCapabilities
 
 private const val HEX_RADIX = 16
 
@@ -117,6 +118,9 @@ class DocContext(
      * Lettering stays on the theme. [withTileAccent] restores the previous value.
      */
     internal var tileAccentArgb: Int? = null
+
+    /** The sizes of the card being drawn. Only an ESP32 panel's card has others than a tablet's. */
+    internal var cardSizes: CardSizes = CardSizes.TABLET
     /** See [DocOutputs.predicted]. */
     val predicted: LinkedHashMap<String, Pair<ActionRef, String>> get() = outputs.predicted
 

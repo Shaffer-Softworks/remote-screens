@@ -11,7 +11,10 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
+import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderData
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderDataRepository
+import tech.shaffersoftworks.remotescreens.server.render.cards.CardRenderer
+import tech.shaffersoftworks.remotescreens.server.render.cards.PanelCardRenderer
 import tech.shaffersoftworks.remotescreens.server.render.freeform.FreeFormFixture
 import tech.shaffersoftworks.remotescreens.server.render.notifications.PanelNotificationRenderer
 import tech.shaffersoftworks.remotescreens.server.render.theme.Palette
@@ -143,7 +146,9 @@ class PanelOpcodeBudgetTest : RenderFixture() {
             assertEquals(type == "spacer" || shown?.type != "spacer", type in support.components, type)
         }
 
-        assertEquals(setOf("button", "clock", "input_button", "scene", "script", "sensor"), support.tileKinds)
+        assertEquals(setOf("button", "clock", "input_button", "nav", "scene", "script", "sensor"), support.tileKinds)
+        assertTrue(listOf("camera", "person", "energy").all { kind -> kind in support.kindsWithoutCard })
+        assertFalse("light" in support.kindsWithoutCard)
     }
 
     @Test
@@ -438,6 +443,122 @@ class PanelOpcodeBudgetTest : RenderFixture() {
         assertEquals(setOf("banner|dismiss", "banner|button|0"), tapsOf(documents.getValue("banner.rc")))
     }
 
+    /** Every device of the demo home whose card a panel shows, at every size a panel has. */
+    @Test
+    fun cardsStayInsideThePanelOpcodeSet() {
+        val shown = ha.states.value.keys.filter { entityId ->
+            CardRenderer.cardTypeOf(kind = null, entityId = entityId) !in PanelCardRenderer.NOT_ON_PANEL
+        }
+
+        val problems = CARD_DEVICES.flatMap { device ->
+            shown.mapNotNull { entityId ->
+                val doc = panelCard(entityId, device)
+                val drawn = PANEL_OPCODES + SCROLLING + FAN_ICON_OPCODES + DRAWN_BY_COMPONENT.values.flatten()
+                val onWire = WIRE_OPCODES + SCROLLING + FAN_ICON_OPCODES + DRAWN_BY_COMPONENT.values.flatten()
+                val refused = (parsedOpcodes(doc) - drawn) + (wireOpcodes(doc) - onWire)
+                val isTooLarge = doc.bytes.size >= PANEL_BYTE_BUDGET
+
+                if (refused.isEmpty() && !isTooLarge) {
+                    null
+                } else {
+                    "$entityId ${device.label()} (${doc.bytes.size} bytes): $refused"
+                }
+            }
+        }
+
+        assertTrue(problems.isEmpty(), problems.joinToString(separator = "\n"))
+    }
+
+    /** What the firmware's tests open over a page. It is longer than the panel, so it scrolls. */
+    @Test
+    fun theCardOfTheFirmwareTestsNamesItsTaps() {
+        val doc = panelCard(entityId = "light.living_room", device = SMALL_PANEL)
+        val text = doc.bytes.toString(Charsets.ISO_8859_1)
+
+        writePanelDocument(SMALL_PANEL, doc.bytes, File(PANEL_DOCUMENT).resolveSibling("card.rc"))
+        assertTrue("_|close" in text)
+        assertTrue("e:light.living_room|toggle" in text)
+    }
+
+    private fun panelCard(entityId: String, device: Device): RenderedDoc = PanelCardRenderer.render(
+        entityId = entityId,
+        kind = null,
+        device = device,
+        input = panelInput(
+            screen = panelScreen(),
+            data = runBlocking { RenderDataRepository(ha).loadForCard(entityId, null) },
+        ),
+    )
+
+    /** A tile opens its card only on a panel that shows cards, and only when that card can be drawn. */
+    @Test
+    fun aTapOpensOnlyACardThatThePanelShows() {
+        val openCard = TapAction(type = TapType.CARD)
+
+        fun tapsOn(entityId: String, canOpenCards: Boolean): Boolean {
+            val part = Node(id = "words", type = "text", bind = NodeBinding(entityId), tap = openCard)
+            val root = Node(id = "root", type = "column", children = listOf(part))
+            val screen = panelScreen().copy(pages = listOf(Page(id = "home", title = "Home", root = root))).forPanel()
+
+            val input = panelInput(screen = screen, canOpenCards = canOpenCards)
+
+            return "|card" in ScreenRenderer.render(screen, SMALL_PANEL, input).bytes.toString(Charsets.ISO_8859_1)
+        }
+
+        assertTrue(tapsOn(LAMP, canOpenCards = true))
+        assertFalse(tapsOn(LAMP, canOpenCards = false))
+        assertFalse(tapsOn("camera.front_door", canOpenCards = true))
+        assertFalse(tapsOn(PERSON, canOpenCards = true))
+    }
+
+    @Test
+    fun aNavigationTileGoesToItsPage() {
+        val link = Tile(id = "go", kind = TileKind.NAV.wire, col = 0, row = 0, options = mapOf("page" to "more"))
+
+        val screen = panelScreen().copy(
+            pages = listOf(Page(id = "home", title = "Home", tiles = listOf(link)), Page(id = "more", title = "More")),
+        ).forPanel()
+
+        val drawn = ScreenRenderer.render(screen, SMALL_PANEL, panelInput(screen)).bytes.toString(Charsets.ISO_8859_1)
+
+        assertTrue("_|page|1" in drawn)
+        assertDrawsOnPanel(screen)
+    }
+
+    /** What the panel does by itself in the firmware's tests: a key to another page, one back, and tabs. */
+    @Test
+    fun thePagesOfTheFirmwareTestsLinkToEachOther() {
+        fun words(id: String) = Node(id = id, type = "text", props = mapOf("text" to id))
+
+        val more = TapAction(type = TapType.PAGE, page = "more")
+        val link = Node(id = "link", type = "button", size = NodeSize("fill", "dp:60"), tap = more)
+
+        val tabs = Node(
+            id = "tabs",
+            type = "tabs",
+            size = NodeSize("fill", "dp:140"),
+            children = listOf(words("First"), words("Second")),
+            props = mapOf("labels" to "First,Second"),
+        )
+
+        val screen = panelScreen().copy(
+            topBar = TopBar(show = true),
+            pages = listOf(
+                Page(id = "home", title = "Home", root = column(link, tabs)),
+                Page(id = "more", title = "More", hidden = true, root = column(words("More"))),
+            ),
+        ).forPanel()
+
+        val doc = ScreenRenderer.render(screen, SMALL_PANEL, panelInput(screen))
+        val drawn = doc.bytes.toString(Charsets.ISO_8859_1)
+
+        writePanelDocument(SMALL_PANEL, doc.bytes, File(PANEL_DOCUMENT).resolveSibling("links.rc"))
+        assertTrue(listOf("_|page|1", "_|back|0", "_|set|").all { tap -> tap in drawn })
+    }
+
+    private fun column(vararg children: Node): Node =
+        Node(id = "column", type = "column", size = NodeSize("fill", "fill"), children = children.toList())
+
     private fun tapsOf(doc: RenderedDoc): Set<String> =
         Regex("(alert|banner)\\|(dismiss|button\\|[0-9])").findAll(doc.bytes.toString(Charsets.ISO_8859_1))
             .map { it.value }
@@ -468,13 +589,15 @@ class PanelOpcodeBudgetTest : RenderFixture() {
         screen: Screen,
         palette: Palette = Themes.RPI,
         states: Map<String, EntityState> = ha.states.value,
+        data: RenderData = runBlocking { RenderDataRepository(ha).loadForScreen(screen) },
+        canOpenCards: Boolean = true,
     ): RenderInput = RenderInput(
         states = states,
         i18n = i18n,
         homeAssistantConfig = ha.config.value,
-        data = runBlocking { RenderDataRepository(ha).loadForScreen(screen) },
+        data = data,
         palette = palette,
-        capabilities = PlayerCapabilities(panel = true, panelScroll = true),
+        capabilities = PlayerCapabilities(panel = true, panelScroll = true, panelCards = canOpenCards),
     )
 
     /** Every operation [screen] draws with, at either size, that the panel does not implement. */
@@ -656,6 +779,15 @@ class PanelOpcodeBudgetTest : RenderFixture() {
 
         /** The smallest board, the way it hangs most. */
         val UPRIGHT_PANEL = Device(widthDp = 240, heightDp = 320, density = 1f)
+
+        /** Every size a panel has, upright and on its side. */
+        val CARD_DEVICES = DEVICES + UPRIGHT_PANEL + listOf(
+            Device(widthDp = 320, heightDp = 480, density = 1f),
+            Device(widthDp = 480, heightDp = 320, density = 1f),
+            Device(widthDp = 800, heightDp = 480, density = 1f),
+            Device(widthDp = 480, heightDp = 800, density = 1f),
+        )
+
         const val MOST_BUTTONS = 3
 
         val ALERT = Alert(

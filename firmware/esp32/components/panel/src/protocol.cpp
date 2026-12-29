@@ -150,7 +150,8 @@ std::string panelHello(
     float density,
     const std::string& token,
     bool canScroll,
-    bool canNotify
+    bool canNotify,
+    bool canOpenCards
 ) {
     Json message(cJSON_CreateObject());
     cJSON_AddStringToObject(message.root, "type", "hello");
@@ -166,6 +167,7 @@ std::string panelHello(
     cJSON_AddItemToArray(capabilities, cJSON_CreateString("panel"));
     if (canScroll) cJSON_AddItemToArray(capabilities, cJSON_CreateString("panelScroll"));
     if (canNotify) cJSON_AddItemToArray(capabilities, cJSON_CreateString("notifications"));
+    if (canOpenCards) cJSON_AddItemToArray(capabilities, cJSON_CreateString("panelCards"));
     return printed(message);
 }
 

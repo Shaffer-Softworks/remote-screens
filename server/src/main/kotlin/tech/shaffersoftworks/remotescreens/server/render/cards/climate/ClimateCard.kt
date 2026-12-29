@@ -6,15 +6,15 @@ import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcHorizontalPositioning
 import androidx.compose.remote.creation.dsl.RcTextAlign
 import androidx.compose.remote.creation.dsl.RcVerticalPositioning
-import androidx.compose.remote.creation.dsl.fillMaxWidth
 import androidx.compose.remote.creation.dsl.horizontalWeight
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardChrome
-import tech.shaffersoftworks.remotescreens.server.render.cards.flowKeys
+import tech.shaffersoftworks.remotescreens.server.render.cards.cardWidth
 import tech.shaffersoftworks.remotescreens.server.render.cards.entityAction
+import tech.shaffersoftworks.remotescreens.server.render.cards.flowKeys
 import tech.shaffersoftworks.remotescreens.server.render.cards.section
 import tech.shaffersoftworks.remotescreens.server.render.panels.thermostat.usesDualSetpoint
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
@@ -152,7 +152,7 @@ private fun DocContext.temperatureStepper(
     caption: String,
     valueName: String,
 ) {
-    rcScope.Row(Modifier.fillMaxWidth(), vertical = RcVerticalPositioning.Center) {
+    rcScope.Row(cardWidth(), vertical = RcVerticalPositioning.Center) {
         val doc = this@temperatureStepper
         doc.stepKey(entityId = entityId, field = field, amount = "-$step", icon = "minus")
 
@@ -166,7 +166,7 @@ private fun DocContext.temperatureStepper(
 
             doc.label(
                 text = doc.text(Vars.entity(entityId, valueName)),
-                sp = Type.DISPLAY,
+                sp = cardSizes.display,
                 color = doc.role(Role.INK),
                 weight = Weight.NORMAL,
                 align = RcTextAlign.Center,
@@ -181,8 +181,8 @@ private fun DocContext.stepKey(entityId: String, field: String, amount: String, 
     key(
         ref = entityAction(entityId = entityId, verb = field, arg = amount),
         icon = icon,
-        heightDp = CardChrome.STEPPER_KEY_DP,
-        widthDp = CardChrome.STEPPER_KEY_DP,
+        heightDp = cardSizes.stepperKey,
+        widthDp = cardSizes.stepperKey,
         round = true,
     )
 }

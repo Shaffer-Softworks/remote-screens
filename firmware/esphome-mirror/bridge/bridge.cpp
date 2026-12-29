@@ -89,7 +89,7 @@ void Bridge::begin() {
     board.onTouch = [this](const mirror::Touch& touch) { onTouch(touch); };
     board.onShown = [this](const mirror::Shown& shown, int64_t milliseconds) { onShown(shown, milliseconds); };
     server.onOpen = [this] {
-        isWaiting = server.send(panelHello(settings.deviceId, settings.name, turn.width, turn.height, 1, pairing.token, canScroll, true));
+        isWaiting = server.send(panelHello(settings.deviceId, settings.name, turn.width, turn.height, 1, pairing.token, canScroll, true, true));
     };
     server.onText = [this](const std::string& json) { onText(json); };
     server.onGone = [this](bool wasClosed) {

@@ -11,6 +11,7 @@ import androidx.compose.remote.creation.dsl.padding
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardChrome
+import tech.shaffersoftworks.remotescreens.server.render.cards.cardWidth
 import tech.shaffersoftworks.remotescreens.server.render.cards.entityAction
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
@@ -57,7 +58,7 @@ internal fun DocContext.inputTextCard(entityId: String, entityState: EntityState
         text = i18n.t("ui.clear"),
         icon = "close",
         heightDp = CardChrome.FLOW_KEY_H_DP,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = cardWidth(),
     )
 }
 
@@ -70,7 +71,7 @@ internal fun DocContext.inputDatetimeCard(
 
     label(
         text = entityState?.state ?: "—",
-        sp = Type.DISPLAY,
+        sp = cardSizes.display,
         color = role(Role.INK),
         weight = Weight.NORMAL,
         align = RcTextAlign.Center,

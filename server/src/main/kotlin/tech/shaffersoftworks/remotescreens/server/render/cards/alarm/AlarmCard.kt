@@ -6,7 +6,6 @@ import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcHorizontalPositioning
 import androidx.compose.remote.creation.dsl.RcRowHorizontalPositioning
 import androidx.compose.remote.creation.dsl.RcTextAlign
-import androidx.compose.remote.creation.dsl.fillMaxWidth
 import androidx.compose.remote.creation.dsl.padding
 import androidx.compose.remote.creation.dsl.width
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.AlarmState
@@ -16,10 +15,12 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardChrome
+import tech.shaffersoftworks.remotescreens.server.render.cards.cardWidth
 import tech.shaffersoftworks.remotescreens.server.render.cards.entityAction
+import tech.shaffersoftworks.remotescreens.server.render.cards.keyRows
 import tech.shaffersoftworks.remotescreens.server.render.cards.section
+import tech.shaffersoftworks.remotescreens.server.render.cards.wordKeyWidth
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
-import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
 import tech.shaffersoftworks.remotescreens.server.render.widgets.key
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
@@ -31,8 +32,9 @@ private const val ALARM_FEAT_ARM_HOME = 1
 private const val ALARM_FEAT_ARM_AWAY = 2
 private const val ALARM_FEAT_ARM_NIGHT = 4
 private const val ALARM_FEAT_ARM_VACATION = 32
-private const val KEYPAD_ROW_GAP_DP = 24f
-private const val KEYPAD_COLS = 3f
+private const val KEYPAD_COLS = 3
+private const val WIDE_KEYPAD_COLS = 6
+private const val WIDE_KEYPAD_MIN_DP = 280f
 private const val KEYPAD_KEY_MAX_DP = 110f
 
 /**
@@ -61,35 +63,30 @@ internal fun DocContext.alarmCard(entityId: String, entityState: EntityState?, w
 
     spacer(CardChrome.FLOW_PAD_DP)
 
-    rcScope.Flow(Modifier.fillMaxWidth()) {
-        val doc = this@alarmCard
+    val panelWidth = cardSizes.panelWidth
+    val keys = modes + AlarmVerb.DISARM
 
-        for (mode in modes + AlarmVerb.DISARM) {
-            Box(
-                Modifier.padding(
-                    start = 0f,
-                    top = 0f,
-                    end = doc.units.px(CardChrome.FLOW_PAD_DP),
-                    bottom = doc.units.px(CardChrome.FLOW_PAD_DP),
-                ),
-            ) {
-                doc.key(
-                    ref = entityAction(entityId, mode),
-                    text = doc.i18n.state(
-                        Domain.ALARM_PANEL.value,
-                        if (mode == AlarmVerb.DISARM) {
-                            AlarmState.DISARMED.wire
-                        } else {
-                            mode.replace(AlarmVerb.ARM_PREFIX, AlarmVerb.ARMED_PREFIX)
-                        },
+    if (panelWidth != null) {
+        val keyDp = keys.maxOf { wordKeyWidth(word = armWord(it), hasIcon = true) }
+
+        keyRows(count = keys.size, keyDp = keyDp, widthDp = panelWidth) { index, modifier ->
+            armKey(entityId = entityId, verb = keys[index], modifier = modifier)
+        }
+    } else {
+        rcScope.Flow(cardWidth()) {
+            val doc = this@alarmCard
+
+            for (mode in keys) {
+                Box(
+                    Modifier.padding(
+                        start = 0f,
+                        top = 0f,
+                        end = doc.units.px(CardChrome.FLOW_PAD_DP),
+                        bottom = doc.units.px(CardChrome.FLOW_PAD_DP),
                     ),
-                    icon = if (mode == AlarmVerb.DISARM) {
-                        "shield-off"
-                    } else {
-                        "shield-lock"
-                    },
-                    heightDp = CardChrome.LEVEL_BAR_H_DP,
-                )
+                ) {
+                    doc.armKey(entityId = entityId, verb = mode)
+                }
             }
         }
     }
@@ -100,15 +97,34 @@ internal fun DocContext.alarmCard(entityId: String, entityState: EntityState?, w
     }
 }
 
+private fun DocContext.armKey(entityId: String, verb: String, modifier: Modifier = Modifier) {
+    key(
+        ref = entityAction(entityId, verb),
+        text = armWord(verb),
+        icon = if (verb == AlarmVerb.DISARM) "shield-off" else "shield-lock",
+        heightDp = CardChrome.WIDE_KEY_H_DP,
+        modifier = modifier,
+    )
+}
+
+private fun DocContext.armWord(verb: String): String = i18n.state(
+    Domain.ALARM_PANEL.value,
+    if (verb == AlarmVerb.DISARM) {
+        AlarmState.DISARMED.wire
+    } else {
+        verb.replace(AlarmVerb.ARM_PREFIX, AlarmVerb.ARMED_PREFIX)
+    },
+)
+
 /**
  * The code shown as typed (the tile variable `code`, cleared on each build) above a 3×4 keypad. Taps `code_digit`
  * with the digit, `code_clear` and `code_back`; the code itself is kept by the session, not here.
  */
 internal fun DocContext.keypad(entityId: String, w: Float) {
-    rcScope.Box(Modifier.fillMaxWidth(), horizontal = RcHorizontalPositioning.Center) {
+    rcScope.Box(cardWidth(), horizontal = RcHorizontalPositioning.Center) {
         this@keypad.label(
             text = this@keypad.text(Vars.tile("e:$entityId", "code")),
-            sp = Type.DISPLAY,
+            sp = cardSizes.display,
             color = this@keypad.role(Role.INK),
             weight = Weight.MEDIUM,
             align = RcTextAlign.Center,
@@ -117,18 +133,16 @@ internal fun DocContext.keypad(entityId: String, w: Float) {
 
     spacer(CardChrome.FLOW_PAD_DP)
 
+    // On its side a small panel has no height for four rows and the code above them.
+    val columns = if (cardSizes.isCompact && w >= WIDE_KEYPAD_MIN_DP) WIDE_KEYPAD_COLS else KEYPAD_COLS
+
     val keyW = minOf(
-        (w - KEYPAD_ROW_GAP_DP) / KEYPAD_COLS,
+        (w - (columns - 1) * CardChrome.SECTION_GAP_DP) / columns,
         KEYPAD_KEY_MAX_DP,
     )
 
-    for (row in listOf(
-        listOf("1", "2", "3"),
-        listOf("4", "5", "6"),
-        listOf("7", "8", "9"),
-        listOf("clear", "0", "back"),
-    )) {
-        rcScope.Row(Modifier.fillMaxWidth(), horizontal = RcRowHorizontalPositioning.Center) {
+    for (row in keypadKeys(columns)) {
+        rcScope.Row(cardWidth(), horizontal = RcRowHorizontalPositioning.Center) {
             val doc = this@keypad
 
             row.forEachIndexed { i, digit ->
@@ -140,19 +154,19 @@ internal fun DocContext.keypad(entityId: String, w: Float) {
                     "clear" -> doc.key(
                         ref = entityAction(entityId, Verb.CODE_CLEAR.wire),
                         icon = "close",
-                        heightDp = CardChrome.MEDIA_CTRL_DP,
+                        heightDp = cardSizes.keypadKey,
                         widthDp = keyW,
                     )
                     "back" -> doc.key(
                         ref = entityAction(entityId, Verb.CODE_BACK.wire),
                         icon = "backspace-outline",
-                        heightDp = CardChrome.MEDIA_CTRL_DP,
+                        heightDp = cardSizes.keypadKey,
                         widthDp = keyW,
                     )
                     else -> doc.key(
                         ref = entityAction(entityId = entityId, verb = Verb.CODE_DIGIT.wire, arg = digit),
                         text = digit,
-                        heightDp = CardChrome.MEDIA_CTRL_DP,
+                        heightDp = cardSizes.keypadKey,
                         widthDp = keyW,
                     )
                 }
@@ -161,4 +175,12 @@ internal fun DocContext.keypad(entityId: String, w: Float) {
 
         spacer(CardChrome.PANEL_CORNER_DP)
     }
+}
+
+/** Clear and back are at the ends of the last row, so where they go depends on how many [columns] there are. */
+private fun keypadKeys(columns: Int): List<List<String>> {
+    val digits = ('1'..'9').map { it.toString() }
+    val last = digits.drop(digits.size / columns * columns)
+
+    return digits.dropLast(last.size).chunked(columns) + listOf(last + listOf("clear", "0", "back"))
 }

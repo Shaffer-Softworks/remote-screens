@@ -24,6 +24,7 @@ import tech.shaffersoftworks.remotescreens.server.render.cards.history.historyTi
 import tech.shaffersoftworks.remotescreens.server.render.cards.map.mapTile
 import tech.shaffersoftworks.remotescreens.server.render.cards.media.mediaTile
 import tech.shaffersoftworks.remotescreens.server.render.cards.weather.weatherTile
+import tech.shaffersoftworks.remotescreens.server.render.cards.withoutMissingCard
 import tech.shaffersoftworks.remotescreens.server.render.freeform.accent
 import tech.shaffersoftworks.remotescreens.server.render.panels.alarm.alarmPanel
 import tech.shaffersoftworks.remotescreens.server.render.panels.assist.assistPanel
@@ -85,7 +86,12 @@ fun DocContext.tile(tile: Tile, box: TileBox, pageIndex: (String) -> Int?) {
         colorWhen = tile.colorWhen,
     )
 
-    val tapRef = tapRef(tile = tile, action = tile.tap, spec = spec, pageIndex = pageIndex, hold = false)
+    val tapRef = withoutMissingCard(
+        ref = tapRef(tile = tile, action = tile.tap, spec = spec, pageIndex = pageIndex, hold = false),
+        kind = kindWire,
+        entityId = entityId,
+    )
+
     val holdRef = tapRef(tile = tile, action = tile.hold, spec = spec, pageIndex = pageIndex, hold = true)
 
     if (tapRef != null && entityId != null && spec?.predict?.containsKey(

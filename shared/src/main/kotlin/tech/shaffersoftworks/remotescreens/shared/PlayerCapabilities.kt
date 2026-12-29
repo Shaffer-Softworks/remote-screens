@@ -93,6 +93,12 @@ data class PlayerCapabilities(
      * Without it, a panel gets them without scrolling.
      */
     val panelScroll: Boolean = false,
+
+    /**
+     * [Protocol.CAPABILITY_PANEL_CARDS], since Dec 2026: a small panel that shows a card over its page. Without it,
+     * nothing on a panel opens a card.
+     */
+    val panelCards: Boolean = false,
 ) {
     /** Whether the player opens an alert. Every tablet does, since the first version. */
     val showsAlerts: Boolean get() = notifications || !panel
@@ -121,6 +127,7 @@ data class PlayerCapabilities(
             textInputClipPath = Protocol.CAPABILITY_TEXT_INPUT_CLIP_PATH in capabilities,
             panel = Protocol.CAPABILITY_PANEL in capabilities,
             panelScroll = Protocol.CAPABILITY_PANEL_SCROLL in capabilities,
+            panelCards = Protocol.CAPABILITY_PANEL_CARDS in capabilities,
         )
     }
 }

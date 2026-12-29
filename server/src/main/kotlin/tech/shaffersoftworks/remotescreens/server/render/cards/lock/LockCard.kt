@@ -2,21 +2,19 @@
 
 package tech.shaffersoftworks.remotescreens.server.render.cards.lock
 
-import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcHorizontalPositioning
 import androidx.compose.remote.creation.dsl.RcTextAlign
-import androidx.compose.remote.creation.dsl.fillMaxWidth
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.HaRenderFlags
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardChrome
 import tech.shaffersoftworks.remotescreens.server.render.cards.bigToggle
+import tech.shaffersoftworks.remotescreens.server.render.cards.cardWidth
 import tech.shaffersoftworks.remotescreens.server.render.cards.entityAction
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
-import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
 import tech.shaffersoftworks.remotescreens.server.render.widgets.key
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
 import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
@@ -30,7 +28,7 @@ internal fun DocContext.lockCard(entityId: String, entityState: EntityState?) {
     bigToggle(entityId, entityState)
     spacer(CardChrome.PANEL_CORNER_DP)
 
-    rcScope.Box(Modifier.fillMaxWidth(), horizontal = RcHorizontalPositioning.Center) {
+    rcScope.Box(cardWidth(), horizontal = RcHorizontalPositioning.Center) {
         this@lockCard.label(
             text = this@lockCard.text(Vars.tile("e:$entityId", Vars.KEY_CONFIRM)),
             sp = Type.TITLE,
@@ -47,8 +45,8 @@ internal fun DocContext.lockCard(entityId: String, entityState: EntityState?) {
             ref = entityAction(entityId, "open"),
             text = i18n.t("ui.open_door"),
             icon = "door-open",
-            heightDp = CardChrome.LEVEL_BAR_H_DP,
-            modifier = Modifier.fillMaxWidth(),
+            heightDp = CardChrome.WIDE_KEY_H_DP,
+            modifier = cardWidth(),
         )
     }
 }

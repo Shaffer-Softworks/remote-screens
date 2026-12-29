@@ -428,7 +428,7 @@ const pageTitle = (id: string) => props.screen.pages.find(page => page.id === id
         :value="tile.tap.type"
         @change="setTap('tap', ($event.target as HTMLSelectElement).value as TapType)"
       >
-        <option v-for="t in taps.filter(entry => offersTap(support, entry.type, tile.tap.type))" :key="t.type" :value="t.type">
+        <option v-for="t in taps.filter(entry => offersTap(support, entry.type, tile.tap.type, kindOf(tile)))" :key="t.type" :value="t.type">
           {{ t.type === 'default' ? `Default (${defaultTap})` : t.label }}
         </option>
       </select>

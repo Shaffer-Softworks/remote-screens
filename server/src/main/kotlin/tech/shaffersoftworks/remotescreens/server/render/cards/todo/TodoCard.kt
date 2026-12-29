@@ -14,6 +14,7 @@ import androidx.compose.remote.creation.dsl.width
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardChrome
+import tech.shaffersoftworks.remotescreens.server.render.cards.cardWidth
 import tech.shaffersoftworks.remotescreens.server.render.cards.entityAction
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
@@ -56,7 +57,7 @@ internal fun DocContext.todoCard(entityId: String) {
             text = item.summary,
             icon = "checkbox-blank-outline",
             heightDp = CardChrome.FLOW_KEY_H_DP,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = cardWidth(),
         )
 
         spacer(CardChrome.FLOW_PAD_DP)
