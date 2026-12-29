@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.78
+
+### What's Changed
+* chore(release): sync 0.10.77 on main by @github-actions[bot] in https://github.com/Shaffer-Softworks/remote-screens/pull/317
+* Raise the mirror server message limit to 4 MB and log why a connectio… by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/318
+
+
+**Full Changelog**: https://github.com/Shaffer-Softworks/remote-screens/compare/v0.10.77...v0.10.78
+
 ## 0.10.77
 
 ### What's Changed
