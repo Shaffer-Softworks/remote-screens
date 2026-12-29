@@ -39,3 +39,5 @@ update:
   - platform: http_request
     name: Firmware
     source: ${site}/${board_id}/manifest.json
+    # Also looks shortly after every start. By default it would be every 6 hours.
+    update_interval: 1h

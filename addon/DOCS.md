@@ -661,7 +661,7 @@ too. On a shared screen, a tile that the panel leaves out says so in its setting
 The panel's firmware is made with ESPHome, so Home Assistant finds it by itself under **Settings → Devices & services**.
 Add it there. It then has:
 
-- **Firmware**: shows when there is an update, and installs it over Wi-Fi.
+- **Firmware**: shows when there is an update, and installs it over Wi-Fi. The panel looks for one every hour.
 - **Backlight**: the light behind the screen.
 - **LED**: the small coloured light on the Sunton and QDtech boards. It is off until you use it.
 
