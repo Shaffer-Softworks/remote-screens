@@ -18,6 +18,9 @@ public:
     /** Called when it is gone. True when the server closed it properly, which is how it refuses a panel. */
     std::function<void(bool wasClosed)> onGone;
 
+    /** Called with why this side is about to end the connection, for the log. */
+    std::function<void(const std::string&)> onProblem;
+
     explicit ServerLink(std::string address);
 
     void step(int64_t nowMs);

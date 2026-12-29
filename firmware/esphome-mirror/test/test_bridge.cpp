@@ -910,6 +910,27 @@ void testRefusal() {
     head += std::string(4, '\0') + std::string("\x7f\0\0\0", 4);
     world.server.raw(head);
     world.until([&] { return world.server.took("\"hello\"") > 0; }, "an oversized message ends the connection, and it comes back");
+    check(world.hasLogged("server: a message is over the limit"), "and the log says why");
+}
+
+/** A screen with many pages is more than 256 KB, which was once too much. */
+void testLargeScreen() {
+    constexpr size_t PADDING_BYTES = 1024 * 1024;
+    constexpr size_t PIECE_BYTES = 32 * 1024;
+    World world;
+    if (!world.greets()) return;
+    world.server.say("{\"type\":\"welcome\",\"token\":\"secret\",\"serverId\":\"server\"}");
+    std::string whole = FakeServer::frame(
+        0x81,
+        "{\"type\":\"document\",\"slot\":\"main\",\"revision\":7,\"padding\":\"" + std::string(PADDING_BYTES, 'x') + "\",\"data\":\"" +
+            base64(world.pages.bytes) + "\"}"
+    );
+    for (size_t at = 0; at < whole.size() && !world.hasLogged("connection lost"); at += PIECE_BYTES) {
+        world.server.raw(whole.substr(at, PIECE_BYTES));
+        world.step();
+    }
+    world.until([&] { return world.hardware.glass == world.pages.direct(0); }, "a large screen is on the glass", 3000);
+    check(!world.hasLogged("connection lost"), "over the same connection");
 }
 
 /** A stranger, or a broken bridge, at the board's door. */
@@ -1418,6 +1439,7 @@ int main(int count, char** arguments) {
         {"a page on its side", testSideways},
         {"waiting for a page", testWaiting},
         {"refusal and long messages", testRefusal},
+        {"a large screen", testLargeScreen},
         {"strangers and bad messages", testStrangers},
         {"alerts", testAlerts},
         {"alerts in the dark", testAlertsInTheDark},

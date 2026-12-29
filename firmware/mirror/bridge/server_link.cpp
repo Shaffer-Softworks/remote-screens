@@ -11,8 +11,11 @@ constexpr int OPEN_LIMIT_MS = 10 * 1000;
 constexpr int PING_EVERY_MS = 15 * 1000;
 constexpr int SILENCE_LIMIT_MS = 40 * 1000;
 
-/** As on the panel with its own player. */
-constexpr size_t MESSAGE_LIMIT = 256 * 1024;
+/**
+ * All pages of a screen come in one message. This runs beside the server and not on a board, so there is room for a screen
+ * with many pages.
+ */
+constexpr size_t MESSAGE_LIMIT = 4 * 1024 * 1024;
 constexpr size_t REPLY_LIMIT = 8 * 1024;
 constexpr size_t CONTROL_LIMIT = 125;
 
@@ -102,6 +105,9 @@ bool ServerLink::readFrames(int64_t nowMs) {
         for (size_t index = 0; index < extra; index++) length = length << 8 | byte(2 + index);
         bool isControl = code >= CLOSE;
         if (length > (isControl ? CONTROL_LIMIT : MESSAGE_LIMIT - message.size())) {
+            if (!isControl) {
+                onProblem("a message is over the limit of " + std::to_string(MESSAGE_LIMIT / 1024) + " KB, give this panel a smaller screen");
+            }
             drop(false, nowMs);
             return false;
         }
