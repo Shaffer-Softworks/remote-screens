@@ -2,8 +2,6 @@
 
 package tech.shaffersoftworks.remotescreens.server.render.chrome
 
-import tech.shaffersoftworks.remotescreens.server.render.freeform.colorForKey
-import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcColor
 import androidx.compose.remote.creation.dsl.RcColumnVerticalPositioning
@@ -13,19 +11,22 @@ import androidx.compose.remote.creation.dsl.RcTextAlign
 import androidx.compose.remote.creation.dsl.RcVerticalPositioning
 import androidx.compose.remote.creation.dsl.background
 import androidx.compose.remote.creation.dsl.height
+import androidx.compose.remote.creation.dsl.padding
 import androidx.compose.remote.creation.dsl.size
 import androidx.compose.remote.creation.dsl.width
+import tech.shaffersoftworks.remotescreens.server.render.DocContext
+import tech.shaffersoftworks.remotescreens.server.render.freeform.colorForKey
+import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
-import tech.shaffersoftworks.remotescreens.server.render.widgets.placeAt
 import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
+import tech.shaffersoftworks.remotescreens.server.render.widgets.placeAt
 import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Grid
 import tech.shaffersoftworks.remotescreens.shared.GridSpec
 import tech.shaffersoftworks.remotescreens.shared.NavBar
 import tech.shaffersoftworks.remotescreens.shared.Screen
-import tech.shaffersoftworks.remotescreens.server.render.DocContext
 
 private const val NAV_BOTH_ICON_MAX_DP = 40f
 private const val NAV_BOTH_ICON_SHARE = 0.4f
@@ -37,6 +38,15 @@ private const val NAV_LABEL_BASE_SP = 10f
 private const val NAV_LABEL_MAX_SP = 16f
 private const val NAV_LABEL_MIN_SP = 9f
 private const val NAV_LINE = 2f
+private const val NAV_SHORT_BELOW_DP = 46f
+private const val NAV_SHORT_BUTTON_W_DP = 132f
+private const val NAV_SHORT_ICON_BUTTON_W_DP = 64f
+private const val NAV_SHORT_ICON_MAX_DP = 24f
+private const val NAV_SHORT_ICON_SHARE = 0.7f
+private const val NAV_SHORT_LABEL_MAX_SP = 14f
+private const val NAV_SHORT_LABEL_MIN_SP = 10f
+private const val NAV_SHORT_LABEL_SHARE = 0.45f
+private const val NAV_SHORT_PAD_DP = 4f
 private const val NAV_WORD_ONLY_MAX_SP = 24f
 private const val NAV_WORD_ONLY_MIN_SP = NAV_LABEL_BASE_SP
 private const val NAV_WORD_ONLY_SP = 14f
@@ -44,19 +54,25 @@ private const val STAT_ICON_GAP_DP = 4f
 
 /**
  * The RPI navigation bar: a teal line over a dark row of buttons, as [navItems] gives them, the
- * current page's button filled teal. Square buttons narrow when there are more than the width holds.
+ * current page's button filled teal. Square buttons narrow when there are more than the width holds. A short bar has
+ * no height for an icon over a name, so its buttons are wider than tall, with the icon beside the name.
  */
 internal fun DocContext.navBar(bar: NavBar, spec: GridSpec, items: List<NavItem>) {
     val barH = spec.navBar - NAV_LINE
     val count = items.size
 
+    val isShort = barH < NAV_SHORT_BELOW_DP
+
+    val preferredW = when {
+        !isShort -> barH
+        bar.labels == "icons" -> NAV_SHORT_ICON_BUTTON_W_DP
+        else -> NAV_SHORT_BUTTON_W_DP
+    }
+
     val buttonW = if (bar.layout == "fill") {
         spec.widthDp / count
     } else {
-        minOf(
-            barH,
-            spec.widthDp / count,
-        )
+        minOf(preferredW, spec.widthDp / count)
     }
 
     val layoutScale = barH / (Grid.navBar(spec.widthDp) - NAV_LINE)
@@ -91,7 +107,13 @@ internal fun DocContext.navBar(bar: NavBar, spec: GridSpec, items: List<NavItem>
             horizontal = navArrangement(bar.layout, count),
             vertical = RcVerticalPositioning.Center,
         ) {
-            for (item in items) doc.navButton(item = item, wDp = buttonW, hDp = barH, style = style)
+            for (item in items) {
+                if (isShort) {
+                    doc.shortNavButton(item = item, wDp = buttonW, hDp = barH, style = style)
+                } else {
+                    doc.navButton(item = item, wDp = buttonW, hDp = barH, style = style)
+                }
+            }
         }
     } }
 }
@@ -132,6 +154,43 @@ private fun navArrangement(layout: String, count: Int) = when {
 
 /** How navigation buttons look: icon, word or both, scaled against the default bar. */
 private class NavStyle(val labels: String, val layoutScale: Float, val on: RcColor)
+
+/** A button of a bar too short to stack: the icon beside the name, on one line. */
+private fun DocContext.shortNavButton(item: NavItem, wDp: Float, hDp: Float, style: NavStyle) {
+    var modifier = Modifier.size(units.px(wDp), units.px(hDp))
+
+    if (item.isCurrent) modifier = modifier.background(style.on)
+
+    val padding = units.px(NAV_SHORT_PAD_DP)
+
+    rcScope.Row(
+        modifier = withTapAction(modifier, item.ref).padding(start = padding, top = 0f, end = padding, bottom = 0f),
+        horizontal = RcRowHorizontalPositioning.Center,
+        vertical = RcVerticalPositioning.Center,
+    ) {
+        val doc = this@shortNavButton
+        val ink = doc.role(Role.INK)
+
+        if (style.labels != "text") {
+            doc.icon(
+                name = item.icon,
+                sizeDp = minOf(NAV_SHORT_ICON_MAX_DP, hDp * NAV_SHORT_ICON_SHARE),
+                color = ink,
+            )
+        }
+
+        if (style.labels == "both") Spacer(Modifier.width(doc.units.px(STAT_ICON_GAP_DP)))
+
+        if (style.labels != "icons") {
+            doc.label(
+                text = item.title.uppercase(doc.i18n.locale),
+                sp = (hDp * NAV_SHORT_LABEL_SHARE).coerceIn(NAV_SHORT_LABEL_MIN_SP, NAV_SHORT_LABEL_MAX_SP),
+                color = ink,
+                weight = Weight.MEDIUM,
+            )
+        }
+    }
+}
 
 private fun DocContext.navButton(item: NavItem, wDp: Float, hDp: Float, style: NavStyle) {
     val icon = item.icon

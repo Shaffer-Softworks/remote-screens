@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { api } from '../api'
-import { MODAL_DRAWER, NARROW, navBar as defaultNavBar, TOP_BAR } from '../model/grid'
+import { MIN_BAR_HEIGHT, MODAL_DRAWER, NARROW, navBar as defaultNavBar, TOP_BAR } from '../model/grid'
 import { BACKGROUND_SWATCHES, DEFAULT_THEME, INK_SWATCHES, themes } from '../model/palette'
 import type { Drawer, DrawerSide, DrawerStyle, NavBar, NavPosition, Screen, ScreensaverSettings } from '../model/types'
 import { isForPanelsOnly } from '../model/panelSupport'
@@ -179,7 +179,7 @@ function pin(e: Event): string | null {
           v-model.number="screen.topBar.height"
           v-range
           type="range"
-          min="32"
+          :min="MIN_BAR_HEIGHT"
           max="120"
           step="2"
         />
@@ -295,7 +295,14 @@ function pin(e: Event): string | null {
       >
       <label v-if="!isLeft && !navAuto" class="field">
         Height {{ nav.height }} dp
-        <input v-model.number="nav.height" v-range type="range" min="48" max="160" step="2" />
+        <input
+          v-model.number="nav.height"
+          v-range
+          type="range"
+          :min="MIN_BAR_HEIGHT"
+          max="160"
+          step="2"
+        />
       </label>
       <label class="field">
         Buttons show

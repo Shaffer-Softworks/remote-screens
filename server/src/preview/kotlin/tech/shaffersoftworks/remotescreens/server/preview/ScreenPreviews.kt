@@ -95,11 +95,16 @@ internal fun PreviewSession.screens() {
 }
 
 /**
- * Only the menu key of the modal drawer: Layoutlib paints a single frame, and a state layout starting on
- * any state but the first still paints the first one then.
+ * The lowest bars, and only the menu key of the modal drawer: Layoutlib paints a single frame, and a state layout
+ * starting on any state but the first still paints the first one then.
  */
 internal fun PreviewSession.navigation() {
     val hidden = NavBar(show = false)
+
+    val lowest = demo.copy(
+        topBar = demo.topBar.copy(height = TopBar.MIN_HEIGHT),
+        navBar = NavBar(height = NavBar.MIN_HEIGHT),
+    )
 
     val cases = listOf(
         "Menu key in the top bar" to demo.copy(drawer = Drawer(style = "modal")),
@@ -107,6 +112,8 @@ internal fun PreviewSession.navigation() {
             demo.copy(drawer = Drawer(style = "modal", side = "end"), navBar = hidden),
         "Menu key without the top bar" to
             demo.copy(drawer = Drawer(style = "modal"), topBar = TopBar(show = false), navBar = hidden),
+        "Lowest bars" to lowest,
+        "Lowest bars, icons only" to lowest.copy(navBar = lowest.navBar.copy(labels = "icons")),
     )
 
     for ((label, screen) in cases) {

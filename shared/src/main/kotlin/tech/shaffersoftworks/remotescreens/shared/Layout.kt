@@ -583,7 +583,7 @@ data class TopBar(
     )
 
     companion object {
-        const val MIN_HEIGHT = 32
+        const val MIN_HEIGHT = 24
         const val MAX_HEIGHT = 120
         const val MIN_CLOCK_WIDTH = 15
         const val MAX_CLOCK_WIDTH = 60
@@ -625,7 +625,7 @@ data class NavBar(
         const val BOTTOM = "bottom"
         const val LEFT = "left"
         val POSITIONS = setOf(BOTTOM, LEFT)
-        const val MIN_HEIGHT = 48
+        const val MIN_HEIGHT = 24
         const val MAX_HEIGHT = 160
         val LABELS = setOf("both", "icons", "text")
         val LAYOUTS = setOf("spread", "center", "fill")
