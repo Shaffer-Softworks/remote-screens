@@ -92,6 +92,7 @@ void Bridge::begin() {
         isWaiting = server.send(panelHello(settings.deviceId, settings.name, turn.width, turn.height, 1, pairing.token, canScroll, true, true));
     };
     server.onText = [this](const std::string& json) { onText(json); };
+    server.onProblem = [this](const std::string& problem) { log("server: " + problem); };
     server.onGone = [this](bool wasClosed) {
         // A server that refuses the pairing closes the connection without a welcome.
         refusals = isWaiting && wasClosed ? refusals + 1 : 0;
