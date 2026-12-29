@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.10.77
+
+### What's Changed
+* chore(release): sync 0.9.77 on main by @github-actions[bot] in https://github.com/Shaffer-Softworks/remote-screens/pull/306
+* Show live Home Assistant readings and rule results on the editor canvas by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/307
+* Mark QDtech E32R32P and Waveshare ESP32-S3 7 inch boards as tested by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/308
+* Rewrite the user guide and docs for new readers, and redo the screens… by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/309
+* Docs/polish guides and screenshots by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/310
+* Docs/polish guides and screenshots by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/311
+* Show banners and alerts on ESP32 panels by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/313
+* Find ESP32 panels on the network over mDNS by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/314
+* Add the screenshot tools and picture that the docs refer to by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/312
+* Show entity cards on ESP32 panels by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/315
+* Allow 24 dp top and nav bars, with icon-beside-name buttons on short … by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/316
+
+
+**Full Changelog**: https://github.com/Shaffer-Softworks/remote-screens/compare/v0.9.77...v0.10.77
+
 ## 0.9.77
 
 ### Highlights
