@@ -1,19 +1,18 @@
 package tech.shaffersoftworks.remotescreens.server.render
 
-import tech.shaffersoftworks.remotescreens.server.data.ui.PanelUi
-import tech.shaffersoftworks.remotescreens.server.render.overlaysOf
-import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveEnergyDashboard
-import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveAssist
-import tech.shaffersoftworks.remotescreens.server.render.cards.CardRenderer
-import tech.shaffersoftworks.remotescreens.server.render.cards.CardType
-import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveVideo
-import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveMap
-
 import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.core.RemoteComposeBuffer
 import androidx.compose.remote.core.operations.Header
 import androidx.compose.remote.core.operations.NamedVariable
-import java.util.zip.Inflater
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoHome
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoLayout
+import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderData
+import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderDataRepository
+import tech.shaffersoftworks.remotescreens.server.data.ui.PanelUi
+import tech.shaffersoftworks.remotescreens.server.feature.alarm.ALARM_PIN_LENGTH
 import tech.shaffersoftworks.remotescreens.server.feature.alarm.AlarmNotice
 import tech.shaffersoftworks.remotescreens.server.feature.alarm.AlarmUiState
 import tech.shaffersoftworks.remotescreens.server.feature.blinds.BlindsUiState
@@ -24,13 +23,13 @@ import tech.shaffersoftworks.remotescreens.server.feature.security.SecuritySecti
 import tech.shaffersoftworks.remotescreens.server.feature.security.SecurityUiState
 import tech.shaffersoftworks.remotescreens.server.feature.vacuum.VACUUM_CLEAN_AREA_FEATURE
 import tech.shaffersoftworks.remotescreens.server.feature.vacuum.VacuumUiState
-import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderData
-import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderDataRepository
 import tech.shaffersoftworks.remotescreens.server.i18n.I18n
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoHome
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoLayout
-import tech.shaffersoftworks.remotescreens.server.render.HaRenderFlags
-import tech.shaffersoftworks.remotescreens.server.feature.alarm.ALARM_PIN_LENGTH
+import tech.shaffersoftworks.remotescreens.server.render.cards.CardRenderer
+import tech.shaffersoftworks.remotescreens.server.render.cards.CardType
+import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveAssist
+import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveEnergyDashboard
+import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveMap
+import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveVideo
 import tech.shaffersoftworks.remotescreens.server.render.panels.alarm.alarmDotVar
 import tech.shaffersoftworks.remotescreens.server.render.theme.Palette
 import tech.shaffersoftworks.remotescreens.server.render.theme.Pastel
@@ -46,11 +45,10 @@ import tech.shaffersoftworks.remotescreens.shared.Reflow
 import tech.shaffersoftworks.remotescreens.shared.Screen
 import tech.shaffersoftworks.remotescreens.shared.ScreenSettings
 import tech.shaffersoftworks.remotescreens.shared.Tile
+import tech.shaffersoftworks.remotescreens.shared.TopBar
 import tech.shaffersoftworks.remotescreens.shared.VarType
-import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonPrimitive
 import java.io.ByteArrayInputStream
+import java.util.zip.Inflater
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -1092,6 +1090,30 @@ class RenderPanelsTest : RenderFixture() {
                 doc.bytes.asList().windowed(4).any { it == bytes },
                 "$labels/$layout: the pink header is drawn",
             )
+        }
+    }
+
+    @Test
+    fun theLowestBarsDrawWithEveryLabelAndLayout() {
+        val pink = Pastel.PINK.argb
+        val bytes = listOf(24, 16, 8, 0).map { (pink ushr it).toByte() }
+
+        for (labels in NavBar.LABELS) for (layout in NavBar.LAYOUTS) {
+            val screen = DemoLayout.screen().let {
+                it.copy(
+                    topBar = it.topBar.copy(height = TopBar.MIN_HEIGHT),
+                    navBar = NavBar(height = NavBar.MIN_HEIGHT, labels = labels, layout = layout, active = "pink"),
+                )
+            }
+
+            for (device in listOf(tablet, Device(400, 860, 2.75f))) {
+                val doc = ScreenRenderer.render(screen, device, input())
+
+                assertTrue(
+                    doc.bytes.asList().windowed(4).any { it == bytes },
+                    "$labels/$layout: the current page's button is drawn",
+                )
+            }
         }
     }
 

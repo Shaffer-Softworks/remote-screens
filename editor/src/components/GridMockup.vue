@@ -369,9 +369,14 @@ const nav = computed(() => {
   const layout = bar.layout ?? 'spread'
   const barScale = barH / (navBar(props.device.w) - 2)
   const labels = bar.labels ?? 'both'
+  // No height to stack an icon over a name: wider buttons, with the icon beside the name.
+  const isShort = barH < 46
+  const preferredW = !isShort ? barH : labels === 'icons' ? 64 : 132
   return {
     labels,
-    buttonW: layout === 'fill' ? props.device.w / count : Math.min(barH, props.device.w / count),
+    isShort,
+    buttonW:
+      layout === 'fill' ? props.device.w / count : Math.min(preferredW, props.device.w / count),
     justify:
       layout === 'center'
         ? 'center'
@@ -380,12 +385,17 @@ const nav = computed(() => {
           : count > 2
             ? 'space-between'
             : 'space-evenly',
-    iconSize: labels === 'icons' ? Math.min(48, barH * 0.55) : Math.min(40, barH * 0.4),
-    fontSize:
-      labels === 'text'
+    iconSize: isShort
+      ? Math.min(24, barH * 0.7)
+      : labels === 'icons'
+        ? Math.min(48, barH * 0.55)
+        : Math.min(40, barH * 0.4),
+    fontSize: isShort
+      ? Math.min(Math.max(barH * 0.45, 10), 14)
+      : labels === 'text'
         ? Math.min(Math.max(14 * barScale, 10), 24)
         : Math.min(Math.max(10 * barScale, 9), 16),
-    gap: 5 * Math.min(barScale, 1.5),
+    gap: isShort ? 4 : 5 * Math.min(barScale, 1.5),
     background: colorOf(bar.background),
     line: colorOf(bar.line),
     active: colorOf(bar.active),
@@ -1236,7 +1246,7 @@ const highlight = computed(() => {
       <div
         v-else-if="navShown"
         class="nav"
-        :class="`labels-${nav.labels}`"
+        :class="[`labels-${nav.labels}`, { short: nav.isShort }]"
         :style="{
           top: `${device.h - gridLayout.navBar}px`,
           height: `${gridLayout.navBar}px`,
@@ -1258,7 +1268,7 @@ const highlight = computed(() => {
             }"
           >
             <MdiIcon v-if="nav.labels !== 'text'" :name="b.icon" :size="nav.iconSize" />
-            <span v-if="nav.labels !== 'icons'">{{ b.title.toUpperCase() }}</span>
+            <span v-if="nav.labels !== 'icons'" class="name">{{ b.title.toUpperCase() }}</span>
           </span>
         </div>
       </div>
@@ -3228,6 +3238,20 @@ const highlight = computed(() => {
   font-weight: 500;
   white-space: normal;
   text-align: center;
+}
+
+.nav.short .button {
+  box-sizing: border-box;
+  flex-direction: row;
+  padding: 0 4px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.nav.short .name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .nav .button.on {

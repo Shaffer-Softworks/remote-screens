@@ -14,6 +14,8 @@ export const TOP_BAR = 48
 export const NAV_BAR = 102
 export const COMPACT_NAV_BAR = 66
 export const NAV_RAIL = 104
+/** The lowest height either bar can be set to: `MIN_HEIGHT` of TopBar and NavBar in Layout.kt. */
+export const MIN_BAR_HEIGHT = 24
 export const MODAL_DRAWER = 300
 
 /** Narrower than this is a phone or a small wall panel: a compact navigation bar and no date in the header. */
