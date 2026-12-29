@@ -15,6 +15,8 @@ import itertools
 import subprocess
 import tempfile
 import time
+from pathlib import Path
+
 from PIL import Image, ImageDraw
 from pathlib import Path
 
