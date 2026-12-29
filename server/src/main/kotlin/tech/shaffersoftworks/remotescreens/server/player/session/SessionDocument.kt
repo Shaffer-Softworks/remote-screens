@@ -12,6 +12,7 @@ import tech.shaffersoftworks.remotescreens.server.render.RenderInput
 import tech.shaffersoftworks.remotescreens.server.render.RenderedDoc
 import tech.shaffersoftworks.remotescreens.server.render.ScreenRenderer
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardRenderer
+import tech.shaffersoftworks.remotescreens.server.render.notifications.PanelNotificationRenderer
 import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveAssist
 import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveEnergyDashboard
 import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveMap
@@ -429,14 +430,20 @@ internal class SessionDocument(
      */
     suspend fun showAlert(alert: Alert, logId: String? = null) {
         alerts.openAlert(alert, logId)
-        media.warmCameraStream(camera = alert.camera)
+
+        // A panel draws no camera.
+        if (!link.capabilities.panel) media.warmCameraStream(camera = alert.camera)
 
         val build: suspend () -> RenderedDoc? = {
-            alerts.alert?.let { AlertRenderer.render(
-                alert = it,
-                device = link.device,
-                input = renderInput(RenderData()),
-            ) }
+            alerts.alert?.let { opened ->
+                val input = renderInput(RenderData())
+
+                if (link.capabilities.panel) {
+                    PanelNotificationRenderer.alert(alert = opened, device = link.device, input = input)
+                } else {
+                    AlertRenderer.render(alert = opened, device = link.device, input = input)
+                }
+            }
         }
 
         val renderedDoc = slots.build { build() } ?: return
@@ -451,6 +458,19 @@ internal class SessionDocument(
             wakeOnShow = alert.wake,
             force = true,
         )
+    }
+
+    /** [alert] drawn as a banner, base64, for a panel; null for a tablet, which draws its own. */
+    fun drawBanner(alert: Alert): String? {
+        if (!link.capabilities.panel) return null
+
+        val drawn = PanelNotificationRenderer.banner(
+            alert = alert,
+            device = link.device,
+            input = renderInput(RenderData()),
+        )
+
+        return Base64.getEncoder().encodeToString(drawn.bytes)
     }
 }
 

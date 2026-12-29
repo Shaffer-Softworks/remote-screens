@@ -39,7 +39,6 @@ const {
   screens,
   waiting,
   adopted,
-  adoptedTablets,
   settingsOpen,
   infoDeviceId,
   screenMenu,
@@ -226,7 +225,7 @@ function closeComposer(): void {
             <div class="segmented" role="group" aria-label="Tablet actions">
               <button :class="{ active: intercomOpen }" :aria-expanded="intercomOpen" aria-controls="intercom-desk" @click="intercomOpen = !intercomOpen"><MdiIcon name="microphone-outline" :size="20" /> Intercom</button>
               <button :class="{ active: adbOpen }" :aria-expanded="adbOpen" aria-controls="adb-panel" @click="adbOpen = !adbOpen"><MdiIcon name="console" :size="20" /> ADB</button>
-              <button :disabled="!adoptedTablets.length" @click="notificationTargets = []"><MdiIcon name="bell-outline" :size="20" /> Send notification</button>
+              <button :disabled="!adopted.length" @click="notificationTargets = []"><MdiIcon name="bell-outline" :size="20" /> Send notification</button>
             </div>
           </div>
 
@@ -293,7 +292,7 @@ function closeComposer(): void {
                   <button class="icon quiet" :aria-label="'Actions for ' + p.name" :aria-expanded="menu === p.deviceId" @click.stop="menu = menu === p.deviceId ? null : p.deviceId"><MdiIcon name="dots-vertical" :size="22" /></button>
                   <div v-if="menu === p.deviceId" class="card popup" @click.stop>
                     <button @click="menu = null; infoDeviceId = p.deviceId"><MdiIcon name="information-outline" :size="18" /> Device info</button>
-                    <button v-if="!p.panel" @click="notifyTablet(p)"><MdiIcon name="bell-outline" :size="18" /> Send notification</button>
+                    <button @click="notifyTablet(p)"><MdiIcon name="bell-outline" :size="18" /> Send notification</button>
                     <button @click="rename(p)"><MdiIcon name="pencil-outline" :size="18" /> Rename</button>
                     <button class="danger" @click="forget(p)"><MdiIcon name="link-off" :size="18" /> Unpair</button>
                   </div>

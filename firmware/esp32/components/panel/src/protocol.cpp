@@ -15,6 +15,8 @@ constexpr int CHANNEL_MASK = 0xFF;
 constexpr int PROTOCOL_VERSION = 1;
 constexpr int MAX_PERCENT = 100;
 constexpr int MAX_STANDBY_MINUTES = 240;
+constexpr int MAX_TIMEOUT_S = 24 * 60 * 60;
+constexpr int DEFAULT_BANNER_TIMEOUT_S = 10;
 
 const uint8_t* glyph(char letter) {
     static const uint8_t DIGITS[][GLYPH_HEIGHT] = {
@@ -147,7 +149,8 @@ std::string panelHello(
     int heightDp,
     float density,
     const std::string& token,
-    bool canScroll
+    bool canScroll,
+    bool canNotify
 ) {
     Json message(cJSON_CreateObject());
     cJSON_AddStringToObject(message.root, "type", "hello");
@@ -162,16 +165,25 @@ std::string panelHello(
     cJSON* capabilities = cJSON_AddArrayToObject(message.root, "capabilities");
     cJSON_AddItemToArray(capabilities, cJSON_CreateString("panel"));
     if (canScroll) cJSON_AddItemToArray(capabilities, cJSON_CreateString("panelScroll"));
+    if (canNotify) cJSON_AddItemToArray(capabilities, cJSON_CreateString("notifications"));
     return printed(message);
 }
 
-std::string panelAction(int revision, const std::string& metadata, int page) {
+std::string panelAction(int revision, const std::string& metadata, int page, const char* slot) {
     Json message(cJSON_CreateObject());
     cJSON_AddStringToObject(message.root, "type", "action");
-    cJSON_AddStringToObject(message.root, "slot", "main");
+    cJSON_AddStringToObject(message.root, "slot", slot);
     cJSON_AddNumberToObject(message.root, "rev", revision);
     cJSON_AddStringToObject(message.root, "metadata", metadata.c_str());
     cJSON_AddNumberToObject(message.root, "page", page);
+    return printed(message);
+}
+
+std::string panelNotificationAction(const std::string& id, int button) {
+    Json message(cJSON_CreateObject());
+    cJSON_AddStringToObject(message.root, "type", "notification_action");
+    cJSON_AddStringToObject(message.root, "id", id.c_str());
+    if (button >= 0) cJSON_AddNumberToObject(message.root, "button", button);
     return printed(message);
 }
 
@@ -201,6 +213,28 @@ bool panelTakeSettings(const std::string& json, PanelSettings* settings) {
     read.standbyScreenOff = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(sent, "standbyScreenOff"));
     *settings = read;
     return true;
+}
+
+bool panelTakeAlert(const std::string& json, PanelAlert* alert) {
+    Json message(cJSON_ParseWithLength(json.c_str(), json.size()));
+    if (!cJSON_IsObject(message.root)) return false;
+    alert->timeout = readInt(message.root, "timeout", 0, 0, MAX_TIMEOUT_S);
+    alert->wakesPanel = !cJSON_IsFalse(cJSON_GetObjectItemCaseSensitive(message.root, "wakeOnShow"));
+    alert->restartsTimeout = !cJSON_IsFalse(cJSON_GetObjectItemCaseSensitive(message.root, "restartTimeout"));
+    return true;
+}
+
+bool panelTakeBanner(const std::string& json, PanelBanner* banner) {
+    Json message(cJSON_ParseWithLength(json.c_str(), json.size()));
+    if (!readString(message.root, "id", &banner->id)) return false;
+    if (!readString(message.root, "document", &banner->document)) banner->document.clear();
+    banner->timeout = readInt(message.root, "timeout", DEFAULT_BANNER_TIMEOUT_S, 0, MAX_TIMEOUT_S);
+    return true;
+}
+
+bool panelTakeClose(const std::string& json, std::string* slot) {
+    Json message(cJSON_ParseWithLength(json.c_str(), json.size()));
+    return readString(message.root, "slot", slot);
 }
 
 bool panelTakeWake(const std::string& json, bool* awake) {

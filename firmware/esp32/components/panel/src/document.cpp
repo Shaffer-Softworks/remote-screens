@@ -118,6 +118,7 @@ constexpr int P_COLOR_ID = 4;
 constexpr int P_FONT_SIZE = 5;
 constexpr int P_FONT_WEIGHT = 7;
 constexpr int P_TEXT_ALIGN = 9;
+constexpr int P_MAX_LINES = 11;
 constexpr int P_LETTER_SPACING = 12;
 constexpr int P_LINE_HEIGHT_ADD = 13;
 constexpr int P_LINE_HEIGHT_MULTIPLIER = 14;
@@ -138,6 +139,8 @@ constexpr float ENDLESS = 1.0e6f;
 
 /** How much of what was in sight stays in sight, so that the eye keeps its place. */
 constexpr float SCROLL_OVERLAP = 0.15f;
+/** The size of a text that names none: a document leaves out what is at the library's own default. */
+constexpr float TEXT_SIZE_LEFT_OUT = 36.f;
 constexpr float TEXT_WIDTH_FACTOR = 0.55f;
 constexpr float TEXT_LINE_FACTOR = 1.2f;
 
@@ -302,6 +305,7 @@ void readParameters(Reader* reader, int count, PanelNode* node) {
                 if (id == P_COLOR) node->textColor = static_cast<uint32_t>(value);
                 if (id == P_COLOR_ID) node->textColorId = value;
                 if (id == P_TEXT_ALIGN) node->align = value;
+                if (id == P_MAX_LINES) node->maxLines = std::max(1, value);
                 break;
             }
         }
@@ -697,6 +701,7 @@ bool readNode(Reader* reader, int op, PanelNode* node, PanelDocument* document) 
             break;
         case OP_CORE_TEXT: {
             node->textId = reader->i32();
+            node->fontSize = TEXT_SIZE_LEFT_OUT;
             int count = reader->u16();
             readParameters(reader, count, node);
             break;
@@ -872,6 +877,17 @@ float textLine(const PanelNode* node) {
     return node->fontSize * TEXT_LINE_FACTOR;
 }
 
+/** What a text takes of a room this wide when it goes on in a next line: the longest line, or all their heights. */
+float wrappedText(const PanelDocument* document, const PanelNode* node, float width, bool horizontal) {
+    const std::string* text = document->text(node->textId);
+    if (text == nullptr) return horizontal ? 0.f : textLine(node);
+    std::vector<std::string> lines = panelTextLines(*text, node->fontSize, width, node->maxLines);
+    if (!horizontal) return textLine(node) * static_cast<float>(std::max<size_t>(1, lines.size()));
+    float longest = 0;
+    for (const std::string& line : lines) longest = std::max(longest, panelTextWidth(line.c_str(), node->fontSize));
+    return longest;
+}
+
 struct Frame {
     float x;
     float y;
@@ -920,7 +936,12 @@ float along(const PanelDocument* document, PanelNode* node, Frame inner, bool ho
     if (type == TYPE_EXACT_DP) return value * document->density;
     if (!wraps(node, type)) return available;
     // A least width counts for the text's own size too, so a fit box and its child agree.
-    if (node->op == OP_CORE_TEXT) return horizontal ? std::max(document->resolve(node->minWidth), textWidth(document, node)) : textLine(node);
+    if (node->op == OP_CORE_TEXT) {
+        float size = 0;
+        if (document->wrapsText) size = wrappedText(document, node, inner.w, horizontal);
+        else size = horizontal ? textWidth(document, node) : textLine(node);
+        return horizontal ? std::max(document->resolve(node->minWidth), size) : size;
+    }
     float across = document->resolve(node->padLeft) + document->resolve(node->padRight);
     float down = document->resolve(node->padTop) + document->resolve(node->padBottom);
     Frame room{0, 0, std::max(0.f, inner.w - across), std::max(0.f, inner.h - down)};

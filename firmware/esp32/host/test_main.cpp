@@ -4,6 +4,7 @@
 
 #include "expression.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <fstream>
@@ -1056,6 +1057,38 @@ bool testFixes() {
 
 }  // namespace
 
+/** Where a text goes on in a next line, for an alert. */
+bool testsLines() {
+    constexpr float SIZE = 20.f;
+    auto width = [](const char* words) { return panelTextWidth(words, SIZE); };
+    using Lines = std::vector<std::string>;
+    bool passed = true;
+    passed &= check(panelTextLines("", SIZE, 100, 3).empty(), "no words are no lines");
+    passed &= check(panelTextLines("one two", SIZE, width("one two"), 1) == Lines{"one two"}, "what just fits stays whole");
+    passed &= check(panelTextLines("one two three", SIZE, width("one two"), 3) == Lines{"one two", "three"}, "a line ends at a space");
+    passed &= check(panelTextLines("one\n\ntwo", SIZE, 500, 5) == Lines{"one", "", "two"}, "a new line is kept");
+    passed &= check(panelTextLines("one\ntwo", SIZE, 500, 1) == Lines{"one…"}, "a line that is left out shows");
+    Lines cut = panelTextLines("one two three", SIZE, width("one two"), 1);
+    bool isCut = cut.size() == 1 && cut[0].rfind("one", 0) == 0 && cut[0].find("…") != std::string::npos;
+    passed &= check(isCut && width(cut[0].c_str()) <= width("one two"), "words that are left out show, in the same room");
+    for (const char* words : {"Donaudampfschifffahrt", "ÄÖÜäöüßéÄÖÜäöüßé", "日本語日本語日本語", "a Donaudampfschifffahrt b"}) {
+        for (float room : {1.f, 30.f, 75.f}) {
+            Lines lines = panelTextLines(words, SIZE, room, 100);
+            std::string all;
+            for (const std::string& line : lines) {
+                bool isOneLetter = line.size() <= 3;
+                passed &= check(isOneLetter || panelTextWidth(line.c_str(), SIZE) <= room + 1.f, "a long word is cut to the room");
+                all += line;
+            }
+            std::string expected = words;
+            expected.erase(std::remove(expected.begin(), expected.end(), ' '), expected.end());
+            all.erase(std::remove(all.begin(), all.end(), ' '), all.end());
+            passed &= check(all == expected, "no letter is lost, nor cut in two");
+        }
+    }
+    return passed;
+}
+
 int main() {
     std::string type;
     std::string pairingCode;
@@ -1071,6 +1104,10 @@ int main() {
     std::string hello = panelHello("panel-1", "Kitchen panel", 320, 240, 1.f);
     if (hello.find("\"capabilities\":[\"panel\"]") == std::string::npos || hello.find("token") != std::string::npos) {
         std::cerr << "hello is missing the panel capability\n";
+        return 1;
+    }
+    if (panelHello("panel-1", "Kitchen panel", 320, 240, 1.f, "", true, true).find("[\"panel\",\"panelScroll\",\"notifications\"]") == std::string::npos) {
+        std::cerr << "hello is missing what the panel can do\n";
         return 1;
     }
     std::string token;
@@ -1158,6 +1195,7 @@ int main() {
     std::ifstream fontFile(PANEL_FONT_PATH, std::ios::binary);
     std::vector<uint8_t> fontBytes((std::istreambuf_iterator<char>(fontFile)), std::istreambuf_iterator<char>());
     if (!fontBytes.empty()) panelSetFont(fontBytes.data(), fontBytes.size());
+    if (!testsLines()) return 1;
 
     std::vector<uint32_t> pixels(static_cast<size_t>(document.width * document.height), 0);
     PanelFrame frame;

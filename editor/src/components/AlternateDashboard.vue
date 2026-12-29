@@ -39,7 +39,6 @@ const {
   screens,
   waiting,
   adopted,
-  adoptedTablets,
   infoDeviceId,
   screenMenu,
   creating,
@@ -190,7 +189,7 @@ function openSettings(): void {
             <div class="pill-actions" role="group" aria-label="Tablet actions">
               <button class="ghost" :class="{ active: intercomOpen }" :aria-pressed="intercomOpen" @click="intercomOpen = !intercomOpen">Intercom</button>
               <button class="ghost" :class="{ active: adbOpen }" :aria-pressed="adbOpen" @click="adbOpen = !adbOpen">ADB</button>
-              <button class="ghost" :disabled="!adoptedTablets.length" @click="notificationTargets = []">Send notification</button>
+              <button class="ghost" :disabled="!adopted.length" @click="notificationTargets = []">Send notification</button>
               <a v-if="state.info?.playerApp" class="ghost" href="api/player.apk">Download app ({{ state.info.playerApp }})</a>
               <a v-else class="ghost" :href="playerReleaseUrl(state.info?.version)" target="_blank" rel="noopener">Download app</a>
               <button class="ghost" aria-haspopup="dialog" :aria-expanded="enrolling" @click="enrolling = true">Enroll a tablet</button>
@@ -259,7 +258,7 @@ function openSettings(): void {
                   <button class="icon quiet" :aria-label="'Actions for ' + player.name" :aria-expanded="menu === player.deviceId" @click.stop="menu = menu === player.deviceId ? null : player.deviceId"><MdiIcon name="dots-vertical" :size="22" /></button>
                   <div v-if="menu === player.deviceId" class="card popup" @click.stop>
                     <button @click="menu = null; infoDeviceId = player.deviceId"><MdiIcon name="information-outline" :size="18" /> Device info</button>
-                    <button v-if="!player.panel" @click="notifyTablet(player)"><MdiIcon name="bell-outline" :size="18" /> Send notification</button>
+                    <button @click="notifyTablet(player)"><MdiIcon name="bell-outline" :size="18" /> Send notification</button>
                     <button @click="rename(player)"><MdiIcon name="pencil-outline" :size="18" /> Rename</button>
                     <button class="danger" @click="forget(player)"><MdiIcon name="link-off" :size="18" /> Unpair</button>
                   </div>

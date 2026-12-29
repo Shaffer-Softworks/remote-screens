@@ -9,7 +9,6 @@ import {
   screenWithoutBackgroundTokens,
   type ScreenFile,
 } from '../model/screenFile'
-import { withoutPanels } from '../model/panelSupport'
 import type { PlayerStatus, Screen } from '../model/types'
 import {
   attempt,
@@ -69,8 +68,6 @@ export function useScreenDashboard(
   const screens = computed(() => state.layout?.screens ?? [])
   const waiting = computed(() => state.players.filter(player => !player.screenId))
   const adopted = computed(() => state.players.filter(player => player.screenId))
-  /** Those with the Android app, for what only that does. */
-  const adoptedTablets = computed(() => withoutPanels(adopted.value))
 
   const settingsOpen = ref(false)
   const infoDeviceId = ref<string | null>(null)
@@ -305,7 +302,6 @@ export function useScreenDashboard(
     screens,
     waiting,
     adopted,
-    adoptedTablets,
     settingsOpen,
     infoDeviceId,
     screenMenu,

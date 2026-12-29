@@ -18,9 +18,8 @@ import os
 import subprocess
 import sys
 import time
-from pathlib import Path
-
 from PIL import Image, ImageDraw
+from pathlib import Path
 
 from docs_demo_layout import GRID, NAV, SCREEN_ID, Demo, docs_pages
 

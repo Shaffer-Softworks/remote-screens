@@ -1,5 +1,7 @@
 package tech.shaffersoftworks.remotescreens.server.player.session
 
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import tech.shaffersoftworks.remotescreens.server.notifications.TabletStatus
 import tech.shaffersoftworks.remotescreens.server.player.toAlert
 import tech.shaffersoftworks.remotescreens.server.render.Alert
@@ -10,8 +12,6 @@ import tech.shaffersoftworks.remotescreens.shared.Grid
 import tech.shaffersoftworks.remotescreens.shared.NotificationRequest
 import tech.shaffersoftworks.remotescreens.shared.PlayerMessage
 import tech.shaffersoftworks.remotescreens.shared.ServerMessage
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 /**
  * How one tablet shows a notification, and the banner it shows now. Which tablets get a notification, and the
@@ -31,6 +31,8 @@ internal class SessionBanner(
     private val record: (String, TabletStatus, String?) -> Unit = { _, _, _ -> },
     /** Opens [Alert] in the alert slot under its notification log id. */
     private val showLoggedAlert: suspend (Alert, String?) -> Unit = { alert, _ -> showAlert(alert) },
+    /** The banner as a picture for a panel, or null for a tablet. See [ServerMessage.NotificationBanner.document]. */
+    private val drawBanner: (Alert) -> String? = { null },
 ) {
     private val mutex = Mutex()
 
@@ -39,7 +41,10 @@ internal class SessionBanner(
      * otherwise [DeliveryStatus.SENT]. Throws when sending fails.
      */
     suspend fun deliver(request: NotificationRequest, logId: String? = null): DeliveryStatus {
-        if (!link.capabilities.notifications && (!request.isAlert || !request.wake)) {
+        val capabilities = link.capabilities
+        val isWakingAlert = request.isAlert && request.wake
+
+        if (!capabilities.showsAlerts || (!capabilities.notifications && !isWakingAlert)) {
             return DeliveryStatus.UNSUPPORTED
         }
 
@@ -101,6 +106,7 @@ internal class SessionBanner(
         durationSeconds: Int,
         logId: String?,
     ) {
+        val document = drawBanner(alert)
         val id = alerts.showBanner(shown = alert, durationSeconds = durationSeconds, logId = logId)
 
         if (wake) link.send(ServerMessage.Wake(true))
@@ -118,6 +124,7 @@ internal class SessionBanner(
                     alert.icon ?: if (alert.level == "info") "bell-ring" else "alert",
                 ),
                 topInsetDp = shownScreen.screen()?.let { Grid.topBarHeight(it.topBar) } ?: 0f,
+                document = document,
             ),
         )
     }
