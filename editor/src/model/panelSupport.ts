@@ -19,7 +19,8 @@ export function isForPanelsOnly(screenId: string): boolean {
   return players.length > 0 && players.every(player => player.panel)
 }
 
-const isOnPanel = (screenId: string): boolean => playersOf(screenId).some(player => player.panel)
+/** Whether a panel shows the screen, alone or beside tablets. */
+export const isOnPanel = (screenId: string): boolean => playersOf(screenId).some(player => player.panel)
 
 /** Panels showing the screen whose firmware is from before they could scroll. */
 const withoutScrolling = (screenId: string): PlayerStatus[] =>

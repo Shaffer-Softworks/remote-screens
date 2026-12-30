@@ -1,13 +1,13 @@
 package tech.shaffersoftworks.remotescreens.server.player
 
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
-import tech.shaffersoftworks.remotescreens.shared.VarValue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.slf4j.LoggerFactory
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
+import tech.shaffersoftworks.remotescreens.shared.VarValue
 import java.time.ZonedDateTime
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -26,15 +26,15 @@ interface TickedScreen {
     /** Sends [vars] when the tablet shows a screen. */
     suspend fun sendVars(vars: List<VarValue>)
 
-    /** Switches to the screen's dark or day theme when night begins or ends. */
-    suspend fun applyNightTheme()
+    /** Switches to the screen's dark or day theme, and dims or brightens a panel, when night begins or ends. */
+    suspend fun applyNightSchedule()
 
     /** Timed rebuilds, camera stills that are due, and time-driven vars such as a music playhead. */
     suspend fun advanceTimedContent(states: Map<String, EntityState>)
 }
 
 /**
- * The time-driven loops: at the start of every minute the clock vars and the night theme switch, and once a
+ * The time-driven loops: at the start of every minute the clock vars and the night schedule, and once a
  * second each tablet's timed content. [start] runs them on the connected tablets that [PlayerHub] lists.
  *
  * See docs/SERVER.md.
@@ -69,7 +69,7 @@ class ScreenTicker(
         for (screen in screens) {
             runCatching {
                 screen.sendVars(clockVars)
-                screen.applyNightTheme()
+                screen.applyNightSchedule()
             }.onFailure { exception ->
                 if (exception is CancellationException) throw exception
 

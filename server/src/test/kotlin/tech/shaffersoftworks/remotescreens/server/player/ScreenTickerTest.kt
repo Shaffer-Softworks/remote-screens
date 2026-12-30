@@ -1,5 +1,7 @@
 package tech.shaffersoftworks.remotescreens.server.player
 
+import kotlinx.coroutines.runBlocking
+import org.junit.Test
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoHome
 import tech.shaffersoftworks.remotescreens.server.data.layout.LayoutRepository
@@ -7,8 +9,6 @@ import tech.shaffersoftworks.remotescreens.server.i18n.LanguageRepository
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.shared.ScreenSettings
 import tech.shaffersoftworks.remotescreens.shared.VarValue
-import kotlinx.coroutines.runBlocking
-import org.junit.Test
 import java.nio.file.Files
 import java.time.Clock
 import java.time.LocalDateTime
@@ -43,7 +43,7 @@ class ScreenTickerTest {
             sent += vars
         }
 
-        override suspend fun applyNightTheme() {
+        override suspend fun applyNightSchedule() {
             nightChecks++
             check(!failsAtNight) { "rebuild failed" }
         }
@@ -70,7 +70,26 @@ class ScreenTickerTest {
     }
 
     @Test
-    fun everyMinuteSendsTheTimeAndChecksTheNightTheme() = runBlocking {
+    fun aPanelGetsTheNightBrightnessOnlyInsideTheNightWindow() {
+        val settings = night.copy(brightness = 80, nightBrightness = 5)
+
+        assertEquals(5, clockAt(hour = 23, minute = 0).panelSettingsFor(settings).brightness)
+        assertEquals(5, clockAt(hour = 6, minute = 59).panelSettingsFor(settings).brightness)
+        assertEquals(settings, clockAt(hour = 7, minute = 0).panelSettingsFor(settings))
+        assertEquals(settings, clockAt(hour = 21, minute = 59).panelSettingsFor(settings))
+        val withoutNight = settings.copy(nightStart = null, nightEnd = null)
+        assertEquals(withoutNight, clockAt(hour = 23, minute = 0).panelSettingsFor(withoutNight))
+    }
+
+    @Test
+    fun aPanelInUseIsNeverDarkAtNight() {
+        val settings = night.copy(nightBrightness = 0)
+
+        assertEquals(1, clockAt(hour = 23, minute = 0).panelSettingsFor(settings).brightness)
+    }
+
+    @Test
+    fun everyMinuteSendsTheTimeAndChecksTheNightSchedule() = runBlocking {
         val ticker = ScreenTicker(clockAt(hour = 22, minute = 0)) { emptyMap() }
         val screens = listOf(FakeScreen(), FakeScreen())
 

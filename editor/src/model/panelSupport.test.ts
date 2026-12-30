@@ -112,7 +112,6 @@ describe('a screen for panels alone', () => {
     'Wake on face',
     'listens for a wake word',
     'Tablet sensors',
-    'Night brightness',
     'Kiosk',
   ]
   const EVERYWHERE = [
@@ -125,6 +124,7 @@ describe('a screen for panels alone', () => {
     'Standby brightness',
     'Turn the screen off in',
     'Night mode',
+    'Night brightness',
     'Dark at night',
   ]
 
@@ -142,6 +142,7 @@ describe('a screen for panels alone', () => {
     for (const label of EVERYWHERE) expect(page, label).toContain(label)
     expect(page).toContain('Only ESP32 panels show this screen')
     expect(page).toContain('Rotate Test panel')
+    expect(page).toContain('a backlight that cannot dim')
     expect(JSON.stringify(screen)).toBe(before)
   })
 
@@ -154,6 +155,7 @@ describe('a screen for panels alone', () => {
       for (const label of [...TABLET_ONLY, ...EVERYWHERE]) expect(page, label).toContain(label)
       expect(page).not.toContain('ESP32')
       expect(page.includes('Rotate Test panel')).toBe(devices.includes('panel'))
+      expect(page.includes('a backlight that cannot dim')).toBe(devices.includes('panel'))
       expect(await html(PagePanel, { screen, page: screen.pages[0] })).toContain('Background image')
     },
   )

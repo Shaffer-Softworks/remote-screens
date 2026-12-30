@@ -4,7 +4,7 @@ import { api } from '../api'
 import { MIN_BAR_HEIGHT, MODAL_DRAWER, NARROW, navBar as defaultNavBar, TOP_BAR } from '../model/grid'
 import { BACKGROUND_SWATCHES, DEFAULT_THEME, INK_SWATCHES, themes } from '../model/palette'
 import type { Drawer, DrawerSide, DrawerStyle, NavBar, NavPosition, Screen, ScreensaverSettings } from '../model/types'
-import { isForPanelsOnly } from '../model/panelSupport'
+import { isForPanelsOnly, isOnPanel } from '../model/panelSupport'
 import { state } from '../store'
 import ColorSwatches from './ColorSwatches.vue'
 import PageRulesFields from './PageRulesFields.vue'
@@ -14,6 +14,7 @@ const props = defineProps<{ screen: Screen; deviceWidth?: number }>()
 
 /** Without a tablet to show it, what only a tablet does is left out. The values stay in the screen. */
 const panelsOnly = computed(() => isForPanelsOnly(props.screen.id))
+const onPanel = computed(() => isOnPanel(props.screen.id))
 
 const assistWakeWords = [
   { id: 'okay_nabu', label: 'Okay Nabu' },
@@ -668,7 +669,7 @@ function pin(e: Event): string | null {
           >Until<input v-model="screen.settings.nightEnd" type="time"
         /></label>
       </div>
-      <label v-if="!panelsOnly" class="field">
+      <label class="field">
         Night brightness {{ screen.settings.nightBrightness }}%
         <input
           v-model.number="screen.settings.nightBrightness"
@@ -678,6 +679,10 @@ function pin(e: Event): string | null {
           max="100"
         />
       </label>
+      <p v-if="onPanel" class="note muted">
+        A panel with a backlight that cannot dim, such as the Waveshare 7 inch, stays at full
+        brightness at night. It still goes dark in standby when standby brightness is 0.
+      </p>
       <label class="check"
         ><input v-model="screen.settings.nightDark" type="checkbox" /> Dark at night</label
       >

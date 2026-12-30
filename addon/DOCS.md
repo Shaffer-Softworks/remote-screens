@@ -637,7 +637,7 @@ too. On a shared screen, a tile that the panel leaves out says so in its setting
 | **Cards** | Those of most devices: lights, fans, covers, locks, thermostats, media players, alarms, weather, the history of a sensor and more | Cards of cameras, of people and places on the map, and of energy. A tap does nothing there |
 | **Look** | Your themes, and light and dark | Background photos, gliding text and animations |
 | **Touch** | Taps, and swiping a row or column that is set to scroll | Long presses |
-| **Screen** | Brightness, standby, and night times | Screensaver, Settings page, kiosk lock |
+| **Screen** | Brightness, standby, and night times with their own brightness | Screensaver, Settings page, kiosk lock |
 | **Notifications** | Banners, and alerts with up to three buttons | Camera pictures, and the list of past notifications |
 | **Other** | | Assist, intercom and sound |
 
@@ -655,6 +655,10 @@ too. On a shared screen, a tile that the panel leaves out says so in its setting
   the first touch only wakes the panel.
 - **Change the brightness and standby.** A panel has no Settings page. Brightness, standby, theme and night times are those
   of its screen.
+- **Dim it at night.** In the settings of its screen, tick **Night mode**, set the hours and choose the **Night
+  brightness**. The panel dims when night begins and returns to its normal brightness when it ends. A tap works as by day
+  and does not make it brighter. After the standby time it goes to its standby brightness, at night too. The backlight of
+  the Waveshare 7 inch cannot dim, so that panel stays at full brightness until standby.
 
 ### In Home Assistant
 

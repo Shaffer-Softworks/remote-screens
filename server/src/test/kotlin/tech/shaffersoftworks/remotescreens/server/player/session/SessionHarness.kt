@@ -1,6 +1,16 @@
 package tech.shaffersoftworks.remotescreens.server.player.session
 
-import tech.shaffersoftworks.remotescreens.server.di.ServerFeatures
+import io.ktor.client.HttpClient
+import io.ktor.websocket.Frame
+import io.ktor.websocket.WebSocketExtension
+import io.ktor.websocket.WebSocketSession
+import io.ktor.websocket.readText
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import tech.shaffersoftworks.remotescreens.server.data.apk.PlayerApkRepository
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistant
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.demo.DemoHome
@@ -9,6 +19,7 @@ import tech.shaffersoftworks.remotescreens.server.data.pictures.BackgroundStore
 import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureRepository
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderDataRepository
 import tech.shaffersoftworks.remotescreens.server.data.screensaver.ScreensaverPhotos
+import tech.shaffersoftworks.remotescreens.server.di.ServerFeatures
 import tech.shaffersoftworks.remotescreens.server.i18n.LanguageRepository
 import tech.shaffersoftworks.remotescreens.server.player.PlayerHub
 import tech.shaffersoftworks.remotescreens.server.player.PlayerSession
@@ -26,18 +37,8 @@ import tech.shaffersoftworks.remotescreens.shared.Protocol
 import tech.shaffersoftworks.remotescreens.shared.Screen
 import tech.shaffersoftworks.remotescreens.shared.ServerMessage
 import tech.shaffersoftworks.remotescreens.shared.Tile
-import io.ktor.client.HttpClient
-import io.ktor.websocket.Frame
-import io.ktor.websocket.WebSocketExtension
-import io.ktor.websocket.WebSocketSession
-import io.ktor.websocket.readText
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.channels.Channel
 import java.nio.file.Files
+import java.time.Clock
 import kotlin.coroutines.CoroutineContext
 
 /**
@@ -98,6 +99,7 @@ class SessionHarness(
     capabilities: List<String> = ALL_CAPABILITIES,
     /** The Home Assistant the services talk to: the demo home, or a test's wrapper around it. */
     wrapHome: (DemoHome) -> HomeAssistant = { it },
+    clock: Clock = Clock.systemUTC(),
 ) {
     val homeAssistant = DemoHome()
     private val home = wrapHome(homeAssistant)
@@ -162,7 +164,7 @@ class SessionHarness(
                     i18n = { languageRepository.current() },
                 ),
             ),
-            screenClock = ScreenClock(home, languageRepository),
+            screenClock = ScreenClock(homeAssistant = home, languageRepository = languageRepository, clock = clock),
             scope = scope,
             screensaverPhotos = ScreensaverPhotos(homeAssistant = home, httpClient = httpClient),
         )

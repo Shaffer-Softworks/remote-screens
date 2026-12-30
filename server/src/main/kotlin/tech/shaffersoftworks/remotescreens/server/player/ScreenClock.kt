@@ -6,6 +6,7 @@ import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.shared.ScreenSettings
 import tech.shaffersoftworks.remotescreens.shared.VarValue
 import tech.shaffersoftworks.remotescreens.shared.isDarkAt
+import tech.shaffersoftworks.remotescreens.shared.isNightAt
 import java.time.Clock
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -44,4 +45,19 @@ class ScreenClock(
         } else {
             settings.theme
         }
+
+    /**
+     * [settings] for an ESP32 panel, which does not know the time: at night its brightness is the night brightness.
+     * That is never 0, as a panel in use would then be dark. A tablet gets both and chooses by itself.
+     */
+    fun panelSettingsFor(settings: ScreenSettings): ScreenSettings =
+        if (settings.isNightAt(now().toLocalTime())) {
+            settings.copy(brightness = settings.nightBrightness.coerceAtLeast(DIMMEST_PERCENT))
+        } else {
+            settings
+        }
+
+    private companion object {
+        const val DIMMEST_PERCENT = 1
+    }
 }
