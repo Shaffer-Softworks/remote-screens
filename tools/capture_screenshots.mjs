@@ -1,19 +1,22 @@
 // Captures the README and wiki pictures of the editor from a demo server (see docs/SCREENSHOTS.md).
 // Usage: npm i --no-save playwright && npx playwright install chromium
 //        python3 tools/docs_demo_layout.py
-//        node tools/capture_screenshots.mjs [http://localhost:18099]
+//        node tools/capture_screenshots.mjs [http://localhost:18099 [picture…]]
 import { chromium } from 'playwright'
 import { mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const base = process.argv[2] ?? 'http://localhost:18099'
+/** The pictures to save, or all of them when none is named. */
+const wanted = process.argv.slice(3)
 const out = join(dirname(fileURLToPath(import.meta.url)), '..', 'docs', 'screenshots')
 mkdirSync(out, { recursive: true })
 
 const browser = await chromium.launch()
 const VIEW = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: 'dark' }
 const failures = []
+const saved = new Set()
 
 /** Saves [picture] with rounded, see-through corners and a thin edge, for light and dark pages alike. */
 async function saveFramed(picture, path) {
@@ -34,9 +37,11 @@ async function visit(layout, steps) {
   const page = await context.newPage()
   page.setDefaultTimeout(8000)
   const shot = async (name, target = page) => {
+    if (wanted.length && !wanted.includes(name)) return
     await page.mouse.move(0, 0)
     await page.waitForTimeout(700)
     await saveFramed(await target.screenshot(), join(out, `${name}.png`))
+    saved.add(name)
     console.log(`${name}.png`)
   }
   try {
@@ -154,6 +159,9 @@ await Promise.all([
       const response = await route.fetch()
       await route.fulfill({ response, json: { ...(await response.json()), esp32Panels: true } })
     })
+    // A made-up one, as a real search would show the panels of the network that this runs in.
+    const found = [{ name: 'Remote Screens panel', address: '192.168.1.50', board: 'Sunton ESP32-3248S035C' }]
+    await page.route('**/api/esp32-panels/found', route => route.fulfill({ json: found }))
     await page.reload()
     await page.getByRole('button', { name: 'ESP32 panels' }).click()
     await shot('esp32-panels')
@@ -161,4 +169,5 @@ await Promise.all([
 ])
 
 await browser.close()
-if (failures.length) process.exitCode = 1
+// With only some wanted, a visit for another picture may fail, such as one that needs a paired tablet.
+if (wanted.length ? wanted.some(name => !saved.has(name)) : failures.length) process.exitCode = 1

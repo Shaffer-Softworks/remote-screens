@@ -21,7 +21,8 @@ python3 tools/docs_demo_layout.py
 
 ```sh
 npm i --no-save playwright && npx playwright install chromium    # once
-node tools/capture_screenshots.mjs http://localhost:18099
+node tools/capture_screenshots.mjs http://localhost:18099                # all of them
+node tools/capture_screenshots.mjs http://localhost:18099 esp32-panels   # or only some
 ```
 
 **4. Take the tablet pictures.** Start an emulator of 2560 × 1600 pixels, such as Pixel Tablet, and install the debug app
