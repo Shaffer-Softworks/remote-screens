@@ -24,6 +24,11 @@ data class Esp32Panel(
     val serverId: String? = null,
     /** How far the page is turned to the right on the glass, one of [ROTATIONS]. The board itself does not know. */
     val rotation: Int = 0,
+    /**
+     * Where a tap really is on the glass, in the bridge's own words; null until somebody calibrated the touch. The
+     * board itself does not know.
+     */
+    val correction: String? = null,
 ) {
     /** Leaves out the secrets, so that a log line cannot hold them. */
     override fun toString(): String = "Esp32Panel($deviceId, $name, $address)"
@@ -97,6 +102,31 @@ enum class Esp32PanelState(val word: String) {
     }
 }
 
+/** How it goes with calibrating the touch of a board. The names are the words that the bridge prints. */
+@Serializable
+enum class Esp32CalibrationState(val word: String) {
+    /** The board shows the crosses. */
+    @SerialName("running")
+    RUNNING("running"),
+
+    @SerialName("done")
+    DONE("done"),
+
+    /** The taps were not where the crosses are. The touch is as it was. */
+    @SerialName("failed")
+    FAILED("failed"),
+
+    /** Somebody stopped it, nobody tapped, or the board was gone. The touch is as it was. */
+    @SerialName("stopped")
+    STOPPED("stopped"),
+    ;
+
+    companion object {
+        /** The state for a [word] of the bridge, or null for one that this add-on does not know. */
+        fun of(word: String): Esp32CalibrationState? = entries.firstOrNull { it.word == word }
+    }
+}
+
 /** What the editor shows about a board. */
 @Serializable
 data class Esp32PanelStatus(
@@ -113,4 +143,8 @@ data class Esp32PanelStatus(
     /** The board's own size in pixels, whichever way the page is turned; 0 until it has connected. */
     val width: Int = 0,
     val height: Int = 0,
+    /** Whether its taps are corrected. */
+    @SerialName("calibrated") val isCalibrated: Boolean = false,
+    /** How the last calibration went; null when there was none since the add-on started. */
+    val calibration: Esp32CalibrationState? = null,
 )

@@ -5,7 +5,7 @@ import { dashboardPlayers, dashboardScreens, dashboardThemes } from '../../dev/d
 import Esp32PanelsDialog from '../components/Esp32PanelsDialog.vue'
 import ScreensView from '../components/ScreensView.vue'
 import { state } from '../store'
-import { canAskForCode, codeDigits, hasOtherShape, panelMessage, panelsToAdd, ROTATIONS, rotationName } from './esp32Panel'
+import { calibrationButtons, calibrationMessage, canAskForCode, codeDigits, hasOtherShape, panelMessage, panelsToAdd, ROTATIONS, rotationName } from './esp32Panel'
 import { setThemes } from './palette'
 
 vi.mock('./icons', () => ({ iconPath: () => '' }))
@@ -74,6 +74,22 @@ describe('ESP32 panels', () => {
     expect(hasOtherShape({ widthDp: 480, heightDp: 320 }, {})).toBe(false)
     expect(hasOtherShape({ widthDp: 480, heightDp: 480 }, tall)).toBe(false)
     expect(hasOtherShape(undefined, tall)).toBe(false)
+  })
+
+  it('offers what can be done about the touch', () => {
+    const connected = { state: 'connected', calibrated: false } as const
+    expect(calibrationButtons({ state: 'connected' })).toEqual([])
+    expect(calibrationButtons(connected)).toEqual(['calibrate'])
+    expect(calibrationButtons({ ...connected, calibration: 'running' })).toEqual(['stop'])
+    expect(calibrationButtons({ ...connected, calibrated: true, calibration: 'done' })).toEqual(['calibrate', 'reset'])
+    expect(calibrationButtons({ state: 'offline', calibrated: true })).toEqual(['reset'])
+    expect(calibrationButtons({ state: 'unpaired', calibrated: false })).toEqual([])
+  })
+
+  it('says how a calibration goes', () => {
+    expect(calibrationMessage({})).toBe('')
+    expect(calibrationMessage({ calibration: null })).toBe('')
+    expect(calibrationMessage({ calibration: 'failed' })).toContain('nothing has changed')
   })
 
   it('shows the button only where the add-on can run panels', async () => {

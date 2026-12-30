@@ -64,9 +64,9 @@ class Esp32PanelService(
     private val running = ConcurrentHashMap<String, Running>()
     private val states = ConcurrentHashMap<String, Esp32BridgeEvent.State>()
     private val sizes = ConcurrentHashMap<String, Esp32BridgeEvent.Size>()
+    private val calibrations = ConcurrentHashMap<String, Esp32CalibrationState>()
     private val mutex = Mutex()
     private val boards = Mutex()
-    private val random = SecureRandom()
 
     /** Whether boards can be added here. */
     val isAvailable: Boolean get() = launcher != null
@@ -149,6 +149,38 @@ class Esp32PanelService(
         return status(requirePanel(deviceId))
     }
 
+    /**
+     * Shows crosses on the board [deviceId], for somebody to tap. Its touch changes only when all of them were tapped
+     * right, and the page comes back by itself. The status says how it goes.
+     */
+    suspend fun calibrate(deviceId: String): Esp32PanelStatus {
+        val panel = requirePanel(deviceId)
+        check(stateOf(deviceId).state == Esp32PanelState.CONNECTED) { "The panel is not connected" }
+        calibrations.remove(deviceId)
+        running[deviceId]?.bridge?.calibrate()
+
+        return status(panel)
+    }
+
+    /** Brings the page back on the board [deviceId]. Its touch stays as it was before the calibration. */
+    suspend fun stopCalibration(deviceId: String): Esp32PanelStatus {
+        val panel = requirePanel(deviceId)
+
+        if (calibrations[deviceId] == Esp32CalibrationState.RUNNING) running[deviceId]?.bridge?.stopCalibration()
+
+        return status(panel)
+    }
+
+    /** Forgets what a calibration of the board [deviceId] came to. */
+    fun resetCalibration(deviceId: String): Esp32PanelStatus {
+        requirePanel(deviceId)
+        repository.update(deviceId) { it.copy(correction = null) }
+        calibrations.remove(deviceId)
+        running[deviceId]?.bridge?.dropCorrection()
+
+        return status(requirePanel(deviceId))
+    }
+
     /** Stops the bridge of the board [deviceId] and forgets its key and its token. Does nothing for a tablet. */
     suspend fun remove(deviceId: String): Unit = mutex.withLock {
         if (repository.panel(deviceId) == null) return
@@ -158,6 +190,7 @@ class Esp32PanelService(
         repository.remove(deviceId)
         states.remove(deviceId)
         sizes.remove(deviceId)
+        calibrations.remove(deviceId)
         players.remove(deviceId)
     }
 
@@ -183,10 +216,19 @@ class Esp32PanelService(
                 states[deviceId] = event
                 followBoard(deviceId)
 
+                // A bridge that crashed cannot say that its calibration is over.
+                if (event.state == Esp32PanelState.OFFLINE) {
+                    calibrations.replace(deviceId, Esp32CalibrationState.RUNNING, Esp32CalibrationState.STOPPED)
+                }
+
                 if (event.state == Esp32PanelState.CONNECTED) giveScreen(deviceId)
             }
 
             is Esp32BridgeEvent.Size -> sizes[deviceId] = event
+
+            is Esp32BridgeEvent.Calibration -> calibrations[deviceId] = event.state
+
+            is Esp32BridgeEvent.Correction -> repository.update(deviceId) { it.copy(correction = event.correction) }
 
             is Esp32BridgeEvent.Key -> repository.update(deviceId) { it.copy(key = event.key) }
 
@@ -232,14 +274,6 @@ class Esp32PanelService(
     private fun requirePanel(deviceId: String): Esp32Panel =
         requireNotNull(repository.panel(deviceId)) { "There is no such panel" }
 
-    /** The bridge itself refuses an address outside the local network. */
-    private fun requireAddress(address: String) {
-        val port = address.substringAfter(':', missingDelimiterValue = "1").toIntOrNull()
-        val isRight = address.length <= MAX_ADDRESS_LENGTH && ADDRESS.matches(address) && port in 1..MAX_PORT
-
-        require(isRight) { "Enter the address that the panel shows, such as 192.168.1.50" }
-    }
-
     private fun stateOf(deviceId: String): Esp32BridgeEvent.State =
         states[deviceId] ?: Esp32BridgeEvent.State(Esp32PanelState.STARTING, waitSeconds = 0)
 
@@ -257,12 +291,22 @@ class Esp32PanelService(
             rotation = panel.rotation,
             width = size?.width ?: 0,
             height = size?.height ?: 0,
+            isCalibrated = panel.correction != null,
+            calibration = calibrations[panel.deviceId],
         )
     }
+}
 
-    private fun newDeviceId(): String {
-        val bytes = ByteArray(DEVICE_ID_BYTES).also(random::nextBytes)
+/** The bridge itself refuses an address outside the local network. */
+private fun requireAddress(address: String) {
+    val port = address.substringAfter(':', missingDelimiterValue = "1").toIntOrNull()
+    val isRight = address.length <= MAX_ADDRESS_LENGTH && ADDRESS.matches(address) && port in 1..MAX_PORT
 
-        return "esp32-" + HexFormat.of().formatHex(bytes)
-    }
+    require(isRight) { "Enter the address that the panel shows, such as 192.168.1.50" }
+}
+
+private fun newDeviceId(): String {
+    val bytes = ByteArray(DEVICE_ID_BYTES).also(SecureRandom()::nextBytes)
+
+    return "esp32-" + HexFormat.of().formatHex(bytes)
 }

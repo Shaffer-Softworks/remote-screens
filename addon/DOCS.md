@@ -660,6 +660,22 @@ too. On a shared screen, a tile that the panel leaves out says so in its setting
   and does not make it brighter. After the standby time it goes to its standby brightness, at night too. The backlight of
   the Waveshare 7 inch cannot dim, so that panel stays at full brightness until standby.
 
+### Calibrate the touch
+
+Do this if the panel does something else than what you tap. The QDtech board may need it, because its screen feels pressure
+and every one is a little different. The other boards rarely do.
+
+1. Press **ESP32 panels** beside **Enroll a tablet**.
+2. Press **Calibrate touch** beside the panel. It has to be connected.
+3. The panel shows a cross. Tap it right in the middle, with a fingernail or a blunt pen.
+4. Do the same for each next cross. There are six.
+5. The panel says **Touch is calibrated**, and your page comes back.
+
+The correction stays after a restart, and when you turn the page. Unpairing or removing the panel forgets it.
+
+**Did it not work?** The touch only changes when all six taps are right, so you can try again. To stop halfway, press **Stop**
+in the editor, or leave the panel alone for a minute. To go back to how the panel came, press **Reset touch**.
+
 ### In Home Assistant
 
 The panel's firmware is made with ESPHome, so Home Assistant finds it by itself under **Settings → Devices & services**.
@@ -694,6 +710,7 @@ The panel works without this step, but then you get no updates over Wi-Fi.
 | **This panel needs an update** | Install the current firmware, then pair it |
 | **This panel's firmware is newer than this add-on** | Update the add-on |
 | An empty space where something should be | A panel cannot draw that part. See [what a panel can show](#what-a-panel-can-show) |
+| A tap does something else than what you tap | [Calibrate the touch](#calibrate-the-touch) |
 | It does not scroll, or you cannot reach the end of a card | Update the firmware. Firmware from before December 2026 cannot scroll |
 
 ### Security

@@ -18,11 +18,13 @@
  * output, one line at a time, so no key is in a file or on the command line.
  *
  * In, first the settings as `name value`: `server`, `name`, `device`, `board`, `rotation` in degrees, and when the
- * panel is paired `key`, `token` and `server_id`. Then `start`. After that `pair` for a new code on the panel, `code` with
- * what somebody typed, and `rotation` to turn the page.
+ * panel is paired `key`, `token` and `server_id`, and `correction` as it was given out before. Then `start`. After that
+ * `pair` for a new code on the panel, `code` with what somebody typed, `rotation` to turn the page, `calibrate` to show
+ * the crosses, `stop_calibration`, and `correction`, which is empty to take it away.
  *
  * Out: `status` with one of the words below and for `wait` the seconds, `size` with the panel's own width and height, `key`
- * and `token` with what has to be kept, and `log`. The program ends when its input does, so it never outlives the server.
+ * and `token` with what has to be kept, `calibration` with how that goes, `correction` with what has to be kept of it, and
+ * `log`. The program ends when its input does, so it never outlives the server.
  */
 namespace {
 
@@ -54,6 +56,16 @@ const char* wordOf(BoardStatus status) {
         case BoardStatus::CONNECTED: return "connected";
     }
     return "offline";
+}
+
+const char* wordOf(Calibration::Outcome outcome) {
+    switch (outcome) {
+        case Calibration::Outcome::RUNNING: return "running";
+        case Calibration::Outcome::DONE: return "done";
+        case Calibration::Outcome::FAILED: return "failed";
+        case Calibration::Outcome::STOPPED: return "stopped";
+    }
+    return "stopped";
 }
 
 /** Whole lines from standard input, without waiting for them. */
@@ -132,6 +144,7 @@ int main(int count, char** arguments) {
     settings.deviceId = chosen["device"];
     if (!chosen["name"].empty()) settings.name = chosen["name"];
     settings.rotation = std::atoi(chosen["rotation"].c_str());
+    Correction::read(chosen["correction"], &settings.correction);
     std::string board = chosen["board"];
     bool isKeyRight = chosen["key"].empty() || mirror::readKey(chosen["key"], &settings.key);
     if (settings.server.empty() || settings.deviceId.empty() || board.empty() || !isKeyRight) {
@@ -145,6 +158,8 @@ int main(int count, char** arguments) {
     bridge.log = [](const std::string& line) { say("log " + line); };
     bridge.boardAddress = [&board] { return board; };
     bridge.savePairing = [](const PanelPairing& pairing) { say("token " + pairing.token + " " + pairing.serverId); };
+    bridge.onCalibration = [](Calibration::Outcome outcome) { say(std::string("calibration ") + wordOf(outcome)); };
+    bridge.saveCorrection = [](const Correction& correction) { say("correction " + correction.text()); };
     bridge.board.onKey = [](const mirror::Key& key) { say("key " + mirror::writeKey(key)); };
     bridge.board.onStatus = [&bridge](BoardStatus status) {
         std::string seconds = status == BoardStatus::HAS_TO_WAIT ? " " + std::to_string(bridge.board.waitSeconds()) : "";
@@ -160,6 +175,13 @@ int main(int count, char** arguments) {
             if (word == "pair") bridge.board.pair();
             if (word == "code") bridge.board.typeCode(rest, now());
             if (word == "rotation") bridge.rotate(std::atoi(rest.c_str()));
+            if (word == "calibrate") bridge.calibrate();
+            if (word == "stop_calibration") bridge.stopCalibration();
+            if (word == "correction") {
+                Correction next;
+                Correction::read(rest, &next);
+                bridge.correct(next);
+            }
         }
         bridge.step(WAIT_MS);
     }

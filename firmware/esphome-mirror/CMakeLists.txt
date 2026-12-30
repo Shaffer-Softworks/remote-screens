@@ -43,6 +43,7 @@ add_library(mirror_common STATIC
     ${COMPONENT}/secure.cpp
     bridge/board_link.cpp
     bridge/bridge.cpp
+    bridge/calibration.cpp
     bridge/random.cpp
     ${MIRROR}/bridge/page.cpp
     ${MIRROR}/bridge/server_link.cpp

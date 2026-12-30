@@ -247,6 +247,7 @@ struct World {
         settings.width = width;
         settings.height = height;
         settings.rotation = rotation;
+        settings.correction = correction;
         bridge = std::make_unique<Bridge>(settings, saved);
         bridge->nowMs = [this] { return nowUs / 1000; };
         bridge->log = [this](const std::string& line) { log.push_back(line); };
@@ -320,6 +321,7 @@ struct World {
     FakeServer server;
     std::unique_ptr<Bridge> bridge;
     PanelPairing saved;
+    Correction correction;
     BoardStatus status = BoardStatus::OFFLINE;
     std::vector<std::string> log;
 };
@@ -1445,6 +1447,203 @@ void testAlertsWithoutTheBoard() {
     world.until(isPage, "and then runs out", 25 * 1000);
 }
 
+/** A touchscreen that says a place too far in, and somebody who taps the crosses. All places are on the glass. */
+struct Taps {
+    explicit Taps(World* world) : world(world) {
+        world->bridge->onCalibration = [this](Calibration::Outcome next) { outcomes.push_back(next); };
+        world->bridge->saveCorrection = [this](const Correction& next) { kept = next.text(); };
+    }
+
+    /** What the board says about a finger at a place. */
+    std::pair<int, int> said(std::pair<int, int> at) const {
+        return {static_cast<int>(at.first * 0.86) + world->width / 20, static_cast<int>(at.second * 0.9) + world->height / 25};
+    }
+
+    void tap(std::pair<int, int> at) {
+        auto wrong = said(at);
+        world->hardware.touch(true, wrong.first, wrong.second);
+        world->run(60);
+        world->hardware.move(wrong.first + 3, wrong.second - 3);
+        world->run(60);
+        world->hardware.touch(false, wrong.first, wrong.second);
+        world->run(150);
+    }
+
+    /** The crosses as they are on the glass, in their order. */
+    std::vector<std::pair<int, int>> crosses(int degrees) const {
+        int width = degrees % 180 == 0 ? world->width : world->height;
+        int height = degrees % 180 == 0 ? world->height : world->width;
+        std::vector<std::pair<int, int>> places;
+        for (const auto& place : Calibration::targets(width, height)) places.push_back(onGlass(degrees, width, height, place.first, place.second));
+        return places;
+    }
+
+    bool isLast(Calibration::Outcome wanted) const { return !outcomes.empty() && outcomes.back() == wanted; }
+
+    World* world;
+    std::vector<Calibration::Outcome> outcomes;
+    std::string kept;
+};
+
+void testCalibration() {
+    for (int degrees : {0, 90, 180, 270}) {
+        World world(KEY, degrees);
+        std::string at = " at " + std::to_string(degrees) + " degrees";
+        PanelDocument& page = world.pages.document;
+        Picture shown;
+        Turn(degrees, world.width, world.height).toGlass(world.pages.direct(0), &shown);
+        auto isPage = [&] { return world.hardware.glass == shown; };
+        if (!world.greets(at)) return;
+        world.server.say("{\"type\":\"welcome\",\"token\":\"secret\",\"serverId\":\"server\"}");
+        world.sendPage();
+        if (!world.until(isPage, "the page is on the glass" + at)) return;
+        Taps taps(&world);
+        world.server.took("");
+        world.bridge->calibrate();
+        world.run(200);
+        check(!isPage() && world.hardware.brightness == 100, "a cross takes the place of the page" + at);
+        auto crosses = taps.crosses(degrees);
+        for (size_t number = 0; number < crosses.size(); number++) {
+            check(taps.kept.empty() && taps.isLast(Calibration::Outcome::RUNNING), "nothing changes before the last cross" + at);
+            auto [x, y] = crosses[number];
+            check(world.hardware.glass[static_cast<size_t>(y * world.width + x)] == 0xEFBE, "the cross is where it is tapped" + at);
+            Picture before = world.hardware.glass;
+            taps.tap(crosses[number]);
+            check(world.hardware.glass != before, "the next one comes" + at);
+        }
+        check(taps.isLast(Calibration::Outcome::DONE), "the calibration is done" + at);
+        check(world.server.took("\"action\"") == 0, "the page got none of the taps" + at);
+        world.until(isPage, "the page comes back" + at, 5000);
+        check(taps.outcomes.size() == 2, "it says so once" + at);
+
+        // A finger at each corner of the page comes out near there.
+        Correction correction;
+        if (!check(Correction::read(taps.kept, &correction), "what is kept can be read: " + taps.kept)) return;
+        check(correction.text() == taps.kept, "and stays the same");
+        for (int x : {10, world.width / 2, world.width - 10}) {
+            for (int y : {10, world.height / 2, world.height - 10}) {
+                auto wrong = taps.said({x, y});
+                mirror::Touch right = correction.apply({true, wrong.first, wrong.second});
+                check(std::abs(right.x - x) <= 4 && std::abs(right.y - y) <= 4, "a tap lands where it should" + at);
+            }
+        }
+        auto lamp = world.pages.find("lamp|");
+        taps.tap(onGlass(degrees, page.width, page.height, lamp.first, lamp.second));
+        check(world.server.took("lamp|") == 1, "a tile gets the tap that is on it" + at);
+
+        // As after a restart of the add-on, with what was kept.
+        auto tapsLamp = [&] {
+            world.server.took("");
+            taps.tap(onGlass(degrees, page.width, page.height, lamp.first, lamp.second));
+            return world.server.took("lamp|") == 1;
+        };
+        world.correction = correction;
+        world.startBridge();
+        if (!world.greets(at)) return;
+        world.server.say("{\"type\":\"welcome\",\"serverId\":\"server\"}");
+        world.sendPage();
+        world.until(isPage, "the page is back after a restart" + at);
+        world.run(500);
+        check(tapsLamp(), "a kept correction is used after a restart" + at);
+    }
+}
+
+/** Whatever goes wrong, the page comes back and the touch is as it was. */
+void testBrokenCalibration() {
+    World world;
+    Notifications sent;
+    if (!world.begin()) return;
+    const Picture page = world.pages.direct(0);
+    auto isPage = [&] { return world.hardware.glass == page; };
+    auto lamp = world.pages.find("lamp|");
+    Taps taps(&world);
+    auto crosses = taps.crosses(0);
+    auto begins = [&] {
+        world.bridge->calibrate();
+        world.run(200);
+        check(!isPage() && taps.isLast(Calibration::Outcome::RUNNING), "a calibration begins");
+    };
+    auto ends = [&](Calibration::Outcome wanted, const std::string& what) {
+        world.until([&] { return taps.isLast(wanted); }, what, 65 * 1000);
+        world.until(isPage, "the page comes back: " + what, 5000);
+        world.server.took("");
+        world.hardware.touch(true, lamp.first, lamp.second);
+        world.run(100);
+        world.hardware.touch(false, lamp.first, lamp.second);
+        world.run(400);
+        check(world.server.took("lamp|") == 1 && taps.kept.empty(), "the touch is as it was: " + what);
+    };
+
+    begins();
+    taps.tap(crosses[0]);
+    world.bridge->stopCalibration();
+    ends(Calibration::Outcome::STOPPED, "stopped from the editor");
+
+    begins();
+    ends(Calibration::Outcome::STOPPED, "nobody taps");
+
+    begins();
+    for (int count = 0; count < 5; count++) taps.tap(crosses[0]);
+    ends(Calibration::Outcome::FAILED, "all taps in one place");
+
+    begins();
+    for (int number : {0, 1, 2, 4, 3}) taps.tap(crosses[static_cast<size_t>(number)]);
+    ends(Calibration::Outcome::FAILED, "taps in the wrong order");
+
+    begins();
+    for (int number : {0, 1, 2, 3, 4, 0}) taps.tap(crosses[static_cast<size_t>(number)]);
+    ends(Calibration::Outcome::FAILED, "the check is missed");
+
+    begins();
+    Picture first = world.hardware.glass;
+    world.hardware.touch(true, 40, 60);
+    world.run(50);
+    world.hardware.move(200, 300);
+    world.run(50);
+    world.hardware.touch(false, 200, 300);
+    world.run(200);
+    check(world.hardware.glass == first, "a swipe is no tap");
+    // Two taps faster than the next cross comes: the second was meant for the first one.
+    for (int count = 0; count < 2; count++) {
+        world.hardware.touch(true, 48, 72);
+        world.hardware.touch(false, 48, 72);
+    }
+    world.run(200);
+    Picture second = world.hardware.glass;
+    world.bridge->stopCalibration();
+    begins();
+    taps.tap({48, 72});
+    check(world.hardware.glass == second, "a finger that bounces counts once");
+    world.server.say(Notifications::alertOf(sent.alert, 3));
+    world.until([&] { return taps.isLast(Calibration::Outcome::STOPPED); }, "an alert ends it", 1000);
+    world.run(300);
+    Picture alert = world.hardware.glass;
+    world.bridge->calibrate();
+    world.run(300);
+    check(taps.isLast(Calibration::Outcome::STOPPED) && world.hardware.glass == alert, "and none begins over an alert");
+}
+
+void testCorrections() {
+    Correction correction;
+    for (const char* text : {
+             "", "320 480", "320 480 1 0 0 0 1", "0 0 1 0 0 0 1 0", "320 480 0 0 0 0 1 0", "320 480 -1 0 319 0 1 0", "320 480 1 0 200 0 1 0",
+             "320 480 1 0.5 0 0 1 0", "320 480 nan 0 0 0 1 0", "320 480 1 0 inf 0 1 0", "320 480 9 0 -1280 0 1 0",
+         }) {
+        check(!Correction::read(text, &correction) && !correction.isSet(), std::string("refused: ") + text);
+    }
+    check(Correction::read("320 480 1.1 0 -16 0 0.9 20", &correction) && correction.isSet(), "a right one is taken");
+    mirror::Touch edge = correction.apply({true, 0, 479, 7, true});
+    check(edge.x == 0 && edge.y == 451 && edge.frame == 7 && edge.isMove, "it stays on the glass, and the rest of the touch is kept");
+    for (int side : {120, 240, 480, 800}) {
+        for (int other : {120, 320, 480, 1280}) {
+            SimulatedHardware hardware(side, other, [] { return int64_t{0}; });
+            Calibration calibration(side, other, [](const mirror::Touch& touch) { return touch; }, 0);
+            calibration.draw(&hardware);
+            check(hardware.pixelsShown == side * other, "the crosses fit any glass");
+        }
+    }
+}
+
 /** With a word it runs only the tests that have it in their names. */
 int main(int count, char** arguments) {
     std::signal(SIGPIPE, SIG_IGN);
@@ -1465,6 +1664,9 @@ int main(int count, char** arguments) {
         {"turning", testTurn},
         {"rotation", testRotation},
         {"a page on its side", testSideways},
+        {"calibration", testCalibration},
+        {"broken off", testBrokenCalibration},
+        {"corrections", testCorrections},
         {"waiting for a page", testWaiting},
         {"refusal and long messages", testRefusal},
         {"a large screen", testLargeScreen},

@@ -30,6 +30,10 @@ while read -r name value; do
     key) paired=1 ;;
     start) if [ -n "${"$"}paired" ]; then echo "size 320 480"; echo "status connected"; else echo "status unpaired"; fi ;;
     pair) echo "status waiting_for_code" ;;
+    calibrate)
+      echo "calibration running"
+      if [ -e "${"$"}0.tapped" ]; then echo "correction 320 480 1 0 5 0 1 5"; echo "calibration done"; fi ;;
+    stop_calibration) echo "calibration stopped" ;;
     code)
       if [ "${"$"}value" = 123456 ]; then
         echo "status waiting_for_tap"; echo "key abc123"; echo "status connected"; echo "token tok server-1"
@@ -176,6 +180,55 @@ class Esp32PanelServiceTest {
 
         assertFailsWith<IllegalArgumentException> { service.rotate("tablet", rotation = 90) }
         assertEquals(90, repository().panels.value.single().rotation)
+    }
+
+    @Test
+    fun `a calibration is kept and reaches the next bridge until it is reset`() = runBlocking {
+        repository().add(pairedPanel())
+        val service = service()
+        assertFailsWith<IllegalStateException> { service.calibrate("esp32-1") }
+        assertFailsWith<IllegalArgumentException> { service.calibrate("tablet") }
+        service.start()
+        service.waitFor("esp32-1", Esp32PanelState.CONNECTED)
+        assertFalse(service.statuses().single().isCalibrated)
+
+        File("$script.tapped").createNewFile()
+        service.calibrate("esp32-1")
+        waitUntil { service.statuses().single().calibration == Esp32CalibrationState.DONE }
+        assertTrue(service.statuses().single().isCalibrated)
+        assertEquals("320 480 1 0 5 0 1 5", repository().panels.value.single().correction)
+
+        File("$script.crash").createNewFile()
+        service.rotate("esp32-1", rotation = 90)
+        waitUntil { File("$script.input").readLines().contains("correction 320 480 1 0 5 0 1 5") }
+        service.waitFor("esp32-1", Esp32PanelState.CONNECTED)
+
+        assertFalse(service.resetCalibration("esp32-1").isCalibrated)
+        waitUntil { File("$script.input").readLines().contains("correction ") }
+        assertNull(service.statuses().single().calibration)
+        assertEquals(pairedPanel().copy(rotation = 90), repository().panels.value.single())
+    }
+
+    @Test
+    fun `a calibration that is broken off changes nothing`() = runBlocking {
+        repository().add(pairedPanel())
+        val service = service()
+        service.start()
+        service.waitFor("esp32-1", Esp32PanelState.CONNECTED)
+
+        service.stopCalibration("esp32-1")
+        service.calibrate("esp32-1")
+        waitUntil { service.statuses().single().calibration == Esp32CalibrationState.RUNNING }
+        service.stopCalibration("esp32-1")
+        waitUntil { service.statuses().single().calibration == Esp32CalibrationState.STOPPED }
+        assertEquals(1, File("$script.input").readLines().count { it.startsWith("stop_calibration") })
+
+        service.calibrate("esp32-1")
+        waitUntil { service.statuses().single().calibration == Esp32CalibrationState.RUNNING }
+        File("$script.crash").createNewFile()
+        service.rotate("esp32-1", rotation = 90)
+        waitUntil { service.statuses().single().calibration == Esp32CalibrationState.STOPPED }
+        assertFalse(service.statuses().single().isCalibrated)
     }
 
     @Test
