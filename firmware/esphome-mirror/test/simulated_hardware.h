@@ -44,6 +44,12 @@ public:
         return canSave;
     }
 
+    bool saveTurn(int next) override {
+        if (canSave) turn = next;
+        turnsSaved++;
+        return canSave;
+    }
+
     /** Presses or lets go, as the finger would with the frame on the glass. */
     void touch(bool isDown, int x, int y) { touches.push_back({isDown, x, y, frame}); }
     void move(int x, int y) { touches.push_back({true, x, y, frame, true}); }
@@ -58,6 +64,8 @@ public:
 
     /** What is left after a restart. */
     mirror::Key key{};
+    int turn = 0;
+    int turnsSaved = 0;
     bool canSave = true;
     std::deque<mirror::Touch> touches;
     std::vector<std::string> lines;

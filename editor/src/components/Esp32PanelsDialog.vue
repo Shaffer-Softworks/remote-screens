@@ -227,7 +227,7 @@ async function remove(panel: Esp32PanelStatus): Promise<void> {
 
       <p v-if="panels.length" class="muted">
         Rotation turns the page to the right. Messages that the panel draws itself, such as its pairing
-        code, stay as they are.
+        code, turn too once its firmware is up to date.
       </p>
       <p v-if="panels.some(panel => panel.calibrated !== undefined)" class="muted">
         Calibrate touch if taps land next to what you tap.

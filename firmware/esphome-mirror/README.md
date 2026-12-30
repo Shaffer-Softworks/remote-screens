@@ -42,6 +42,9 @@ The Waveshare file in `examples` is for another board, the ESP32-S3 with a 4 inc
 - The board says in its greeting whether it tells where a finger moves to. Rows and columns scroll then, by about their own
   length for each swipe. In them a tap counts when the finger lets go, and elsewhere at once, as before. Firmware from
   before this keeps working, without scrolling.
+- The greeting also says whether the board can turn what it draws itself: its messages, the pairing code and the clock on
+  them. The bridge then tells it how far the page is turned, already before the code is shown, and the board remembers it
+  over a restart. Firmware from before this shows them upright, as ever.
 - The bridge can correct where a touch is. With `calibrate` it shows crosses in place of the page and works out the
   correction from the taps, in the board's own pixels, so it holds for every rotation. A last tap has to come out right
   before it counts. The add-on keeps it, and the board knows nothing of it, so this needs no new firmware.
@@ -117,4 +120,4 @@ cmake -S . -B build -DPANEL_SANITIZE=ON && cmake --build build && ./build/bridge
 ```
 
 The add-on's image builds the bridge from what `tools/package_esp32_bridge.sh` packs. To let a server on your computer use
-one, put `mirror_bridge` and `Roboto-Regular.ttf` in a folder and set `REMOTE_SCREENS_ESP32_BRIDGE` to it.
+one, put `mirror_bridge` and the fonts from `../esp32/fonts` in a folder and set `REMOTE_SCREENS_ESP32_BRIDGE` to it.

@@ -2,16 +2,6 @@
 
 package tech.shaffersoftworks.remotescreens.server.render.tiles
 
-import tech.shaffersoftworks.remotescreens.server.render.DocContext
-import tech.shaffersoftworks.remotescreens.server.render.HaRenderFlags
-import tech.shaffersoftworks.remotescreens.server.render.theme.Role
-import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
-import tech.shaffersoftworks.remotescreens.server.render.Vars
-import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
-import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
-import tech.shaffersoftworks.remotescreens.server.render.widgets.label
-import tech.shaffersoftworks.remotescreens.server.render.widgets.levelBar
-
 import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcColor
 import androidx.compose.remote.creation.dsl.RcColumnVerticalPositioning
@@ -29,6 +19,17 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.ControlVerb
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.LightColorMode
+import tech.shaffersoftworks.remotescreens.server.render.DocContext
+import tech.shaffersoftworks.remotescreens.server.render.EntityPresenter
+import tech.shaffersoftworks.remotescreens.server.render.HaRenderFlags
+import tech.shaffersoftworks.remotescreens.server.render.Vars
+import tech.shaffersoftworks.remotescreens.server.render.theme.Role
+import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
+import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
+import tech.shaffersoftworks.remotescreens.server.render.widgets.label
+import tech.shaffersoftworks.remotescreens.server.render.widgets.levelBar
+import tech.shaffersoftworks.remotescreens.server.render.widgets.readingSp
+import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Tile
 import tech.shaffersoftworks.remotescreens.shared.TypeSpec
@@ -69,6 +70,7 @@ internal fun DocContext.entityTile(
         entityState = entityState,
         name = name,
         state = state,
+        reading = EntityPresenter.entityView(entityState, i18n).stateText,
     )
 
     val tone = TileTone(
@@ -94,6 +96,8 @@ private data class TileFace(
     val entityState: EntityState?,
     val name: RcText?,
     val state: RcText?,
+    /** What [state] says while the document is built. */
+    val reading: String,
 )
 
 private data class TileTone(
@@ -177,6 +181,35 @@ private fun DocContext.fullEntityTile(face: TileFace, tone: TileTone) {
     }
 }
 
+/** The spaces and the icon of a wide tile, and how much smaller than usual its words are. */
+internal class WideFit(val padH: Float, val padV: Float, val gapDp: Float, val iconDp: Float, val scale: Float)
+
+/**
+ * The usual sizes, unless the words don't fit a small tile of an ESP32 panel: [wordsSp], all their lines together. With
+ * both bars a small panel leaves its tiles so little that the state would be cut in two, so there the space around the
+ * words shrinks, and then the words. Beside the usual icon its narrowest tiles have room for two letters, so those
+ * take a smaller one.
+ */
+internal fun DocContext.wideFit(boxW: Float, boxH: Float, pad: Float, wordsSp: Float): WideFit {
+    val usual = WideFit(padH = pad, padV = pad, gapDp = C.PAD_LG_DP, iconDp = C.HEADER_SHORT_DP, scale = 1f)
+
+    if (!capabilities.panel) return usual
+
+    val isNarrow = boxW < C.NARROW_WIDTH_DP
+    val widest = if (isNarrow) C.WORDS_TIGHT_SCALE else 1f
+    val wordsH = wordsSp * widest * Type.LINE_HEIGHT
+    val padV = ((boxH - wordsH) / 2).coerceIn(C.PAD_XS_DP, pad)
+    val room = boxH - 2 * padV
+
+    return WideFit(
+        padH = if (isNarrow) C.PAD_SM_DP else usual.padH,
+        padV = padV,
+        gapDp = if (isNarrow) C.PAD_SM_DP else usual.gapDp,
+        iconDp = minOf(if (isNarrow) C.ICON_TIGHT_DP else usual.iconDp, room),
+        scale = widest * (room / wordsH).coerceIn(C.WORDS_MIN_SCALE, 1f),
+    )
+}
+
 private fun DocContext.wideEntityTile(face: TileFace, tone: TileTone) {
     val tile = face.tile
     val spec = face.spec
@@ -185,22 +218,37 @@ private fun DocContext.wideEntityTile(face: TileFace, tone: TileTone) {
     val state = face.state
     val ink = tone.ink
     val ink2 = tone.ink2
-    val pad = tone.pad
     val bigValue = tone.bigValue
+    val valueSp = if (bigValue) Type.HEADLINE else Type.BODY
+    val nameSp = if (name != null) Type.TITLE else 0f
+
+    val fit = wideFit(
+        boxW = face.box.w,
+        boxH = face.box.h,
+        pad = tone.pad,
+        wordsSp = nameSp + if (state != null) valueSp else 0f,
+    )
+
+    val wordsW = face.box.w - 2 * fit.padH - fit.iconDp - fit.gapDp
 
     rcScope.Row(
-        Modifier.fillMaxSize().padding(units.px(pad)),
+        Modifier.fillMaxSize().padding(
+            start = units.px(fit.padH),
+            top = units.px(fit.padV),
+            end = units.px(fit.padH),
+            bottom = units.px(fit.padV),
+        ),
         vertical = RcVerticalPositioning.Center,
     ) {
-        this@wideEntityTile.tileIcon(tile = tile, spec = spec, entityState = entityState, sizeDp = C.HEADER_SHORT_DP)
-        Spacer(Modifier.width(this@wideEntityTile.units.px(C.PAD_LG_DP)))
+        this@wideEntityTile.tileIcon(tile = tile, spec = spec, entityState = entityState, sizeDp = fit.iconDp)
+        Spacer(Modifier.width(this@wideEntityTile.units.px(fit.gapDp)))
 
         // Preserve the name; secondary state text yields first when the tile is too short.
         CollapsibleColumn(Modifier.horizontalWeight(1f)) {
             if (name != null) {
                 this@wideEntityTile.label(
                     text = name,
-                    sp = Type.TITLE,
+                    sp = Type.TITLE * fit.scale,
                     color = ink,
                     weight = Weight.SEMI_BOLD,
                 )
@@ -209,7 +257,15 @@ private fun DocContext.wideEntityTile(face: TileFace, tone: TileTone) {
             if (state != null) {
                 this@wideEntityTile.label(
                     text = state,
-                    sp = if (bigValue) Type.HEADLINE else Type.BODY,
+                    sp = if (bigValue) {
+                        this@wideEntityTile.readingSp(
+                            sample = face.reading,
+                            sp = valueSp * fit.scale,
+                            roomDp = wordsW,
+                        )
+                    } else {
+                        valueSp * fit.scale
+                    },
                     color = ink2,
                     weight = if (bigValue) Weight.MEDIUM else Weight.NORMAL,
                 )
@@ -229,7 +285,11 @@ private fun DocContext.stackedWords(face: TileFace, tone: TileTone) {
     if (tone.bigValue && state != null) {
         label(
             text = state,
-            sp = if (tall) Type.VALUE else Type.HEADLINE,
+            sp = readingSp(
+                sample = face.reading,
+                sp = if (tall) Type.VALUE else Type.HEADLINE,
+                roomDp = box.w - 2 * tone.pad,
+            ),
             color = tone.ink,
             weight = Weight.MEDIUM,
         )

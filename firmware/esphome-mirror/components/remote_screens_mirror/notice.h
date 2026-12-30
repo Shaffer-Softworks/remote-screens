@@ -23,11 +23,11 @@ struct NoticeLayout {
 /** Whether [notice] is a mark on the page that is there, and not a page of its own. */
 bool isMark(const Notice& notice);
 
-/** Places everything. */
+/** Places everything on something of this size, upright. */
 NoticeLayout layOut(const Notice& notice, int width, int height);
 
-/** Draws [notice]. Only a mark leaves the rest of the glass as it is. */
-void drawNotice(Glass* glass, int width, int height, const Notice& notice);
+/** Draws [notice], turned to the right by [quarters]. Only a mark leaves the rest of the glass as it is. */
+void drawNotice(Glass* glass, int width, int height, const Notice& notice, int quarters = 0);
 
 /** Draws only the time that is left, so that nothing else flickers. */
-void drawClock(Glass* glass, int width, int height, const Notice& notice);
+void drawClock(Glass* glass, int width, int height, const Notice& notice, int quarters = 0);

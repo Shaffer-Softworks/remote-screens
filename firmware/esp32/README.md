@@ -24,4 +24,4 @@ idf.py menuconfig   # Panel: Wi-Fi, width, height
 idf.py build flash monitor
 ```
 
-`fonts/Roboto-Regular.ttf` is Roboto, Apache 2.0. The board image embeds it. The pairing code uses the built-in glyph table and does not need the file.
+`fonts` has Roboto, Apache 2.0. The board image embeds the regular one only, so bold texts look like the others there; the bridge in `../esphome-mirror` draws with all three. The pairing code uses the built-in glyph table and does not need the file.

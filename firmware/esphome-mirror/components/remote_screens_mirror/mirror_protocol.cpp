@@ -47,7 +47,7 @@ bool isLengthRight(Kind kind, size_t length) {
         case Kind::HELLO: return length >= Hello::FIRST_BYTES && length <= HELLO_LIMIT;
         case Kind::PROOF: return length == NONCE_BYTES + MAC_BYTES;
         case Kind::WELCOME: return length == MAC_BYTES;
-        case Kind::PAIR: return length == 0;
+        case Kind::PAIR: return length <= 1;
         case Kind::COMMIT: return length == MAC_BYTES;
         case Kind::OFFER: return length == KEY_BYTES;
         case Kind::REVEAL: return length == 2 * KEY_BYTES;
@@ -58,6 +58,7 @@ bool isLengthRight(Kind kind, size_t length) {
         case Kind::FRAME_END: return length == 4;
         case Kind::LIGHT: return length == 1;
         case Kind::PING: return length == 0;
+        case Kind::TURN: return length == 1;
         case Kind::TOUCH: return length == Touch::BYTES;
         case Kind::SHOWN: return length == Shown::BYTES;
         case Kind::PONG: return length == 0;

@@ -69,6 +69,12 @@ struct PanelScroll {
     bool contains(float atX, float atY) const { return atX >= x && atY >= y && atX < x + w && atY < y + h; }
 };
 
+/** The fonts there are for a text, by how heavy they are. */
+enum class PanelFace { REGULAR, MEDIUM, BOLD };
+
+/** The weight of a text that names none. */
+constexpr float PANEL_WEIGHT_NORMAL = 400.f;
+
 struct PanelNode {
     int op = 0;
     int id = 0;
@@ -100,6 +106,8 @@ struct PanelNode {
     int visibilityId = 0;
     int textId = 0;
     float fontSize = 16;
+    // Of a text, or of the texts that a paint draws from here on: 0 when it does not say.
+    float fontWeight = 0;
     uint32_t textColor = 0xFF000000;
     int textColorId = -1;
     int align = 1;
@@ -163,8 +171,8 @@ struct PanelDocument {
     PanelRect dirty{0, 0, 0, 0};
 
     /**
-     * Whether a text goes on in a next line, up to its own most, and ends in "…" when even that is too short. Pages do
-     * without: their texts are one line each, as they were laid out for. Call [layout] after changing it.
+     * Whether a text goes on in a next line, up to its own most, and ends in "…" when even that is too short. Without
+     * it every text is one line, however long. Call [layout] after changing it.
      */
     bool wrapsText = false;
 
@@ -203,16 +211,26 @@ struct PanelDocument {
     uint32_t colorOf(int id, uint32_t fallback) const;
 };
 
-void panelSetFont(const uint8_t* bytes, size_t size);
+/** The font of [face], which has to stay in memory. Texts in a face without one are drawn in the regular one. */
+void panelSetFont(const uint8_t* bytes, size_t size, PanelFace face = PanelFace::REGULAR);
+
+/** What [words] of this [weight] are drawn in: the regular face when the heavier one lacks a letter of theirs. */
+PanelFace panelFaceOf(const std::string& words, float weight);
 
 /** Width of [words] in pixels, or 0 when the font is not ready. */
-float panelTextWidth(const char* words, float pixelSize);
+float panelTextWidth(const char* words, float pixelSize, PanelFace face = PanelFace::REGULAR);
 
 /**
  * [words] cut into lines no wider than [width], at the spaces where it can. What does not fit in [most] lines is left
  * out, and "…" stands for it.
  */
-std::vector<std::string> panelTextLines(const std::string& words, float pixelSize, float width, int most);
+std::vector<std::string> panelTextLines(
+    const std::string& words,
+    float pixelSize,
+    float width,
+    int most,
+    PanelFace face = PanelFace::REGULAR
+);
 
 /** Line height of a label in pixels, or 0 when the font is not ready. */
 float panelTextLine(float pixelSize);

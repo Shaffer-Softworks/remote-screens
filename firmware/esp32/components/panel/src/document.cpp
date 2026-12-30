@@ -133,6 +133,7 @@ constexpr int P_MAX_FONT_SIZE = 26;
 constexpr char PAGE_VARIABLE[] = "USER:page";
 
 constexpr int CHANNEL_MAX = 255;
+constexpr int PAINT_WEIGHT_MASK = 0x3FF;
 
 /** Room without an end, for what scrolls. */
 constexpr float ENDLESS = 1.0e6f;
@@ -285,6 +286,7 @@ void readParameters(Reader* reader, int count, PanelNode* node) {
             case PARAM_FLOAT: {
                 float value = reader->f32();
                 if (id == P_FONT_SIZE && !isReference(value)) node->fontSize = value;
+                if (id == P_FONT_WEIGHT && !isReference(value)) node->fontWeight = value;
                 break;
             }
             case PARAM_BOOL:
@@ -361,9 +363,13 @@ void readPaint(Reader* reader, PanelNode* node) {
             case 8:
                 node->paintStyle = command >> 16;
                 break;
+            case 16:
+                // The family is not read: there is one. Its weight is in the lowest ten bits.
+                node->fontWeight = static_cast<float>((command >> 16) & PAINT_WEIGHT_MASK);
+                take();
+                break;
             case 6:
             case 12:
-            case 16:
             case 22:
             case 26:
                 take();
@@ -864,7 +870,7 @@ float textWidth(const PanelDocument* document, const PanelNode* node) {
     const std::string* text = document->text(node->textId);
     if (text != nullptr && text->empty()) return 0;
     if (text != nullptr) {
-        float measured = panelTextWidth(text->c_str(), node->fontSize);
+        float measured = panelTextWidth(text->c_str(), node->fontSize, panelFaceOf(*text, node->fontWeight));
         if (measured > 0.f) return measured;
     }
     float letters = text == nullptr ? 1.f : static_cast<float>(std::max<size_t>(1, text->size()));
@@ -881,10 +887,11 @@ float textLine(const PanelNode* node) {
 float wrappedText(const PanelDocument* document, const PanelNode* node, float width, bool horizontal) {
     const std::string* text = document->text(node->textId);
     if (text == nullptr) return horizontal ? 0.f : textLine(node);
-    std::vector<std::string> lines = panelTextLines(*text, node->fontSize, width, node->maxLines);
+    PanelFace face = panelFaceOf(*text, node->fontWeight);
+    std::vector<std::string> lines = panelTextLines(*text, node->fontSize, width, node->maxLines, face);
     if (!horizontal) return textLine(node) * static_cast<float>(std::max<size_t>(1, lines.size()));
     float longest = 0;
-    for (const std::string& line : lines) longest = std::max(longest, panelTextWidth(line.c_str(), node->fontSize));
+    for (const std::string& line : lines) longest = std::max(longest, panelTextWidth(line.c_str(), node->fontSize, face));
     return longest;
 }
 
@@ -908,6 +915,58 @@ int stateOf(const PanelDocument* document, const PanelNode* node) {
     return found == document->ints.end() ? 0 : found->second;
 }
 
+/** The room for a child of a row, and its width there. */
+struct RowPlace {
+    Frame room;
+    float width;
+};
+
+/**
+ * How the [kids] of the row [node] divide [room]. As in the Android player each gets what those before it leave, so that
+ * a long text ends in "…" at the end of the row. What stretches shares the rest.
+ */
+std::vector<RowPlace> rowPlaces(const PanelDocument* document, const PanelNode* node, const std::vector<PanelNode*>& kids, Frame room) {
+    std::vector<RowPlace> places(kids.size(), RowPlace{room, 0});
+    float gap = std::max(0.f, node->spacedBy);
+    float left = room.w;
+    int count = 0;
+    int flex = 0;
+    for (PanelNode* kid : kids) count += kid->takesSpace ? 1 : 0;
+    if (count > 1) left -= gap * static_cast<float>(count - 1);
+    for (size_t index = 0; index < kids.size(); index++) {
+        PanelNode* kid = kids[index];
+        if (!kid->takesSpace) continue;
+        if (stretches(kid, kid->widthType)) {
+            flex++;
+            continue;
+        }
+        places[index].room.w = std::max(0.f, left);
+        places[index].width = along(document, kid, places[index].room, true);
+        left -= places[index].width;
+    }
+    float share = flex > 0 ? std::max(0.f, left) / static_cast<float>(flex) : 0.f;
+    for (size_t index = 0; index < kids.size(); index++) {
+        if (kids[index]->takesSpace && stretches(kids[index], kids[index]->widthType)) places[index].room.w = places[index].width = share;
+    }
+    return places;
+}
+
+/**
+ * How many of [kids] show in a column that collapses, [high] pixels high: from the first that does not fit on, none does,
+ * as in the Android player. Only the first one always shows, as half a name says more than an empty tile.
+ */
+size_t uncollapsed(const PanelDocument* document, const std::vector<PanelNode*>& kids, Frame room) {
+    float used = 0;
+    bool isFirst = true;
+    for (size_t at = 0; at < kids.size(); at++) {
+        if (!kids[at]->takesSpace) continue;
+        used += along(document, kids[at], room, false);
+        if (!isFirst && used > room.h + 0.5f) return at;
+        isFirst = false;
+    }
+    return kids.size();
+}
+
 /** What the children of [node] take up in [room]: one after the other along a row or column, or else the largest. */
 float contentOf(const PanelDocument* document, PanelNode* node, Frame room, bool horizontal) {
     bool column = node->op == OP_COLUMN || node->op == OP_COLLAPSIBLE;
@@ -916,10 +975,17 @@ float contentOf(const PanelDocument* document, PanelNode* node, Frame room, bool
     int index = 0;
     int count = 0;
     float total = 0;
-    for (PanelNode* kid : layoutKids(node)) {
+    std::vector<PanelNode*> kids = layoutKids(node);
+    if (node->op == OP_COLLAPSIBLE) kids.resize(uncollapsed(document, kids, room));
+    std::vector<RowPlace> places;
+    if (node->op == OP_ROW && !node->scrolls) places = rowPlaces(document, node, kids, room);
+    for (size_t at = 0; at < kids.size(); at++) {
+        PanelNode* kid = kids[at];
         bool isOther = state >= 0 && index++ != state;
         if (isOther || (state < 0 && !kid->takesSpace)) continue;
-        float size = along(document, kid, room, horizontal);
+        float size = 0;
+        if (places.empty()) size = along(document, kid, room, horizontal);
+        else size = horizontal ? places[at].width : along(document, kid, places[at].room, false);
         total = adds ? total + size : std::max(total, size);
         count++;
     }
@@ -935,6 +1001,9 @@ float along(const PanelDocument* document, PanelNode* node, Frame inner, bool ho
     if (type == TYPE_EXACT) return value;
     if (type == TYPE_EXACT_DP) return value * document->density;
     if (!wraps(node, type)) return available;
+    // How high something is goes by its own width, where it has one.
+    bool hasWidth = node->widthType == TYPE_EXACT || node->widthType == TYPE_EXACT_DP;
+    if (!horizontal && hasWidth) inner.w = along(document, node, inner, true);
     // A least width counts for the text's own size too, so a fit box and its child agree.
     if (node->op == OP_CORE_TEXT) {
         float size = 0;
@@ -1025,6 +1094,14 @@ void placeKids(PanelDocument* document, PanelNode* node, Frame inner) {
         }
         return;
     }
+    if (node->op == OP_COLLAPSIBLE) {
+        size_t shown = uncollapsed(document, kids, inner);
+        for (size_t at = 0; at < kids.size(); at++) {
+            if (at >= shown) kids[at]->shown = false;
+            else if (!kids[at]->hasVisibility) kids[at]->shown = true;
+        }
+        kids.resize(shown);
+    }
     // What scrolls has all the length it wants, and what stretches in it takes the length in sight.
     Frame room = inner;
     if (node->scrolls) (row ? room.w : room.h) = ENDLESS;
@@ -1032,12 +1109,15 @@ void placeKids(PanelDocument* document, PanelNode* node, Frame inner) {
     int flex = 0;
     int count = 0;
     float used = 0;
-    for (PanelNode* kid : kids) {
+    std::vector<RowPlace> places;
+    if (row && !node->scrolls) places = rowPlaces(document, node, kids, room);
+    for (size_t at = 0; at < kids.size(); at++) {
+        PanelNode* kid = kids[at];
         if (!kid->takesSpace) continue;
         count++;
         bool stretch = row ? stretches(kid, kid->widthType) : stretches(kid, kid->heightType);
         if (stretch) flex++;
-        else used += along(document, kid, room, row);
+        else used += places.empty() ? along(document, kid, room, row) : places[at].width;
     }
     if (count > 1) used += gap * static_cast<float>(count - 1);
     float free = std::max(0.f, (row ? inner.w : inner.h) - used);
@@ -1066,13 +1146,15 @@ void placeKids(PanelDocument* document, PanelNode* node, Frame inner) {
         cursor -= scroll.offset;
     }
     int crossAlign = row ? node->alignV : node->alignH;
-    for (PanelNode* kid : kids) {
+    for (size_t at = 0; at < kids.size(); at++) {
+        PanelNode* kid = kids[at];
         if (!kid->takesSpace) continue;
+        Frame own = places.empty() ? room : places[at].room;
         bool stretch = row ? stretches(kid, kid->widthType) : stretches(kid, kid->heightType);
-        float main = stretch ? share : along(document, kid, room, row);
+        float main = stretch ? share : along(document, kid, own, row);
         float crossAvail = row ? inner.h : inner.w;
         bool crossFill = row ? stretches(kid, kid->heightType) : stretches(kid, kid->widthType);
-        float crossSize = crossFill ? crossAvail : std::min(crossAvail, along(document, kid, room, !row));
+        float crossSize = crossFill ? crossAvail : std::min(crossAvail, along(document, kid, own, !row));
         float cross = row ? inner.y : inner.x;
         if (crossAlign == POS_CENTER) cross += (crossAvail - crossSize) / 2.f;
         else if (crossAlign == POS_END || crossAlign == POS_BOTTOM) cross += crossAvail - crossSize;

@@ -542,8 +542,8 @@ struct Page : Writer {
     Page& open(int code, int alignH = 1, int alignV = 4) {
         op(code).word(1);
         if (code == 205) word(0);
-        if (code == 202 || code == 176 || code == 204) word(0).word(static_cast<uint32_t>(alignH)).word(static_cast<uint32_t>(alignV));
-        if (code == 204) number(0);
+        if (code == 202 || code == 176 || code == 204 || code == 233) word(0).word(static_cast<uint32_t>(alignH)).word(static_cast<uint32_t>(alignV));
+        if (code == 204 || code == 233) number(0);
         if (code == 203) word(0).word(1).word(4).number(0);
         return *this;
     }
@@ -1089,6 +1089,130 @@ bool testsLines() {
     return passed;
 }
 
+/** A row [width] wide with a box of [room] in it, and then a text. */
+Page rowPage(const std::string& words, float width, float room, int lines, float weight = 0) {
+    Page page;
+    page.header(300, 200);
+    page.text(5, words);
+    page.open(200).open(202).size(300, 200).fill(0).open(204).op(16).word(0).number(width);
+    page.open(203);
+    page.open(202).size(room, 20).close();
+    page.op(239).word(5);
+    page.bytes.insert(page.bytes.end(), {0, 4});
+    page.bytes.push_back(3);
+    page.word(0xFFFFFFFFu);
+    page.bytes.push_back(5);
+    page.number(20);
+    page.bytes.push_back(7);
+    page.number(weight);
+    page.bytes.push_back(11);
+    page.word(static_cast<uint32_t>(lines));
+    page.close(5);
+    return page;
+}
+
+/** In a row a long text ends where the row does, or goes on below. */
+bool testLongTexts() {
+    bool passed = true;
+    const std::string words = "Living room ceiling lights above the table";
+    for (int lines : {1, 2}) {
+        PanelDocument document;
+        if (!loads(&document, rowPage(words, 200, 40, lines), "a long text")) return false;
+        document.wrapsText = true;
+        document.layout();
+        const PanelNode* text = findOp(document.roots, 239);
+        const PanelNode* row = findOp(document.roots, 203);
+        std::string what = std::to_string(lines) + " lines: " + std::to_string(text->w) + "x" + std::to_string(text->h);
+        passed &= check(text->x == 40.f && text->w <= 160.5f && text->w > 100.f, "a long text stays in its row in " + what);
+        float high = panelTextLine(20.f) * static_cast<float>(lines);
+        passed &= check(std::fabs(text->h - high) < 0.1f && std::fabs(row->h - high) < 0.1f, "it is as high as its lines, " + what);
+        Painted painted = paint(&document);
+        bool isClear = true;
+        for (int y = 0; y < 200; y++) {
+            for (int x = 201; x < 300; x++) isClear = isClear && painted.at(document, x, y) == BLACK;
+        }
+        passed &= check(isClear, "nothing is drawn past its room in " + what);
+    }
+    return passed;
+}
+
+/** A column that collapses leaves out what would be cut in two, and shows it again once there is room. */
+bool testCollapsing() {
+    bool passed = true;
+    const float line = panelTextLine(20.f);
+    for (float high : {line * 2.f + 1.f, line * 1.5f, line * 0.5f}) {
+        Page page;
+        page.header(300, 200);
+        page.text(5, "Name");
+        page.text(6, "State");
+        page.open(200).open(202).size(300, 200).fill(0).open(233).size(200, high);
+        for (uint32_t id : {5u, 6u}) {
+            page.op(239).word(id);
+            page.bytes.insert(page.bytes.end(), {0, 2, 3});
+            page.word(0xFFFFFFFFu);
+            page.bytes.push_back(5);
+            page.number(20);
+            page.close();
+        }
+        page.close(3);
+        PanelDocument document;
+        if (!loads(&document, page, "a collapsing column")) return false;
+        document.layout();
+        std::vector<uint32_t> pixels = paint(&document).pixels;
+        bool hasName = false;
+        bool hasState = false;
+        for (size_t at = 0; at < pixels.size(); at++) {
+            if (pixels[at] == BLACK) continue;
+            (static_cast<float>(at / 300) < line ? hasName : hasState) = true;
+        }
+        std::string what = std::to_string(high) + " high";
+        passed &= check(hasName, "the name shows, " + what);
+        passed &= check(hasState == (high > line * 2.f), "the state shows whole or not at all, " + what);
+    }
+    return passed;
+}
+
+/** A heavier text is drawn with more ink, and has the room that its own letters need. */
+bool testBold() {
+    std::vector<uint8_t> bold = readFile(PANEL_BOLD_FONT_PATH);
+    if (!check(!bold.empty(), "there is a bold font")) return false;
+    constexpr float SIZE = 20.f;
+    const std::string words = "Kitchen";
+    bool passed = check(panelFaceOf(words, 700) == PanelFace::REGULAR, "without a bold font everything is regular");
+    panelSetFont(bold.data(), bold.size(), PanelFace::BOLD);
+    passed &= check(panelFaceOf(words, 700) == PanelFace::BOLD && panelFaceOf(words, 600) == PanelFace::BOLD, "bold");
+    passed &= check(panelFaceOf(words, 400) == PanelFace::REGULAR && panelFaceOf(words, 0) == PanelFace::REGULAR, "not bold");
+    passed &= check(panelFaceOf(words, 500) == PanelFace::REGULAR, "medium has no font here");
+    passed &= check(panelFaceOf("Kitchen ↑", 700) == PanelFace::REGULAR, "a letter that bold lacks makes it regular");
+    passed &= check(panelFaceOf("Living\nroom", 700) == PanelFace::BOLD, "the end of a line is no letter");
+    float wide = panelTextWidth(words.c_str(), SIZE, PanelFace::BOLD);
+    passed &= check(std::fabs(wide - panelTextWidth(words.c_str(), SIZE)) > 0.5f, "bold has its own widths");
+    std::vector<int> inks;
+    for (float weight : {400.f, 700.f}) {
+        PanelDocument document;
+        if (!loads(&document, rowPage(words, 200, 40, 1, weight), "bold")) return false;
+        document.wrapsText = true;
+        document.layout();
+        const PanelNode* text = findOp(document.roots, 239);
+        float expected = weight > 400.f ? wide : panelTextWidth(words.c_str(), SIZE);
+        passed &= check(std::fabs(text->w - expected) < 0.1f, "a text is as wide as it is drawn");
+        inks.push_back(inkCount(paint(&document).pixels));
+        // The same on a canvas, where the paint says how heavy.
+        Page canvas;
+        canvas.header(200, 100);
+        canvas.text(5, words);
+        canvas.open(200).open(202).size(200, 100).fill(0).open(205).size(200, 100);
+        canvas.op(40).word(4).word(4).word(0xFFFFFFFFu).word(16u | static_cast<uint32_t>(weight) << 16).word(3);
+        canvas.op(133).word(5).number(100).number(50).number(0).number(0).word(0);
+        canvas.close(3);
+        PanelDocument drawing;
+        if (!loads(&drawing, canvas, "bold on a canvas")) return false;
+        inks.push_back(inkCount(paint(&drawing).pixels));
+    }
+    passed &= check(inks[2] > inks[0] && inks[3] > inks[1], "bold has more ink");
+    return passed;
+}
+
 int main() {
     std::string type;
     std::string pairingCode;
@@ -1221,6 +1345,7 @@ int main() {
         return 1;
     }
     if (!testFixes()) return 1;
+    if (!testLongTexts() || !testCollapsing() || !testBold()) return 1;
     std::cout << "fixes ok\n";
     std::cout << "var " << renamed << " updated without a new document\n";
     return 0;

@@ -147,7 +147,7 @@ struct World {
     }
 
     void startBoard() {
-        loop = std::make_unique<BoardLoop>(&hardware, hardware.key, WIDTH, HEIGHT, mirror::Shape::RECTANGLE, hasTouch);
+        loop = std::make_unique<BoardLoop>(&hardware, hardware.key, WIDTH, HEIGHT, mirror::Shape::RECTANGLE, hasTouch, hardware.turn);
         check(loop->listenOn(0, true), "the board listens");
         port = loop->port();
     }
@@ -157,6 +157,7 @@ struct World {
         settings.server = "127.0.0.1:9";
         settings.deviceId = "test";
         settings.key = kept;
+        settings.rotation = rotation;
         bridge = std::make_unique<Bridge>(settings, PanelPairing{});
         bridge->nowMs = [this] { return nowUs / 1000; };
         bridge->log = [](const std::string&) {};
@@ -234,6 +235,7 @@ struct World {
     /** What the add-on has saved. */
     mirror::Key kept{};
     std::vector<BoardStatus> statuses;
+    int rotation = 0;
     int touches = 0;
 };
 
@@ -678,6 +680,47 @@ void testForgetting() {
     check(!world.loop->isPaired(), "it forgets without an add-on too");
 }
 
+/** The glass with [notice] on it, turned by [quarters]. */
+Picture noticeOf(const Notice& notice, int quarters) {
+    SimulatedHardware expected(WIDTH, HEIGHT, [] { return int64_t{0}; });
+    drawNotice(&expected, WIDTH, HEIGHT, notice, quarters);
+    return expected.glass;
+}
+
+/** What the board draws itself is turned as the page is, from the code on and also after a restart. */
+void testTurning() {
+    World world;
+    world.run(100);
+    const Notice address{Notice::Kind::ADDRESS, world.hardware.network};
+    check(world.hardware.glass == noticeOf(address, 0), "a new panel is not turned");
+    world.bridge->rotate(90);
+    if (!world.showCode()) return;
+    world.type(world.loop->shownCode());
+    world.run(1000);
+    check(world.hardware.glass == noticeOf({Notice::Kind::CONFIRM}, 1), "the question is turned as the page will be");
+    check(world.hardware.turnsSaved == 0, "but a stranger could have said that, so it is not kept");
+    world.tap();
+    if (!world.until(BoardStatus::CONNECTED, "it is paired")) return;
+    world.run(100);
+    check(world.hardware.turn == 1 && world.hardware.turnsSaved == 1, "the bridge says it again, and now it is kept");
+    world.bridge->rotate(270);
+    world.run(100);
+    check(world.hardware.turn == 3 && world.bridge->board.isReady(), "a new turn is kept too");
+    world.bridge.reset();
+    world.loop.reset();
+    world.startBoard();
+    world.run(100);
+    check(world.hardware.glass == noticeOf({Notice::Kind::START}, 3), "after a restart it is still turned");
+    world.run(20 * 1000);
+    check(world.hardware.glass == noticeOf({Notice::Kind::CONNECTING, world.hardware.network}, 3), "also without a connection");
+    int saved = world.hardware.turnsSaved;
+    world.rotation = 270;
+    world.startBridge();
+    world.until(BoardStatus::CONNECTED, "the bridge is back");
+    world.run(100);
+    check(world.hardware.turnsSaved == saved, "the same turn is not written again");
+}
+
 void testMishaps() {
     // The last message gets lost: the board has the key, and the add-on kept it before.
     World lost;
@@ -722,6 +765,7 @@ int main() {
         {"tampering", testTampering},
         {"forgetting", testForgetting},
         {"mishaps", testMishaps},
+        {"turning", testTurning},
     };
     for (const auto& test : tests) {
         int before = failures;

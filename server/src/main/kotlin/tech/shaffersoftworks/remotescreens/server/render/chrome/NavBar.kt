@@ -16,10 +16,13 @@ import androidx.compose.remote.creation.dsl.size
 import androidx.compose.remote.creation.dsl.width
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.freeform.colorForKey
+import tech.shaffersoftworks.remotescreens.server.render.freeform.inkArgb
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
+import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
 import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
+import tech.shaffersoftworks.remotescreens.server.render.widgets.litInk
 import tech.shaffersoftworks.remotescreens.server.render.widgets.placeAt
 import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
@@ -29,6 +32,8 @@ import tech.shaffersoftworks.remotescreens.shared.NavBar
 import tech.shaffersoftworks.remotescreens.shared.Screen
 
 private const val NAV_BOTH_ICON_MAX_DP = 40f
+/** How wide a capital is for each sp, on average and with a little to spare. */
+private const val NAV_CAPITAL_ADVANCE = 0.68f
 private const val NAV_BOTH_ICON_SHARE = 0.4f
 private const val NAV_GAP_MAX_SCALE = 1.5f
 private const val NAV_ICON_LABEL_GAP_DP = 5f
@@ -62,25 +67,17 @@ internal fun DocContext.navBar(bar: NavBar, spec: GridSpec, items: List<NavItem>
     val count = items.size
 
     val isShort = barH < NAV_SHORT_BELOW_DP
-
-    val preferredW = when {
-        !isShort -> barH
-        bar.labels == "icons" -> NAV_SHORT_ICON_BUTTON_W_DP
-        else -> NAV_SHORT_BUTTON_W_DP
-    }
-
-    val buttonW = if (bar.layout == "fill") {
-        spec.widthDp / count
-    } else {
-        minOf(preferredW, spec.widthDp / count)
-    }
-
     val layoutScale = barH / (Grid.navBar(spec.widthDp) - NAV_LINE)
+
+    val buttonW = navButtonW(bar = bar, spec = spec, titles = items.map { it.title })
+
+    val onArgb = inkArgb(key = bar.active, fallback = palette[Role.NAV_ON])
 
     val style = NavStyle(
         labels = bar.labels,
         layoutScale = layoutScale,
-        on = bar.active?.let { colorForKey(it) } ?: role(Role.NAV_ON),
+        on = constantColor(onArgb),
+        ink = constantColor(litInk(onArgb)),
     )
 
     val lineColor = bar.line?.let { colorForKey(it) } ?: role(Role.NAV_LINE)
@@ -152,8 +149,72 @@ private fun navArrangement(layout: String, count: Int) = when {
     else -> RcRowHorizontalPositioning.SpaceEvenly
 }
 
-/** How navigation buttons look: icon, word or both, scaled against the default bar. */
-private class NavStyle(val labels: String, val layoutScale: Float, val on: RcColor)
+/**
+ * The width of each button, in dp. On an ESP32 panel that is at least what the longest of [titles] needs on one line,
+ * as long as there is room: its bar is low, so a square button there cuts most names short.
+ */
+internal fun DocContext.navButtonW(bar: NavBar, spec: GridSpec, titles: List<String>): Float {
+    val barH = spec.navBar - NAV_LINE
+    val share = spec.widthDp / titles.size
+
+    val preferredW = when {
+        barH >= NAV_SHORT_BELOW_DP -> barH
+        bar.labels == "icons" -> NAV_SHORT_ICON_BUTTON_W_DP
+        else -> NAV_SHORT_BUTTON_W_DP
+    }
+
+    return when {
+        bar.layout == "fill" -> share
+        capabilities.panel && bar.labels != "icons" -> {
+            val letters = titles.maxOfOrNull { it.length } ?: 0
+
+            minOf(maxOf(preferredW, nameW(bar = bar, spec = spec, letters = letters)), share)
+        }
+        else -> minOf(preferredW, share)
+    }
+}
+
+/** The width of a button for a name of so many [letters] on one line. */
+private fun nameW(bar: NavBar, spec: GridSpec, letters: Int): Float {
+    val barH = spec.navBar - NAV_LINE
+    val layoutScale = barH / (Grid.navBar(spec.widthDp) - NAV_LINE)
+    val isShort = barH < NAV_SHORT_BELOW_DP
+
+    val sp = when {
+        isShort -> shortSp(barH)
+        bar.labels == "text" -> wordSp(layoutScale)
+        else -> stackedSp(layoutScale)
+    }
+
+    val besideW = if (isShort) {
+        2 * NAV_SHORT_PAD_DP + if (bar.labels == "both") shortIconDp(barH) + STAT_ICON_GAP_DP else 0f
+    } else {
+        2 * STAT_ICON_GAP_DP
+    }
+
+    return letters * sp * NAV_CAPITAL_ADVANCE + besideW
+}
+
+private fun shortIconDp(barH: Float) = minOf(NAV_SHORT_ICON_MAX_DP, barH * NAV_SHORT_ICON_SHARE)
+
+private fun shortSp(barH: Float) =
+    (barH * NAV_SHORT_LABEL_SHARE).coerceIn(NAV_SHORT_LABEL_MIN_SP, NAV_SHORT_LABEL_MAX_SP)
+
+private fun wordSp(layoutScale: Float) =
+    (NAV_WORD_ONLY_SP * layoutScale).coerceIn(NAV_WORD_ONLY_MIN_SP, NAV_WORD_ONLY_MAX_SP)
+
+private fun stackedSp(layoutScale: Float) =
+    (NAV_LABEL_BASE_SP * layoutScale).coerceIn(NAV_LABEL_MIN_SP, NAV_LABEL_MAX_SP)
+
+/** How navigation buttons look: icon, word or both, scaled against the default bar; the lit one's fill and ink. */
+private class NavStyle(val labels: String, val layoutScale: Float, val on: RcColor, val ink: RcColor)
+
+/**
+ * Page ink for [item]'s icon and label, also on the lit button (it does not flip to KEY_ON_INK). Only an ESP32 panel
+ * takes another ink there when page ink is hard to read on the fill.
+ */
+private fun DocContext.navInk(item: NavItem, style: NavStyle): RcColor =
+    if (item.isCurrent) style.ink else role(Role.INK)
 
 /** A button of a bar too short to stack: the icon beside the name, on one line. */
 private fun DocContext.shortNavButton(item: NavItem, wDp: Float, hDp: Float, style: NavStyle) {
@@ -169,12 +230,12 @@ private fun DocContext.shortNavButton(item: NavItem, wDp: Float, hDp: Float, sty
         vertical = RcVerticalPositioning.Center,
     ) {
         val doc = this@shortNavButton
-        val ink = doc.role(Role.INK)
+        val ink = doc.navInk(item = item, style = style)
 
         if (style.labels != "text") {
             doc.icon(
                 name = item.icon,
-                sizeDp = minOf(NAV_SHORT_ICON_MAX_DP, hDp * NAV_SHORT_ICON_SHARE),
+                sizeDp = shortIconDp(hDp),
                 color = ink,
             )
         }
@@ -184,7 +245,7 @@ private fun DocContext.shortNavButton(item: NavItem, wDp: Float, hDp: Float, sty
         if (style.labels != "icons") {
             doc.label(
                 text = item.title.uppercase(doc.i18n.locale),
-                sp = (hDp * NAV_SHORT_LABEL_SHARE).coerceIn(NAV_SHORT_LABEL_MIN_SP, NAV_SHORT_LABEL_MAX_SP),
+                sp = shortSp(hDp),
                 color = ink,
                 weight = Weight.MEDIUM,
             )
@@ -206,8 +267,7 @@ private fun DocContext.navButton(item: NavItem, wDp: Float, hDp: Float, style: N
         val doc = this@navButton
         val word = item.title.uppercase(doc.i18n.locale)
         val wordW = Modifier.width(doc.units.px(wDp - STAT_ICON_GAP_DP))
-        // Icon and label stay page ink on the teal pill (selected does not flip to KEY_ON_INK).
-        val ink = doc.role(Role.INK)
+        val ink = doc.navInk(item = item, style = style)
 
         when (style.labels) {
             "icons" -> doc.icon(
@@ -216,14 +276,9 @@ private fun DocContext.navButton(item: NavItem, wDp: Float, hDp: Float, style: N
                 color = ink
             )
             "text" -> {
-                val sp = (NAV_WORD_ONLY_SP * style.layoutScale).coerceIn(
-                    NAV_WORD_ONLY_MIN_SP,
-                    NAV_WORD_ONLY_MAX_SP,
-                )
-
                 doc.label(
                     text = word,
-                    sp = sp,
+                    sp = wordSp(style.layoutScale),
                     color = ink,
                     weight = Weight.MEDIUM,
                     lines = 2,
@@ -232,24 +287,22 @@ private fun DocContext.navButton(item: NavItem, wDp: Float, hDp: Float, style: N
                 )
             }
             else -> {
-                doc.icon(name = icon, sizeDp = minOf(NAV_BOTH_ICON_MAX_DP, hDp * NAV_BOTH_ICON_SHARE), color = ink)
+                val iconDp = minOf(NAV_BOTH_ICON_MAX_DP, hDp * NAV_BOTH_ICON_SHARE)
+                val gapDp = NAV_ICON_LABEL_GAP_DP * style.layoutScale.coerceAtMost(NAV_GAP_MAX_SCALE)
+                val sp = stackedSp(style.layoutScale)
+                val hasSecondLine = iconDp + gapDp + 2 * sp * Type.LINE_HEIGHT <= hDp
 
-                Spacer(
-                    Modifier.height(
-                        doc.units.px(
-                            NAV_ICON_LABEL_GAP_DP * style.layoutScale.coerceAtMost(
-                                NAV_GAP_MAX_SCALE,
-                            ),
-                        ),
-                    ),
+                doc.icon(name = icon, sizeDp = iconDp, color = ink)
+                Spacer(Modifier.height(doc.units.px(gapDp)))
+
+                doc.label(
+                    text = word,
+                    sp = sp,
+                    color = ink,
+                    lines = if (doc.capabilities.panel && hasSecondLine) 2 else 1,
+                    align = RcTextAlign.Center,
+                    modifier = wordW,
                 )
-
-                val sp = (NAV_LABEL_BASE_SP * style.layoutScale).coerceIn(
-                    NAV_LABEL_MIN_SP,
-                    NAV_LABEL_MAX_SP,
-                )
-
-                doc.label(text = word, sp = sp, color = ink, align = RcTextAlign.Center, modifier = wordW)
             }
         }
     }

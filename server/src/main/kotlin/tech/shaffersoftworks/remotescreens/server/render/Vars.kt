@@ -4,6 +4,8 @@ import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.render.theme.Pastel
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.theme.softenAccent
+import tech.shaffersoftworks.remotescreens.server.render.widgets.labelInk
+import tech.shaffersoftworks.remotescreens.server.render.widgets.litInk
 import tech.shaffersoftworks.remotescreens.shared.ColorRule
 import tech.shaffersoftworks.remotescreens.shared.VarValue
 
@@ -154,11 +156,11 @@ fun DocContext.bindTileColors(
             VarValue.color(Vars.tile(tileId, Vars.KEY_LINE), line),
             VarValue.color(
                 Vars.tile(tileId, Vars.KEY_INK),
-                if (!isAvailable) Role.INK_FAINT.argb else Role.INK.argb,
+                if (!isAvailable) labelInk(Role.INK_FAINT) else Role.INK.argb,
             ),
             VarValue.color(
                 Vars.tile(tileId, Vars.KEY_INK2),
-                if (!isAvailable) Role.INK_FAINT.argb else Role.INK_SOFT.argb,
+                if (!isAvailable) labelInk(Role.INK_FAINT) else Role.INK_SOFT.argb,
             ),
             VarValue.color(Vars.tile(tileId, Vars.KEY_ICON), iconColor),
             VarValue.color(Vars.tile(tileId, Vars.KEY_FILL), Role.KEY.argb),
@@ -168,14 +170,14 @@ fun DocContext.bindTileColors(
 
 /** A tile's icon: faint while unavailable, in [tint] while on, dim while off. */
 private fun DocContext.iconArgb(isAvailable: Boolean, on: Boolean, tint: Int): Int = when {
-    !isAvailable -> Role.INK_FAINT.argb
+    !isAvailable -> labelInk(Role.INK_FAINT)
     on -> tint
     else -> Role.INK_DIM.argb
 }
 
 /**
  * A row of choices (modes, options, speeds): the chosen one is teal; icon and label stay page ink. A theme with a
- * panel style names its own fill and ink for the chosen one.
+ * panel style names its own fill and ink for the chosen one. See [litInk] for ESP32 panels.
  */
 fun DocContext.bindChoices(
     scopeId: String,
@@ -199,7 +201,7 @@ fun DocContext.bindChoices(
                 ),
                 VarValue.color(
                     Vars.option(scope = scopeId, group = group, index = index, key = Vars.KEY_INK),
-                    (if (on) onInk else Role.INK).argb,
+                    if (on) litInk(fill = onFill.argb, preferred = onInk.argb) else Role.INK.argb,
                 ),
             )
         }

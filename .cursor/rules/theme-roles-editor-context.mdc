@@ -24,7 +24,7 @@ Authors edit colours on **Themes**; each role needs a one-line “where it appli
 ## Gotchas
 
 - `ok` is picker-only today (no player `Role.OK` path) — blurb must say so.
-- `key_on_ink` ≠ nav ink; nav stays `ink` on teal.
+- `key_on_ink` ≠ nav ink; nav stays `ink` on teal. Only an ESP32 panel differs: `litInk` and `labelInk` (`render/widgets/LabelInk.kt`) take a clearer ink there, measured by `theme/Legibility.kt`. Tablets keep the theme's colours (`PanelContrastTest`).
 - When adding a Kotlin `Role`, add a section entry + CSS var via `themeVars` (`role_key` → `--rc-role-key`).
 
 ## Panel style

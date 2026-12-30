@@ -13,7 +13,7 @@ constexpr int WAIT_MS = 10;
 /**
  * A board without a board: the same loop, with the glass in memory. On standard input it takes `touch X Y`,
  * `move X Y`, `release X Y`, `save FILE` for the picture as RGB565 with the high byte first, and `quit`. The key file is what the board
- * remembers over a restart; without one it has not been paired. The code that it shows goes to standard output.
+ * remembers over a restart, with the turn of the page behind it; without one it has not been paired. The code that it shows goes to standard output.
  */
 int main(int count, char** arguments) {
     if (count != 5) {
@@ -25,14 +25,16 @@ int main(int count, char** arguments) {
     int height = std::atoi(arguments[3]);
     const std::string keyFile = arguments[4];
     std::string text;
-    std::ifstream(keyFile) >> text;
+    int turn = 0;
+    std::ifstream(keyFile) >> text >> turn;
     mirror::Key key{};
     if (!text.empty() && !mirror::readKey(text, &key)) return 2;
     SimulatedHardware hardware(width, height, [] {
         return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
     });
     hardware.key = key;
-    BoardLoop loop(&hardware, key, width, height);
+    hardware.turn = turn;
+    BoardLoop loop(&hardware, key, width, height, mirror::Shape::RECTANGLE, true, turn);
     if (!loop.listenOn(std::atoi(arguments[1]), true)) return 1;
     std::cout << "ready" << std::endl;
     std::string line;
@@ -46,9 +48,10 @@ int main(int count, char** arguments) {
             code = loop.shownCode();
             std::cout << "code " << code << std::endl;
         }
-        if (hardware.key != key) {
+        if (hardware.key != key || hardware.turn != turn) {
             key = hardware.key;
-            std::ofstream(keyFile, std::ios::trunc) << (mirror::isKey(key) ? mirror::writeKey(key) : "");
+            turn = hardware.turn;
+            std::ofstream(keyFile, std::ios::trunc) << (mirror::isKey(key) ? mirror::writeKey(key) + " " + std::to_string(turn) : "");
         }
         if (poll(&input, 1, 0) <= 0) continue;
         if (!std::getline(std::cin, line)) return 0;

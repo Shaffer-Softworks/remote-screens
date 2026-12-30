@@ -37,6 +37,8 @@ import tech.shaffersoftworks.remotescreens.shared.ActionRef
 const val TAP = 1
 
 object Type {
+    /** The height of a line of text for each sp, a little more than Roboto's own. */
+    const val LINE_HEIGHT = 1.2f
     const val CAPTION = 12f
     const val BODY = 14f
     const val TITLE = 16f

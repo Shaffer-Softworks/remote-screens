@@ -92,6 +92,9 @@ public:
 
     /** Keeps the key over a restart. All zeros is none. False when it could not be written. */
     virtual bool saveKey(const mirror::Key& key) = 0;
+
+    /** Keeps how far the page is turned, in quarters to the right. */
+    virtual bool saveTurn(int quarters) = 0;
     virtual void log(const std::string& line) = 0;
 };
 
@@ -101,8 +104,16 @@ public:
  */
 class BoardLoop {
 public:
-    /** [key] is the one that was saved, or all zeros. */
-    BoardLoop(Hardware* hardware, const mirror::Key& key, int width, int height, mirror::Shape shape = mirror::Shape::RECTANGLE, bool hasTouch = true);
+    /** [key] is the one that was saved, or all zeros, and [turn] the last that was saved. */
+    BoardLoop(
+        Hardware* hardware,
+        const mirror::Key& key,
+        int width,
+        int height,
+        mirror::Shape shape = mirror::Shape::RECTANGLE,
+        bool hasTouch = true,
+        int turn = 0
+    );
     ~BoardLoop();
     BoardLoop(const BoardLoop&) = delete;
     BoardLoop& operator=(const BoardLoop&) = delete;
@@ -137,6 +148,7 @@ private:
     void forget();
     bool answer(const mirror::Touch& touch);
     void keepTime();
+    bool takeTurn();
     bool drawStrip();
     bool endFrame();
     bool send(mirror::Kind kind, const uint8_t* bytes, size_t size);
@@ -150,6 +162,10 @@ private:
     mirror::Key key;
     const int width;
     const int height;
+
+    /** How far the notices are turned, in quarters to the right, and what of that is kept over a restart. */
+    int turn;
+    int savedTurn;
 
     int listener = -1;
     int bridge = -1;

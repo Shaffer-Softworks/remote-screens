@@ -57,6 +57,17 @@ fun DocContext.numericLabel(
     }
 }
 
+/**
+ * The text size for a reading in [roomDp]: [sp], or on an ESP32 panel as much smaller as [sample] needs to fit, but no
+ * smaller than [Type.BODY]. Without its end a number says something else, and one digit more comes without a new
+ * document.
+ */
+internal fun DocContext.readingSp(sample: String, sp: Float, roomDp: Float): Float {
+    if (!capabilities.panel) return sp
+
+    return (roomDp / ((sample.length + 1) * LABEL_ADVANCE)).coerceIn(minOf(Type.BODY, sp), sp)
+}
+
 /** Prefer full-size text, then a smaller label before ellipsizing. Width is a conservative hint. */
 fun DocContext.fittingLabel(text: RcText, sample: String, sp: Float, color: RcColor) {
     val doc = this

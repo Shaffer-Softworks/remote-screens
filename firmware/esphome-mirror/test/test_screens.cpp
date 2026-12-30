@@ -232,6 +232,36 @@ void testVersions() {
     check(statusAfter(helloOf(2000, 480)) == BoardStatus::NOT_A_PANEL, "one with too large a screen is refused");
 }
 
+/** Firmware from before a board could turn its notices hangs up on what it does not know, so it must not hear a turn. */
+void testOldFirmware() {
+    for (bool isNew : {false, true}) {
+        World world;
+        Door board;
+        world.boardPort = board.port;
+        world.bridge->rotate(90);
+        world.bridge->board.pair();
+        for (int round = 0; round < 50 && !board.opened(); round++) world.run(10);
+        if (!check(board.client >= 0, "the bridge calls the board")) return;
+        mirror::Hello hello = helloOf(320, 480);
+        hello.isPaired = false;
+        hello.hasAbilities = true;
+        hello.abilities = mirror::Hello::TELLS_MOVES | (isNew ? mirror::Hello::TURNS_NOTICES : 0);
+        std::vector<uint8_t> bytes(hello.size());
+        mirror::putHello(bytes.data(), hello);
+        uint8_t header[mirror::HEADER_BYTES];
+        mirror::putHeader(header, mirror::Kind::HELLO, bytes.size());
+        board.say(std::string(header, header + sizeof(header)) + std::string(bytes.begin(), bytes.end()));
+        std::string heard;
+        for (int round = 0; round < 50 && heard.empty(); round++) {
+            world.run(10);
+            heard = board.heard();
+        }
+        std::string expected{static_cast<char>(mirror::Kind::PAIR), 0, static_cast<char>(isNew ? 1 : 0), 0};
+        if (isNew) expected += '\1';
+        check(heard == expected, isNew ? "a board that can turn its notices hears how far" : "an older board hears nothing of a turn");
+    }
+}
+
 /** The longest that each notice can have to say. */
 const std::pair<const char*, Notice> NOTICES[] = {
     {"address", {Notice::Kind::ADDRESS, "192.168.200.200"}},
@@ -322,6 +352,35 @@ void testNoticeClock() {
     }
 }
 
+/** Turned, a notice is what it is on a glass of that shape, seen from the side. */
+void testTurnedNotices() {
+    constexpr int DEGREES = 90;
+    for (const auto& size : NOTICE_SIZES) {
+        for (int quarters = 1; quarters < mirror::QUARTERS; quarters++) {
+            Turn turn(quarters * DEGREES, size.first, size.second);
+            for (const auto& known : NOTICES) {
+                std::string name = std::string(known.first) + " at " + std::to_string(size.first) + "x" + std::to_string(size.second) + ", turned by " + std::to_string(quarters);
+                SimulatedHardware upright(turn.width, turn.height, [] { return int64_t{0}; });
+                SimulatedHardware hardware(size.first, size.second, [] { return int64_t{0}; });
+                drawNotice(&upright, turn.width, turn.height, known.second);
+                drawNotice(&hardware, size.first, size.second, known.second, quarters);
+                Picture expected;
+                turn.toGlass(upright.glass, &expected);
+                check(hardware.glass == expected, name);
+                if (known.second.secondsInAll == 0) continue;
+                Notice later = known.second;
+                later.secondsLeft--;
+                hardware.pixelsShown = 0;
+                drawClock(&hardware, size.first, size.second, later, quarters);
+                check(hardware.pixelsShown < size.first * size.second / 6, "only the time is drawn again, " + name);
+                drawNotice(&upright, turn.width, turn.height, later);
+                turn.toGlass(upright.glass, &expected);
+                check(hardware.glass == expected, "the time leaves nothing behind, " + name);
+            }
+        }
+    }
+}
+
 void testNoticeOverPage() {
     World world;
     world.plugIn(320, 480);
@@ -380,6 +439,8 @@ int main() {
         {"notices", testNotices},
         {"the time on a notice", testNoticeClock},
         {"a notice over a page", testNoticeOverPage},
+        {"turned notices", testTurnedNotices},
+        {"older firmware", testOldFirmware},
     };
     for (const auto& test : tests) {
         int before = failures;

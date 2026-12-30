@@ -3,6 +3,7 @@
 package tech.shaffersoftworks.remotescreens.server.render.chrome
 
 import androidx.compose.remote.creation.dsl.Modifier
+import androidx.compose.remote.creation.dsl.RcColor
 import androidx.compose.remote.creation.dsl.RcColumnVerticalPositioning
 import androidx.compose.remote.creation.dsl.RcHorizontalPositioning
 import androidx.compose.remote.creation.dsl.RcShape
@@ -15,8 +16,11 @@ import androidx.compose.remote.creation.dsl.size
 import androidx.compose.remote.creation.dsl.width
 import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.freeform.colorForKey
+import tech.shaffersoftworks.remotescreens.server.render.freeform.inkArgb
 import tech.shaffersoftworks.remotescreens.server.render.keptVerticalScroll
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
+import tech.shaffersoftworks.remotescreens.server.render.theme.WORDS_CONTRAST
+import tech.shaffersoftworks.remotescreens.server.render.theme.lifted
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
 import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
@@ -99,10 +103,21 @@ internal fun DocContext.navRail(bar: NavBar, spec: GridSpec, items: List<NavItem
     }
 }
 
+/** The theme's accent for the current page. On an ESP32 panel it is lifted until it reads well on the bar. */
+private fun DocContext.railAccent(bar: NavBar): RcColor {
+    val accent = palette[Role.ACCENT]
+
+    if (!capabilities.panel) return constantColor(accent)
+
+    val background = inkArgb(key = bar.background, fallback = palette[Role.NAV])
+
+    return constantColor(palette.lifted(ink = accent, fills = listOf(background), least = WORDS_CONTRAST))
+}
+
 private fun DocContext.railButton(item: NavItem, bar: NavBar, wDp: Float, hDp: Float) {
     val ink = when {
         !item.isCurrent -> role(Role.INK_SOFT)
-        else -> bar.active?.let { colorForKey(it) } ?: role(Role.ACCENT)
+        else -> bar.active?.let { colorForKey(it) } ?: railAccent(bar)
     }
 
     rcScope.Column(

@@ -18,6 +18,7 @@ import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
+import tech.shaffersoftworks.remotescreens.server.render.widgets.labelInk
 import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
 import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Node
@@ -127,7 +128,7 @@ internal fun DocContext.tabLabel(label: String, active: Boolean, ref: ActionRef)
         doc.label(
             text = label,
             sp = Type.BODY,
-            color = if (active) doc.role(Role.INK) else doc.role(Role.INK_DIM),
+            color = if (active) doc.role(Role.INK) else doc.constantColor(doc.labelInk(Role.INK_DIM)),
             weight = if (active) Weight.SEMI_BOLD else Weight.NORMAL,
         )
 

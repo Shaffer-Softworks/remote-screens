@@ -38,7 +38,7 @@ when there are several.
 
 **5. Take the ESP32 panel pictures.** No panel is needed: `simulated_board` runs the firmware's own code. Build it and the
 bridge as [the firmware's guide](../firmware/esphome-mirror/README.md#test) says. Put `mirror_bridge` and
-`Roboto-Regular.ttf` in a folder, and start the demo server with `REMOTE_SCREENS_ESP32_BRIDGE` set to it. Then:
+the fonts from `firmware/esp32/fonts` in a folder, and start the demo server with `REMOTE_SCREENS_ESP32_BRIDGE` set to it. Then:
 
 ```sh
 python3 tools/capture_panel_screenshots.py firmware/esphome-mirror/build
