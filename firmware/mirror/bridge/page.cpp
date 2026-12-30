@@ -26,6 +26,9 @@ constexpr char ALERT_DISMISS[] = "alert|dismiss";
 /** What a banner's tiles do: the number of a button follows the first. */
 constexpr char BANNER_BUTTON[] = "banner|button|";
 constexpr char BANNER_DISMISS[] = "banner|dismiss";
+
+/** More than the largest card has. */
+constexpr size_t PICTURES_MOST = 4;
 constexpr uint32_t PAIR_PAPER = 0xFF101418u;
 constexpr uint32_t PAIR_INK = 0xFFFFFFFFu;
 constexpr int PAIR_SCALE = 4;
@@ -154,6 +157,10 @@ void Page::message(const std::string& type, const std::string& json, int64_t now
         if (slot == CARD_SLOT) close(&card);
         return;
     }
+    if (type == "bitmap") {
+        takePicture(json);
+        return;
+    }
     if (type == "settings") {
         PanelSettings settings;
         if (panelTakeSettings(json, &settings)) standby.apply(settings, nowMs);
@@ -215,6 +222,7 @@ void Page::open(Overlay* overlay, Overlay next) {
 void Page::close(Overlay* overlay) {
     if (!overlay->isOpen) return;
     *overlay = Overlay{};
+    if (overlay == &card) cardPictures.clear();
     isFollowing = false;
     clearPress();
     isChanged = true;
@@ -241,10 +249,30 @@ void Page::takeCard(const std::string& encoded, int nextRevision, const PanelVar
     if (!isReady || !next.load(encoded)) return;
     for (const auto& var : vars) next.document.setVar(std::get<0>(var), std::get<1>(var), std::get<2>(var));
     next.document.layout();
+    for (const auto& picture : cardPictures) next.document.setPicture(picture.first, picture.second);
     // The same card built again, as when a light has other effects.
     if (card.isOpen) next.document.keepScrolls(card.document);
     next.revision = nextRevision;
     open(&card, std::move(next));
+}
+
+void Page::takePicture(const std::string& json) {
+    std::string name;
+    std::string encoded;
+    if (!card.isOpen || !panelTakePicture(json, &name, &encoded)) return;
+    const PanelPictureRoom* room = card.document.pictureRoom(name);
+    if (room == nullptr) return;
+    std::vector<uint8_t> bytes;
+    std::shared_ptr<const PanelPicture> picture;
+    // The add-on makes it as large as its room. A room larger than the panel is not one that the panel can use.
+    if (panelDecodeBase64(encoded, &bytes)) {
+        picture = panelReadPicture(bytes, std::min(room->width, width), std::min(room->height, height));
+    }
+    if (picture == nullptr) std::cerr << "picture rejected" << std::endl;
+    if (cardPictures.size() >= PICTURES_MOST && cardPictures.count(name) == 0) cardPictures.clear();
+    // Without the new one, what was there would be of the song before.
+    cardPictures[name] = picture;
+    if (card.document.setPicture(name, picture)) isChanged = true;
 }
 
 void Page::leaveCard() {

@@ -91,6 +91,7 @@ private:
     void takeAlert(const std::string& json, const std::string& encoded, int nextRevision, int64_t nowMs);
     void takeCard(const std::string& encoded, int nextRevision, const PanelVars& vars);
     void takeBanner(const std::string& json, int64_t nowMs);
+    void takePicture(const std::string& json);
 
     /** Shows [next] in place of what [overlay] had. */
     void open(Overlay* overlay, Overlay next);
@@ -136,6 +137,12 @@ private:
     PanelStandby standby;
 
     Overlay card;
+
+    /**
+     * The pictures of the open card, by name. The add-on sends one once, also when it builds the card again, and
+     * even when the card was without it for a while.
+     */
+    std::map<std::string, std::shared_ptr<const PanelPicture>> cardPictures;
     Overlay alert;
     Overlay banner;
     std::string bannerId;

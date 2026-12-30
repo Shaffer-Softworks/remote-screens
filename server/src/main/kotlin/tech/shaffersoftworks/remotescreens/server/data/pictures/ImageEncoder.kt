@@ -4,6 +4,7 @@ import java.awt.Color
 import java.awt.RenderingHints
 import java.awt.geom.Ellipse2D
 import java.awt.image.BufferedImage
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import javax.imageio.IIOImage
 import javax.imageio.ImageIO
@@ -14,8 +15,42 @@ import kotlin.math.roundToInt
 
 private const val JPEG_QUALITY = 0.85f
 
+/** How many times the size it is shown at a picture is at least read at, so that scaling it down still smooths it. */
+private const val LEAST_OVERSIZE = 2
+
 /** Sizes pictures for a slot and encodes them for the tablet. */
 object ImageEncoder {
+
+    /**
+     * The picture in [bytes], or null when it is none that can be read. One that is much larger than [width]×[height]
+     * comes out smaller, though never less than twice that size: only every so many pixels are kept while it is read.
+     * An album cover of 3000 by 3000 would otherwise take some 27 MB, whatever the size it is shown at.
+     */
+    fun read(bytes: ByteArray, width: Int, height: Int): BufferedImage? =
+        ImageIO.createImageInputStream(ByteArrayInputStream(bytes)).use { input ->
+            val reader = ImageIO.getImageReaders(input).asSequence().firstOrNull() ?: return null
+
+            try {
+                reader.input = input
+
+                val across = reader.getWidth(0) / (width * LEAST_OVERSIZE).coerceAtLeast(1)
+                val down = reader.getHeight(0) / (height * LEAST_OVERSIZE).coerceAtLeast(1)
+                val step = minOf(across, down).coerceAtLeast(1)
+
+                val parameters = reader.defaultReadParam.apply {
+                    setSourceSubsampling(
+                        /* sourceXSubsampling = */ step,
+                        /* sourceYSubsampling = */ step,
+                        /* subsamplingXOffset = */ 0,
+                        /* subsamplingYOffset = */ 0,
+                    )
+                }
+
+                reader.read(0, parameters)
+            } finally {
+                reader.dispose()
+            }
+        }
 
     /** Scales [source] to cover (crop) or fit within [width]×[height]. */
     fun fit(

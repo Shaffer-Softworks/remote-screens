@@ -3,6 +3,7 @@
 #include <climits>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <tuple>
 #include <unordered_map>
@@ -105,6 +106,7 @@ struct PanelNode {
     bool hasVisibility = false;
     int visibilityId = 0;
     int textId = 0;
+    int pictureId = 0;
     float fontSize = 16;
     // Of a text, or of the texts that a paint draws from here on: 0 when it does not say.
     float fontWeight = 0;
@@ -152,6 +154,20 @@ struct PanelExpression {
     bool failed = false;
 };
 
+/** A picture, ready to draw: a pixel has red in its lowest byte. */
+struct PanelPicture {
+    int width = 0;
+    int height = 0;
+    std::vector<uint32_t> pixels;
+};
+
+/** The room that a document has for a picture, and the picture once the add-on has sent it. */
+struct PanelPictureRoom {
+    int width = 0;
+    int height = 0;
+    std::shared_ptr<const PanelPicture> picture;
+};
+
 struct PanelDocument {
     int width = 0;
     int height = 0;
@@ -164,6 +180,7 @@ struct PanelDocument {
     std::unordered_map<int, float> floats;
     std::vector<PanelExpression> expressions;
     std::unordered_map<int, std::vector<float>> paths;
+    std::unordered_map<int, PanelPictureRoom> pictures;
     std::unordered_map<std::string, int> names;
     std::unordered_map<int, int> nameTypes;
     /** By the id of the row or column, which stays the same when the page is built again. */
@@ -178,6 +195,12 @@ struct PanelDocument {
 
     bool load(const uint8_t* bytes, size_t size, std::string* error);
     bool setVar(const std::string& name, const std::string& type, const std::string& value);
+
+    /** The room for the picture [name], or nullptr when the document has none. */
+    const PanelPictureRoom* pictureRoom(const std::string& name) const;
+
+    /** Puts [picture] in the room for [name]. False when there is none, or it is the one that is there. */
+    bool setPicture(const std::string& name, std::shared_ptr<const PanelPicture> picture);
     void layout();
     std::string hit(float x, float y) const;
     const std::string* text(int id) const;
@@ -244,6 +267,12 @@ bool panelPaint(
     PanelFrame* frame
 );
 
+/**
+ * Reads the JPEG in [bytes]. nullptr when it is none, or larger than [maxWidth] by [maxHeight]: that is known from its
+ * first bytes, before there is memory for its pixels. The board's own program reads none.
+ */
+std::shared_ptr<const PanelPicture> panelReadPicture(const std::vector<uint8_t>& bytes, int maxWidth, int maxHeight);
+
 void panelDrawText(
     uint32_t* pixels,
     int width,
@@ -265,7 +294,8 @@ std::string panelHello(
     const std::string& token = "",
     bool canScroll = false,
     bool canNotify = false,
-    bool canOpenCards = false
+    bool canOpenCards = false,
+    bool canShowPictures = false
 );
 
 /** A tap on [page], from document [revision] in [slot]. */
@@ -324,6 +354,9 @@ struct PanelBanner {
     int timeout = 10;
 };
 bool panelTakeBanner(const std::string& json, PanelBanner* banner);
+
+/** Reads a `bitmap` message: the name of a picture, and the picture itself in base64. */
+bool panelTakePicture(const std::string& json, std::string* name, std::string* encoded);
 
 /** Reads the slot that a `close` message closes. */
 bool panelTakeClose(const std::string& json, std::string* slot);

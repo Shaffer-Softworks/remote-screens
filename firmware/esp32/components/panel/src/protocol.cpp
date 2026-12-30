@@ -151,7 +151,8 @@ std::string panelHello(
     const std::string& token,
     bool canScroll,
     bool canNotify,
-    bool canOpenCards
+    bool canOpenCards,
+    bool canShowPictures
 ) {
     Json message(cJSON_CreateObject());
     cJSON_AddStringToObject(message.root, "type", "hello");
@@ -168,6 +169,7 @@ std::string panelHello(
     if (canScroll) cJSON_AddItemToArray(capabilities, cJSON_CreateString("panelScroll"));
     if (canNotify) cJSON_AddItemToArray(capabilities, cJSON_CreateString("notifications"));
     if (canOpenCards) cJSON_AddItemToArray(capabilities, cJSON_CreateString("panelCards"));
+    if (canShowPictures) cJSON_AddItemToArray(capabilities, cJSON_CreateString("panelPictures"));
     return printed(message);
 }
 
@@ -232,6 +234,11 @@ bool panelTakeBanner(const std::string& json, PanelBanner* banner) {
     if (!readString(message.root, "document", &banner->document)) banner->document.clear();
     banner->timeout = readInt(message.root, "timeout", DEFAULT_BANNER_TIMEOUT_S, 0, MAX_TIMEOUT_S);
     return true;
+}
+
+bool panelTakePicture(const std::string& json, std::string* name, std::string* encoded) {
+    Json message(cJSON_ParseWithLength(json.c_str(), json.size()));
+    return readString(message.root, "name", name) && readString(message.root, "data", encoded);
 }
 
 bool panelTakeClose(const std::string& json, std::string* slot) {

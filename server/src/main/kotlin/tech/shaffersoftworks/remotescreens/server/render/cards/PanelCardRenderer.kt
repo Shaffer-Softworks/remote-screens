@@ -43,7 +43,7 @@ internal object PanelCardRenderer {
     private const val HEADER_GAP_DP = 8f
     private const val NAME_DP = 19f
 
-    /** The cards that need what a panel can't draw: a picture, a map, or the moving lines between energy sources. */
+    /** The cards that need what a panel can't draw: a live picture, a map, or moving lines between energy sources. */
     val NOT_ON_PANEL = setOf(CardType.CAMERA, CardType.MAP, CardType.ENERGY)
 
     /** The catalogue's entries whose card is [NOT_ON_PANEL], for the editor. */
@@ -77,6 +77,7 @@ internal object PanelCardRenderer {
                         widthDp = widthDp,
                         heightDp = heightDp,
                         bodyWidthDp = bodyWidthDp,
+                        bodyHeightDp = bodyHeightDp,
                     )
                 }
             },

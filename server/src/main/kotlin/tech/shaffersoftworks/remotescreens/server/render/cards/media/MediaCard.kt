@@ -10,6 +10,7 @@ import androidx.compose.remote.creation.dsl.RcTextAlign
 import androidx.compose.remote.creation.dsl.RcVerticalPositioning
 import androidx.compose.remote.creation.dsl.background
 import androidx.compose.remote.creation.dsl.clip
+import androidx.compose.remote.creation.dsl.horizontalWeight
 import androidx.compose.remote.creation.dsl.size
 import androidx.compose.remote.creation.dsl.width
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.ControlVerb
@@ -47,25 +48,30 @@ private const val ART_REFRESH_S = 0
  * `next`, `volume` on a bar, `source` with a source, and `play_media` with `content_type|content_id`.
  */
 internal fun DocContext.mediaCard(entityId: String, entityState: EntityState?, width: Float) {
-    val art = minOf(width, MEDIA_ART_MAX_DP)
-
-    if (cardSizes.panelWidth == null) mediaArtwork(entityId, art)
-
     bindNowPlaying(entityId)
     registerPrediction(entityAction(entityId, "play_pause"), entityId)
-    nowPlaying(entityId, art)
+
+    if (cardSizes.panelWidth == null) {
+        nowPlaying(entityId, minOf(width, MEDIA_ART_MAX_DP))
+    } else {
+        panelNowPlaying(entityId, panelMediaArt(entityId, entityState))
+    }
+
     section(i18n.t("ui.volume"))
     bar(entityId = entityId, verb = ControlVerb.VOLUME, width = width)
     mediaSources(entityId, entityState)
     mediaLibrary(entityId)
 }
 
-private fun DocContext.mediaArtwork(entityId: String, artDp: Float) {
+/** What the document and the session call the art of a card. */
+internal fun artworkName(entityId: String): String = "art.card.$entityId"
+
+private fun DocContext.requestArtwork(entityId: String, artDp: Float) {
     val px = units.px(artDp).toInt()
 
     requestPicture(
         PictureSlot(
-            name = "art.card.$entityId",
+            name = artworkName(entityId),
             source = PictureSource.Attribute.entityPicture(entityId),
             widthPx = px,
             heightPx = px,
@@ -102,41 +108,72 @@ internal fun playbackVisibility(current: EntityState?, isPlaying: Boolean): Int 
 private fun DocContext.nowPlaying(entityId: String, artDp: Float) {
     val px = units.px(artDp).toInt()
 
+    requestArtwork(entityId, artDp)
+
     rcScope.Column(cardWidth(), horizontal = RcHorizontalPositioning.Center) {
         val doc = this@nowPlaying
 
-        // A panel draws no pictures.
-        if (doc.cardSizes.panelWidth == null) {
-            Image(
-                image = doc.image(name = "art.card.$entityId", width = px, height = px),
-                modifier = Modifier.size(
-                    doc.units.px(artDp),
-                    doc.units.px(artDp)
-                ).clip(doc.rounded(CardChrome.PANEL_PAD_DP)),
-                contentScale = RcContentScale.Crop,
-            )
+        Image(
+            image = doc.image(name = artworkName(entityId), width = px, height = px),
+            modifier = Modifier.size(
+                doc.units.px(artDp),
+                doc.units.px(artDp)
+            ).clip(doc.rounded(CardChrome.PANEL_PAD_DP)),
+            contentScale = RcContentScale.Crop,
+        )
 
-            doc.spacer(CardChrome.HEADER_GAP_DP)
+        doc.spacer(CardChrome.HEADER_GAP_DP)
+        doc.songWords(entityId, RcTextAlign.Center)
+        doc.spacer(CardChrome.HEADER_GAP_DP)
+        doc.transport(entityId)
+    }
+}
+
+/** As [nowPlaying], with [art] where an ESP32 panel has room for it: above the title, beside it, or not at all. */
+private fun DocContext.panelNowPlaying(entityId: String, art: PanelMediaArt?) {
+    if (art != null) requestArtwork(entityId, art.sizeDp)
+
+    rcScope.Column(cardWidth(), horizontal = RcHorizontalPositioning.Center) {
+        val doc = this@panelNowPlaying
+
+        if (art == null || art.isAbove) {
+            if (art != null) {
+                doc.panelArtwork(entityId, art.sizeDp)
+                doc.spacer(CardChrome.HEADER_GAP_DP)
+            }
+
+            doc.songWords(entityId, RcTextAlign.Center)
+        } else {
+            Row(doc.cardWidth(), vertical = RcVerticalPositioning.Center) {
+                doc.panelArtwork(entityId, art.sizeDp)
+                Spacer(Modifier.width(doc.units.px(CardChrome.SECTION_GAP_DP)))
+
+                Column(Modifier.horizontalWeight(1f)) {
+                    doc.songWords(entityId, RcTextAlign.Start)
+                }
+            }
         }
-
-        doc.label(
-            text = doc.text(Vars.entity(entityId, "title")),
-            sp = Type.HEADLINE,
-            color = doc.role(Role.INK),
-            weight = Weight.SEMI_BOLD,
-            align = RcTextAlign.Center,
-        )
-
-        doc.label(
-            text = doc.text(Vars.entity(entityId, "artist")),
-            sp = Type.BODY,
-            color = doc.role(Role.INK_SOFT),
-            align = RcTextAlign.Center,
-        )
 
         doc.spacer(CardChrome.HEADER_GAP_DP)
         doc.transport(entityId)
     }
+}
+
+private fun DocContext.songWords(entityId: String, align: RcTextAlign) {
+    label(
+        text = text(Vars.entity(entityId, "title")),
+        sp = Type.HEADLINE,
+        color = role(Role.INK),
+        weight = Weight.SEMI_BOLD,
+        align = align,
+    )
+
+    label(
+        text = text(Vars.entity(entityId, "artist")),
+        sp = Type.BODY,
+        color = role(Role.INK_SOFT),
+        align = align,
+    )
 }
 
 private fun DocContext.transport(entityId: String) {

@@ -1,10 +1,5 @@
 package tech.shaffersoftworks.remotescreens.server.data.pictures
 
-import tech.shaffersoftworks.remotescreens.server.config.ServerConfig
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistant
-import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
-import tech.shaffersoftworks.remotescreens.server.render.widgets.QrBitmaps
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -12,6 +7,11 @@ import io.ktor.client.statement.readRawBytes
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CompletableDeferred
 import org.slf4j.LoggerFactory
+import tech.shaffersoftworks.remotescreens.server.config.ServerConfig
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistant
+import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
+import tech.shaffersoftworks.remotescreens.server.render.widgets.QrBitmaps
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.util.concurrent.ConcurrentHashMap
@@ -93,9 +93,9 @@ class PictureRepository(
                 isDark = source.style == "dark",
             )
             is PictureSource.Qr -> QrBitmaps.encode(qrPayload(source, states), maxOf(slot.widthPx, slot.heightPx))
-            is PictureSource.Attribute -> sourceKey(slot, states)?.let { fetchImage(it) }
+            is PictureSource.Attribute -> sourceKey(slot, states)?.let { fetchImage(it, slot) }
             is PictureSource.Camera, is PictureSource.HomeAssistantPath, is PictureSource.Url ->
-                fetchImage(source.key())
+                fetchImage(source.key(), slot)
         }
 
         image?.let { ImageEncoder.encode(
@@ -104,11 +104,11 @@ class PictureRepository(
         ) }
     }.onFailure { logger.warn("Picture {} failed: {}", slot.name, it.toString()) }.getOrNull()
 
-    /** A URL from the internet, or else a path Home Assistant serves. */
-    private suspend fun fetchImage(pathOrUrl: String): BufferedImage? {
+    /** A URL from the internet, or else a path Home Assistant serves, no larger than [slot] has use for. */
+    private suspend fun fetchImage(pathOrUrl: String, slot: PictureSlot): BufferedImage? {
         val bytes = if (pathOrUrl.startsWith(URL_PREFIX)) fetchUrl(pathOrUrl) else homeAssistant.fetch(pathOrUrl)
 
-        return bytes?.let { ImageIO.read(ByteArrayInputStream(it)) }
+        return bytes?.let { ImageEncoder.read(bytes = it, width = slot.widthPx, height = slot.heightPx) }
     }
 
     /** The text of [source], or its entity's state when the source is `qr:@entity.id`. */

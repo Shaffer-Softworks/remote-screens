@@ -48,6 +48,7 @@ constexpr int OP_CLICK = 59;
 constexpr int OP_HEIGHT = 67;
 constexpr int OP_BORDER = 107;
 constexpr int OP_CLIP = 108;
+constexpr int OP_BITMAP = 101;
 constexpr int OP_TEXT = 102;
 constexpr int OP_PATH = 123;
 constexpr int OP_DRAW_PATH = 124;
@@ -78,6 +79,7 @@ constexpr int OP_HOST_META = 216;
 constexpr int OP_STATE = 217;
 constexpr int OP_SCROLL = 226;
 constexpr int OP_COLLAPSIBLE = 233;
+constexpr int OP_IMAGE = 234;
 constexpr int OP_CORE_TEXT = 239;
 constexpr int OP_CONSTRAINTS = 243;
 constexpr int CONSTRAIN_WIDTH = 0;
@@ -135,6 +137,9 @@ constexpr char PAGE_VARIABLE[] = "USER:page";
 constexpr int CHANNEL_MAX = 255;
 constexpr int PAINT_WEIGHT_MASK = 0x3FF;
 
+/** A side of a picture shares its word with how the picture is written. */
+constexpr int PICTURE_SIDE = 0xFFFF;
+
 /** Room without an end, for what scrolls. */
 constexpr float ENDLESS = 1.0e6f;
 
@@ -158,6 +163,7 @@ bool isContainer(int op) {
         case OP_CANVAS:
         case OP_STATE:
         case OP_COLLAPSIBLE:
+        case OP_IMAGE:
         case OP_CORE_TEXT:
             return true;
         default:
@@ -175,6 +181,7 @@ bool isLayout(int op) {
         case OP_CANVAS:
         case OP_STATE:
         case OP_COLLAPSIBLE:
+        case OP_IMAGE:
         case OP_CORE_TEXT:
             return true;
         default:
@@ -227,6 +234,14 @@ public:
         std::string text(reinterpret_cast<const char*>(bytes_ + offset_), static_cast<size_t>(count));
         offset_ += static_cast<size_t>(count);
         return text;
+    }
+
+    void skip(int count) {
+        if (count < 0 || static_cast<size_t>(count) > size_ - offset_) {
+            fail("bad length");
+            return;
+        }
+        offset_ += static_cast<size_t>(count);
     }
 
     void fail(const std::string& message) {
@@ -519,6 +534,17 @@ bool readNode(Reader* reader, int op, PanelNode* node, PanelDocument* document) 
             node->hasVisibility = true;
             node->visibilityId = reader->i32();
             break;
+        // Only its size: what is in the document is empty, and the picture comes by itself later.
+        case OP_BITMAP: {
+            int id = reader->i32();
+            PanelPictureRoom room;
+            room.width = reader->i32() & PICTURE_SIDE;
+            room.height = reader->i32() & PICTURE_SIDE;
+            reader->skip(reader->i32());
+            document->pictures[id] = room;
+            node->id = id;
+            break;
+        }
         case OP_TEXT: {
             int id = reader->i32();
             document->texts[id] = reader->utf8();
@@ -704,6 +730,14 @@ bool readNode(Reader* reader, int op, PanelNode* node, PanelDocument* document) 
             reader->i32();
             reader->i32();
             node->indexId = reader->i32();
+            break;
+        // How it fits is skipped: the panel fills the box and cuts off what is over, as the add-on asks for.
+        case OP_IMAGE:
+            node->id = reader->i32();
+            reader->i32();
+            node->pictureId = reader->i32();
+            reader->i32();
+            reader->f32();
             break;
         case OP_CORE_TEXT: {
             node->textId = reader->i32();
@@ -1204,7 +1238,7 @@ bool sizedBy(const PanelNode* node, const std::vector<int>& ids) {
 }
 
 bool drawnWith(const PanelNode* node, const std::vector<int>& ids) {
-    return contains(ids, node->textId) || contains(ids, node->textColorId) || contains(ids, node->indexId) ||
+    return contains(ids, node->textId) || (node->pictureId != 0 && contains(ids, node->pictureId)) || contains(ids, node->textColorId) || contains(ids, node->indexId) ||
         (node->backgroundIsRef && contains(ids, node->backgroundColorId)) ||
         (node->borderIsRef && contains(ids, node->borderColorId)) || names(ids, node->borderWidth) ||
         names(ids, node->borderRadius) || (node->paintIsRef && contains(ids, node->paintColorId)) || names(ids, node->boxLeft) ||
@@ -1393,6 +1427,25 @@ bool PanelDocument::setVar(const std::string& name, const std::string& type, con
     PanelRect page{0, 0, width, height};
     PanelRect next;
     for (const PanelNode& root : roots) mark(this, &root, ids, page, &next);
+    include(&dirty, next);
+    return true;
+}
+
+const PanelPictureRoom* PanelDocument::pictureRoom(const std::string& name) const {
+    auto found = names.find("USER:" + name);
+    if (found == names.end()) return nullptr;
+    auto room = pictures.find(found->second);
+    return room == pictures.end() ? nullptr : &room->second;
+}
+
+bool PanelDocument::setPicture(const std::string& name, std::shared_ptr<const PanelPicture> picture) {
+    if (pictureRoom(name) == nullptr) return false;
+    int id = names["USER:" + name];
+    PanelPictureRoom& room = pictures[id];
+    if (room.picture == picture) return false;
+    room.picture = std::move(picture);
+    PanelRect next;
+    for (const PanelNode& root : roots) mark(this, &root, {id}, PanelRect{0, 0, width, height}, &next);
     include(&dirty, next);
     return true;
 }

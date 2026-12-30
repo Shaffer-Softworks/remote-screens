@@ -466,6 +466,30 @@ void addScrollBar(Surface* surface, const PanelScroll& scroll) {
     surface->add(shape, Bounds{left, top, left + width, top + height, BAR_WIDTH / 2.f});
 }
 
+/** Fills the box of [node] with its picture, and cuts off what is over. Until the picture is there it draws nothing. */
+void addPicture(Surface* surface, const PanelDocument* document, const PanelNode* node) {
+    auto room = document->pictures.find(node->pictureId);
+    if (room == document->pictures.end() || room->second.picture == nullptr || node->w < 1.f || node->h < 1.f) return;
+    const PanelPicture& picture = *room->second.picture;
+    uint32_t across = static_cast<uint32_t>(picture.width);
+    uint32_t down = static_cast<uint32_t>(picture.height);
+    auto drawing = tvg::Picture::gen();
+    if (drawing->load(picture.pixels.data(), across, across, down, tvg::ColorSpace::ABGR8888S, true) != tvg::Result::Success) {
+        delete drawing;
+        return;
+    }
+    float scale = std::max(node->w / static_cast<float>(picture.width), node->h / static_cast<float>(picture.height));
+    float width = static_cast<float>(picture.width) * scale;
+    float height = static_cast<float>(picture.height) * scale;
+    float left = node->x + (node->w - width) / 2.f;
+    float top = node->y + (node->h - height) / 2.f;
+    drawing->size(width, height);
+    drawing->translate(left, top);
+    surface->clips.push_back(RoundedClip{Bounds{node->x, node->y, node->x + node->w, node->y + node->h, 0}, 0.f});
+    surface->add(drawing, Bounds{left, top, left + width, top + height, 0});
+    surface->clips.pop_back();
+}
+
 void paintNode(
     Surface* surface,
     const PanelDocument* document,
@@ -526,6 +550,7 @@ void paintNode(
             addText(surface, words == nullptr ? "" : words->c_str(), node->fontSize, face, argb, leftOf(width), top, width);
         }
     }
+    if (node->op == 234) addPicture(surface, document, node);
     if (node->op == 205) brush->isOutline = false;
     if (node->op == 40) brush->take(document, node);
     bool drawing = node->op == 42 || node->op == 51 || node->op == 56 || node->op == 46 || node->op == 47;
@@ -709,6 +734,60 @@ float panelTextLine(float pixelSize) {
     if (!measureText(nullptr, pixelSize, PanelFace::REGULAR, nullptr, &line)) return 0;
     return line;
 }
+
+#ifndef ESP_PLATFORM
+
+namespace {
+
+constexpr int JPEG_MARK = 0xFF;
+constexpr int JPEG_START = 0xD8;
+constexpr int JPEG_SCAN = 0xDA;
+constexpr size_t JPEG_FRAME_LENGTH = 9;
+
+/** The size that the JPEG in [bytes] says it has. */
+bool sizeOfJpeg(const std::vector<uint8_t>& bytes, int* width, int* height) {
+    if (bytes.size() < 2 || bytes[0] != JPEG_MARK || bytes[1] != JPEG_START) return false;
+    size_t at = 2;
+    auto word = [&bytes](size_t index) { return bytes[index] << 8 | bytes[index + 1]; };
+    while (at + JPEG_FRAME_LENGTH <= bytes.size() && bytes[at] == JPEG_MARK) {
+        int kind = bytes[at + 1];
+        if (kind == JPEG_SCAN) return false;
+        // The kinds of frame, without the tables that are numbered among them.
+        if (kind >= 0xC0 && kind <= 0xCF && kind != 0xC4 && kind != 0xC8 && kind != 0xCC) {
+            *height = word(at + 5);
+            *width = word(at + 7);
+            return *width > 0 && *height > 0;
+        }
+        at += 2 + static_cast<size_t>(word(at + 2));
+    }
+    return false;
+}
+
+}  // namespace
+
+std::shared_ptr<const PanelPicture> panelReadPicture(const std::vector<uint8_t>& bytes, int maxWidth, int maxHeight) {
+    int width = 0;
+    int height = 0;
+    if (!sizeOfJpeg(bytes, &width, &height) || width > maxWidth || height > maxHeight || !ensureEngine(nullptr)) return nullptr;
+    auto drawing = tvg::Picture::gen();
+    if (drawing->load(reinterpret_cast<const char*>(bytes.data()), static_cast<uint32_t>(bytes.size()), "jpg", nullptr, true) != tvg::Result::Success) {
+        delete drawing;
+        return nullptr;
+    }
+    auto picture = std::make_shared<PanelPicture>();
+    picture->width = width;
+    picture->height = height;
+    picture->pixels.resize(static_cast<size_t>(width) * static_cast<size_t>(height));
+    uint32_t across = static_cast<uint32_t>(width);
+    auto canvas = tvg::SwCanvas::gen();
+    bool isReady = canvas->target(picture->pixels.data(), across, across, static_cast<uint32_t>(height), tvg::ColorSpace::ABGR8888S) == tvg::Result::Success;
+    canvas->add(drawing);
+    bool isDrawn = isReady && canvas->draw(true) == tvg::Result::Success && canvas->sync() == tvg::Result::Success;
+    delete canvas;
+    return isDrawn ? picture : nullptr;
+}
+
+#endif
 
 bool panelPaint(PanelDocument* document, uint32_t* pixels, int width, int height, const char* fontPath, PanelFrame* frame) {
     if (document == nullptr || pixels == nullptr || width <= 0 || height <= 0) return false;
