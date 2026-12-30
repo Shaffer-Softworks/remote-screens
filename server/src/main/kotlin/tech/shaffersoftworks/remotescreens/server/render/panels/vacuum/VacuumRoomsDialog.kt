@@ -2,22 +2,6 @@
 
 package tech.shaffersoftworks.remotescreens.server.render.panels.vacuum
 
-import tech.shaffersoftworks.remotescreens.server.feature.vacuum.VacuumRoom
-import tech.shaffersoftworks.remotescreens.server.feature.vacuum.VacuumRooms
-import tech.shaffersoftworks.remotescreens.server.feature.vacuum.VacuumUiState
-import tech.shaffersoftworks.remotescreens.server.render.DocContext
-import tech.shaffersoftworks.remotescreens.server.render.theme.Role
-import tech.shaffersoftworks.remotescreens.server.render.theme.Rpi
-import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
-import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
-import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
-import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
-import tech.shaffersoftworks.remotescreens.server.render.widgets.key
-import tech.shaffersoftworks.remotescreens.server.render.widgets.label
-import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
-import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
-import tech.shaffersoftworks.remotescreens.shared.ActionRef
-
 import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcHorizontalPositioning
 import androidx.compose.remote.creation.dsl.RcVerticalPositioning
@@ -30,9 +14,24 @@ import androidx.compose.remote.creation.dsl.horizontalWeight
 import androidx.compose.remote.creation.dsl.padding
 import androidx.compose.remote.creation.dsl.size
 import androidx.compose.remote.creation.dsl.width
+import tech.shaffersoftworks.remotescreens.server.feature.vacuum.VacuumRoom
+import tech.shaffersoftworks.remotescreens.server.feature.vacuum.VacuumRooms
+import tech.shaffersoftworks.remotescreens.server.feature.vacuum.VacuumUiState
+import tech.shaffersoftworks.remotescreens.server.render.DocContext
 import tech.shaffersoftworks.remotescreens.server.render.keptVerticalScroll
-import tech.shaffersoftworks.remotescreens.server.render.panels.vacuum.VacuumDialogMetrics as D
+import tech.shaffersoftworks.remotescreens.server.render.theme.Role
+import tech.shaffersoftworks.remotescreens.server.render.theme.Rpi
+import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
+import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
+import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
+import tech.shaffersoftworks.remotescreens.server.render.widgets.key
+import tech.shaffersoftworks.remotescreens.server.render.widgets.label
+import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
+import tech.shaffersoftworks.remotescreens.server.render.widgets.spacer
+import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
+import tech.shaffersoftworks.remotescreens.shared.ActionRef
 import tech.shaffersoftworks.remotescreens.shared.Verb
+import tech.shaffersoftworks.remotescreens.server.render.panels.vacuum.VacuumDialogMetrics as D
 
 /**
  * Select-rooms dialog over a scrim: checklist of [vacuumRooms], Cancel, and Clean N rooms.
@@ -125,7 +124,7 @@ private fun DocContext.roomsDialogHeader(vacuumName: String, dismiss: ActionRef)
     }
 }
 
-private fun DocContext.roomRow(tileId: String, room: VacuumRoom, selected: Boolean) {
+internal fun DocContext.roomRow(tileId: String, room: VacuumRoom, selected: Boolean) {
     rcScope.Row(
         withTapAction(
             Modifier.fillMaxWidth().height(units.px(D.ROW_H_DP)),
@@ -153,8 +152,6 @@ private fun DocContext.roomRow(tileId: String, room: VacuumRoom, selected: Boole
 }
 
 private fun DocContext.roomsDialogFooter(tileId: String, selectedCount: Int) {
-    val canClean = selectedCount > 0
-
     rcScope.Row(Modifier.fillMaxWidth()) {
         val doc = this@roomsDialogFooter
 
@@ -167,16 +164,9 @@ private fun DocContext.roomsDialogFooter(tileId: String, selectedCount: Int) {
 
         Spacer(Modifier.width(doc.units.px(D.KEY_GAP_DP)))
 
-        doc.key(
-            ref = ActionRef(tileId, Verb.VACUUM_ROOMS_CLEAN),
-            text = if (selectedCount == 1) {
-                doc.i18n.t("ui.rooms_clean_one")
-            } else {
-                doc.i18n.t("ui.rooms_clean_many", "count" to selectedCount)
-            },
-            heightDp = D.KEY_H_DP,
-            bg = doc.role(if (canClean) Role.ACCENT else Role.KEY),
-            ink = doc.role(if (canClean) Role.INK_DARK else Role.INK_DIM),
+        doc.cleanRoomsKey(
+            tileId = tileId,
+            selectedCount = selectedCount,
             modifier = Modifier.horizontalWeight(1f),
         )
     }
@@ -187,5 +177,23 @@ private fun DocContext.roomsDialogFooter(tileId: String, selectedCount: Int) {
         text = i18n.t("ui.rooms_clears_after_start"),
         sp = D.CAPTION_SP,
         color = role(Role.INK_FAINT),
+    )
+}
+
+/** Clean N rooms, dim until a room is chosen. */
+internal fun DocContext.cleanRoomsKey(tileId: String, selectedCount: Int, modifier: Modifier) {
+    val canClean = selectedCount > 0
+
+    key(
+        ref = ActionRef(tileId, Verb.VACUUM_ROOMS_CLEAN),
+        text = if (selectedCount == 1) {
+            i18n.t("ui.rooms_clean_one")
+        } else {
+            i18n.t("ui.rooms_clean_many", "count" to selectedCount)
+        },
+        heightDp = D.KEY_H_DP,
+        bg = role(if (canClean) Role.ACCENT else Role.KEY),
+        ink = role(if (canClean) Role.INK_DARK else Role.INK_DIM),
+        modifier = modifier,
     )
 }

@@ -104,16 +104,9 @@ internal fun DocContext.vacuumCard(
 
 /** Locate, and beside it a Rooms key when the vacuum has rooms to choose from. */
 private fun DocContext.vacuumLocateRow(entityId: String, uiTileId: String, ui: VacuumUiState) {
-    // Segment rooms come from attributes; a changed list must rebuild the key and the dialog.
-    rebuildWhenChanged(entityId) {
-        listOf(
-            it?.vacuum?.roomList?.joinToString().orEmpty(),
-            it?.vacuum?.roomIds?.joinToString().orEmpty(),
-        ).joinToString("|")
-    }
+    rebuildWhenRoomsChange(entityId)
 
-    // The dialog with the rooms is a tablet's.
-    val vacuumRooms = data.vacuumRooms[entityId].takeIf { cardSizes.panelWidth == null }
+    val vacuumRooms = data.vacuumRooms[entityId]
 
     rcScope.Row(cardWidth()) {
         val doc = this@vacuumLocateRow
@@ -135,6 +128,16 @@ private fun DocContext.vacuumLocateRow(entityId: String, uiTileId: String, ui: V
                 modifier = Modifier.horizontalWeight(1f),
             )
         }
+    }
+}
+
+/** Segment rooms come from attributes; a changed list must rebuild the Rooms key and the list of rooms. */
+internal fun DocContext.rebuildWhenRoomsChange(entityId: String) {
+    rebuildWhenChanged(entityId) {
+        listOf(
+            it?.vacuum?.roomList?.joinToString().orEmpty(),
+            it?.vacuum?.roomIds?.joinToString().orEmpty(),
+        ).joinToString("|")
     }
 }
 

@@ -17,6 +17,9 @@ import tech.shaffersoftworks.remotescreens.server.render.RenderInput
 import tech.shaffersoftworks.remotescreens.server.render.RenderedDoc
 import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.keptVerticalScroll
+import tech.shaffersoftworks.remotescreens.server.render.panels.vacuum.leaveVacuumRooms
+import tech.shaffersoftworks.remotescreens.server.render.panels.vacuum.openVacuumRooms
+import tech.shaffersoftworks.remotescreens.server.render.panels.vacuum.panelVacuumRooms
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Weight
@@ -81,7 +84,17 @@ internal object PanelCardRenderer {
             CardRenderer.inCardColors(docContext, card, entityId, entityState, colorKey) {
                 val glass = Modifier.fillMaxSize().background(docContext.role(Role.CARD))
 
+                val rooms = if (card == CardType.VACUUM) docContext.openVacuumRooms(entityId) else null
+
                 docContext.rcScope.Column(glass.padding(docContext.units.px(MARGIN_DP))) {
+                    if (rooms != null) {
+                        docContext.panelHeader(entityId = entityId, back = leaveVacuumRooms(entityId))
+                        docContext.spacer(HEADER_GAP_DP)
+                        docContext.panelVacuumRooms(entityId = entityId, vacuumRooms = rooms)
+
+                        return@Column
+                    }
+
                     docContext.panelHeader(entityId)
                     docContext.spacer(HEADER_GAP_DP)
 
@@ -103,12 +116,12 @@ internal object PanelCardRenderer {
         return RenderedDoc(bytes, docContext)
     }
 
-    private fun DocContext.panelHeader(entityId: String) {
+    private fun DocContext.panelHeader(entityId: String, back: ActionRef = ActionRef("_", "close")) {
         rcScope.Row(Modifier.fillMaxWidth(), vertical = RcVerticalPositioning.Center) {
             val doc = this@panelHeader
 
             doc.key(
-                ref = ActionRef("_", "close"),
+                ref = back,
                 icon = "arrow-left",
                 heightDp = BACK_KEY_DP,
                 widthDp = BACK_KEY_DP,

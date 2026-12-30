@@ -230,7 +230,8 @@ A panel that needs an entity takes the first one of its kind. Choose another in 
 
 - Every vacuum is listed. With only one, it is already selected.
 - **Rooms** cleans only the rooms you pick. Vacuums that support Home Assistant's `vacuum.clean_area` use mapped areas.
-  Others use room segment ids, through `vacuum.send_command` and `app_segment_clean`. The card of a vacuum has it too.
+  Others use room segment ids, through `vacuum.send_command` and `app_segment_clean`. The card of a vacuum has it too,
+  also on an ESP32 panel.
 
 ### Energy
 
