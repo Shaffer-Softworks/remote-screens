@@ -31,6 +31,10 @@ export interface Esp32PanelStatus {
   /** The panel's own size in pixels, whichever way the page is turned; 0 until it has connected. */
   width?: number
   height?: number
+  /** Whether its taps are corrected. Absent from an older add-on, which cannot calibrate. */
+  calibrated?: boolean
+  /** How the last calibration went, or nothing when there was none lately. */
+  calibration?: 'running' | 'done' | 'failed' | 'stopped' | null
 }
 
 /** A panel that says on the network that it is there. It does not say whether it is paired. */
@@ -99,6 +103,30 @@ export function panelMessage(panel: Pick<Esp32PanelStatus, 'state' | 'waitSecond
   if (panel.state !== 'wait') return MESSAGES[panel.state]
   const seconds = Math.max(1, panel.waitSeconds)
   return `Too many tries. The panel takes a new one in ${seconds} ${seconds === 1 ? 'second' : 'seconds'}.`
+}
+
+const CALIBRATION_MESSAGES = {
+  running: 'Tap each cross on the panel, right in the middle. Without a tap for a minute, your page comes back.',
+  done: 'Touch is calibrated.',
+  failed: 'The taps did not match the crosses, so nothing has changed. Try again.',
+  stopped: 'Calibration stopped. Nothing has changed.',
+}
+
+/** What to say about calibrating [panel], or nothing. */
+export function calibrationMessage(panel: Pick<Esp32PanelStatus, 'calibration'>): string {
+  return panel.calibration ? CALIBRATION_MESSAGES[panel.calibration] : ''
+}
+
+/** Which buttons for its touch [panel] gets. Without a connection it can show no crosses, but the reset still works. */
+export function calibrationButtons(
+  panel: Pick<Esp32PanelStatus, 'state' | 'calibrated' | 'calibration'>,
+): ('calibrate' | 'stop' | 'reset')[] {
+  if (panel.calibrated === undefined) return []
+  if (panel.calibration === 'running') return ['stop']
+  return [
+    ...(panel.state === 'connected' ? (['calibrate'] as const) : []),
+    ...(panel.calibrated ? (['reset'] as const) : []),
+  ]
 }
 
 /** Whether asking for a new code can help now. */

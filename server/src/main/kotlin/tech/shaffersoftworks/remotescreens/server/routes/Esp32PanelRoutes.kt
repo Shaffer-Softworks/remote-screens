@@ -55,6 +55,18 @@ fun Route.esp32PanelRoutes(panels: Esp32PanelService) {
                 call.panelOperation { call.respond(panels.rotate(call.parameters.getOrFail("id"), request.rotation)) }
             }
 
+            route("/calibration") {
+                post { call.panelOperation { call.respond(panels.calibrate(call.parameters.getOrFail("id"))) } }
+
+                post("/stop") {
+                    call.panelOperation { call.respond(panels.stopCalibration(call.parameters.getOrFail("id"))) }
+                }
+
+                delete {
+                    call.panelOperation { call.respond(panels.resetCalibration(call.parameters.getOrFail("id"))) }
+                }
+            }
+
             delete {
                 panels.remove(call.parameters.getOrFail("id"))
                 call.respond(HttpStatusCode.NoContent)

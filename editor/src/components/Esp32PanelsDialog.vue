@@ -3,6 +3,8 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { api } from '../api'
 import {
+  calibrationButtons,
+  calibrationMessage,
   canAskForCode,
   codeDigits,
   hasOtherShape,
@@ -112,6 +114,18 @@ async function rotate(panel: Esp32PanelStatus, event: Event): Promise<void> {
   if (!turned) list.value = String(panel.rotation ?? 0)
 }
 
+async function calibrate(panel: Esp32PanelStatus): Promise<void> {
+  await run(() => api.calibrateEsp32Panel(panel.deviceId))
+}
+
+async function stopCalibration(panel: Esp32PanelStatus): Promise<void> {
+  await run(() => api.stopEsp32PanelCalibration(panel.deviceId))
+}
+
+async function resetCalibration(panel: Esp32PanelStatus): Promise<void> {
+  await run(() => api.resetEsp32PanelCalibration(panel.deviceId))
+}
+
 /** The screen it shows, when that was designed for a page of the other shape. */
 function misfit(panel: Esp32PanelStatus): string | undefined {
   const player = state.players.find(entry => entry.deviceId === panel.deviceId)
@@ -165,6 +179,33 @@ async function remove(panel: Esp32PanelStatus): Promise<void> {
             <button class="danger" :disabled="busy" @click="remove(panel)">Remove</button>
           </div>
           <p role="status">{{ panelMessage(panel) }}</p>
+          <div v-if="calibrationButtons(panel).length" class="row">
+            <p class="grow" role="status">{{ calibrationMessage(panel) }}</p>
+            <button
+              v-if="calibrationButtons(panel).includes('calibrate')"
+              :disabled="busy"
+              :aria-label="`Calibrate touch on ${panel.name}`"
+              @click="calibrate(panel)"
+            >
+              Calibrate touch
+            </button>
+            <button
+              v-if="calibrationButtons(panel).includes('reset')"
+              :disabled="busy"
+              :aria-label="`Reset touch on ${panel.name}`"
+              @click="resetCalibration(panel)"
+            >
+              Reset touch
+            </button>
+            <button
+              v-if="calibrationButtons(panel).includes('stop')"
+              :disabled="busy"
+              :aria-label="`Stop calibrating ${panel.name}`"
+              @click="stopCalibration(panel)"
+            >
+              Stop
+            </button>
+          </div>
           <p v-if="misfit(panel)" class="misfit">
             The screen {{ misfit(panel) }} was designed for the other shape, so parts of it may not fit. Turn
             the panel, or choose or resize a screen.
@@ -187,6 +228,9 @@ async function remove(panel: Esp32PanelStatus): Promise<void> {
       <p v-if="panels.length" class="muted">
         Rotation turns the page to the right. Messages that the panel draws itself, such as its pairing
         code, stay as they are.
+      </p>
+      <p v-if="panels.some(panel => panel.calibrated !== undefined)" class="muted">
+        Calibrate touch if taps land next to what you tap.
       </p>
 
       <form class="add" @submit.prevent="add">

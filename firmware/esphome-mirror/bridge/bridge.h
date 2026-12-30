@@ -7,6 +7,7 @@
 
 #include "board_link.h"
 #include "board_loop.h"
+#include "calibration.h"
 #include "page.h"
 #include "server_link.h"
 
@@ -24,6 +25,9 @@ struct BridgeSettings {
 
     /** How far the page is turned to the right, in degrees. */
     int rotation = 0;
+
+    /** What a calibration came to. It is left alone when it was made for a glass of another size. */
+    Correction correction{};
 };
 
 /**
@@ -40,6 +44,9 @@ public:
 
     /** Where a touch of the glass is on the page. */
     mirror::Touch toPage(const mirror::Touch& touch) const;
+
+    /** The other way round. */
+    mirror::Touch toGlass(const mirror::Touch& touch) const;
 
     int degrees;
     int glassWidth;
@@ -60,6 +67,10 @@ public:
     std::function<std::string()> boardAddress;
     std::function<void(const PanelPairing&)> savePairing;
 
+    /** Called when a calibration begins and when it has an outcome. */
+    std::function<void(Calibration::Outcome)> onCalibration = [](Calibration::Outcome) {};
+    std::function<void(const Correction&)> saveCorrection = [](const Correction&) {};
+
     Bridge(const BridgeSettings& settings, const PanelPairing& pairing);
 
     /** Prepares what the callbacks above are needed for. Call it once they are set. */
@@ -67,6 +78,15 @@ public:
 
     /** Turns the page. The add-on hears of the new shape and sends the page again. The board stays connected. */
     void rotate(int degrees);
+
+    /** Puts the crosses on the glass in place of the page. The correction stays as it is until all went well. */
+    void calibrate();
+
+    /** Brings the page back, with the correction as it was. */
+    void stopCalibration();
+
+    /** Uses [next] from now on. One that is not set takes the correction away. */
+    void correct(const Correction& next) { correction = next; }
 
     /** Waits up to [waitMs] for something to do, and does it. */
     void step(int waitMs);
@@ -80,6 +100,8 @@ private:
     void changeTurn(const Turn& next);
     void onText(const std::string& json);
     void onTouch(const mirror::Touch& onGlass);
+    void keepCalibration();
+    void endCalibration();
     void onShown(const mirror::Shown& shown, int64_t milliseconds);
     void show();
 
@@ -89,6 +111,11 @@ private:
     const BridgeSettings settings;
     PanelPairing pairing;
     Turn turn;
+    Correction correction;
+
+    /** There while somebody calibrates the touch. The page goes on behind it, unseen. */
+    std::unique_ptr<Calibration> calibration;
+    bool hasToldOutcome = false;
 
     /** Whether the board tells where a finger moves to. The add-on leaves scrolling out of a page for one that does not. */
     bool canScroll = false;

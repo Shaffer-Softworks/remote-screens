@@ -58,6 +58,9 @@ public:
     /** False when [draw] has only the [code] to show: no page, and no alert or banner either. A card needs a page. */
     bool hasPicture() const { return isReady || alert.isOpen || banner.isOpen; }
 
+    /** An alert takes the whole page, and may be urgent. */
+    bool hasAlert() const { return alert.isOpen; }
+
     /** With this the add-on asks somebody to give the panel a screen. Empty when it does not. */
     const std::string& code() const { return pairingCode; }
 

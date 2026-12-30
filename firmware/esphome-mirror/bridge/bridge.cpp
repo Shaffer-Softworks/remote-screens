@@ -14,6 +14,7 @@ constexpr int ANSWER_LIMIT_MS = 5000;
 
 /** A page takes less, also after a restart of the add-on. Until then the glass keeps the page that it has. */
 constexpr int WAIT_LIMIT_MS = 5000;
+constexpr int FULL_LIGHT = 100;
 
 template <typename... Values>
 std::string words(const char* format, Values... values) {
@@ -68,6 +69,21 @@ mirror::Touch Turn::toPage(const mirror::Touch& touch) const {
     return upright;
 }
 
+mirror::Touch Turn::toGlass(const mirror::Touch& touch) const {
+    mirror::Touch turned = touch;
+    if (degrees == 90) {
+        turned.x = glassWidth - 1 - touch.y;
+        turned.y = touch.x;
+    } else if (degrees == 180) {
+        turned.x = glassWidth - 1 - touch.x;
+        turned.y = glassHeight - 1 - touch.y;
+    } else if (degrees == 270) {
+        turned.x = touch.y;
+        turned.y = glassHeight - 1 - touch.x;
+    }
+    return turned;
+}
+
 void Turn::toGlass(const Picture& page, Picture* glass) const {
     glass->resize(page.size());
     size_t next = 0;
@@ -81,7 +97,7 @@ void Turn::toGlass(const Picture& page, Picture* glass) const {
 }
 
 Bridge::Bridge(const BridgeSettings& settings, const PanelPairing& pairing)
-    : board(settings.key), server(settings.server), settings(settings), pairing(pairing), turn(settings.rotation, 0, 0) {}
+    : board(settings.key), server(settings.server), settings(settings), pairing(pairing), turn(settings.rotation, 0, 0), correction(settings.correction) {}
 
 void Bridge::begin() {
     board.log = log;
@@ -104,6 +120,7 @@ void Bridge::begin() {
 }
 
 void Bridge::setTurn(const Turn& next) {
+    stopCalibration();
     turn = next;
     page = std::make_unique<Page>(turn.width, turn.height, [this](const std::string& text) {
         if (!server.send(text)) log("server: not connected, message dropped");
@@ -154,7 +171,8 @@ void Bridge::step(int waitMs) {
     if (page == nullptr) return;
     server.step(nowMs());
     page->setSign(link.sign(nowMs(), true, isWelcomed, refusals));
-    page->setSeen(board.isReady());
+    keepCalibration();
+    page->setSeen(board.isReady() && calibration == nullptr);
     page->tick(nowMs());
     show();
 }
@@ -181,8 +199,61 @@ void Bridge::onText(const std::string& json) {
     page->welcome(code);
 }
 
-void Bridge::onTouch(const mirror::Touch& onGlass) {
-    mirror::Touch touch = turn.toPage(onGlass);
+void Bridge::calibrate() {
+    if (page == nullptr || !board.isReady() || page->hasAlert()) {
+        onCalibration(Calibration::Outcome::STOPPED);
+        return;
+    }
+    calibration = std::make_unique<Calibration>(turn.width, turn.height, [this](const mirror::Touch& touch) { return turn.toGlass(touch); }, nowMs());
+    hasToldOutcome = false;
+    page->wake(nowMs());
+    onCalibration(Calibration::Outcome::RUNNING);
+}
+
+void Bridge::stopCalibration() {
+    if (calibration == nullptr) return;
+    if (!hasToldOutcome) onCalibration(Calibration::Outcome::STOPPED);
+    endCalibration();
+}
+
+void Bridge::keepCalibration() {
+    if (calibration == nullptr) return;
+    // Somebody has to see an alert at once.
+    if (!board.isReady() || page->hasAlert()) {
+        stopCalibration();
+        return;
+    }
+    calibration->tick(nowMs());
+    Calibration::Outcome outcome = calibration->outcome();
+    if (outcome != Calibration::Outcome::RUNNING && !hasToldOutcome) {
+        hasToldOutcome = true;
+        if (outcome == Calibration::Outcome::DONE) {
+            correction = calibration->correction();
+            saveCorrection(correction);
+        }
+        onCalibration(outcome);
+    }
+    if (calibration->isOver(nowMs())) endCalibration();
+}
+
+void Bridge::endCalibration() {
+    calibration.reset();
+    if (page == nullptr) return;
+    // The glass has none of the page, so touches wait until it is back. The same goes for a notice.
+    page->isChanged = true;
+    picture.clear();
+    sentLayout = -1;
+    shownWait = {};
+}
+
+void Bridge::onTouch(const mirror::Touch& raw) {
+    if (calibration != nullptr) {
+        page->wake(nowMs());
+        calibration->touch(raw, nowMs(), raw.isDown || canScroll);
+        return;
+    }
+    bool fits = correction.width == turn.glassWidth && correction.height == turn.glassHeight;
+    mirror::Touch touch = turn.toPage(fits ? correction.apply(raw) : raw);
     if (!touch.isDown || touch.isMove) {
         int before = page->layout;
         if (touch.isMove) page->move(touch.x, touch.y, nowMs());
@@ -209,6 +280,17 @@ void Bridge::show() {
     if (!board.isReady()) {
         shownLight = -1;
         waitingSince = 0;
+        return;
+    }
+    if (calibration != nullptr) {
+        // As bright as it gets, whatever the time of day.
+        if (shownLight != FULL_LIGHT) board.light(shownLight = FULL_LIGHT);
+        if (!board.isFree() || !(calibration->isChanged || board.needsPicture())) return;
+        picture.resize(static_cast<size_t>(turn.width) * static_cast<size_t>(turn.height));
+        PictureGlass glass(&picture, turn.width);
+        calibration->draw(&glass);
+        if (turn.degrees != 0) turn.toGlass(picture, &turned);
+        calibration->sent(board.show(turn.degrees != 0 ? turned : picture, nowMs()));
         return;
     }
     bool hasPage = page->hasPicture();

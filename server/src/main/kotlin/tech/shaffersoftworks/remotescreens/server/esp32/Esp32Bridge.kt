@@ -38,6 +38,11 @@ sealed interface Esp32BridgeEvent {
 
     /** The add-on gave the bridge a token as a player, or took it back when [token] is empty. */
     class Token(val token: String, val serverId: String) : Esp32BridgeEvent
+
+    data class Calibration(val state: Esp32CalibrationState) : Esp32BridgeEvent
+
+    /** A calibration went well. The bridge wants [correction] back when it starts again. */
+    data class Correction(val correction: String) : Esp32BridgeEvent
 }
 
 /** Starts the bridge program, or something that behaves like it in a test. */
@@ -91,6 +96,17 @@ class Esp32Bridge(
     /** Turns the page to [degrees]. One that does not run now reads it from the saved board when it starts. */
     fun rotate(degrees: Int) {
         commands.trySend("rotation $degrees")
+    }
+
+    /** Shows the crosses on the board, for somebody to tap. */
+    suspend fun calibrate() = commands.send("calibrate")
+
+    /** Brings the page back before all crosses were tapped. */
+    suspend fun stopCalibration() = commands.send("stop_calibration")
+
+    /** Takes taps as the board says them from now on. */
+    fun dropCorrection() {
+        commands.trySend("correction")
     }
 
     /** Runs the bridge until it is cancelled, or the board is no longer saved. */
@@ -179,6 +195,8 @@ class Esp32Bridge(
 
             "key" -> onEvent(Esp32BridgeEvent.Key(rest))
             "token" -> onEvent(Esp32BridgeEvent.Token(rest.substringBefore(' '), rest.substringAfter(' ')))
+            "calibration" -> Esp32CalibrationState.of(rest)?.let { onEvent(Esp32BridgeEvent.Calibration(it)) }
+            "correction" -> onEvent(Esp32BridgeEvent.Correction(rest))
             "log" -> if (rest.startsWith(FRAME_LOG)) {
                 logger.debug("ESP32 panel {}: {}", panel.name, rest)
             } else {
@@ -200,6 +218,7 @@ class Esp32Bridge(
             "token" to panel.token,
             "server_id" to panel.serverId,
             "rotation" to panel.rotation.toString(),
+            "correction" to panel.correction,
         )
 
         val lines = values.mapNotNull { (name, value) ->

@@ -136,6 +136,13 @@ export const api = {
     call<Esp32PanelStatus>('POST', `esp32-panels/${encodeURIComponent(deviceId)}/code`, { code }),
   rotateEsp32Panel: (deviceId: string, rotation: number) =>
     call<Esp32PanelStatus>('PUT', `esp32-panels/${encodeURIComponent(deviceId)}/rotation`, { rotation }),
+  /** Shows crosses on the panel for somebody to tap. */
+  calibrateEsp32Panel: (deviceId: string) =>
+    call<Esp32PanelStatus>('POST', `esp32-panels/${encodeURIComponent(deviceId)}/calibration`),
+  stopEsp32PanelCalibration: (deviceId: string) =>
+    call<Esp32PanelStatus>('POST', `esp32-panels/${encodeURIComponent(deviceId)}/calibration/stop`),
+  resetEsp32PanelCalibration: (deviceId: string) =>
+    call<Esp32PanelStatus>('DELETE', `esp32-panels/${encodeURIComponent(deviceId)}/calibration`),
   removeEsp32Panel: (deviceId: string) =>
     call<void>('DELETE', `esp32-panels/${encodeURIComponent(deviceId)}`),
   testSentry: (deviceId: string) =>
