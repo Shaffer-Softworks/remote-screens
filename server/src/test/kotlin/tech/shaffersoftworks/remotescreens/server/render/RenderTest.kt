@@ -431,7 +431,10 @@ class RenderTest : RenderFixture() {
         assertContains(text, "cm1|cameras_select|camera.driveway")
         assertFalse("cm1|card|" in text, "the page itself opens no card")
         assertTrue(doc.docContext.overlaysOf<LiveVideo>().isEmpty(), "nothing plays until a camera is chosen")
-        assertTrue(doc.docContext.pictures.any { it.name == "cam.list.camera.front_door" })
+
+        val still = doc.docContext.pictures.single { it.name == "cam.list.cm1.camera.front_door" }
+        assertTrue(still.refreshSecondsOn(page = 1) > 0, "a still is refreshed while the page is on show")
+        assertEquals(0, still.refreshSecondsOn(page = 0), "a still is not refreshed over another page")
         assertEveryValueIsDeclared(doc)
     }
 

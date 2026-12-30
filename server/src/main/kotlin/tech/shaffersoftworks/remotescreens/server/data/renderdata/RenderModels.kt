@@ -1,16 +1,16 @@
 package tech.shaffersoftworks.remotescreens.server.data.renderdata
 
+import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
+import tech.shaffersoftworks.remotescreens.server.data.rooms.Room
 import tech.shaffersoftworks.remotescreens.server.feature.alarm.AlarmUiState
 import tech.shaffersoftworks.remotescreens.server.feature.blinds.BlindsUiState
 import tech.shaffersoftworks.remotescreens.server.feature.cameras.CamerasUiState
 import tech.shaffersoftworks.remotescreens.server.feature.energydashboard.EnergyDashboardSnapshot
 import tech.shaffersoftworks.remotescreens.server.feature.energydashboard.EnergyDashboardUiState
-import tech.shaffersoftworks.remotescreens.server.data.rooms.Room
 import tech.shaffersoftworks.remotescreens.server.feature.lights.LightsUiState
 import tech.shaffersoftworks.remotescreens.server.feature.music.MusicListRow
 import tech.shaffersoftworks.remotescreens.server.feature.music.MusicQueueSnapshot
 import tech.shaffersoftworks.remotescreens.server.feature.music.MusicUiState
-import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
 import tech.shaffersoftworks.remotescreens.server.feature.security.SecurityUiState
 import tech.shaffersoftworks.remotescreens.server.feature.vacuum.VacuumRooms
 import tech.shaffersoftworks.remotescreens.server.feature.vacuum.VacuumUiState
@@ -27,7 +27,15 @@ data class PictureSlot(
     val refreshSeconds: Int,
     val crop: Boolean = true,
     val round: Boolean = false,
-)
+    /** The only page [refreshSeconds] counts on, or null for every page. The first send does not wait for the page. */
+    val refreshPage: Int? = null,
+) {
+    /**
+     * [refreshSeconds] while the tablet shows [page], or 0 when this picture is only refreshed on another page. One
+     * document holds every page, so a picture refreshed off its page is decoded over the page on show.
+     */
+    fun refreshSecondsOn(page: Int): Int = if (refreshPage == null || refreshPage == page) refreshSeconds else 0
+}
 
 /** Data a renderer draws into the document, fetched before it starts. */
 data class RenderData(

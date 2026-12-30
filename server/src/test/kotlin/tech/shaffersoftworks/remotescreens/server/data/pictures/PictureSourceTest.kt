@@ -70,7 +70,7 @@ class PictureSourceTest {
 
         assertEquals(
             "PictureSlot(name=cam, source=/api/camera_proxy/camera.x, widthPx=1, heightPx=2, " +
-                "refreshSeconds=0, crop=true, round=false)",
+                "refreshSeconds=0, crop=true, round=false, refreshPage=null)",
             slot.toString(),
         )
     }

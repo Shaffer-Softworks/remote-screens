@@ -139,7 +139,7 @@ class PlayerSession(
         context.scope.coroutineContext + SupervisorJob(parent = context.scope.coroutineContext[Job]),
     )
 
-    private val link = TabletLink(hello = hello, capabilities = capabilities, sender = ::send)
+    private val link = TabletLink(hello = hello, capabilities = capabilities, currentPage = { page }, sender = ::send)
     private val values = LiveValues(
         states = { statesWithOptimistic() },
         predict = ::predictState,

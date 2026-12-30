@@ -2,22 +2,8 @@
 
 package tech.shaffersoftworks.remotescreens.server.render.panels.cameras
 
-import tech.shaffersoftworks.remotescreens.server.feature.cameras.CamerasUiState
-import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
-import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
-import tech.shaffersoftworks.remotescreens.server.render.DocContext
-import tech.shaffersoftworks.remotescreens.server.render.surfaceColor
-import tech.shaffersoftworks.remotescreens.server.render.Vars
-import tech.shaffersoftworks.remotescreens.server.render.theme.Role
-import tech.shaffersoftworks.remotescreens.server.render.tiles.TileBox
-import tech.shaffersoftworks.remotescreens.server.render.widgets.label
-import tech.shaffersoftworks.remotescreens.server.render.widgets.spinner
-import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
-import tech.shaffersoftworks.remotescreens.shared.ActionRef
-import tech.shaffersoftworks.remotescreens.shared.Tile
-
-import androidx.compose.remote.creation.dsl.RcComponentId
 import androidx.compose.remote.creation.dsl.Modifier
+import androidx.compose.remote.creation.dsl.RcComponentId
 import androidx.compose.remote.creation.dsl.RcContentScale
 import androidx.compose.remote.creation.dsl.RcHorizontalPositioning
 import androidx.compose.remote.creation.dsl.RcVerticalPositioning
@@ -30,19 +16,35 @@ import androidx.compose.remote.creation.dsl.height
 import androidx.compose.remote.creation.dsl.horizontalWeight
 import androidx.compose.remote.creation.dsl.padding
 import androidx.compose.remote.creation.dsl.size
-import tech.shaffersoftworks.remotescreens.server.render.keptVerticalScroll
 import androidx.compose.remote.creation.dsl.verticalWeight
 import androidx.compose.remote.creation.dsl.visibility
 import androidx.compose.remote.creation.dsl.width
-import tech.shaffersoftworks.remotescreens.server.render.panels.cameras.CamerasMetrics as M
-import tech.shaffersoftworks.remotescreens.shared.Verb
-import tech.shaffersoftworks.remotescreens.server.feature.cameras.selectedCamera
-import tech.shaffersoftworks.remotescreens.server.feature.cameras.displayName
-import tech.shaffersoftworks.remotescreens.server.feature.cameras.cameraEntries
+import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureSource
+import tech.shaffersoftworks.remotescreens.server.data.renderdata.PictureSlot
 import tech.shaffersoftworks.remotescreens.server.feature.cameras.CameraEntry
+import tech.shaffersoftworks.remotescreens.server.feature.cameras.CamerasUiState
+import tech.shaffersoftworks.remotescreens.server.feature.cameras.cameraEntries
+import tech.shaffersoftworks.remotescreens.server.feature.cameras.displayName
+import tech.shaffersoftworks.remotescreens.server.feature.cameras.selectedCamera
+import tech.shaffersoftworks.remotescreens.server.render.DocContext
+import tech.shaffersoftworks.remotescreens.server.render.Vars
+import tech.shaffersoftworks.remotescreens.server.render.keptVerticalScroll
+import tech.shaffersoftworks.remotescreens.server.render.surfaceColor
+import tech.shaffersoftworks.remotescreens.server.render.theme.Role
+import tech.shaffersoftworks.remotescreens.server.render.tiles.TileBox
+import tech.shaffersoftworks.remotescreens.server.render.widgets.label
+import tech.shaffersoftworks.remotescreens.server.render.widgets.spinner
+import tech.shaffersoftworks.remotescreens.server.render.widgets.withTapAction
+import tech.shaffersoftworks.remotescreens.shared.ActionRef
+import tech.shaffersoftworks.remotescreens.shared.Tile
+import tech.shaffersoftworks.remotescreens.shared.Verb
+import tech.shaffersoftworks.remotescreens.server.render.panels.cameras.CamerasMetrics as M
 
 private const val ALPHA_SHIFT = 24
 private const val RGB_MASK = 0xFFFFFF
+
+/** How often the list's stills are fetched again while the page is on show. */
+private const val LIST_REFRESH_S = 10
 
 /** The page's scale, and its size in dp. */
 internal class CamerasLayout(val scale: Float, val pageW: Float, val pageH: Float) {
@@ -132,7 +134,8 @@ private fun DocContext.cameraList(tileId: String, cameras: List<CameraEntry>, la
  * bottom, and the name on the bar.
  */
 private fun DocContext.cameraRow(tileId: String, camera: CameraEntry, layout: CamerasLayout) {
-    val pictureName = "cam.list.${camera.entityId}"
+    // Named by tile: the same camera on two pages is two pictures, each refreshed on its own page.
+    val pictureName = "cam.list.$tileId.${camera.entityId}"
     val imageW = units.px(layout.dp(M.ITEM_IMAGE_W_DP))
     val rowH = units.px(layout.dp(M.ITEM_H_DP))
 
@@ -142,7 +145,8 @@ private fun DocContext.cameraRow(tileId: String, camera: CameraEntry, layout: Ca
             source = PictureSource.Camera(camera.entityId),
             widthPx = imageW.toInt().coerceAtLeast(1),
             heightPx = rowH.toInt().coerceAtLeast(1),
-            refreshSeconds = 0,
+            refreshSeconds = LIST_REFRESH_S,
+            refreshPage = renderingPage,
         ),
     )
 
