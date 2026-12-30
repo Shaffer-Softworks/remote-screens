@@ -25,6 +25,7 @@ A full `vacuum` tile is an edge-to-edge page: every `vacuum.*` in a list on the 
 - `vacuum_rooms_toggle` only accepts an id the vacuum lists now (anything else is `Ignored`), and `VacuumUiStore.toggleRoom` drops selected ids it no longer lists, so a stale selection does not linger.
 - Counts use `VacuumRooms.selectedIds`, so a selected room the vacuum no longer has is not counted or sent.
 - The dialog draws over the whole screen (`vacuumDialogLayer`, registered as `VacuumDialogLayer` in `OVER_BARS_LAYERS`, like the lights dialog) or the whole card document. A card lives in `Slot.OVERLAY`; `PlayerSession.rebuildTappedOverlay` rebuilds the tapped overlay on `Rebuild`, since that outcome otherwise only rebuilds MAIN.
+- An ESP32 panel has no dialog over its card: while the rooms are open, `PanelCardRenderer` draws `panelVacuumRooms` (`VacuumPanelRooms.kt`) in place of the controls, with a Back key that sends `vacuum_rooms_dismiss`. The rows and the Clean key are the dialog's.
 - Name and status on the page are bound vars (`bindEntity`, `Vars.KEY_NAME` / `KEY_STATE`); `EntityPresenter.entityView` already formats vacuum state as "Docked · 100%". Do not bake them as strings: they would not update on `state_changed`.
 
 ## Home Assistant facts (checked Nov 16, 2026 on the live HA)
@@ -55,7 +56,7 @@ A full `vacuum` tile is an edge-to-edge page: every `vacuum.*` in a list on the 
 ```bash
 python3 tools/generate_catalogue.py --check
 ./gradlew :server:detekt :server:test --tests '*RenderTest.aFullVacuum*' --tests '*RenderTest.aVacuum*' \
-  --tests '*RenderTest.aCleanAreaVacuum*' --tests '*ActionRouterTest.*Vacuum*'
+  --tests '*RenderTest.aCleanAreaVacuum*' --tests '*ActionRouterTest.*Vacuum*' --tests '*VacuumPanelRoomsTest*'
 cd editor && npm test -- --run src/model/otherTiles.test.ts
 ./gradlew :shared:test --tests '*ProjectRuleIndexTest'
 ```

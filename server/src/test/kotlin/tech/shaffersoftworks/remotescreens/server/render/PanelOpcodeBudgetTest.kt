@@ -13,6 +13,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderData
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderDataRepository
+import tech.shaffersoftworks.remotescreens.server.data.ui.PanelUi
 import tech.shaffersoftworks.remotescreens.server.render.cards.CardRenderer
 import tech.shaffersoftworks.remotescreens.server.render.cards.PanelCardRenderer
 import tech.shaffersoftworks.remotescreens.server.render.freeform.FreeFormFixture
@@ -480,13 +481,27 @@ class PanelOpcodeBudgetTest : RenderFixture() {
         assertTrue("e:light.living_room|toggle" in text)
     }
 
-    private fun panelCard(entityId: String, device: Device): RenderedDoc = PanelCardRenderer.render(
+    @Test
+    fun theRoomsOfAVacuumStayInsideThePanelOpcodeSet() {
+        val panels = PanelUi().apply { vacuum.openRooms("e:vacuum.robot") }
+        panels.vacuum.toggleRoom("e:vacuum.robot", "17", roomIds = setOf("17"))
+
+        for (device in CARD_DEVICES) {
+            val doc = panelCard("vacuum.robot", device, panels)
+
+            assertEquals(emptySet(), parsedOpcodes(doc) - PANEL_OPCODES - SCROLLING, device.label())
+            assertEquals(emptySet(), wireOpcodes(doc) - WIRE_OPCODES - SCROLLING, device.label())
+            assertTrue(doc.bytes.size < PANEL_BYTE_BUDGET, "${device.label()} is ${doc.bytes.size} bytes")
+        }
+    }
+
+    private fun panelCard(entityId: String, device: Device, panels: PanelUi = PanelUi()) = PanelCardRenderer.render(
         entityId = entityId,
         kind = null,
         device = device,
         input = panelInput(
             screen = panelScreen(),
-            data = runBlocking { RenderDataRepository(ha).loadForCard(entityId, null) },
+            data = runBlocking { RenderDataRepository(ha).loadForCard(entityId, null, panels) },
         ),
     )
 
