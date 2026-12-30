@@ -1,6 +1,7 @@
 package tech.shaffersoftworks.remotescreens.server.render
 
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderData
+import tech.shaffersoftworks.remotescreens.server.render.chrome.clockWidth
 import tech.shaffersoftworks.remotescreens.server.render.chrome.navButtonW
 import tech.shaffersoftworks.remotescreens.server.render.theme.Themes
 import tech.shaffersoftworks.remotescreens.server.render.theme.Units
@@ -8,8 +9,10 @@ import tech.shaffersoftworks.remotescreens.server.render.tiles.wideFit
 import tech.shaffersoftworks.remotescreens.server.render.widgets.Type
 import tech.shaffersoftworks.remotescreens.shared.Grid
 import tech.shaffersoftworks.remotescreens.shared.GridSize
+import tech.shaffersoftworks.remotescreens.shared.GridSpec
 import tech.shaffersoftworks.remotescreens.shared.NavBar
 import tech.shaffersoftworks.remotescreens.shared.PlayerCapabilities
+import tech.shaffersoftworks.remotescreens.shared.TopBar
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -48,6 +51,23 @@ class PanelFitTest : RenderFixture() {
         assertEquals(square, panel.buttonW(NavBar(labels = "icons"), longNames))
         assertTrue(panel.buttonW(NavBar(), listOf("Lights", "Living room")) > square)
         assertEquals(small.widthDp / 3, panel.buttonW(NavBar(), longNames), "never more than its share")
+    }
+
+    @Test
+    fun theClockMakesRoomForTheValuesBesideIt() {
+        val portrait = Grid.spec(size = GridSize(cols = 2, rows = 2), widthDp = 240f, heightDp = 320f)
+        val few = TopBar(people = false, wifi = true)
+        val all = TopBar(temperatureEntity = "weather.home", wifi = true)
+
+        fun DocContext.clockW(bar: TopBar, spec: GridSpec = small, scale: Float = 1f) =
+            clockWidth(bar = bar, spec = spec, layoutScale = scale)
+
+        val usual = small.widthDp * 0.42f
+        assertEquals(usual, panel.clockW(few), "the signal alone fits")
+        assertTrue(panel.clockW(all) < usual)
+        assertEquals(usual, tabletContext.clockW(all), "tablets keep the usual width")
+        assertEquals(small.widthDp / 2, panel.clockW(all.copy(clockWidth = 50)), "a chosen width stays")
+        assertEquals(60f, panel.clockW(all, portrait), "the time itself always fits")
     }
 
     @Test

@@ -38,6 +38,8 @@ public:
     void frameShown(uint32_t number) override { frame = number; }
     std::string address() override { return network; }
     Hotspot hotspot() override { return ownNetwork; }
+    bool hasSignal() override { return hasWifi; }
+    int signal() override { return strength; }
     void log(const std::string& line) override { lines.push_back(line); }
     bool saveKey(const mirror::Key& next) override {
         if (canSave) key = next;
@@ -61,6 +63,10 @@ public:
     int64_t pixelsShown = 0;
     std::string network = "192.168.1.50";
     Hotspot ownNetwork;
+
+    /** Set this before there is a [BoardLoop]. */
+    bool hasWifi = true;
+    int strength = -60;
 
     /** What is left after a restart. */
     mirror::Key key{};

@@ -649,6 +649,10 @@ too. On a shared screen, a tile that the panel leaves out says so in its setting
   the pairing code, do not turn.
 - **Scroll.** Swipe a free-form row or column that is set to scroll. It moves by about what is in sight for each swipe, and
   a thin bar shows where you are. A button in it works when you let go.
+- **See the Wi-Fi signal.** Tick **Wi-Fi signal** under **Top bar** in the settings of its screen. The panel then shows it
+  from 0 (weak) to 4 (strong), as a tablet does. It needs the newest panel firmware: a panel with an older one shows no
+  icon, and the editor says which panels those are. Without a top bar there is no place for it. On a 240 pixel wide panel
+  with the temperature and people at home there too, choose a height of 36 dp or less for the bar, or the signal is cut off.
 - **Open a card.** Tap a tile that opens one. The card fills the panel. Swipe up for the rest of it, and tap the arrow at
   the top left to go back. The card of a media player shows the album art of what is playing. The card also closes when the panel goes to standby.
 - **Close a notification.** Tap a banner to close it. Close an alert with a button or the cross, or, when it has no

@@ -1,10 +1,10 @@
 package tech.shaffersoftworks.remotescreens.server.player
 
+import org.junit.Test
 import tech.shaffersoftworks.remotescreens.server.data.layout.LayoutRepository
 import tech.shaffersoftworks.remotescreens.shared.PlayerMessage
 import tech.shaffersoftworks.remotescreens.shared.PlayerRecord
 import tech.shaffersoftworks.remotescreens.shared.Screen
-import org.junit.Test
 import java.nio.file.Files
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -70,6 +70,11 @@ class PlayerRegistryTest {
         registry.recordHello(hello().copy(capabilities = listOf("panel", "panelScroll")))
 
         assertEquals(true, registry.player("tablet")?.canPanelScroll)
+        assertEquals(false, registry.player("tablet")?.hasPanelSignal)
+
+        registry.recordHello(hello().copy(capabilities = listOf("panel", "panelScroll", "panelSignal")))
+
+        assertEquals(true, registry.player("tablet")?.hasPanelSignal)
     }
 
     @Test

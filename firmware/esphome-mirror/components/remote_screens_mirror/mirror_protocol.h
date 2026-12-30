@@ -20,6 +20,7 @@
  *     bridge  STRIP...   then FRAME_END; the next frame waits for the SHOWN of this one
  *     board   TOUCH      with the frame that was on the glass; where a finger moves to only if the HELLO said so
  *     bridge  TURN       how far the page is turned, for the board's own notices; only if the HELLO said that it can
+ *     bridge  ASK_SIGNAL now and then, only if the HELLO said that the board knows; the board answers with a SIGNAL
  *
  * From WELCOME on every message is sealed, see [mirror::Cipher]: its length counts [SEAL_BYTES] more, and one that was
  * changed, left out or repeated ends the connection. A board without a key can only be paired, see [mirror::KeyExchange]:
@@ -87,9 +88,11 @@ enum class Kind : uint8_t {
     LIGHT = 18,
     PING = 19,
     TURN = 20,
+    ASK_SIGNAL = 21,
     TOUCH = 32,
     SHOWN = 33,
     PONG = 34,
+    SIGNAL = 35,
 };
 
 enum class Encoding : uint8_t { RAW = 0, LZ4 = 1 };
@@ -109,6 +112,7 @@ struct Hello {
     /** Bits of [abilities]. A bridge leaves alone what it does not know. */
     static constexpr uint8_t TELLS_MOVES = 1;
     static constexpr uint8_t TURNS_NOTICES = 2;
+    static constexpr uint8_t TELLS_SIGNAL = 4;
     uint8_t version = VERSION;
     int width = 0;
     int height = 0;
@@ -127,6 +131,9 @@ struct Hello {
 
     /** Whether it can turn what it draws itself, and wants to hear how far. */
     bool turnsNotices() const { return hasAbilities && (abilities & TURNS_NOTICES) != 0; }
+
+    /** Whether it is on Wi-Fi, and answers when it is asked how strong the signal is. */
+    bool tellsSignal() const { return hasAbilities && (abilities & TELLS_SIGNAL) != 0; }
 };
 
 struct StripHead {
@@ -166,6 +173,9 @@ struct Shown {
     uint32_t waitingForGlass = 0;
     uint32_t bytes = 0;
 };
+
+/** What a SIGNAL holds: the strength in dBm without its minus sign, or 0 when the board does not know it now. */
+constexpr size_t SIGNAL_BYTES = 1;
 
 void putHeader(uint8_t* out, Kind kind, size_t length);
 /** Writes [Hello::BYTES] bytes. */

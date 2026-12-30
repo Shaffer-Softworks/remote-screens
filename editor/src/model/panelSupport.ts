@@ -78,6 +78,15 @@ export function nodeNote(screenId: string, node: Node): string | undefined {
   return `This does not scroll on ${names.join(', ')} yet. Update the panel's firmware, or what does not fit is cut off.`
 }
 
+/** What to say beside the Wi-Fi signal of the top bar while a panel showing this screen leaves it out, or undefined. */
+export function wifiNote(screenId: string): string | undefined {
+  const names = playersOf(screenId)
+    .filter(player => player.panel && !player.panelSignal)
+    .map(player => player.name)
+  if (!names.length) return undefined
+  return `This does not show on ${names.join(', ')} yet. Update the panel's firmware first.`
+}
+
 /** The same for a tile of a grid page. */
 export function tileNote(screenId: string, page: Page, tile: Tile): string | undefined {
   const support = state.info?.panelSupport

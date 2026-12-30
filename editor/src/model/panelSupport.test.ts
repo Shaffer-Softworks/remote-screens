@@ -31,6 +31,7 @@ import {
   offersComponent,
   offersTap,
   tileNote,
+  wifiNote,
 } from './panelSupport'
 import { newTile } from './tiles'
 import type { PanelSupport, PlayerStatus, Screen } from './types'
@@ -101,7 +102,6 @@ describe('a screen for panels alone', () => {
   })
 
   const TABLET_ONLY = [
-    'Wi‑Fi signal',
     'Notifications',
     'Navigation drawer',
     'Follow the tablet',
@@ -117,6 +117,7 @@ describe('a screen for panels alone', () => {
   const EVERYWHERE = [
     'Show the top bar',
     'People at home',
+    'Wi‑Fi signal',
     'Show the navigation bar',
     'Brightness',
     'Dark theme',
@@ -265,6 +266,21 @@ describe('what a panel draws', () => {
     expect(nodeNote(screen.id, column)).toContain('does not scroll on Test panel yet')
     state.players.forEach(player => (player.panelScroll = true))
     expect(nodeNote(screen.id, column)).toBeUndefined()
+  })
+})
+
+describe('the Wi-Fi signal in the top bar', () => {
+  it('says which panels need new firmware for it', async () => {
+    screen.topBar.wifi = true
+    shownOn('tablet')
+    expect(wifiNote(screen.id)).toBeUndefined()
+    shownOn('tablet', 'panel')
+    expect(wifiNote(screen.id)).toContain('does not show on Test panel yet')
+    expect(await html(ScreenPanel, { screen })).toContain('does not show on Test panel yet')
+    screen.topBar.wifi = false
+    expect(await html(ScreenPanel, { screen })).not.toContain('does not show on Test panel yet')
+    state.players.forEach(player => (player.panelSignal = true))
+    expect(wifiNote(screen.id)).toBeUndefined()
   })
 })
 

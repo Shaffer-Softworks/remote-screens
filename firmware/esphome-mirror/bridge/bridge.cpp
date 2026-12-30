@@ -104,9 +104,13 @@ void Bridge::begin() {
     board.log = log;
     board.onScreen = [this](const mirror::Hello& screen) { onScreen(screen); };
     board.onTouch = [this](const mirror::Touch& touch) { onTouch(touch); };
+    board.onSignal = [this](int strength) {
+        signal.take(strength);
+        if (page != nullptr) page->setSignal(signal.level());
+    };
     board.onShown = [this](const mirror::Shown& shown, int64_t milliseconds) { onShown(shown, milliseconds); };
     server.onOpen = [this] {
-        isWaiting = server.send(panelHello(settings.deviceId, settings.name, turn.width, turn.height, 1, pairing.token, canScroll, true, true, true));
+        isWaiting = server.send(panelHello(settings.deviceId, settings.name, turn.width, turn.height, 1, pairing.token, canScroll, true, true, true, hasSignal));
     };
     server.onText = [this](const std::string& json) { onText(json); };
     server.onProblem = [this](const std::string& problem) { log("server: " + problem); };
@@ -126,6 +130,7 @@ void Bridge::setTurn(const Turn& next) {
     page = std::make_unique<Page>(turn.width, turn.height, [this](const std::string& text) {
         if (!server.send(text)) log("server: not connected, message dropped");
     });
+    page->setSignal(signal.level());
     picture.clear();
     layoutFrame = 0;
     sentLayout = -1;
@@ -134,8 +139,10 @@ void Bridge::setTurn(const Turn& next) {
 }
 
 void Bridge::onScreen(const mirror::Hello& screen) {
-    if (screen.width == turn.glassWidth && screen.height == turn.glassHeight && screen.tellsMoves() == canScroll) return;
+    bool isKnown = screen.width == turn.glassWidth && screen.height == turn.glassHeight;
+    if (isKnown && screen.tellsMoves() == canScroll && screen.tellsSignal() == hasSignal) return;
     canScroll = screen.tellsMoves();
+    hasSignal = screen.tellsSignal();
     changeTurn(Turn(turn.degrees, screen.width, screen.height));
 }
 

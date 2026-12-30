@@ -129,7 +129,7 @@ class PanelOpcodeBudgetTest : RenderFixture() {
         val screen = panelScreen().copy(topBar = TopBar(wifi = true, battery = true, people = false))
         val shown = screen.copy(settings = screen.settings.copy(assist = true, brightness = 40)).forPanel()
 
-        assertEquals(TopBar(people = false), shown.topBar)
+        assertEquals(TopBar(wifi = true, people = false), shown.topBar)
         assertFalse(shown.settings.assist)
         assertEquals(40, shown.settings.brightness)
     }
@@ -161,7 +161,7 @@ class PanelOpcodeBudgetTest : RenderFixture() {
         )
 
         val screen = panelScreen().copy(
-            topBar = TopBar(show = true),
+            topBar = TopBar(show = true, wifi = true),
             navBar = NavBar(show = true),
             pages = panelScreen().pages + Page(id = "more", title = "Page 2", root = clock),
         )
@@ -314,7 +314,7 @@ class PanelOpcodeBudgetTest : RenderFixture() {
         val screen = panelScreen().copy(pages = listOf(Page(id = "home", title = "Home", root = list)))
 
         for (canScroll in listOf(true, false)) {
-            val shown = screen.panelProfile(canScroll)
+            val shown = screen.panelProfile(canScroll = canScroll, hasSignal = true)
             val doc = ScreenRenderer.render(shown, SMALL_PANEL, panelInput(shown))
 
             assertEquals(canScroll, SCROLLED in wireOpcodes(doc), "can scroll: $canScroll")
@@ -582,7 +582,7 @@ class PanelOpcodeBudgetTest : RenderFixture() {
             .toSet()
 
     /** As a panel with the newest firmware gets it. */
-    private fun Screen.forPanel(): Screen = panelProfile(canScroll = true)
+    private fun Screen.forPanel(): Screen = panelProfile(canScroll = true, hasSignal = true)
 
     /** Fails with every operation in [screen] that the panel does not implement, at each size. */
     private fun assertDrawsOnPanel(screen: Screen, palette: Palette = Themes.RPI) {

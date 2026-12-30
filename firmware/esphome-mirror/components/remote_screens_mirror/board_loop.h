@@ -90,6 +90,12 @@ public:
     /** The board's own network while it is open. Both are empty when it is not. */
     virtual Hotspot hotspot() { return {}; }
 
+    /** Whether the board uses Wi-Fi, and so can tell its [signal]. It stays the same. */
+    virtual bool hasSignal() { return false; }
+
+    /** How strong the Wi-Fi signal is, in dBm and so below zero, or 0 when that is not known now. */
+    virtual int signal() { return 0; }
+
     /** Keeps the key over a restart. All zeros is none. False when it could not be written. */
     virtual bool saveKey(const mirror::Key& key) = 0;
 
@@ -149,6 +155,7 @@ private:
     bool answer(const mirror::Touch& touch);
     void keepTime();
     bool takeTurn();
+    bool tellSignal();
     bool drawStrip();
     bool endFrame();
     bool send(mirror::Kind kind, const uint8_t* bytes, size_t size);

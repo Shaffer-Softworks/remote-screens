@@ -198,6 +198,7 @@ class PlayerHub(
             canRestart = session?.capabilities?.restart == true,
             isPanel = record.isPanel,
             canPanelScroll = record.canPanelScroll,
+            hasPanelSignal = record.hasPanelSignal,
         )
     }
 

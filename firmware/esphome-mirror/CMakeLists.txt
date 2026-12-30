@@ -45,6 +45,7 @@ add_library(mirror_common STATIC
     bridge/bridge.cpp
     bridge/calibration.cpp
     bridge/random.cpp
+    bridge/signal_level.cpp
     ${MIRROR}/bridge/page.cpp
     ${MIRROR}/bridge/server_link.cpp
     ${MIRROR}/bridge/stream.cpp

@@ -59,9 +59,11 @@ bool isLengthRight(Kind kind, size_t length) {
         case Kind::LIGHT: return length == 1;
         case Kind::PING: return length == 0;
         case Kind::TURN: return length == 1;
+        case Kind::ASK_SIGNAL: return length == 0;
         case Kind::TOUCH: return length == Touch::BYTES;
         case Kind::SHOWN: return length == Shown::BYTES;
         case Kind::PONG: return length == 0;
+        case Kind::SIGNAL: return length == SIGNAL_BYTES;
     }
     return false;
 }

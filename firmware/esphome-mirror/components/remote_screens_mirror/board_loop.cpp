@@ -48,6 +48,7 @@ BoardLoop::BoardLoop(Hardware* hardware, const mirror::Key& key, int width, int 
     hello.hasTouch = hasTouch;
     hello.hasAbilities = true;
     hello.abilities = mirror::Hello::TELLS_MOVES | mirror::Hello::TURNS_NOTICES;
+    if (hardware->hasSignal()) hello.abilities |= mirror::Hello::TELLS_SIGNAL;
     hello.isPaired = isPaired();
     startedAt = hardware->nowUs();
 }
@@ -153,6 +154,7 @@ bool BoardLoop::handle() {
         case mirror::Kind::STRIP: return drawStrip();
         case mirror::Kind::FRAME_END: return endFrame();
         case mirror::Kind::PING: return send(mirror::Kind::PONG, nullptr, 0);
+        case mirror::Kind::ASK_SIGNAL: return tellSignal();
         case mirror::Kind::LIGHT:
             if (reader.payload[0] > FULL_LIGHT) return false;
             hardware->light(reader.payload[0]);
@@ -173,6 +175,11 @@ bool BoardLoop::takeTurn() {
     if (reader.payload[0] >= mirror::QUARTERS) return false;
     turn = reader.payload[0];
     return true;
+}
+
+bool BoardLoop::tellSignal() {
+    auto strength = static_cast<uint8_t>(std::clamp(-hardware->signal(), 0, UINT8_MAX));
+    return send(mirror::Kind::SIGNAL, &strength, mirror::SIGNAL_BYTES);
 }
 
 bool BoardLoop::prove() {

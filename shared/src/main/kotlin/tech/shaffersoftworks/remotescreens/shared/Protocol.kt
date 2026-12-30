@@ -100,6 +100,12 @@ object Protocol {
     /** Sent beside [CAPABILITY_PANEL_CARDS] by a panel that draws the picture of a card. It reads JPEG only. */
     const val CAPABILITY_PANEL_PICTURES = "panelPictures"
 
+    /**
+     * Sent beside [CAPABILITY_PANEL] by a panel that reports its Wi-Fi signal in [PlayerMessage.DeviceState.wifi]. Its
+     * board tells how strong the signal is.
+     */
+    const val CAPABILITY_PANEL_SIGNAL = "panelSignal"
+
     /** The most entries in one [PlayerMessage.AppLog]; the add-on rejects a larger batch. */
     const val MAX_APP_LOG_BATCH = 20
 

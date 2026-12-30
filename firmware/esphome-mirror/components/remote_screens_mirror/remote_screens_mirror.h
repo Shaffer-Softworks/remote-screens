@@ -41,6 +41,11 @@ class RemoteScreensMirror : public Component, public touchscreen::TouchListener,
   Hotspot hotspot() override { return this->hotspot_->shown(); }
 #endif
 
+#ifdef USE_WIFI
+  bool hasSignal() override { return true; }
+  int signal() override;
+#endif
+
   void setup() override;
   void loop() override;
   void dump_config() override;

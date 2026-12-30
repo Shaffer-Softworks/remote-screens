@@ -687,4 +687,6 @@ data class PlayerRecord(
     @SerialName("panel") val isPanel: Boolean = false,
     /** The same for [Protocol.CAPABILITY_PANEL_SCROLL]. */
     @SerialName("panelScroll") val canPanelScroll: Boolean = false,
+    /** The same for [Protocol.CAPABILITY_PANEL_SIGNAL]. */
+    @SerialName("panelSignal") val hasPanelSignal: Boolean = false,
 )

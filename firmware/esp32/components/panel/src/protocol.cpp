@@ -152,7 +152,8 @@ std::string panelHello(
     bool canScroll,
     bool canNotify,
     bool canOpenCards,
-    bool canShowPictures
+    bool canShowPictures,
+    bool hasSignal
 ) {
     Json message(cJSON_CreateObject());
     cJSON_AddStringToObject(message.root, "type", "hello");
@@ -170,6 +171,7 @@ std::string panelHello(
     if (canNotify) cJSON_AddItemToArray(capabilities, cJSON_CreateString("notifications"));
     if (canOpenCards) cJSON_AddItemToArray(capabilities, cJSON_CreateString("panelCards"));
     if (canShowPictures) cJSON_AddItemToArray(capabilities, cJSON_CreateString("panelPictures"));
+    if (hasSignal) cJSON_AddItemToArray(capabilities, cJSON_CreateString("panelSignal"));
     return printed(message);
 }
 
@@ -198,11 +200,12 @@ std::string panelPage(int index) {
     return printed(message);
 }
 
-std::string panelState(bool awake, int page) {
+std::string panelState(bool awake, int page, int signal) {
     Json message(cJSON_CreateObject());
     cJSON_AddStringToObject(message.root, "type", "state");
     cJSON_AddBoolToObject(message.root, "awake", awake);
     cJSON_AddNumberToObject(message.root, "page", page);
+    if (signal >= 0) cJSON_AddNumberToObject(message.root, "wifi", signal);
     return printed(message);
 }
 

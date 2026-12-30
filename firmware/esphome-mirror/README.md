@@ -45,6 +45,10 @@ The Waveshare file in `examples` is for another board, the ESP32-S3 with a 4 inc
 - The greeting also says whether the board can turn what it draws itself: its messages, the pairing code and the clock on
   them. The bridge then tells it how far the page is turned, already before the code is shown, and the board remembers it
   over a restart. Firmware from before this shows them upright, as ever.
+- The greeting also says whether the board knows how strong its Wi-Fi signal is. The bridge then asks for it every 15
+  seconds and makes a level from 0 to 4 of it, as on a tablet, for the top bar. It tells the add-on only when the level
+  changes, and a signal that wavers around a limit changes nothing. Firmware from before this is not asked, and its top bar
+  has no Wi-Fi icon.
 - The bridge can correct where a touch is. With `calibrate` it shows crosses in place of the page and works out the
   correction from the taps, in the board's own pixels, so it holds for every rotation. A last tap has to come out right
   before it counts. The add-on keeps it, and the board knows nothing of it, so this needs no new firmware.
