@@ -1,18 +1,18 @@
 package tech.shaffersoftworks.remotescreens.server.player.session
 
+import kotlinx.coroutines.CoroutineScope
 import tech.shaffersoftworks.remotescreens.server.assist.AssistRuns
 import tech.shaffersoftworks.remotescreens.server.data.apk.PlayerApkRepository
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.HomeAssistant
 import tech.shaffersoftworks.remotescreens.server.data.layout.LayoutRepository
-import tech.shaffersoftworks.remotescreens.server.feature.music.MusicAssistantClient
 import tech.shaffersoftworks.remotescreens.server.data.pictures.PictureRepository
 import tech.shaffersoftworks.remotescreens.server.data.renderdata.RenderDataRepository
+import tech.shaffersoftworks.remotescreens.server.feature.music.MusicAssistantClient
 import tech.shaffersoftworks.remotescreens.server.i18n.LanguageRepository
 import tech.shaffersoftworks.remotescreens.server.player.PlayerRegistry
 import tech.shaffersoftworks.remotescreens.server.player.PlayerSessionContext
 import tech.shaffersoftworks.remotescreens.server.player.ScreenClock
 import tech.shaffersoftworks.remotescreens.server.service.CameraStreamService
-import kotlinx.coroutines.CoroutineScope
 
 /** The shared services [SessionDocument] builds documents with. */
 internal class DocumentServices(
@@ -44,6 +44,8 @@ internal class MediaServices(
     val assistRuns: AssistRuns,
     /** OpenStreetMap-style tile URL with `{z}`, `{x}` and `{y}`, for interactive map cards. */
     val mapTileUrl: String,
+    /** Tells when a picture's refresh is due. */
+    val screenClock: ScreenClock,
 ) {
     companion object {
         /** The media services in [context], with fetches running in [scope], the session's own. */
@@ -54,6 +56,7 @@ internal class MediaServices(
             music = context.renderDataRepository.music.client,
             assistRuns = context.assistRuns,
             mapTileUrl = context.mapTileUrl,
+            screenClock = context.screenClock,
         )
     }
 }

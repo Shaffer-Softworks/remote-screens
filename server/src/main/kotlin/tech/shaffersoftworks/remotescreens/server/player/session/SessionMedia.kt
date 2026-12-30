@@ -1,13 +1,16 @@
 package tech.shaffersoftworks.remotescreens.server.player.session
 
-import tech.shaffersoftworks.remotescreens.server.render.overlaysOf
+import kotlinx.coroutines.launch
+import org.slf4j.LoggerFactory
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
-import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveVideo
-import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveMap
+import tech.shaffersoftworks.remotescreens.server.render.Vars
 import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveAssist
 import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveEnergyDashboard
+import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveMap
 import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveSearch
-import tech.shaffersoftworks.remotescreens.server.render.Vars
+import tech.shaffersoftworks.remotescreens.server.render.overlay.LiveVideo
+import tech.shaffersoftworks.remotescreens.server.render.overlaysOf
 import tech.shaffersoftworks.remotescreens.server.render.theme.Palette
 import tech.shaffersoftworks.remotescreens.server.render.theme.Role
 import tech.shaffersoftworks.remotescreens.shared.AssistTheme
@@ -16,13 +19,10 @@ import tech.shaffersoftworks.remotescreens.shared.EnergyDashboardTheme
 import tech.shaffersoftworks.remotescreens.shared.MapMarker
 import tech.shaffersoftworks.remotescreens.shared.MusicSearchRow
 import tech.shaffersoftworks.remotescreens.shared.PlayerMessage
-import tech.shaffersoftworks.remotescreens.shared.TileKind
 import tech.shaffersoftworks.remotescreens.shared.ServerMessage
+import tech.shaffersoftworks.remotescreens.shared.TileKind
 import tech.shaffersoftworks.remotescreens.shared.VarValue
-import kotlinx.coroutines.launch
-import org.slf4j.LoggerFactory
 import java.util.Base64
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
 
 private const val MAP_CARD_PICTURE = "map.card"
 private const val ARGB_MASK = 0xFFFFFFFFL
@@ -280,13 +280,14 @@ internal class SessionMedia(
 
     /**
      * Fetches and sends each picture of [shown] that is due: a new source, or a refresh interval that has elapsed.
-     * A bitmap the player already has is not sent again.
+     * A bitmap the player already has is not sent again. A picture that belongs to one page is only refreshed while the
+     * tablet shows that page, so one that went stale meanwhile is due as soon as the page opens.
      */
     fun sendPictures(
         shown: ShownDocument,
         states: Map<String, EntityState>,
     ) {
-        val nowMs = System.currentTimeMillis()
+        val nowMs = services.screenClock.now().toInstant().toEpochMilli()
 
         // Interactive map players draw OSM themselves; skip the server-drawn map still.
         val pictures = shown.renderedDoc.docContext.pictures
@@ -299,7 +300,7 @@ internal class SessionMedia(
                     name = picture.name,
                     sourceKey = sourceKey,
                     nowMs = nowMs,
-                    refreshSeconds = picture.refreshSeconds,
+                    refreshSeconds = picture.refreshSecondsOn(link.page),
                 )
             ) {
                 continue
@@ -327,7 +328,7 @@ internal class SessionMedia(
                     shown.finishPictureFetch(
                         name = picture.name,
                         sourceKey = sourceKey,
-                        nowMs = System.currentTimeMillis(),
+                        nowMs = services.screenClock.now().toInstant().toEpochMilli(),
                         isSuccess = isSuccess,
                     )
                 }
