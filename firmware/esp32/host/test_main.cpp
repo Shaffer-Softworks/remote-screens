@@ -496,6 +496,7 @@ bool testStandby() {
     passed &= check(panelTakeWake("{\"type\":\"wake\",\"awake\":false}", &awake) && !awake, "wake false");
     passed &= check(!panelTakeWake("{\"type\":\"wake\"}", &awake), "a wake without a value");
     passed &= check(panelState(false, 2) == "{\"type\":\"state\",\"awake\":false,\"page\":2}", "state message");
+    passed &= check(panelState(true, 0, 3) == "{\"type\":\"state\",\"awake\":true,\"page\":0,\"wifi\":3}", "state message with the signal");
 
     constexpr int64_t MINUTE = 60 * 1000;
     PanelStandby standby;

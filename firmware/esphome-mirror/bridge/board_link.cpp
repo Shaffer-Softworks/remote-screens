@@ -145,6 +145,10 @@ void BoardLink::step(const std::string& address, int64_t nowMs) {
         pingAt = nowMs + mirror::PING_EVERY_MS;
         send(mirror::Kind::PING, nullptr, 0);
     }
+    if (isReady() && hello.tellsSignal() && nowMs >= signalAt) {
+        signalAt = nowMs + SIGNAL_EVERY_MS;
+        send(mirror::Kind::ASK_SIGNAL, nullptr, 0);
+    }
 }
 
 bool BoardLink::meet(int64_t nowMs) {
@@ -201,6 +205,7 @@ bool BoardLink::welcome(int64_t nowMs) {
         std::to_string(hello.version)
     );
     turn(turnedBy);
+    signalAt = nowMs;
     onScreen(hello);
     return true;
 }
@@ -309,6 +314,11 @@ bool BoardLink::handle(int64_t nowMs) {
         return false;
     }
     if (reader.kind == mirror::Kind::PONG) return true;
+    if (reader.kind == mirror::Kind::SIGNAL && hello.tellsSignal()) {
+        // For a moment it may not know, as while it changes to another access point.
+        if (reader.payload[0] != 0) onSignal(-reader.payload[0]);
+        return true;
+    }
     mirror::Touch touch;
     if (reader.kind == mirror::Kind::TOUCH && hello.hasTouch && mirror::takeTouch(reader.payload, reader.length, &touch)) {
         onTouch(touch);

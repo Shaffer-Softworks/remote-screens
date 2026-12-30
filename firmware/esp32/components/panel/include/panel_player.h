@@ -295,7 +295,8 @@ std::string panelHello(
     bool canScroll = false,
     bool canNotify = false,
     bool canOpenCards = false,
-    bool canShowPictures = false
+    bool canShowPictures = false,
+    bool hasSignal = false
 );
 
 /** A tap on [page], from document [revision] in [slot]. */
@@ -364,8 +365,8 @@ bool panelTakeClose(const std::string& json, std::string* slot);
 /** Reads a `wake` message: true in [awake] wakes the panel, false sends it to standby. */
 bool panelTakeWake(const std::string& json, bool* awake);
 
-/** Tells the add-on whether the panel is awake, and its page. */
-std::string panelState(bool awake, int page);
+/** Tells the add-on whether the panel is awake, its page, and its Wi-Fi signal from 0 to 4, or -1 when that is not known. */
+std::string panelState(bool awake, int page, int signal = -1);
 
 /** When the panel is awake or in standby, and how bright it is. Until settings arrive it stays awake at full. */
 struct PanelStandby {

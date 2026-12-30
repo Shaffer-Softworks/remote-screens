@@ -49,6 +49,9 @@ public:
      */
     void setSeen(bool next) { isSeen = next; }
 
+    /** The board's Wi-Fi signal from 0 to 4, or -1 when it is not known. The add-on hears of a new one at the next [tick]. */
+    void setSignal(int level) { signal = level; }
+
     /** Draws everything into [picture]. */
     void draw(Picture* picture);
 
@@ -132,6 +135,8 @@ private:
     int page = 0;
     int reportedPage;
     bool reportedAwake = true;
+    int signal = -1;
+    int reportedSignal = -1;
     std::string pairingCode;
     PanelSign sign = PanelSign::NONE;
     PanelStandby standby;

@@ -477,6 +477,8 @@ export interface PlayerStatus {
   panel?: boolean
   /** Whether rows and columns scroll on this panel. Older firmware shows only what fits. */
   panelScroll?: boolean
+  /** Whether this panel reports its Wi-Fi signal. Older firmware leaves it out of the top bar. */
+  panelSignal?: boolean
 }
 
 /** Asks for a QR enrollment code. The Wi-Fi password only goes into the code. */

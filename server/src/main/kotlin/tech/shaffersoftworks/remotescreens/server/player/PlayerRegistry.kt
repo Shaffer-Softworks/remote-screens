@@ -41,6 +41,7 @@ class PlayerRegistry(private val layoutRepository: LayoutRepository) {
             appVersion = hello.appVersion,
             isPanel = capabilities.panel,
             canPanelScroll = capabilities.panelScroll,
+            hasPanelSignal = capabilities.panelSignal,
             lastSeen = nowMs,
             screenId = if (isTrusted) record?.screenId else null,
             tokenHash = if (isTrusted) record?.tokenHash else null,

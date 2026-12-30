@@ -105,6 +105,12 @@ data class PlayerCapabilities(
      * it, a media card has no album art. A page has no pictures either way.
      */
     val panelPictures: Boolean = false,
+
+    /**
+     * [Protocol.CAPABILITY_PANEL_SIGNAL], since Dec 2026: a small panel that reports its Wi-Fi signal. Without it, its
+     * top bar has no Wi-Fi icon.
+     */
+    val panelSignal: Boolean = false,
 ) {
     /** Whether the player opens an alert. Every tablet does, since the first version. */
     val showsAlerts: Boolean get() = notifications || !panel
@@ -135,6 +141,7 @@ data class PlayerCapabilities(
             panelScroll = Protocol.CAPABILITY_PANEL_SCROLL in capabilities,
             panelCards = Protocol.CAPABILITY_PANEL_CARDS in capabilities,
             panelPictures = Protocol.CAPABILITY_PANEL_PICTURES in capabilities,
+            panelSignal = Protocol.CAPABILITY_PANEL_SIGNAL in capabilities,
         )
     }
 }

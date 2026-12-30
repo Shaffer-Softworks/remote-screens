@@ -10,6 +10,7 @@
 #include "calibration.h"
 #include "page.h"
 #include "server_link.h"
+#include "signal_level.h"
 
 struct BridgeSettings {
     std::string server;
@@ -122,6 +123,10 @@ private:
 
     /** Whether the board tells where a finger moves to. The add-on leaves scrolling out of a page for one that does not. */
     bool canScroll = false;
+
+    /** Whether it tells how strong its Wi-Fi signal is. The top bar has no Wi-Fi icon for one that does not. */
+    bool hasSignal = false;
+    SignalLevel signal;
 
     /** None until the size is known. */
     std::unique_ptr<Page> page;

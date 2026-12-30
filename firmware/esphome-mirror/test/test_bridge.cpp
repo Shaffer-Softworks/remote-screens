@@ -1709,6 +1709,91 @@ void testCorrections() {
     }
 }
 
+void testSignalLevels() {
+    const std::pair<int, int> steps[] = {
+        // The first counts as it is, as on a tablet.
+        {-60, 3}, {-66, 3},
+        // Below a limit, but not clearly.
+        {-67, 3}, {-70, 3}, {-71, 2}, {-67, 2}, {-66, 3},
+        // Up as soon as it is there, and down past several levels at once.
+        {-55, 4}, {-59, 4}, {-60, 3}, {-91, 1}, {-93, 0}, {-120, 0}, {-88, 1}, {-30, 4},
+    };
+    SignalLevel signal;
+    check(signal.level() == -1, "without a signal there is no level");
+    for (const auto& step : steps) {
+        signal.take(step.first);
+        check(signal.level() == step.second, "the level at " + std::to_string(step.first) + " dBm is " + std::to_string(signal.level()));
+    }
+}
+
+void testSignal() {
+    World world(KEY, 0, MIRROR_ALERTS "/signal.rc");
+    check(world.greets(), "the bridge greets");
+    world.server.say("{\"type\":\"welcome\",\"token\":\"secret\",\"serverId\":\"server\"}");
+    world.sendPage();
+    world.until([&] { return world.server.took("\"wifi\":3") == 1; }, "the add-on hears of the signal", 1000);
+    auto told = [](int level) {
+        return "{\"type\":\"vars\",\"vars\":[{\"name\":\"sys.wifi\",\"type\":\"string\",\"value\":\"" + std::to_string(level) + "\"}]}";
+    };
+    const Picture without = world.hardware.glass;
+    world.server.say(told(3));
+    world.run(300);
+    const Picture three = world.hardware.glass;
+    check(three != without, "the page shows it");
+    // What moved aside for the number is drawn again, too.
+    PanelDocument fresh;
+    std::string error;
+    fresh.load(world.pages.bytes.data(), world.pages.bytes.size(), &error);
+    fresh.setVar("sys.wifi", "string", "3");
+    fresh.layout();
+    fresh.dirty = PanelRect{0, 0, fresh.width, fresh.height};
+    std::vector<uint32_t> pixels(three.size(), 0xFF000000u);
+    PanelFrame frame;
+    check(panelPaint(&fresh, pixels.data(), fresh.width, fresh.height, "", &frame), "the direct drawing works");
+    Picture direct;
+    for (uint32_t pixel : pixels) direct.push_back(static_cast<uint16_t>((pixel & 0xF8) << 8 | (pixel >> 5 & 0x7E0) | (pixel >> 19 & 0x1F)));
+    check(three == direct, "exactly as drawn directly");
+
+    // A signal that only wavers costs the panel nothing.
+    int64_t before = world.hardware.pixelsShown;
+    for (int strength : {-62, -68, -57, -70, 0}) {
+        world.hardware.strength = strength;
+        world.run(SIGNAL_EVERY_MS + 100);
+    }
+    check(world.server.took("\"state\"") == 0 && world.hardware.pixelsShown == before, "a signal that wavers is not told or drawn");
+    world.hardware.strength = -85;
+    world.until([&] { return world.server.took("\"wifi\":1") == 1; }, "a clearly weaker one is told", SIGNAL_EVERY_MS + 1000);
+    before = world.hardware.pixelsShown;
+    world.server.say(told(1));
+    world.run(300);
+    int64_t drawn = world.hardware.pixelsShown - before;
+    check(drawn > 0 && drawn <= 4 * 16 * 16, "only the number is sent, " + std::to_string(drawn) + " pixels");
+
+    // It goes along with everything else that the add-on hears, and the add-on hears it again after it was away.
+    world.server.say("{\"type\":\"settings\",\"settings\":{\"standbyMinutes\":1}}");
+    world.server.say("{\"type\":\"wake\",\"awake\":false}");
+    world.until([&] { return world.server.took("\"awake\":false,\"page\":0,\"wifi\":1") == 1; }, "standby keeps the signal", 1000);
+    world.server.drop();
+    if (!world.greets(" again")) return;
+    world.server.say("{\"type\":\"welcome\",\"serverId\":\"server\"}");
+    world.until([&] { return world.server.took("\"wifi\":1") == 1; }, "it is told again to an add-on that was away", 1000);
+}
+
+/** Older firmware hangs up on what it does not know, so it must not be asked. */
+void testNoSignal() {
+    World world;
+    world.loop.reset();
+    world.hardware.hasWifi = false;
+    world.loop = std::make_unique<BoardLoop>(&world.hardware, keyOf(KEY), world.width, world.height);
+    check(world.loop->listenOn(0, true), "the board listens");
+    world.boardPort = world.loop->port();
+    if (!world.begin()) return;
+    world.server.took("");
+    world.run(2 * SIGNAL_EVERY_MS);
+    check(world.server.took("\"state\"") == 0, "a board that does not know its signal tells none");
+    check(world.loop->isConnected() && world.status == BoardStatus::CONNECTED, "and stays connected");
+}
+
 /** With a word it runs only the tests that have it in their names. */
 int main(int count, char** arguments) {
     std::signal(SIGPIPE, SIG_IGN);
@@ -1725,6 +1810,9 @@ int main(int count, char** arguments) {
         {"dropped connections", testDrops},
         {"silence", testSilence},
         {"standby", testStandby},
+        {"signal levels", testSignalLevels},
+        {"signal", testSignal},
+        {"no signal", testNoSignal},
         {"night", testNight},
         {"turning", testTurn},
         {"rotation", testRotation},

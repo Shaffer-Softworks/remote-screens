@@ -50,6 +50,9 @@ enum class BoardStatus {
     CONNECTED,
 };
 
+/** How often the board is asked how strong its Wi-Fi signal is. */
+constexpr int SIGNAL_EVERY_MS = 15 * 1000;
+
 /** The connection to the board. It sends one frame at a time, and connects again by itself. */
 class BoardLink {
 public:
@@ -66,6 +69,9 @@ public:
 
     /** Called when a frame is on the glass, with the milliseconds since it was sent. */
     std::function<void(const mirror::Shown&, int64_t milliseconds)> onShown;
+
+    /** Called with the board's Wi-Fi signal in dBm, every [SIGNAL_EVERY_MS]. Older boards never tell it. */
+    std::function<void(int strength)> onSignal = [](int) {};
     std::function<void(const std::string&)> log;
 
     /** [key] is all zeros for a board that has not been paired. */
@@ -143,6 +149,7 @@ private:
     int64_t sentAt = 0;
     int64_t heardAt = 0;
     int64_t pingAt = 0;
+    int64_t signalAt = 0;
     int64_t retryAt = 0;
     std::string lastProblem;
 };

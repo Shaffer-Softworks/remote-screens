@@ -12,7 +12,7 @@ constexpr int WAIT_MS = 10;
 
 /**
  * A board without a board: the same loop, with the glass in memory. On standard input it takes `touch X Y`,
- * `move X Y`, `release X Y`, `save FILE` for the picture as RGB565 with the high byte first, and `quit`. The key file is what the board
+ * `move X Y`, `release X Y`, `signal DBM`, `save FILE` for the picture as RGB565 with the high byte first, and `quit`. The key file is what the board
  * remembers over a restart, with the turn of the page behind it; without one it has not been paired. The code that it shows goes to standard output.
  */
 int main(int count, char** arguments) {
@@ -65,6 +65,7 @@ int main(int count, char** arguments) {
         if (command == "touch" && words >> x >> y) hardware.touch(true, x, y);
         if (command == "move" && words >> x >> y) hardware.move(x, y);
         if (command == "release" && words >> x >> y) hardware.touch(false, x, y);
+        if (command == "signal" && words >> x) hardware.strength = x;
         if (command == "save" && words >> file) {
             std::ofstream out(file, std::ios::binary);
             for (uint16_t pixel : hardware.glass) out.put(static_cast<char>(pixel >> 8)).put(static_cast<char>(pixel));

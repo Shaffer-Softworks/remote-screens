@@ -4,7 +4,7 @@ import { api } from '../api'
 import { MIN_BAR_HEIGHT, MODAL_DRAWER, NARROW, navBar as defaultNavBar, TOP_BAR } from '../model/grid'
 import { BACKGROUND_SWATCHES, DEFAULT_THEME, INK_SWATCHES, themes } from '../model/palette'
 import type { Drawer, DrawerSide, DrawerStyle, NavBar, NavPosition, Screen, ScreensaverSettings } from '../model/types'
-import { isForPanelsOnly, isOnPanel } from '../model/panelSupport'
+import { isForPanelsOnly, isOnPanel, wifiNote } from '../model/panelSupport'
 import { state } from '../store'
 import ColorSwatches from './ColorSwatches.vue'
 import PageRulesFields from './PageRulesFields.vue'
@@ -14,6 +14,7 @@ const props = defineProps<{ screen: Screen; deviceWidth?: number }>()
 
 /** Without a tablet to show it, what only a tablet does is left out. The values stay in the screen. */
 const panelsOnly = computed(() => isForPanelsOnly(props.screen.id))
+const signalNote = computed(() => (props.screen.topBar.wifi ? wifiNote(props.screen.id) : undefined))
 const onPanel = computed(() => isOnPanel(props.screen.id))
 
 const assistWakeWords = [
@@ -206,24 +207,23 @@ function pin(e: Event): string | null {
       <label class="check"
         ><input v-model="screen.topBar.people" type="checkbox" /> People at home</label
       >
-      <template v-if="!panelsOnly">
-        <label class="check">
-          <input
-            :checked="!!screen.topBar.wifi"
-            type="checkbox"
-            @change="screen.topBar.wifi = ($event.target as HTMLInputElement).checked"
-          />
-          Wi‑Fi signal
-        </label>
-        <label class="check">
-          <input
-            :checked="!!screen.topBar.battery"
-            type="checkbox"
-            @change="screen.topBar.battery = ($event.target as HTMLInputElement).checked"
-          />
-          Battery
-        </label>
-      </template>
+      <label class="check">
+        <input
+          :checked="!!screen.topBar.wifi"
+          type="checkbox"
+          @change="screen.topBar.wifi = ($event.target as HTMLInputElement).checked"
+        />
+        Wi‑Fi signal
+      </label>
+      <p v-if="signalNote" class="note muted sub">{{ signalNote }}</p>
+      <label v-if="!panelsOnly" class="check">
+        <input
+          :checked="!!screen.topBar.battery"
+          type="checkbox"
+          @change="screen.topBar.battery = ($event.target as HTMLInputElement).checked"
+        />
+        Battery
+      </label>
       <label class="field">
         Temperature
         <select

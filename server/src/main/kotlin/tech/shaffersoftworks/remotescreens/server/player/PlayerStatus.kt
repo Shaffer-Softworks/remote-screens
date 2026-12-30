@@ -37,4 +37,6 @@ data class PlayerStatus(
     @SerialName("panel") val isPanel: Boolean = false,
     /** Whether its rows and columns scroll. A panel with older firmware shows only what fits. */
     @SerialName("panelScroll") val canPanelScroll: Boolean = false,
+    /** Whether it reports its Wi-Fi signal. A panel with older firmware has no Wi-Fi icon in its top bar. */
+    @SerialName("panelSignal") val hasPanelSignal: Boolean = false,
 )

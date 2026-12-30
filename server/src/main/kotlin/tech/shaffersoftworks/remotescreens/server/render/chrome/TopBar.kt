@@ -32,14 +32,18 @@ import tech.shaffersoftworks.remotescreens.shared.Grid
 import tech.shaffersoftworks.remotescreens.shared.GridSpec
 import tech.shaffersoftworks.remotescreens.shared.Page
 import tech.shaffersoftworks.remotescreens.shared.Screen
+import tech.shaffersoftworks.remotescreens.shared.TopBar
 import tech.shaffersoftworks.remotescreens.shared.VarValue
 import tech.shaffersoftworks.remotescreens.shared.Verb
 
 private const val BACK_KEY_BASE_DP = 34f
 private const val BACK_KEY_INSET_DP = 6f
+private const val CLOCK_LEAST_DP = 60f
 private const val CLOCK_MAX_WIDTH_DP = 350f
 private const val CLOCK_PAD_EXTRA_DP = 8f
 private const val CLOCK_WIDTH_SHARE = 0.42f
+private const val COUNT_LETTERS = 1
+private const val DIGIT_EM = 0.57f
 private const val HEADER_SP = 20f
 private const val LAYOUT_SCALE_MAX = 2f
 private const val MENU_KEY_GAP_DP = 8f
@@ -49,6 +53,7 @@ private const val PERCENT = 100f
 private const val STAT_GAP_DP = 15f
 private const val STAT_ICON_DP = 26f
 private const val STAT_ICON_GAP_DP = 4f
+private const val TEMPERATURE_LETTERS = 4
 private const val TOP_BAR_MIN_SCALE = 0.7f
 
 /**
@@ -67,10 +72,7 @@ internal fun DocContext.topBar(
     val layoutScale = (spec.topBar / Grid.TOP_BAR).coerceIn(TOP_BAR_MIN_SCALE, LAYOUT_SCALE_MAX)
     val headerSp = HEADER_SP * layoutScale
 
-    val clockW = bar.clockWidth?.let { spec.widthDp * it / PERCENT } ?: minOf(
-        CLOCK_MAX_WIDTH_DP,
-        spec.widthDp * CLOCK_WIDTH_SHARE,
-    )
+    val clockW = clockWidth(bar = bar, spec = spec, layoutScale = layoutScale)
 
     val background = bar.background?.let { colorForKey(it) } ?: role(Role.HEADER)
     val clockBackground = bar.clockBackground?.let { colorForKey(it) } ?: role(Role.HEADER_DARK)
@@ -130,6 +132,31 @@ internal fun DocContext.topBar(
             Spacer(Modifier.width(doc.units.px(NAV_ICON_LABEL_GAP_DP)))
         }
     }
+}
+
+/**
+ * How wide the clock's block is. On an ESP32 panel it gives way when the values at the right would not fit beside it:
+ * down to the time itself, and not when the screen sets a width. Tablets have the room.
+ */
+internal fun DocContext.clockWidth(bar: TopBar, spec: GridSpec, layoutScale: Float): Float {
+    val chosen = bar.clockWidth?.let { spec.widthDp * it / PERCENT }
+    val usual = minOf(CLOCK_MAX_WIDTH_DP, spec.widthDp * CLOCK_WIDTH_SHARE)
+
+    if (chosen != null || !capabilities.panel) return chosen ?: usual
+
+    val lettersOfEach = listOfNotNull(
+        TEMPERATURE_LETTERS.takeIf { bar.temperatureEntity != null },
+        COUNT_LETTERS.takeIf { bar.people },
+        COUNT_LETTERS.takeIf { bar.wifi },
+    )
+
+    val valuesW = lettersOfEach.sumOf { letters ->
+        (STAT_ICON_DP + STAT_ICON_GAP_DP + letters * HEADER_SP * DIGIT_EM + STAT_GAP_DP).toDouble()
+    }.toFloat() * layoutScale
+
+    val left = spec.widthDp - spec.padding - CLOCK_PAD_EXTRA_DP - valuesW - NAV_ICON_LABEL_GAP_DP
+
+    return left.coerceIn(minOf(CLOCK_LEAST_DP * layoutScale, usual), usual)
 }
 
 /** Outdoor temperature, people at home, Wi‑Fi and battery on the right of the header. */

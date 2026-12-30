@@ -23,6 +23,7 @@ class PlayerCapabilitiesTest {
         Protocol.CAPABILITY_PANEL_SCROLL,
         Protocol.CAPABILITY_PANEL_CARDS,
         Protocol.CAPABILITY_PANEL_PICTURES,
+        Protocol.CAPABILITY_PANEL_SIGNAL,
     )
 
     @Test
@@ -45,6 +46,7 @@ class PlayerCapabilitiesTest {
             panelScroll = true,
             panelCards = true,
             panelPictures = true,
+            panelSignal = true,
         )
 
         assertEquals(all, PlayerCapabilities.from(everything))

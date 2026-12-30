@@ -186,6 +186,7 @@ void Page::message(const std::string& type, const std::string& json, int64_t now
 void Page::welcome(const std::string& code) {
     reportedPage = PAGE_UNKNOWN;
     reportedAwake = true;
+    reportedSignal = -1;
     // The add-on begins afresh: it knows of no card, alert or banner here.
     close(&card);
     close(&alert);
@@ -538,16 +539,18 @@ void Page::tick(int64_t nowMs) {
     tickedAt = nowMs;
     standby.tick(nowMs, !isReady);
     brightness = standby.brightness(!isReady);
-    if (!isReady || reportedAwake == standby.isAwake) return;
+    if (!isReady || (reportedAwake == standby.isAwake && reportedSignal == signal)) return;
+    bool fellAsleep = reportedAwake && !standby.isAwake;
     reportedAwake = standby.isAwake;
-    if (!reportedAwake) leaveCard();
+    reportedSignal = signal;
+    if (fellAsleep) leaveCard();
     // Whoever wakes it finds the page as it begins.
-    if (!reportedAwake && document.resetScrolls()) {
+    if (fellAsleep && document.resetScrolls()) {
         isFollowing = false;
         isChanged = true;
         layout++;
     }
-    send(panelState(reportedAwake, page));
+    send(panelState(reportedAwake, page, signal));
 }
 
 void Page::drawOverlay(Overlay* overlay) {

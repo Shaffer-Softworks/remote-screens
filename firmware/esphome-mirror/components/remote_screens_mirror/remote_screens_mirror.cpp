@@ -10,6 +10,9 @@
 #include "esphome/components/network/util.h"
 #include "esphome/core/application.h"
 #include "esphome/core/log.h"
+#ifdef USE_WIFI
+#include "esphome/components/wifi/wifi_component.h"
+#endif
 
 namespace esphome::remote_screens_mirror {
 
@@ -180,6 +183,13 @@ std::string RemoteScreensMirror::address() {
   }
   return {};
 }
+
+#ifdef USE_WIFI
+int RemoteScreensMirror::signal() {
+  int8_t strength = wifi::global_wifi_component->wifi_rssi();
+  return strength == wifi::WIFI_RSSI_DISCONNECTED ? 0 : strength;
+}
+#endif
 
 bool RemoteScreensMirror::saveKey(const mirror::Key &key) {
   // Written at once, as somebody may pull the plug right after pairing.

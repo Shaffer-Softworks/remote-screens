@@ -19,11 +19,12 @@ import tech.shaffersoftworks.remotescreens.shared.TileKind
  * bottom bars, and long-press and page photos removed. A free-form page keeps its layout, with the components a
  * panel can't read simplified or left as empty space ([forPanel]). A grid keeps the tiles whose drawing stays
  * inside the opcode budget (no full-page panels, pictures, or maps).
- * What only a tablet has goes from the top bar too: its battery, its Wi-Fi signal and the Assist key.
+ * What only a tablet has goes from the top bar too: its battery and the Assist key.
  * Page order is the navigation index, so the second button still opens the second page.
- * Without [canScroll] a row or column shows only what fits, as on a panel with older firmware.
+ * Without [canScroll] a row or column shows only what fits, and without [hasSignal] the top bar has no Wi-Fi signal, as
+ * on a panel with older firmware.
  */
-internal fun Screen.panelProfile(canScroll: Boolean): Screen {
+internal fun Screen.panelProfile(canScroll: Boolean, hasSignal: Boolean): Screen {
     val kept = pages.map { page -> page.forPanel(canScroll) }.ifEmpty {
         listOf(Page(id = HOME_PAGE_ID, title = name))
     }
@@ -34,7 +35,7 @@ internal fun Screen.panelProfile(canScroll: Boolean): Screen {
         pages = kept,
         homePage = home,
         drawer = Drawer(style = DRAWER_OFF),
-        topBar = topBar.copy(wifi = false, battery = false),
+        topBar = topBar.copy(wifi = topBar.wifi && hasSignal, battery = false),
         settings = settings.copy(assist = false),
     )
 }
