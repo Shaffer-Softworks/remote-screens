@@ -22,7 +22,7 @@ data class Esp32Panel(
     /** What the bridge shows as a player, and which add-on it is from. */
     val token: String? = null,
     val serverId: String? = null,
-    /** How far the page is turned to the right on the glass, one of [ROTATIONS]. The board itself does not know. */
+    /** How far the page is turned to the right on the glass, one of [ROTATIONS]. The bridge tells the board. */
     val rotation: Int = 0,
     /**
      * Where a tap really is on the glass, in the bridge's own words; null until somebody calibrated the touch. The

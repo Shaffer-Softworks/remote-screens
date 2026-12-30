@@ -61,6 +61,7 @@ class RemoteScreensMirror : public Component, public touchscreen::TouchListener,
   void frameShown(uint32_t frame) override { this->frame_ = frame; }
   std::string address() override;
   bool saveKey(const mirror::Key &key) override;
+  bool saveTurn(int quarters) override;
   void log(const std::string &line) override;
 
  protected:
@@ -69,6 +70,7 @@ class RemoteScreensMirror : public Component, public touchscreen::TouchListener,
   void place_(const touchscreen::TouchPoint &point);
 
   ESPPreferenceObject key_store_;
+  ESPPreferenceObject turn_store_;
   uint16_t port_{0};
   bool round_{false};
   bool big_endian_{true};

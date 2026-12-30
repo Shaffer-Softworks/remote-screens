@@ -53,6 +53,7 @@ import tech.shaffersoftworks.remotescreens.server.render.widgets.clipTo
 import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
 import tech.shaffersoftworks.remotescreens.server.render.widgets.initials
 import tech.shaffersoftworks.remotescreens.server.render.widgets.label
+import tech.shaffersoftworks.remotescreens.server.render.widgets.labelInk
 import tech.shaffersoftworks.remotescreens.server.render.widgets.rounded
 import tech.shaffersoftworks.remotescreens.server.render.widgets.spinner
 import tech.shaffersoftworks.remotescreens.server.render.widgets.toggleIcon
@@ -219,7 +220,7 @@ private fun DocContext.iconInk(node: Node, entityId: String?, domain: Domain?): 
             val entityRgb = if (node.props["colorOn"] == null) states[entityId]?.readRgb() else null
 
             val argb = ruleColor(rules = rules, states = states, ownEntityId = entityId) ?: when {
-                !view.isAvailable -> Role.INK_FAINT.argb
+                !view.isAvailable -> labelInk(Role.INK_FAINT)
                 view.on -> entityRgb ?: onColor
                 else -> offColor
             }

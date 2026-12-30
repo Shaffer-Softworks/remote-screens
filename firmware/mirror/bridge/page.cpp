@@ -297,6 +297,8 @@ void Page::takeDocument(const std::string& json, int64_t nowMs) {
         std::cerr << "page rejected: " << problem << std::endl;
         return;
     }
+    // Drawing it lays it out again.
+    next.wrapsText = true;
     PanelDocument before = std::move(document);
     int pageBefore = isReady ? page : PAGE_UNKNOWN;
     document = std::move(next);

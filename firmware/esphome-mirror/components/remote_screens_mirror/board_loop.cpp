@@ -40,14 +40,14 @@ constexpr int QUESTION_REST_MS = 700;
 
 }  // namespace
 
-BoardLoop::BoardLoop(Hardware* hardware, const mirror::Key& key, int width, int height, mirror::Shape shape, bool hasTouch)
-    : hardware(hardware), key(key), width(width), height(height) {
+BoardLoop::BoardLoop(Hardware* hardware, const mirror::Key& key, int width, int height, mirror::Shape shape, bool hasTouch, int turn)
+    : hardware(hardware), key(key), width(width), height(height), turn(turn >= 0 && turn < mirror::QUARTERS ? turn : 0), savedTurn(this->turn) {
     hello.width = width;
     hello.height = height;
     hello.shape = shape;
     hello.hasTouch = hasTouch;
     hello.hasAbilities = true;
-    hello.abilities = mirror::Hello::TELLS_MOVES;
+    hello.abilities = mirror::Hello::TELLS_MOVES | mirror::Hello::TURNS_NOTICES;
     hello.isPaired = isPaired();
     startedAt = hardware->nowUs();
 }
@@ -157,8 +157,22 @@ bool BoardLoop::handle() {
             if (reader.payload[0] > FULL_LIGHT) return false;
             hardware->light(reader.payload[0]);
             return true;
+        case mirror::Kind::TURN: {
+            if (!takeTurn()) return false;
+            // The storage wears out, so only a new one goes there.
+            if (turn == savedTurn) return true;
+            if (hardware->saveTurn(turn)) savedTurn = turn;
+            else hardware->log("the turn could not be saved");
+            return true;
+        }
         default: return false;
     }
+}
+
+bool BoardLoop::takeTurn() {
+    if (reader.payload[0] >= mirror::QUARTERS) return false;
+    turn = reader.payload[0];
+    return true;
 }
 
 bool BoardLoop::prove() {
@@ -197,6 +211,8 @@ bool BoardLoop::handlePairing() {
 bool BoardLoop::startPairing() {
     // Without touch nobody could say yes to it here.
     if (!hello.hasTouch) return false;
+    // Not saved yet: anybody on the network can say this.
+    if (reader.length > 0 && !takeTurn()) return false;
     int64_t wait = nextPairingAt - hardware->nowUs();
     if (wait > 0) {
         uint8_t seconds[4];
@@ -245,7 +261,7 @@ void BoardLoop::finishPairing() {
     // The bridge has to connect again before the first page comes.
     notice = {Notice::Kind::PAIRED};
     startedAt = hardware->nowUs();
-    drawNotice(hardware, width, height, notice);
+    drawNotice(hardware, width, height, notice, turn);
 }
 
 Notice BoardLoop::codeNotice() const {
@@ -258,7 +274,7 @@ void BoardLoop::ask(Question next, const Notice& asked) {
     question = next;
     askedAt = hardware->nowUs();
     hasPicture = false;
-    drawNotice(hardware, width, height, asked);
+    drawNotice(hardware, width, height, asked, turn);
     shownSeconds = asked.secondsLeft;
     hardware->light(FULL_LIGHT);
     // Whatever comes after this has to be drawn on an empty glass.
@@ -403,7 +419,7 @@ void BoardLoop::keepClock() {
     Notice now = codeNotice();
     if (now.secondsLeft == shownSeconds) return;
     shownSeconds = now.secondsLeft;
-    drawClock(hardware, width, height, now);
+    drawClock(hardware, width, height, now, turn);
 }
 
 Notice BoardLoop::nextNotice() const {
@@ -423,7 +439,7 @@ void BoardLoop::keepNotice() {
     Notice next = nextNotice();
     if (next == notice) return;
     bool isFirst = !hasPicture && notice.kind == Notice::Kind::NONE;
-    drawNotice(hardware, width, height, next);
+    drawNotice(hardware, width, height, next, turn);
     if (isFirst) hardware->light(FULL_LIGHT);
     // A notice of its own takes the place of the page.
     if (!isMark(next)) hasPicture = false;

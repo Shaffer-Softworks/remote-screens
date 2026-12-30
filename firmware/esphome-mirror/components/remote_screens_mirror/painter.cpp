@@ -18,10 +18,26 @@ int coverageOf(float amount) {
     return static_cast<int>(std::clamp(amount, 0.0f, 1.0f) * OPAQUE);
 }
 
-/** The buffer of one strip, with places counted on the glass. */
+constexpr int RIGHT = 1;
+constexpr int UPSIDE_DOWN = 2;
+constexpr int LEFT = 3;
+
+/** The buffer of one strip, with places counted upright. */
 struct Canvas {
+    /** Where a place is in the buffer, which has its rows as they are on the glass. */
+    int indexOf(int x, int y) const {
+        int right = x - area.x;
+        int down = y - area.y;
+        switch (quarters) {
+            case RIGHT: return right * area.height + area.height - 1 - down;
+            case UPSIDE_DOWN: return (area.height - 1 - down) * area.width + area.width - 1 - right;
+            case LEFT: return (area.width - 1 - right) * area.height + down;
+            default: return down * area.width + right;
+        }
+    }
+
     void blend(int x, int y, uint32_t color, int coverage) const {
-        uint8_t* pixel = bytes + ((y - area.y) * area.width + x - area.x) * mirror::BYTES_PER_PIXEL;
+        uint8_t* pixel = bytes + indexOf(x, y) * mirror::BYTES_PER_PIXEL;
         // To the nearest shade there is: cut off, these dark ones would turn green.
         auto part = [color](int shift, int most) { return (static_cast<int>(color >> shift & 0xFF) * most + OPAQUE / 2) / OPAQUE; };
         int red = part(16, 0x1F);
@@ -41,7 +57,20 @@ struct Canvas {
 
     Area area;
     uint8_t* bytes;
+    int quarters;
 };
+
+/** Where [area] is after turning everything to the right, on something that is [width] by [height] then. */
+Area turned(const Area& area, int quarters, int width, int height) {
+    int endX = area.x + area.width;
+    int endY = area.y + area.height;
+    switch (quarters) {
+        case RIGHT: return {width - endY, area.x, area.height, area.width};
+        case UPSIDE_DOWN: return {width - endX, height - endY, area.width, area.height};
+        case LEFT: return {area.y, height - endX, area.height, area.width};
+        default: return area;
+    }
+}
 
 /** What two areas share. It has no width or no height when they share nothing. */
 Area shared(const Area& one, const Area& other) {
@@ -138,10 +167,16 @@ int widthOf(const Font& font, const std::string& words) {
     return (width + STEPS_PER_PIXEL - 1) / STEPS_PER_PIXEL;
 }
 
-void paint(Glass* glass, const std::vector<Part>& parts, const Area& area) {
-    int rows = static_cast<int>(mirror::STRIP_BYTES) / (area.width * mirror::BYTES_PER_PIXEL);
-    for (int top = area.y; top < area.y + area.height; top += rows) {
-        Canvas canvas{{area.x, top, area.width, std::min(rows, area.y + area.height - top)}, glass->freeStrip()};
+void paint(Glass* glass, const std::vector<Part>& parts, const Area& area, const GlassTurn& turn) {
+    bool isSideways = turn.quarters % 2 != 0;
+    int width = isSideways ? turn.height : turn.width;
+    int height = isSideways ? turn.width : turn.height;
+    Area onGlass = turned(area, turn.quarters, turn.width, turn.height);
+    int rows = static_cast<int>(mirror::STRIP_BYTES) / (onGlass.width * mirror::BYTES_PER_PIXEL);
+    for (int top = onGlass.y; top < onGlass.y + onGlass.height; top += rows) {
+        Area strip{onGlass.x, top, onGlass.width, std::min(rows, onGlass.y + onGlass.height - top)};
+        // The rest of the way round is the way back.
+        Canvas canvas{turned(strip, (mirror::QUARTERS - turn.quarters) % mirror::QUARTERS, width, height), glass->freeStrip(), turn.quarters};
         for (const Part& part : parts) {
             Area seen = shared(part.area, canvas.area);
             if (seen.width == 0 || seen.height == 0) continue;
@@ -151,7 +186,7 @@ void paint(Glass* glass, const std::vector<Part>& parts, const Area& area) {
                 case Part::Kind::LOGO: drawLogo(canvas, part, seen); break;
             }
         }
-        glass->show({canvas.area.x, canvas.area.y, canvas.area.width, canvas.area.height, mirror::Encoding::RAW});
+        glass->show({strip.x, strip.y, strip.width, strip.height, mirror::Encoding::RAW});
     }
     glass->finish();
 }

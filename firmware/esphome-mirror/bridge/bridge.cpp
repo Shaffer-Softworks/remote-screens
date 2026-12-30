@@ -100,6 +100,7 @@ Bridge::Bridge(const BridgeSettings& settings, const PanelPairing& pairing)
     : board(settings.key), server(settings.server), settings(settings), pairing(pairing), turn(settings.rotation, 0, 0), correction(settings.correction) {}
 
 void Bridge::begin() {
+    board.turn(turn.quarters());
     board.log = log;
     board.onScreen = [this](const mirror::Hello& screen) { onScreen(screen); };
     board.onTouch = [this](const mirror::Touch& touch) { onTouch(touch); };
@@ -141,6 +142,7 @@ void Bridge::onScreen(const mirror::Hello& screen) {
 void Bridge::rotate(int degrees) {
     Turn next(degrees, turn.glassWidth, turn.glassHeight);
     if (next.degrees == turn.degrees) return;
+    board.turn(next.quarters());
     if (page == nullptr) {
         turn = next;
     } else {

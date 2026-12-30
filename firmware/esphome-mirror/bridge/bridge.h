@@ -32,7 +32,7 @@ struct BridgeSettings {
 
 /**
  * A page that hangs turned to the right on the glass. It knows both shapes, and brings pixels and touches over. The board
- * does not take part: it gets a picture in its own shape, as ever.
+ * gets a picture in its own shape, as ever, and turns only what it draws itself.
  */
 class Turn {
 public:
@@ -55,6 +55,9 @@ public:
     /** The page's shape. */
     int width;
     int height;
+
+    /** How far it is turned, as the board hears it. */
+    int quarters() const { return degrees / 90; }
 };
 
 /** Is a panel to the add-on, and the source of the picture to the board. */

@@ -3,26 +3,25 @@
 package tech.shaffersoftworks.remotescreens.server.render.tiles
 
 import androidx.compose.remote.creation.dsl.RcColor
-import tech.shaffersoftworks.remotescreens.server.render.DocContext
-import tech.shaffersoftworks.remotescreens.server.render.HaRenderFlags
-import tech.shaffersoftworks.remotescreens.server.render.EntityPresenter
-import tech.shaffersoftworks.remotescreens.server.render.theme.Role
-import tech.shaffersoftworks.remotescreens.server.render.Vars
-import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
-import tech.shaffersoftworks.remotescreens.server.render.widgets.label
-import tech.shaffersoftworks.remotescreens.server.render.freeform.colorForKey
-import tech.shaffersoftworks.remotescreens.server.render.widgets.toggleIcon
-import tech.shaffersoftworks.remotescreens.server.render.widgets.statusIcon
-import tech.shaffersoftworks.remotescreens.server.render.widgets.fittingLabel
-
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.Domain
 import tech.shaffersoftworks.remotescreens.server.data.homeassistant.EntityState
+import tech.shaffersoftworks.remotescreens.server.data.homeassistant.PresenceState
+import tech.shaffersoftworks.remotescreens.server.render.DocContext
+import tech.shaffersoftworks.remotescreens.server.render.EntityPresenter
+import tech.shaffersoftworks.remotescreens.server.render.HaRenderFlags
+import tech.shaffersoftworks.remotescreens.server.render.Vars
+import tech.shaffersoftworks.remotescreens.server.render.cards.map.mapPeople
+import tech.shaffersoftworks.remotescreens.server.render.freeform.colorForKey
+import tech.shaffersoftworks.remotescreens.server.render.theme.Role
+import tech.shaffersoftworks.remotescreens.server.render.widgets.fittingLabel
+import tech.shaffersoftworks.remotescreens.server.render.widgets.icon
+import tech.shaffersoftworks.remotescreens.server.render.widgets.label
+import tech.shaffersoftworks.remotescreens.server.render.widgets.statusIcon
+import tech.shaffersoftworks.remotescreens.server.render.widgets.toggleIcon
 import tech.shaffersoftworks.remotescreens.shared.Catalogue
 import tech.shaffersoftworks.remotescreens.shared.Tile
 import tech.shaffersoftworks.remotescreens.shared.TileKind
 import tech.shaffersoftworks.remotescreens.shared.TypeSpec
-import tech.shaffersoftworks.remotescreens.server.data.homeassistant.PresenceState
-import tech.shaffersoftworks.remotescreens.server.render.cards.map.mapPeople
 
 internal object TileChrome {
     val ALWAYS_LIT = setOf(
@@ -50,6 +49,7 @@ internal object TileChrome {
     const val HEADER_TALL_MIN_DP = 200f
     const val HEADER_TALL_DP = 44f
     const val HEADER_SHORT_DP = 36f
+    const val PAD_XS_DP = 4f
     const val PAD_SM_DP = 8f
     const val PAD_MD_DP = 12f
     const val PAD_LG_DP = 14f
@@ -59,6 +59,10 @@ internal object TileChrome {
     const val SHORT_HEIGHT_DP = 120f
     const val TALL_HEIGHT_DP = 150f
     const val WIDE_ASPECT = 0.9f
+    /** Smaller words than this are hard to read on a panel. */
+    const val WORDS_MIN_SCALE = 0.75f
+    const val WORDS_TIGHT_SCALE = 0.875f
+    const val ICON_TIGHT_DP = 24f
     const val LEVEL_BAR_HEIGHT_DP = 28f
     const val LEVEL_STEPS = HaRenderFlags.TILE_LEVEL_STEPS
     const val LEVEL_DEFAULT_MAX = 100.0

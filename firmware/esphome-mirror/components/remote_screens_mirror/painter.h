@@ -42,5 +42,15 @@ const Letter* findLetter(const Font& font, char letter);
 /** How wide [words] are, in pixels. */
 int widthOf(const Font& font, const std::string& words);
 
-/** Draws what of [parts] is inside [area], strip by strip, so that no picture of the whole glass is needed. */
-void paint(Glass* glass, const std::vector<Part>& parts, const Area& area);
+/** How the glass hangs: what is drawn upright is turned to the right by this many quarters. The size is the glass's own. */
+struct GlassTurn {
+    int quarters = 0;
+    int width = 0;
+    int height = 0;
+};
+
+/**
+ * Draws what of [parts] is inside [area], strip by strip, so that no picture of the whole glass is needed. Both are upright;
+ * [turn] says where that is on the glass.
+ */
+void paint(Glass* glass, const std::vector<Part>& parts, const Area& area, const GlassTurn& turn = {});

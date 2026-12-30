@@ -102,13 +102,23 @@ int64_t now() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
-bool readFont(const char* path) {
-    // It has to stay in memory for as long as pages are drawn.
-    static std::vector<uint8_t> font;
+bool readFont(const std::string& path, PanelFace face) {
+    // They have to stay in memory for as long as pages are drawn.
+    static std::map<PanelFace, std::vector<uint8_t>> fonts;
+    std::vector<uint8_t>& font = fonts[face];
     std::ifstream file(path, std::ios::binary);
     font.assign((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-    if (!font.empty()) panelSetFont(font.data(), font.size());
+    if (!font.empty()) panelSetFont(font.data(), font.size(), face);
     return !font.empty();
+}
+
+/** Reads the font at [path], and the heavier ones next to it. Without those, bold texts look like the others. */
+bool readFonts(const std::string& path) {
+    size_t slash = path.rfind('/');
+    std::string folder = slash == std::string::npos ? "" : path.substr(0, slash + 1);
+    readFont(folder + "Roboto-Medium.ttf", PanelFace::MEDIUM);
+    readFont(folder + "Roboto-Bold.ttf", PanelFace::BOLD);
+    return readFont(path, PanelFace::REGULAR);
 }
 
 }  // namespace
@@ -122,7 +132,7 @@ int main(int count, char** arguments) {
     std::signal(SIGPIPE, SIG_IGN);
     std::signal(SIGINT, [](int) { isStopped = 1; });
     std::signal(SIGTERM, [](int) { isStopped = 1; });
-    if (!readFont(arguments[1])) {
+    if (!readFonts(arguments[1])) {
         std::cerr << "no font at " << arguments[1] << std::endl;
         return 2;
     }

@@ -200,6 +200,7 @@ bool BoardLink::welcome(int64_t nowMs) {
         (hello.shape == mirror::Shape::ROUND ? ", round" : "") + (hello.hasTouch ? "" : ", no touch") + ", version " +
         std::to_string(hello.version)
     );
+    turn(turnedBy);
     onScreen(hello);
     return true;
 }
@@ -222,7 +223,7 @@ bool BoardLink::startPairing(int64_t nowMs) {
         refuse(BoardStatus::PAIRING_FAILED, "no key could be made", nowMs);
         return false;
     }
-    send(mirror::Kind::PAIR, nullptr, 0);
+    send(mirror::Kind::PAIR, &turnedBy, hello.turnsNotices() ? sizeof(turnedBy) : 0);
     state = State::WAITING_FOR_COMMIT;
     return true;
 }
@@ -359,6 +360,11 @@ uint32_t BoardLink::show(const Picture& picture, int64_t nowMs) {
 void BoardLink::light(int percent) {
     auto value = static_cast<uint8_t>(std::clamp(percent, 0, 100));
     send(mirror::Kind::LIGHT, &value, 1);
+}
+
+void BoardLink::turn(int quarters) {
+    turnedBy = static_cast<uint8_t>(quarters);
+    if (isReady() && hello.turnsNotices()) send(mirror::Kind::TURN, &turnedBy, sizeof(turnedBy));
 }
 
 void BoardLink::send(mirror::Kind kind, const uint8_t* bytes, size_t size) {

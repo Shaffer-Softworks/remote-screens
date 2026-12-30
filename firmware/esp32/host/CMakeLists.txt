@@ -53,6 +53,7 @@ target_compile_definitions(panel_host PRIVATE
     PANEL_SCROLL_PATH="${CMAKE_CURRENT_LIST_DIR}/../testdata/scroll.rc"
     PANEL_LEVEL_PPM_PATH="${CMAKE_CURRENT_BINARY_DIR}/level.ppm"
     PANEL_FONT_PATH="${CMAKE_CURRENT_LIST_DIR}/../fonts/Roboto-Regular.ttf"
+    PANEL_BOLD_FONT_PATH="${CMAKE_CURRENT_LIST_DIR}/../fonts/Roboto-Bold.ttf"
     PANEL_PPM_PATH="${CMAKE_CURRENT_BINARY_DIR}/panel.ppm"
 )
 target_include_directories(panel_host PRIVATE ${PANEL_DIR}/src)

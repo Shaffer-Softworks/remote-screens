@@ -371,7 +371,24 @@ const nav = computed(() => {
   const labels = bar.labels ?? 'both'
   // No height to stack an icon over a name: wider buttons, with the icon beside the name.
   const isShort = barH < 46
-  const preferredW = !isShort ? barH : labels === 'icons' ? 64 : 132
+  const squareW = !isShort ? barH : labels === 'icons' ? 64 : 132
+  const iconSize = isShort
+    ? Math.min(24, barH * 0.7)
+    : labels === 'icons'
+      ? Math.min(48, barH * 0.55)
+      : Math.min(40, barH * 0.4)
+  const fontSize = isShort
+    ? Math.min(Math.max(barH * 0.45, 10), 14)
+    : labels === 'text'
+      ? Math.min(Math.max(14 * barScale, 10), 24)
+      : Math.min(Math.max(10 * barScale, 9), 16)
+  const gap = isShort ? 4 : 5 * Math.min(barScale, 1.5)
+  // On a small panel a button is as wide as its longest name needs, and that may take a second line.
+  const isPanel = isForPanelsOnly(props.screen.id)
+  const letters = Math.max(0, ...navButtons.value.map(button => button.title.length))
+  const besideW = 8 + (isShort && labels === 'both' ? iconSize + 4 : 0)
+  const wordsW = isPanel && labels !== 'icons' ? letters * fontSize * 0.68 + besideW : 0
+  const preferredW = Math.max(squareW, wordsW)
   return {
     labels,
     isShort,
@@ -385,17 +402,11 @@ const nav = computed(() => {
           : count > 2
             ? 'space-between'
             : 'space-evenly',
-    iconSize: isShort
-      ? Math.min(24, barH * 0.7)
-      : labels === 'icons'
-        ? Math.min(48, barH * 0.55)
-        : Math.min(40, barH * 0.4),
-    fontSize: isShort
-      ? Math.min(Math.max(barH * 0.45, 10), 14)
-      : labels === 'text'
-        ? Math.min(Math.max(14 * barScale, 10), 24)
-        : Math.min(Math.max(10 * barScale, 9), 16),
-    gap: isShort ? 4 : 5 * Math.min(barScale, 1.5),
+    twoLines:
+      isPanel && !isShort && labels === 'both' && iconSize + gap + 2 * fontSize * 1.2 <= barH,
+    iconSize,
+    fontSize,
+    gap,
     background: colorOf(bar.background),
     line: colorOf(bar.line),
     active: colorOf(bar.active),
@@ -1246,7 +1257,7 @@ const highlight = computed(() => {
       <div
         v-else-if="navShown"
         class="nav"
-        :class="[`labels-${nav.labels}`, { short: nav.isShort }]"
+        :class="[`labels-${nav.labels}`, { short: nav.isShort, 'two-lines': nav.twoLines }]"
         :style="{
           top: `${device.h - gridLayout.navBar}px`,
           height: `${gridLayout.navBar}px`,
@@ -3238,6 +3249,11 @@ const highlight = computed(() => {
   font-weight: 500;
   white-space: normal;
   text-align: center;
+}
+
+.nav.two-lines .name {
+  text-align: center;
+  white-space: normal;
 }
 
 .nav.short .button {

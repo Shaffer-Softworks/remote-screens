@@ -10,7 +10,7 @@ RUN cmake -S /source/firmware/esphome-mirror -B /build -G Ninja -DCMAKE_BUILD_TY
         -DMBEDCRYPTO="/usr/lib/libmbedcrypto.a;/usr/lib/libeverest.a;/usr/lib/libp256m.a" -DCMAKE_EXE_LINKER_FLAGS="-static-libgcc -static-libstdc++" \
     && cmake --build /build --target mirror_bridge \
     && mkdir /esp32 \
-    && cp /build/mirror_bridge /source/firmware/esp32/fonts/Roboto-Regular.ttf /esp32/ \
+    && cp /build/mirror_bridge /source/firmware/esp32/fonts/*.ttf /esp32/ \
     && strip /esp32/mirror_bridge \
     && cp /source/firmware/esphome-mirror/THIRD_PARTY.md /esp32/ \
     && cp /source/firmware/esp32/third_party/thorvg/LICENSE /esp32/thorvg-LICENSE \

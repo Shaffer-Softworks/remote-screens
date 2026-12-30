@@ -19,11 +19,12 @@
  *     board   WELCOME    HMAC the other way round
  *     bridge  STRIP...   then FRAME_END; the next frame waits for the SHOWN of this one
  *     board   TOUCH      with the frame that was on the glass; where a finger moves to only if the HELLO said so
+ *     bridge  TURN       how far the page is turned, for the board's own notices; only if the HELLO said that it can
  *
  * From WELCOME on every message is sealed, see [mirror::Cipher]: its length counts [SEAL_BYTES] more, and one that was
  * changed, left out or repeated ends the connection. A board without a key can only be paired, see [mirror::KeyExchange]:
  *
- *     bridge  PAIR
+ *     bridge  PAIR       with the same turn behind it, if the HELLO said that it can
  *     board   COMMIT     hash of its public key and a salt, or WAIT with the seconds until it takes a next attempt
  *     bridge  OFFER      its public key
  *     board   REVEAL     its public key and the salt; now the glass shows the code
@@ -63,6 +64,9 @@ constexpr int HANDSHAKE_LIMIT_MS = 3000;
 /** How long the glass shows a code. */
 constexpr int PAIRING_LIMIT_MS = 120 * 1000;
 
+/** A turn is a number of quarters to the right, less than this. */
+constexpr int QUARTERS = 4;
+
 using Key = std::array<uint8_t, KEY_BYTES>;
 using Nonce = std::array<uint8_t, NONCE_BYTES>;
 using Mac = std::array<uint8_t, MAC_BYTES>;
@@ -82,6 +86,7 @@ enum class Kind : uint8_t {
     FRAME_END = 17,
     LIGHT = 18,
     PING = 19,
+    TURN = 20,
     TOUCH = 32,
     SHOWN = 33,
     PONG = 34,
@@ -103,6 +108,7 @@ struct Hello {
 
     /** Bits of [abilities]. A bridge leaves alone what it does not know. */
     static constexpr uint8_t TELLS_MOVES = 1;
+    static constexpr uint8_t TURNS_NOTICES = 2;
     uint8_t version = VERSION;
     int width = 0;
     int height = 0;
@@ -118,6 +124,9 @@ struct Hello {
 
     /** Whether it says where a finger moves to, and where it let go. */
     bool tellsMoves() const { return hasAbilities && hasTouch && (abilities & TELLS_MOVES) != 0; }
+
+    /** Whether it can turn what it draws itself, and wants to hear how far. */
+    bool turnsNotices() const { return hasAbilities && (abilities & TURNS_NOTICES) != 0; }
 };
 
 struct StripHead {

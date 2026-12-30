@@ -387,12 +387,15 @@ NoticeLayout layOut(const Notice& notice, int width, int height) {
     return layOutPage(content, notice, *std::prev(std::end(LOOKS)), width, height, true, false);
 }
 
-void drawNotice(Glass* glass, int width, int height, const Notice& notice) {
-    NoticeLayout layout = layOut(notice, width, height);
-    paint(glass, layout.parts, isMark(notice) ? layout.box : Area{0, 0, width, height});
+void drawNotice(Glass* glass, int width, int height, const Notice& notice, int quarters) {
+    bool isSideways = quarters % 2 != 0;
+    Area page{0, 0, isSideways ? height : width, isSideways ? width : height};
+    NoticeLayout layout = layOut(notice, page.width, page.height);
+    paint(glass, layout.parts, isMark(notice) ? layout.box : page, {quarters, width, height});
 }
 
-void drawClock(Glass* glass, int width, int height, const Notice& notice) {
-    NoticeLayout layout = layOut(notice, width, height);
-    paint(glass, layout.parts, layout.clock);
+void drawClock(Glass* glass, int width, int height, const Notice& notice, int quarters) {
+    bool isSideways = quarters % 2 != 0;
+    NoticeLayout layout = layOut(notice, isSideways ? height : width, isSideways ? width : height);
+    paint(glass, layout.parts, layout.clock, {quarters, width, height});
 }

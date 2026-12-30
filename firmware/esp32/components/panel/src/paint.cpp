@@ -6,6 +6,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <iterator>
 #include <vector>
 
 namespace {
@@ -35,8 +36,24 @@ constexpr float TEXT_LINE_ROOM = 1.2f;
 constexpr float ROUNDING = 0.01f;
 constexpr float FONT_DPI = 96.f;
 constexpr float POINTS_PER_INCH = 72.f;
+constexpr float WEIGHT_MEDIUM = 500.f;
+constexpr float WEIGHT_BOLD = 600.f;
+constexpr size_t FACES = 3;
+constexpr const char* FACE_NAMES[FACES] = {"Roboto", "Roboto Medium", "Roboto Bold"};
+
+/** What the regular font has and the heavier ones lack: the arrows up and down, and the frame of a key. */
+constexpr const char* ONLY_REGULAR[] = {"\u2191", "\u2193", "\u20E3"};
 
 bool ensureEngine(const char* fontPath);
+
+/** A font as it is in memory, and whether it can be drawn with. */
+struct FaceFont {
+    const uint8_t* bytes = nullptr;
+    size_t size = 0;
+    bool isReady = false;
+};
+
+FaceFont faceFonts[FACES];
 
 struct Channels {
     uint8_t red;
@@ -166,11 +183,33 @@ float pointSize(float pixelSize) {
     return std::max(1.f, pixelSize) * POINTS_PER_INCH / FONT_DPI;
 }
 
-/** [line] is the height of a line, and [lift] how far above it the text has to start for its letters to sit right. */
-bool measureText(const char* words, float pixelSize, float* width, float* line, float* lift = nullptr) {
-    if (!ensureEngine(nullptr)) return false;
+/** A text to measure or draw in [face], or in the regular one when that has no font. */
+tvg::Text* textIn(PanelFace face) {
+    size_t index = static_cast<size_t>(face);
     auto text = tvg::Text::gen();
-    text->font("Roboto");
+    text->font(FACE_NAMES[faceFonts[index].isReady ? index : 0]);
+    return text;
+}
+
+/** The start of the letter after the one at [cursor]. */
+const char* afterLetter(const char* cursor) {
+    cursor++;
+    while ((static_cast<uint8_t>(*cursor) & 0xC0) == 0x80) cursor++;
+    return cursor;
+}
+
+/** Measures the letter at [cursor] and gives where the next one starts. False for one that is not drawn. */
+bool measureLetter(tvg::Text* text, const char* cursor, tvg::GlyphMetrics* glyph, const char** next) {
+    const char* found = nullptr;
+    bool isKnown = text->metrics(cursor, *glyph, &found) == tvg::Result::Success && found != nullptr && found > cursor;
+    *next = isKnown ? found : afterLetter(cursor);
+    return isKnown;
+}
+
+/** [line] is the height of a line, and [lift] how far above it the text has to start for its letters to sit right. */
+bool measureText(const char* words, float pixelSize, PanelFace face, float* width, float* line, float* lift = nullptr) {
+    if (!ensureEngine(nullptr)) return false;
+    auto text = textIn(face);
     if (text->size(pointSize(pixelSize)) != tvg::Result::Success) {
         delete text;
         return false;
@@ -187,15 +226,9 @@ bool measureText(const char* words, float pixelSize, float* width, float* line, 
         const char* cursor = words == nullptr ? "" : words;
         while (*cursor != '\0') {
             tvg::GlyphMetrics glyph;
-            const char* next = nullptr;
-            if (text->metrics(cursor, glyph, &next) != tvg::Result::Success || next == nullptr || next == cursor) {
-                measured = false;
-                break;
-            }
-            advance += glyph.advance;
-            cursor = next;
+            if (measureLetter(text, cursor, &glyph, &cursor)) advance += glyph.advance;
         }
-        if (measured) *width = advance;
+        *width = advance;
     }
     delete text;
     return measured;
@@ -208,35 +241,30 @@ struct Letter {
 };
 
 /** The letters of [words], one after the other. */
-std::vector<Letter> lettersOf(const std::string& words, float pixelSize) {
+std::vector<Letter> lettersOf(const std::string& words, float pixelSize, PanelFace face) {
     std::vector<Letter> letters;
     bool hasFont = ensureEngine(nullptr);
-    auto text = tvg::Text::gen();
-    text->font("Roboto");
+    auto text = textIn(face);
     hasFont = hasFont && text->size(pointSize(pixelSize)) == tvg::Result::Success;
     size_t at = 0;
     while (at < words.size()) {
         tvg::GlyphMetrics glyph;
         const char* cursor = words.c_str() + at;
-        const char* next = nullptr;
-        if (hasFont && text->metrics(cursor, glyph, &next) == tvg::Result::Success && next != nullptr && next > cursor) {
-            at = std::min(words.size(), at + static_cast<size_t>(next - cursor));
-            letters.push_back({at, glyph.advance});
-            continue;
-        }
-        at++;
-        while (at < words.size() && (static_cast<uint8_t>(words[at]) & 0xC0) == 0x80) at++;
-        letters.push_back({at, pixelSize * TEXT_WIDTH_FACTOR});
+        const char* next = afterLetter(cursor);
+        float advance = pixelSize * TEXT_WIDTH_FACTOR;
+        if (hasFont) advance = measureLetter(text, cursor, &glyph, &next) ? glyph.advance : 0.f;
+        at = std::min(words.size(), at + static_cast<size_t>(next - cursor));
+        letters.push_back({at, advance});
     }
     delete text;
     return letters;
 }
 
 /** [words] with "…" at its end, and as much of the rest as fits in [width] with it. */
-std::string shortened(const std::string& words, float pixelSize, float width) {
-    float room = width - panelTextWidth(ELLIPSIS, pixelSize);
+std::string shortened(const std::string& words, float pixelSize, float width, PanelFace face) {
+    float room = width - panelTextWidth(ELLIPSIS, pixelSize, face);
     size_t end = 0;
-    for (const Letter& letter : lettersOf(words, pixelSize)) {
+    for (const Letter& letter : lettersOf(words, pixelSize, face)) {
         room -= letter.advance;
         if (room < 0.f) break;
         end = letter.end;
@@ -263,10 +291,9 @@ struct Bounds {
 };
 
 /** The box around the letters themselves, from where the text starts to be drawn: its left and the top of its line. */
-bool measureInk(const char* words, float pixelSize, Bounds* ink) {
+bool measureInk(const char* words, float pixelSize, PanelFace face, Bounds* ink) {
     if (words == nullptr || !ensureEngine(nullptr)) return false;
-    auto text = tvg::Text::gen();
-    text->font("Roboto");
+    auto text = textIn(face);
     tvg::TextMetrics metrics;
     bool measured = text->size(pointSize(pixelSize)) == tvg::Result::Success && text->metrics(metrics) == tvg::Result::Success;
     bool any = false;
@@ -274,11 +301,7 @@ bool measureInk(const char* words, float pixelSize, Bounds* ink) {
     const char* cursor = words;
     while (measured && *cursor != '\0') {
         tvg::GlyphMetrics glyph;
-        const char* next = nullptr;
-        if (text->metrics(cursor, glyph, &next) != tvg::Result::Success || next == nullptr || next == cursor) {
-            measured = false;
-            break;
-        }
+        if (!measureLetter(text, cursor, &glyph, &cursor)) continue;
         if (glyph.max.x > glyph.min.x && glyph.max.y > glyph.min.y) {
             Bounds letter{start + glyph.min.x, metrics.ascent - glyph.max.y, start + glyph.max.x, metrics.ascent - glyph.min.y, 0};
             if (!any) *ink = letter;
@@ -289,18 +312,17 @@ bool measureInk(const char* words, float pixelSize, Bounds* ink) {
             any = true;
         }
         start += glyph.advance;
-        cursor = next;
     }
     delete text;
     return measured && any;
 }
 
-float estimatedWidth(const PanelDocument* document, const PanelNode* node) {
+float estimatedWidth(const PanelDocument* document, const PanelNode* node, PanelFace face) {
     const std::string* text = document->text(node->textId);
     size_t letters = text == nullptr ? 1 : std::max<size_t>(1, text->size());
     float fallback = static_cast<float>(letters) * node->fontSize * TEXT_WIDTH_FACTOR;
     float measured = 0;
-    if (text != nullptr && measureText(text->c_str(), node->fontSize, &measured, nullptr) && measured > 0.f) return measured;
+    if (text != nullptr && measureText(text->c_str(), node->fontSize, face, &measured, nullptr) && measured > 0.f) return measured;
     return fallback;
 }
 
@@ -365,11 +387,10 @@ Bounds boundsOf(const tvg::Shape* shape) {
     return bounds;
 }
 
-void addText(Surface* surface, const char* words, float size, uint32_t argb, float x, float y, float width) {
+void addText(Surface* surface, const char* words, float size, PanelFace face, uint32_t argb, float x, float y, float width) {
     Channels color = channelsOf(argb);
     if (words == nullptr || words[0] == '\0' || color.alpha == 0) return;
-    auto text = tvg::Text::gen();
-    text->font("Roboto");
+    auto text = textIn(face);
     text->size(pointSize(size));
     text->text(words);
     text->fill(color.red, color.green, color.blue);
@@ -382,6 +403,7 @@ void addText(Surface* surface, const char* words, float size, uint32_t argb, flo
 struct Brush {
     uint32_t color = 0xFF000000u;
     float textSize = 0;
+    float textWeight = PANEL_WEIGHT_NORMAL;
     bool isOutline = false;
     float stroke = 1.f;
 
@@ -390,6 +412,7 @@ struct Brush {
             color = node->paintIsRef ? document->colorOf(node->paintColorId, 0xFFFFFFFFu) : node->paintColor;
             if (node->fontSize > 0.f) textSize = node->fontSize;
         }
+        if (node->fontWeight > 0.f) textWeight = node->fontWeight;
         if (node->paintStyle >= 0) isOutline = node->paintStyle == STYLE_OUTLINE;
         float width = document->resolve(node->paintStroke);
         if (width >= 0.f) stroke = width;
@@ -487,19 +510,20 @@ void paintNode(
         };
         float line = 0;
         float lift = 0;
-        if (!measureText(nullptr, node->fontSize, nullptr, &line, &lift) || line <= 0.f) line = node->fontSize;
+        PanelFace face = words == nullptr ? PanelFace::REGULAR : panelFaceOf(*words, node->fontWeight);
+        if (!measureText(nullptr, node->fontSize, face, nullptr, &line, &lift) || line <= 0.f) line = node->fontSize;
         if (document->wrapsText && words != nullptr) {
-            std::vector<std::string> lines = panelTextLines(*words, node->fontSize, node->w, node->maxLines);
+            std::vector<std::string> lines = panelTextLines(*words, node->fontSize, node->w, node->maxLines, face);
             float top = node->y + std::max(0.f, (node->h - line * static_cast<float>(lines.size())) / 2.f) - lift;
             for (const std::string& part : lines) {
-                float width = panelTextWidth(part.c_str(), node->fontSize);
-                addText(surface, part.c_str(), node->fontSize, argb, leftOf(width), top, width);
+                float width = panelTextWidth(part.c_str(), node->fontSize, face);
+                addText(surface, part.c_str(), node->fontSize, face, argb, leftOf(width), top, width);
                 top += line;
             }
         } else {
-            float width = estimatedWidth(document, node);
+            float width = estimatedWidth(document, node, face);
             float top = node->y + std::max(0.f, (node->h - line) / 2.f) - lift;
-            addText(surface, words == nullptr ? "" : words->c_str(), node->fontSize, argb, leftOf(width), top, width);
+            addText(surface, words == nullptr ? "" : words->c_str(), node->fontSize, face, argb, leftOf(width), top, width);
         }
     }
     if (node->op == 205) brush->isOutline = false;
@@ -565,10 +589,11 @@ void paintNode(
         float size = brush->textSize > 0.f ? brush->textSize : DEFAULT_TEXT_SIZE;
         // The letters themselves are placed around the anchor, as on the Android player, not their line.
         Bounds ink;
-        if (words != nullptr && measureInk(words->c_str(), size, &ink)) {
+        PanelFace face = words == nullptr ? PanelFace::REGULAR : panelFaceOf(*words, brush->textWeight);
+        if (words != nullptr && measureInk(words->c_str(), size, face, &ink)) {
             float left = originX + document->resolve(node->anchorX) - (ink.right - ink.left) * (1.f + document->resolve(node->panX)) / 2.f - ink.left;
             float top = originY + document->resolve(node->anchorY) - (ink.bottom - ink.top) * (1.f - document->resolve(node->panY)) / 2.f - ink.top;
-            addText(surface, words->c_str(), size, brush->color, left, top, ink.right);
+            addText(surface, words->c_str(), size, face, brush->color, left, top, ink.right);
         }
     }
     auto scroll = node->scrolls ? document->scrolls.find(node->id) : document->scrolls.end();
@@ -587,39 +612,47 @@ void paintNode(
     if (clips) surface->clips.pop_back();
 }
 
-const uint8_t* fontBytes = nullptr;
-size_t fontSize = 0;
-
 bool ensureEngine(const char* fontPath) {
     static bool ready = false;
-    static bool fontReady = false;
     if (!ready) {
         if (tvg::Initializer::init(0) != tvg::Result::Success) return false;
         ready = true;
     }
-    if (!fontReady && fontBytes != nullptr && fontSize > 0) {
-        fontReady = tvg::Text::load("Roboto", reinterpret_cast<const char*>(fontBytes), static_cast<uint32_t>(fontSize), "ttf", true) == tvg::Result::Success;
+    for (size_t index = 0; index < FACES; index++) {
+        FaceFont& font = faceFonts[index];
+        if (font.isReady || font.bytes == nullptr || font.size == 0) continue;
+        const char* bytes = reinterpret_cast<const char*>(font.bytes);
+        font.isReady = tvg::Text::load(FACE_NAMES[index], bytes, static_cast<uint32_t>(font.size), "ttf", true) == tvg::Result::Success;
     }
-    if (!fontReady && fontPath != nullptr) fontReady = tvg::Text::load(fontPath) == tvg::Result::Success;
+    FaceFont& regular = faceFonts[0];
+    if (!regular.isReady && fontPath != nullptr) regular.isReady = tvg::Text::load(fontPath) == tvg::Result::Success;
     return true;
 }
 
 }  // namespace
 
-void panelSetFont(const uint8_t* bytes, size_t size) {
-    fontBytes = bytes;
-    fontSize = size;
+void panelSetFont(const uint8_t* bytes, size_t size, PanelFace face) {
+    faceFonts[static_cast<size_t>(face)] = FaceFont{bytes, size, false};
 }
 
-float panelTextWidth(const char* words, float pixelSize) {
+PanelFace panelFaceOf(const std::string& words, float weight) {
+    if (weight < WEIGHT_MEDIUM || !ensureEngine(nullptr)) return PanelFace::REGULAR;
+    PanelFace face = weight < WEIGHT_BOLD ? PanelFace::MEDIUM : PanelFace::BOLD;
+    bool lacksLetter = std::any_of(std::begin(ONLY_REGULAR), std::end(ONLY_REGULAR), [&words](const char* letter) {
+        return words.find(letter) != std::string::npos;
+    });
+    return faceFonts[static_cast<size_t>(face)].isReady && !lacksLetter ? face : PanelFace::REGULAR;
+}
+
+float panelTextWidth(const char* words, float pixelSize, PanelFace face) {
     float width = 0;
-    if (words == nullptr || !measureText(words, pixelSize, &width, nullptr)) return 0;
+    if (words == nullptr || !measureText(words, pixelSize, face, &width, nullptr)) return 0;
     return width;
 }
 
-std::vector<std::string> panelTextLines(const std::string& words, float pixelSize, float width, int most) {
+std::vector<std::string> panelTextLines(const std::string& words, float pixelSize, float width, int most, PanelFace face) {
     std::vector<std::string> lines;
-    std::vector<Letter> letters = lettersOf(words, pixelSize);
+    std::vector<Letter> letters = lettersOf(words, pixelSize, face);
     size_t start = 0;
     size_t next = 0;
     while (next < letters.size()) {
@@ -629,8 +662,8 @@ std::vector<std::string> panelTextLines(const std::string& words, float pixelSiz
             std::string rest = words.substr(start, end - start);
             while (!rest.empty() && rest.back() == ' ') rest.pop_back();
             bool isAll = words.find_first_not_of(" \n", end) == std::string::npos;
-            bool fits = isAll && panelTextWidth(rest.c_str(), pixelSize) <= width + LINE_SLACK;
-            lines.push_back(fits ? rest : shortened(rest, pixelSize, width));
+            bool fits = isAll && panelTextWidth(rest.c_str(), pixelSize, face) <= width + LINE_SLACK;
+            lines.push_back(fits ? rest : shortened(rest, pixelSize, width, face));
             return lines;
         }
         float used = 0;
@@ -673,7 +706,7 @@ std::vector<std::string> panelTextLines(const std::string& words, float pixelSiz
 
 float panelTextLine(float pixelSize) {
     float line = 0;
-    if (!measureText(nullptr, pixelSize, nullptr, &line)) return 0;
+    if (!measureText(nullptr, pixelSize, PanelFace::REGULAR, nullptr, &line)) return 0;
     return line;
 }
 

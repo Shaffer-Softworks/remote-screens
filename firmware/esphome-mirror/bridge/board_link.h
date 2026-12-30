@@ -93,6 +93,9 @@ public:
     /** Sends what changed. Returns the frame's number, or 0 when nothing did. */
     uint32_t show(const Picture& picture, int64_t nowMs);
     void light(int percent);
+
+    /** How far the page is turned, in quarters to the right, for what the board draws itself. Older boards do not hear it. */
+    void turn(int quarters);
     Stream stream;
 
 private:
@@ -130,6 +133,7 @@ private:
     std::unique_ptr<mirror::KeyExchange> exchange;
     mirror::Mac commitment{};
     bool wantsPairing = false;
+    uint8_t turnedBy = 0;
     int secondsToWait = 0;
     BoardStatus lastStatus = BoardStatus::OFFLINE;
     bool hasSaidStatus = false;

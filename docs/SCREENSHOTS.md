@@ -21,7 +21,8 @@ python3 tools/docs_demo_layout.py
 
 ```sh
 npm i --no-save playwright && npx playwright install chromium    # once
-node tools/capture_screenshots.mjs http://localhost:18099
+node tools/capture_screenshots.mjs http://localhost:18099                # all of them
+node tools/capture_screenshots.mjs http://localhost:18099 esp32-panels   # or only some
 ```
 
 **4. Take the tablet pictures.** Start an emulator of 2560 × 1600 pixels, such as Pixel Tablet, and install the debug app
@@ -38,7 +39,7 @@ when there are several.
 
 **5. Take the ESP32 panel pictures.** No panel is needed: `simulated_board` runs the firmware's own code. Build it and the
 bridge as [the firmware's guide](../firmware/esphome-mirror/README.md#test) says. Put `mirror_bridge` and
-`Roboto-Regular.ttf` in a folder, and start the demo server with `REMOTE_SCREENS_ESP32_BRIDGE` set to it. Then:
+the fonts from `firmware/esp32/fonts` in a folder, and start the demo server with `REMOTE_SCREENS_ESP32_BRIDGE` set to it. Then:
 
 ```sh
 python3 tools/capture_panel_screenshots.py firmware/esphome-mirror/build

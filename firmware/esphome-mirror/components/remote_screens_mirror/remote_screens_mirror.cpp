@@ -31,16 +31,22 @@ static constexpr float FULL_LIGHT = 100.0f;
 /** Where the key is in the board's own storage. */
 static constexpr uint32_t KEY_ID = 0x52534D4B;
 
+/** And how far the page is turned. */
+static constexpr uint32_t TURN_ID = 0x52534D54;
+
 void RemoteScreensMirror::setup() {
   this->key_store_ = global_preferences->make_preference<mirror::Key>(KEY_ID, true);
   mirror::Key key{};
   // Nothing saved is a board that has not been paired.
   if (!this->key_store_.load(&key)) key = {};
+  this->turn_store_ = global_preferences->make_preference<uint8_t>(TURN_ID, true);
+  uint8_t turn = 0;
+  if (!this->turn_store_.load(&turn)) turn = 0;
   int width = this->display_->get_width();
   int height = this->display_->get_height();
   auto shape = this->round_ ? mirror::Shape::ROUND : mirror::Shape::RECTANGLE;
   this->strip_.reset(new (std::nothrow) uint8_t[mirror::STRIP_BYTES]);
-  this->board_loop_.reset(new (std::nothrow) BoardLoop(this, key, width, height, shape));
+  this->board_loop_.reset(new (std::nothrow) BoardLoop(this, key, width, height, shape, true, turn));
   mirror::wipe(key.data(), key.size());
   if (this->strip_ == nullptr || this->board_loop_ == nullptr) {
     this->mark_failed(LOG_STR("Not enough memory"));
@@ -178,6 +184,11 @@ std::string RemoteScreensMirror::address() {
 bool RemoteScreensMirror::saveKey(const mirror::Key &key) {
   // Written at once, as somebody may pull the plug right after pairing.
   return this->key_store_.save(&key) && global_preferences->sync();
+}
+
+bool RemoteScreensMirror::saveTurn(int quarters) {
+  auto turn = static_cast<uint8_t>(quarters);
+  return this->turn_store_.save(&turn) && global_preferences->sync();
 }
 
 void RemoteScreensMirror::log(const std::string &line) { ESP_LOGI(TAG, "%s", line.c_str()); }
