@@ -649,7 +649,7 @@ too. On a shared screen, a tile that the panel leaves out says so in its setting
 - **Scroll.** Swipe a free-form row or column that is set to scroll. It moves by about what is in sight for each swipe, and
   a thin bar shows where you are. A button in it works when you let go.
 - **Open a card.** Tap a tile that opens one. The card fills the panel. Swipe up for the rest of it, and tap the arrow at
-  the top left to go back. The card also closes when the panel goes to standby.
+  the top left to go back. The card of a media player shows the album art of what is playing. The card also closes when the panel goes to standby.
 - **Close a notification.** Tap a banner to close it. Close an alert with a button or the cross, or, when it has no
   buttons, with a tap anywhere. Both also close by themselves when their time is up, and the page comes back. In standby,
   the first touch only wakes the panel.

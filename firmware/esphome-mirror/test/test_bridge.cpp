@@ -1394,6 +1394,71 @@ void testCards() {
     world.until(isPage, "the add-on that comes back begins without it");
 }
 
+/** The album art of a media card. The add-on sends it by itself, after the card. */
+void testPictures() {
+    World world(KEY, 0, MIRROR_ALERTS "/links.rc");
+    Pages card{MIRROR_ALERTS "/media.rc"};
+    const std::string name = "art.card.media_player.living_room";
+    std::vector<uint8_t> art = readFile(MIRROR_ALERTS "/art.jpg");
+    if (!world.begin() || !check(!art.empty() && card.document.pictureRoom(name) != nullptr, "the test card has a picture")) return;
+    auto bitmapOf = [&](const std::vector<uint8_t>& bytes) {
+        return "{\"type\":\"bitmap\",\"name\":\"" + name + "\",\"data\":\"" + base64(bytes) + "\"}";
+    };
+    const Picture page = world.hardware.glass;
+
+    world.server.say(bitmapOf(art));
+    world.run(200);
+    check(world.hardware.glass == page, "a picture without a card changes nothing");
+
+    world.server.say(cardOf(card, 3));
+    world.run(500);
+    const Picture bare = world.hardware.glass;
+    check(bare != page, "a media card comes over the page");
+    world.server.say(bitmapOf(art));
+    world.until([&] { return world.hardware.glass != bare; }, "its picture comes later", 500);
+    world.run(300);
+    const Picture full = world.hardware.glass;
+    int left = world.width;
+    int top = world.height;
+    int right = 0;
+    int bottom = 0;
+    for (int y = 0; y < world.height; y++) {
+        for (int x = 0; x < world.width; x++) {
+            size_t at = static_cast<size_t>(y) * static_cast<size_t>(world.width) + static_cast<size_t>(x);
+            if (full[at] == bare[at]) continue;
+            left = std::min(left, x);
+            top = std::min(top, y);
+            right = std::max(right, x + 1);
+            bottom = std::max(bottom, y + 1);
+        }
+    }
+    const PanelPictureRoom* room = card.document.pictureRoom(name);
+    check(right - left == room->width && bottom - top == room->height, "the picture fills its room and nothing else");
+
+    // The add-on does not send it again with a card that is built again.
+    world.server.say(cardOf(card, 4));
+    world.run(500);
+    check(world.hardware.glass == full, "the card built again still has its picture");
+
+    std::vector<uint8_t> huge = art;
+    for (size_t at = 2; at + 9 < huge.size() && huge[at] == 0xFF; at += 2 + static_cast<size_t>(huge[at + 2] << 8 | huge[at + 3])) {
+        if (huge[at + 1] == 0xC0) huge[at + 5] = 0x20;
+    }
+    check(huge != art, "the size in the picture is changed");
+    for (const std::vector<uint8_t>& bad : {huge, std::vector<uint8_t>{1, 2, 3}, std::vector<uint8_t>(art.begin(), art.begin() + 40)}) {
+        world.server.say(bitmapOf(bad));
+        world.until([&] { return world.hardware.glass == bare; }, "a picture that is too large or broken leaves the room empty", 500);
+        world.server.say(bitmapOf(art));
+        world.until([&] { return world.hardware.glass == full; }, "the next good one is shown", 500);
+    }
+
+    world.server.say("{\"type\":\"close\",\"slot\":\"overlay\"}");
+    world.until([&] { return world.hardware.glass == page; }, "the card closes", 500);
+    world.server.say(cardOf(card, 5));
+    world.run(500);
+    check(world.hardware.glass == bare, "nothing is kept of a closed card");
+}
+
 /** What a tap does without the add-on: to another page, back, and to another tab. */
 void testLinks() {
     World world(KEY, 0, MIRROR_ALERTS "/links.rc");
@@ -1676,6 +1741,7 @@ int main(int count, char** arguments) {
         {"banners", testBanners},
         {"alerts without the board", testAlertsWithoutTheBoard},
         {"cards", testCards},
+        {"pictures", testPictures},
         {"links between pages", testLinks},
         {"wrong key", testWrongKey},
         {"addresses", testAddresses},

@@ -31,6 +31,8 @@ internal data class CardSizes(
      * laid out in rows here, as many beside each other as fit.
      */
     val panelWidth: Float? = null,
+    /** How much of the body's height a panel shows at once, or null on a tablet. */
+    val panelHeight: Float? = null,
     /** Whether the card leaves out what a small panel has no room for. */
     val isCompact: Boolean = false,
 ) {
@@ -65,15 +67,15 @@ internal data class CardSizes(
             isCompact = true,
         )
 
-        /** For a panel's glass of [widthDp] by [heightDp], with [bodyWidthDp] of the width for the card's body. */
-        fun panel(widthDp: Float, heightDp: Float, bodyWidthDp: Float): CardSizes {
+        /** For a panel's glass of [widthDp] by [heightDp], with [bodyWidthDp] by [bodyHeightDp] for the card's body. */
+        fun panel(widthDp: Float, heightDp: Float, bodyWidthDp: Float, bodyHeightDp: Float): CardSizes {
             val sizes = if (minOf(widthDp, heightDp) < COMPACT_BELOW_DP && widthDp < COMPACT_BELOW_DP) {
                 COMPACT
             } else {
                 TABLET
             }
 
-            return sizes.copy(panelWidth = bodyWidthDp)
+            return sizes.copy(panelWidth = bodyWidthDp, panelHeight = bodyHeightDp)
         }
 
         /**

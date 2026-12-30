@@ -25,6 +25,13 @@ endif()
 add_library(cjson STATIC ${CJSON_DIR}/cJSON.c)
 target_include_directories(cjson PUBLIC ${CJSON_DIR})
 
+# The pictures in cards, which only the bridge draws. A board's own program goes without.
+list(APPEND THORVG_SOURCES
+    ${THORVG_ROOT}/src/modules/jpg/static/tvgJpgLoader.cpp
+    ${THORVG_ROOT}/src/modules/jpg/static/tvgJpgd.cpp
+)
+list(APPEND THORVG_INCLUDES ${THORVG_ROOT}/src/modules/jpg/static)
+
 set(PANEL_DIR ${CMAKE_CURRENT_LIST_DIR}/../components/panel)
 set_source_files_properties(${THORVG_SOURCES} PROPERTIES COMPILE_OPTIONS "${THORVG_MEMORY_OPTIONS}")
 add_library(thorvg STATIC ${THORVG_SOURCES} ${PANEL_DIR}/src/memory.cpp)

@@ -49,7 +49,7 @@ import kotlin.test.assertTrue
 
 /**
  * The operations a clock and a few entity tiles emit. The ESP32 player implements this set.
- * Shaders, flow, bitmaps and long-press stay out of the page.
+ * Shaders, flow, bitmaps and long-press stay out of the page. A bitmap may be in a card.
  *
  * Each screen is drawn at both [DEVICES] sizes. A failure lists the operations the player does not know, and the ones
  * the clock and tiles no longer send at any size. `WRITE_PANEL_RC=1` also replaces the document the firmware's host
@@ -453,8 +453,10 @@ class PanelOpcodeBudgetTest : RenderFixture() {
         val problems = CARD_DEVICES.flatMap { device ->
             shown.mapNotNull { entityId ->
                 val doc = panelCard(entityId, device)
-                val drawn = PANEL_OPCODES + SCROLLING + FAN_ICON_OPCODES + DRAWN_BY_COMPONENT.values.flatten()
-                val onWire = WIRE_OPCODES + SCROLLING + FAN_ICON_OPCODES + DRAWN_BY_COMPONENT.values.flatten()
+                val art = if (entityId.startsWith("media_player.")) PICTURE else emptySet()
+                val inCards = SCROLLING + FAN_ICON_OPCODES + DRAWN_BY_COMPONENT.values.flatten() + art
+                val drawn = PANEL_OPCODES + inCards
+                val onWire = WIRE_OPCODES + inCards
                 val refused = (parsedOpcodes(doc) - drawn) + (wireOpcodes(doc) - onWire)
                 val isTooLarge = doc.bytes.size >= PANEL_BYTE_BUDGET
 
@@ -597,7 +599,12 @@ class PanelOpcodeBudgetTest : RenderFixture() {
         homeAssistantConfig = ha.config.value,
         data = data,
         palette = palette,
-        capabilities = PlayerCapabilities(panel = true, panelScroll = true, panelCards = canOpenCards),
+        capabilities = PlayerCapabilities(
+            panel = true,
+            panelScroll = true,
+            panelCards = canOpenCards,
+            panelPictures = canOpenCards,
+        ),
     )
 
     /** Every operation [screen] draws with, at either size, that the panel does not implement. */
@@ -804,6 +811,9 @@ class PanelOpcodeBudgetTest : RenderFixture() {
         const val PANEL_DOCUMENT = "../firmware/esp32/testdata/panel.rc"
         const val LAMP = "light.table_lamp"
         const val PERSON = "person.sam"
+
+        /** What the album art of a media card adds. */
+        val PICTURE = setOf("BitmapData#101", "ImageLayout#234")
         val TILE_GRIDS = listOf(GridSize(1, 1), GridSize(2, 2), GridSize(1, 4), GridSize(4, 1), GridSize(4, 4))
 
         /** What only these free-form components draw with. No other component, and no tile, may send them. */

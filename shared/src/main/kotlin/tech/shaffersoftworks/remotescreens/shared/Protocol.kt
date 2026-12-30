@@ -97,6 +97,9 @@ object Protocol {
     /** Sent beside [CAPABILITY_PANEL] by a panel that shows an entity's card over its page. */
     const val CAPABILITY_PANEL_CARDS = "panelCards"
 
+    /** Sent beside [CAPABILITY_PANEL_CARDS] by a panel that draws the picture of a card. It reads JPEG only. */
+    const val CAPABILITY_PANEL_PICTURES = "panelPictures"
+
     /** The most entries in one [PlayerMessage.AppLog]; the add-on rejects a larger batch. */
     const val MAX_APP_LOG_BATCH = 20
 

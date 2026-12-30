@@ -1106,7 +1106,7 @@ int main() {
         std::cerr << "hello is missing the panel capability\n";
         return 1;
     }
-    if (panelHello("panel-1", "Kitchen panel", 320, 240, 1.f, "", true, true, true).find("[\"panel\",\"panelScroll\",\"notifications\",\"panelCards\"]") == std::string::npos) {
+    if (panelHello("panel-1", "Kitchen panel", 320, 240, 1.f, "", true, true, true, true).find("[\"panel\",\"panelScroll\",\"notifications\",\"panelCards\",\"panelPictures\"]") == std::string::npos) {
         std::cerr << "hello is missing what the panel can do\n";
         return 1;
     }
