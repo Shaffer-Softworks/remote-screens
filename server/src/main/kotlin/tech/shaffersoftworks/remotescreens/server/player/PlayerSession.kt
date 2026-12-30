@@ -360,8 +360,8 @@ class PlayerSession(
         documents.sendTimeDrivenVars(statesWithOptimistic(states))
     }
 
-    /** Rebuilds every document when night switches the screen to or from its dark theme. */
-    override suspend fun applyNightTheme() = lifecycle.applyNightTheme()
+    /** Changes the theme, and a panel's brightness, when night begins or ends. */
+    override suspend fun applyNightSchedule() = lifecycle.applyNightSchedule()
 
     /** Rebuilds the main document after this tablet's saved layout changes. A missing screen returns it to pairing. */
     suspend fun layoutChanged(screen: Screen?) {

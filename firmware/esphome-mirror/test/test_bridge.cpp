@@ -726,6 +726,33 @@ void testStandby() {
     check(world.server.took("\"action\"") == 0, "the touch that wakes it presses nothing");
 }
 
+/** The add-on sends the night's brightness when night begins, and the day's when it ends. */
+void testNight() {
+    World world;
+    if (!world.begin()) return;
+    const std::string day = "{\"type\":\"settings\",\"settings\":{\"brightness\":70,\"standbyMinutes\":1}}";
+    const std::string night = "{\"type\":\"settings\",\"settings\":{\"brightness\":5,\"standbyMinutes\":1}}";
+    world.server.say(day);
+    world.until([&] { return world.hardware.brightness == 70; }, "by day it has the day's brightness");
+    world.server.say(night);
+    world.until([&] { return world.hardware.brightness == 5; }, "it dims when night begins");
+    auto lamp = world.pages.find("lamp|");
+    world.hardware.touch(true, lamp.first, lamp.second);
+    world.until([&] { return world.server.took("lamp|") == 1; }, "a tap at night works as by day", 500);
+    world.hardware.touch(false, lamp.first, lamp.second);
+    world.run(100);
+    check(world.hardware.brightness == 5, "and leaves it dimmed");
+    world.run(61 * 1000);
+    check(world.hardware.brightness == 0, "it goes to standby at night too");
+    world.server.say(day);
+    world.run(1000);
+    check(world.hardware.brightness == 0, "the end of the night does not wake it");
+    world.server.say(night);
+    world.run(1000);
+    world.hardware.touch(true, lamp.first, lamp.second);
+    world.until([&] { return world.hardware.brightness == 5; }, "a touch wakes it to the night's brightness", 200);
+}
+
 void testTurn() {
     constexpr int GLASS_WIDTH = 32;
     constexpr int GLASS_HEIGHT = 48;
@@ -1434,6 +1461,7 @@ int main(int count, char** arguments) {
         {"dropped connections", testDrops},
         {"silence", testSilence},
         {"standby", testStandby},
+        {"night", testNight},
         {"turning", testTurn},
         {"rotation", testRotation},
         {"a page on its side", testSideways},

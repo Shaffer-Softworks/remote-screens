@@ -1,13 +1,13 @@
 package tech.shaffersoftworks.remotescreens.server.player.session
 
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import tech.shaffersoftworks.remotescreens.server.render.panels.intercom.intercomPageIndexes
 import tech.shaffersoftworks.remotescreens.shared.Protocol
 import tech.shaffersoftworks.remotescreens.shared.Screen
 import tech.shaffersoftworks.remotescreens.shared.ScreenSettings
 import tech.shaffersoftworks.remotescreens.shared.ServerMessage
 import tech.shaffersoftworks.remotescreens.shared.Slot
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -25,6 +25,9 @@ internal class SessionLifecycle(
     private val services: LifecycleServices,
 ) {
     private val layoutRepository get() = services.layoutRepository
+
+    /** The settings this tablet has now, or null before it got any. */
+    private var sentSettings: ScreenSettings? = null
 
     /**
      * Greets the player: with its screen when it is paired and its token matches, else with a pairing code. Going
@@ -123,9 +126,14 @@ internal class SessionLifecycle(
             ) }
     }
 
-    /** Rebuilds every document when night switches the screen to or from its dark theme. */
-    suspend fun applyNightTheme() {
+    /**
+     * When night begins or ends: sends a panel its other brightness, and rebuilds every document when the screen
+     * switches to or from its dark theme.
+     */
+    suspend fun applyNightSchedule() {
         val screen = screenState.screen() ?: return
+
+        if (link.capabilities.panel && settingsFor(screen) != sentSettings) sendSettings(screen)
 
         if (applyTheme(screen.settings)) {
             for (shown in slots.all()) {
@@ -196,12 +204,24 @@ internal class SessionLifecycle(
     }
 
     private suspend fun sendScreenSettings(screen: Screen) {
+        sendSettings(screen)
+        link.send(intercomConfig(screen))
+    }
+
+    private suspend fun sendSettings(screen: Screen) {
+        val settings = settingsFor(screen)
+        sentSettings = settings
+
         link.send(ServerMessage.Settings(
-            settings = screen.settings.forPlayer(),
+            settings = settings,
             sentry = layoutRepository.layout.value.preferences.sentry,
         ))
+    }
 
-        link.send(intercomConfig(screen))
+    private fun settingsFor(screen: Screen): ScreenSettings {
+        val settings = screen.settings.forPlayer()
+
+        return if (link.capabilities.panel) services.screenClock.panelSettingsFor(settings) else settings
     }
 
     private fun intercomConfig(screen: Screen): ServerMessage.IntercomConfig {

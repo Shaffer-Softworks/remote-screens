@@ -1,5 +1,9 @@
 package tech.shaffersoftworks.remotescreens.server.player.session
 
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Test
 import tech.shaffersoftworks.remotescreens.server.player.PlayerSession
 import tech.shaffersoftworks.remotescreens.server.player.PlayerTokens
 import tech.shaffersoftworks.remotescreens.server.render.Alert
@@ -8,10 +12,6 @@ import tech.shaffersoftworks.remotescreens.shared.PlayerMessage
 import tech.shaffersoftworks.remotescreens.shared.Screen
 import tech.shaffersoftworks.remotescreens.shared.ServerMessage
 import tech.shaffersoftworks.remotescreens.shared.Slot
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.runBlocking
-import org.junit.After
-import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -37,7 +37,7 @@ class SessionAlertPreviewTest {
             layout.copy(screens = layout.screens.map { it.copy(settings = settings) })
         }
 
-        session.applyNightTheme()
+        session.applyNightSchedule()
         val documents = harness.sent<ServerMessage.Document>()
 
         assertFalse(documents.single { it.slot == Slot.ALERT }.wakeOnShow, "the silent alert stays silent")

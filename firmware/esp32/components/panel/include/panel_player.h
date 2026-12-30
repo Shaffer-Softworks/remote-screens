@@ -273,7 +273,8 @@ bool panelTakeMessage(
 
 /**
  * The screen settings a panel follows, with the meaning and defaults of `ScreenSettings` in the shared module. The
- * add-on leaves out what is at its default. Night brightness is not here: a panel does not know the time.
+ * add-on leaves out what is at its default. Night brightness is not here: a panel does not know the time, so the add-on
+ * sends it as the brightness while it is night.
  */
 struct PanelSettings {
     int brightness = 80;

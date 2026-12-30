@@ -39,7 +39,7 @@ private const val IDENTIFY_SECONDS = 5
  * It also starts the tap flow, by passing each player's messages to its session in [serve].
  *
  * The rest is delegated: [PlayerRegistry] writes the saved players, [NotificationService] routes notifications and
- * queues them for players that are away, and [ScreenTicker] runs the minute clock, the night theme and the
+ * queues them for players that are away, and [ScreenTicker] runs the minute clock, the night schedule and the
  * one-second tick.
  *
  * See docs/SERVER.md for both flows and the document model.
