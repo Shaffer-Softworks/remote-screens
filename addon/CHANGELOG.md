@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.11.78
+
+### What's Changed
+* chore(release): sync 0.10.78 on main by @github-actions[bot] in https://github.com/Shaffer-Softworks/remote-screens/pull/319
+* Write the 0.10.77 and 0.10.78 changelog notes by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/320
+* Check the ESP32 panel for firmware updates every hour by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/321
+* Dim ESP32 panels at night by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/323
+* Bump minimatch from 11.0.10 to 11.0.31 in /editor by @dependabot[bot] in https://github.com/Shaffer-Softworks/remote-screens/pull/322
+* Add touch calibration for ESP32 panels by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/324
+* Turn ESP32 panel notices, add bold text and fit panel layout by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/325
+* Show the vacuum rooms list on ESP32 panels by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/327
+* Show album art on ESP32 panel media cards by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/326
+* Refresh camera list stills only while the cameras page is shown by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/328
+* Show the Wi-Fi signal in the top bar of ESP32 panels by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/329
+
+
+**Full Changelog**: https://github.com/Shaffer-Softworks/remote-screens/compare/v0.10.78...v0.11.78
+
 ## 0.10.78
 
 ### Fixes
