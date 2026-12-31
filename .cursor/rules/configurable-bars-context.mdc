@@ -1,6 +1,6 @@
 ---
 description: Configurable top bar, bottom navigation bar and native modal navigation drawer — sizes in the grid math, how the renderer draws them, and the editor controls
-globs: shared/src/main/kotlin/**/Layout.kt,shared/src/main/kotlin/**/Grid.kt,shared/src/test/kotlin/**/GridParityTest.kt,tests/fixtures/grid_parity.json,server/src/main/kotlin/**/render/ScreenRenderer.kt,server/src/main/kotlin/**/render/chrome/*.kt,server/src/main/kotlin/**/validation/ScreenValidator.kt,editor/src/model/grid.ts,editor/src/model/grid.test.ts,editor/src/components/ScreenPanel.vue,editor/src/components/GridMockup.vue
+globs: shared/src/main/kotlin/**/Layout.kt,shared/src/main/kotlin/**/Grid.kt,shared/src/test/kotlin/**/GridParityTest.kt,tests/fixtures/grid_parity.json,server/src/main/kotlin/**/render/ScreenRenderer.kt,server/src/main/kotlin/**/render/chrome/*.kt,server/src/main/kotlin/**/validation/ScreenValidator.kt,server/src/main/kotlin/**/data/layout/LayoutRepository.kt,editor/src/model/grid.ts,editor/src/model/grid.test.ts,editor/src/components/ScreenPanel.vue,editor/src/components/GridMockup.vue
 alwaysApply: false
 ---
 
@@ -14,6 +14,7 @@ alwaysApply: false
 - No navigation: `navBar.show` false with the drawer `off` (`Screen.hasNavigation` false). Pages change by swiping or by page buttons on the page. Settings stays reachable: a long press anywhere on the top bar sends `_|settings` (on every screen, as `addon/DOCS.md` says), and with the top bar hidden too `settingsCorner` puts an empty 48 dp long-press target in the page's top-start corner. `ScreenPanel.vue` lets the bottom bar be unticked without a drawer and explains this. The player needs nothing new: it already handles `_|settings`.
 - Colour fields take a theme role, a pastel key, or `#RRGGBB` / `#AARRGGBB`. The server resolves them with `DocContext.colorForKey()` in `FreeForm.kt`.
 - Defaults match the original look, so old layouts load unchanged. `TopBar.validated()` and `NavBar.validated()` clamp values. `navBar` is optional in TypeScript; `store.open()` sets `navBar ??= {}` before the saved copy, so opening an old screen is not a change.
+- `LayoutRepository` runs on every add-on start and follows the same rule as `ScreenValidator`: only an unsupported drawer style brings the bottom bar back. A bar hidden with the drawer `off` stays hidden.
 
 ## Grid math (keep Kotlin and TypeScript in step)
 
@@ -45,5 +46,6 @@ alwaysApply: false
 - `NavRailRenderTest` (the page beside the left bar, narrow fallback, labels, colours, scrolling)
 - `NavDrawerRenderTest` (modal both sides with and without the top bar, no navigation reaching Settings, native metadata updates)
 - `ScreenValidatorTest.barSettingsAreKeptInRange`, `drawerSettingsAreKeptInRange`, `theBottomBarStaysWithoutADrawer`, `aScreenCanHaveNoNavigation`
+- `LayoutRepositoryTest.aHiddenBottomBarStaysHiddenAfterARestart`, `aSavedRetiredDrawerStyleLoadsWithBottomNavigation`
 - `PlayerViewModelTest` "a page from the drawer or back closes it", `RemoteScreenStateTest` drawer close
 - `editor/src/model/grid.test.ts` bar-height and shared grid parity cases

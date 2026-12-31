@@ -1,7 +1,5 @@
 package tech.shaffersoftworks.remotescreens.server.data.layout
 
-import tech.shaffersoftworks.remotescreens.shared.LayoutData
-import tech.shaffersoftworks.remotescreens.shared.SCHEMA_VERSION
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -10,6 +8,9 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import org.slf4j.LoggerFactory
+import tech.shaffersoftworks.remotescreens.shared.Drawer
+import tech.shaffersoftworks.remotescreens.shared.LayoutData
+import tech.shaffersoftworks.remotescreens.shared.SCHEMA_VERSION
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -80,11 +81,12 @@ class LayoutRepository(dataDir: File) {
         val layout = JSON.decodeFromJsonElement(LayoutData.serializer(), migrated)
 
         return layout.copy(screens = layout.screens.map { screen ->
-            val drawer = screen.drawer.validated()
+            // As in ScreenValidator: only a retired drawer style brings a hidden bottom bar back.
+            val isRetiredStyle = screen.drawer.style !in Drawer.STYLES
 
             screen.copy(
-                drawer = drawer,
-                navBar = if (drawer.modal) screen.navBar else screen.navBar.copy(show = true),
+                drawer = screen.drawer.validated(),
+                navBar = if (isRetiredStyle) screen.navBar.copy(show = true) else screen.navBar,
             )
         })
     }
