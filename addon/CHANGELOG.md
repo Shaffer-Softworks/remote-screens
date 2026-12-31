@@ -2,6 +2,25 @@
 
 ## 0.11.78
 
+### Highlights
+* **Dim ESP32 panels at night.** A panel now follows **Night mode** in the settings of its screen: it dims to the **Night brightness** when night begins, and returns to its normal brightness when it ends. The backlight of the Waveshare 7 inch cannot dim, so that panel stays at full brightness until standby.
+* **Calibrate the touch.** If a panel does something else than what you tap, open **ESP32 panels** and press **Calibrate touch**, then tap the six crosses on the panel. The correction stays after a restart. **Reset touch** goes back to how the panel came. The QDtech board is the most likely to need it.
+* **Album art on ESP32 panels.** The card of a media player shows the art of what is playing.
+* **Clean rooms from an ESP32 panel.** The card of a vacuum that has rooms now opens the **Rooms** list, so you can choose which ones to clean.
+* **Wi-Fi signal on ESP32 panels.** Tick **Wi-Fi signal** under **Top bar** in the settings of the screen.
+
+### Other changes
+* Text on panels is easier to read: bold text is drawn bold, long text ends in "…", and faint text has more contrast. Navigation buttons fit longer page names.
+* On a panel that you turned with **Rotate**, the pairing code, messages and clock that the panel draws itself now turn too.
+* Panels look for new firmware every hour instead of every six hours.
+
+### Fixes
+* On tablets, the pictures in the list of the **Cameras** page no longer stay as they were when the tablet connected. They refresh every 10 seconds while the page is open.
+
+### Updating
+* Update the add-on first. Night dimming, touch calibration, album art, the rooms list and clearer text work with the firmware your panels already have.
+* The Wi-Fi signal, the turned messages and the hourly check also need the new panel firmware. Install it with **Firmware** on the panel's device page in Home Assistant, or from the [install page](https://shaffer-softworks.github.io/remote-screens/).
+
 ### What's Changed
 * chore(release): sync 0.10.78 on main by @github-actions[bot] in https://github.com/Shaffer-Softworks/remote-screens/pull/319
 * Write the 0.10.77 and 0.10.78 changelog notes by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/320

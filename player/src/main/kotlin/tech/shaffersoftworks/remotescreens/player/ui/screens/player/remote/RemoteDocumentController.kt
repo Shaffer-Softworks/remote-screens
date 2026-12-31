@@ -411,6 +411,8 @@ internal class RemoteDocumentController(
             RemoteDocument(ByteArrayInputStream(document.bytes), clockFor(state.timeZone)),
         )
 
+        DirtyBoundaries.allowChangesWhileMeasuring(target)
+
         if (marks.isNotEmpty()) DocumentScroll.restore(target, marks)
 
         // Action listeners belong to the loaded document, so each new document needs its own.
