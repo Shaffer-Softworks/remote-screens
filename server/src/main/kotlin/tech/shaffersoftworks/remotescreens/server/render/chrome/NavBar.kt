@@ -77,7 +77,7 @@ internal fun DocContext.navBar(bar: NavBar, spec: GridSpec, items: List<NavItem>
         labels = bar.labels,
         layoutScale = layoutScale,
         on = constantColor(onArgb),
-        ink = constantColor(litInk(onArgb)),
+        ink = constantColor(inkArgb(key = bar.activeInk, fallback = litInk(onArgb))),
     )
 
     val lineColor = bar.line?.let { colorForKey(it) } ?: role(Role.NAV_LINE)
@@ -210,8 +210,9 @@ private fun stackedSp(layoutScale: Float) =
 private class NavStyle(val labels: String, val layoutScale: Float, val on: RcColor, val ink: RcColor)
 
 /**
- * Page ink for [item]'s icon and label, also on the lit button (it does not flip to KEY_ON_INK). Only an ESP32 panel
- * takes another ink there when page ink is hard to read on the fill.
+ * Page ink for [item]'s icon and label, also on the lit button (it does not flip to KEY_ON_INK). The screen can name
+ * another ink for the lit button ([NavBar.activeInk]). Without one, only an ESP32 panel takes another ink there when
+ * page ink is hard to read on the fill.
  */
 private fun DocContext.navInk(item: NavItem, style: NavStyle): RcColor =
     if (item.isCurrent) style.ink else role(Role.INK)

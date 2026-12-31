@@ -21,6 +21,6 @@ On the home page (thermostat card) the nav icons look charcoal/grey. On page 2 t
 - `Widgets.icon` and `weatherStateIcon`: `clearShader()`, then `color`, `alpha(1f)`, `antiAlias(true)`, and `Fill`, before `drawPath`.
 - Icon paths are stored in pixels (`path(..., scale = px / viewport)`). Do not `scale()` the canvas over the 24×24 (or 17×17) grid. On the office keypad (Android 8.1) that scale rasterises the grid and stretches the bitmap, so a tile icon is soft. Nav icons are small enough that the stretch is easy to miss.
 - Every solid paint in `ThermostatDial` after the gradient: `clearShader()`, so the ring, ticks, arcs, and knobs stay real colors and the shader does not leak.
-- Nav icon and label stay `Role.INK`. Never `KEY_ON_INK` — that charcoal reads grey on the teal pill.
+- Nav icon and label stay `Role.INK` unless the screen names `navBar.activeInk`. By default never `KEY_ON_INK` — that charcoal reads grey on the teal pill.
 
 Verified on Remote Screens dev (`local_remote_screens`) 0.1.19, 2026-10-19.
