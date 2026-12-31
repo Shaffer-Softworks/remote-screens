@@ -18,7 +18,7 @@ Concept screenshots in `docs/screenshots/` are the visual target (not live captu
 
 ## Implemented patterns
 
-- **Nav (`ScreenRenderer.navButton` + `GridMockup` / `ThemesView`):** Hybrid — continuous `NAV_LINE` + per-item top bar + teal pill when on. Icon/label stay **`Role.INK` on the pill** (never `KEY_ON_INK` — that charcoal reads grey on teal). CSS: `.nav .button.on` / `.pv-nav span.on` → `background: var(--rc-nav-on); color: var(--rc-ink)`.
+- **Nav (`ScreenRenderer.navButton` + `GridMockup` / `ThemesView`):** Hybrid — continuous `NAV_LINE` + per-item top bar + teal pill when on. Icon/label stay **`Role.INK` on the pill** (by default never `KEY_ON_INK` — that charcoal reads grey on teal; a screen can choose another with `navBar.activeInk`). CSS: `.nav .button.on` / `.pv-nav span.on` → `background: var(--rc-nav-on); color: var(--rc-ink)`.
 - **Tabs (`FreeForm.tabsNode`):** Pipe-separated labels; teal underline under active; selection in `n.<id>.tab` via `StateLayout`. Helpers `tabStrip` / `tabLabel` call layout APIs through `scope.*`.
 - **Segmented bars (`Controls.segmentedLevelBar`):** Detail cards (`CardRenderer.bar`) → fill `Role.INK`; domain tiles (`Tiles.entityTileLevelBar`) → fill `Role.ACCENT`, track `Role.TRACK`.
 - **Choices / HVAC mode cells:** Selected fill teal (`KEY_ON` / `ACCENT_DARK`); icon+label stay **fixed** `Role.INK`. Do **not** bind segment ink as a named colour with default `0` — it paints black on teal. `KEY_ON_INK` is only for text on lit **keys/badges**, not nav or mode bars.

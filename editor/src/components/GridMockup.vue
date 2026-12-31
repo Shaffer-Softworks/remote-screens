@@ -410,6 +410,7 @@ const nav = computed(() => {
     background: colorOf(bar.background),
     line: colorOf(bar.line),
     active: colorOf(bar.active),
+    activeInk: colorOf(bar.activeInk),
   }
 })
 // The left bar as NavRail.kt draws it.
@@ -1276,6 +1277,7 @@ const highlight = computed(() => {
               fontSize: `${nav.fontSize}px`,
               gap: `${nav.gap}px`,
               background: b.on ? nav.active : undefined,
+              color: b.on ? nav.activeInk : undefined,
             }"
           >
             <MdiIcon v-if="nav.labels !== 'text'" :name="b.icon" :size="nav.iconSize" />

@@ -303,7 +303,8 @@ Turn each on or off in the screen's settings.
 Every visible page has a button, followed by Settings. Choose where the buttons are in the screen's settings:
 
 - **Navigation bar, bottom.** The default. Untick **Default height** to make it lower or taller, from 24 to 160 dp.
-  Under 48 dp, each icon sits beside its name.
+  Under 48 dp, each icon sits beside its name. If the name of the open page is hard to read, choose another colour under
+  **Current page icon and name**.
 - **Navigation bar, left.** An icon over the name of each page, and the page gets the height back. If the pages do not
   fit, the list scrolls. A device under 600 dp wide keeps the bar at the bottom.
 - **Navigation drawer.** A menu key opens a panel from the left or right, and takes no room from the page. You can turn
