@@ -1,18 +1,19 @@
 package tech.shaffersoftworks.remotescreens.server.data.layout
 
-import tech.shaffersoftworks.remotescreens.shared.NavBar
-import tech.shaffersoftworks.remotescreens.shared.SCHEMA_VERSION
-import tech.shaffersoftworks.remotescreens.shared.Screen
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import tech.shaffersoftworks.remotescreens.shared.NavBar
+import tech.shaffersoftworks.remotescreens.shared.SCHEMA_VERSION
+import tech.shaffersoftworks.remotescreens.shared.Screen
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class LayoutRepositoryTest {
@@ -89,6 +90,17 @@ class LayoutRepositoryTest {
         val screen = LayoutRepository(directory).layout.value.screens.single()
         assertEquals("off", screen.drawer.style)
         assertTrue(screen.navBar.show)
+    }
+
+    @Test
+    fun aHiddenBottomBarStaysHiddenAfterARestart() {
+        val directory = Files.createTempDirectory("layouts").toFile()
+        val screen = Screen(id = "rack", name = "Rack", navBar = NavBar(show = false))
+        LayoutRepository(directory).update { it.copy(screens = listOf(screen)) }
+
+        val reloaded = LayoutRepository(directory).layout.value.screens.single()
+        assertEquals("off", reloaded.drawer.style)
+        assertFalse(reloaded.navBar.show)
     }
 
     @Test
