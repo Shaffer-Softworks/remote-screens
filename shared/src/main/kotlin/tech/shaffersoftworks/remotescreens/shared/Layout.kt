@@ -605,6 +605,8 @@ data class NavBar(
     val background: String? = null,
     val line: String? = null,
     val active: String? = null,
+    /** The icon and name on [active], for the bottom bar only; the left bar has no fill and draws them in [active]. */
+    val activeInk: String? = null,
     /**
      * `bottom`, or `left` for a column of icons over names. On a device narrower than [Grid.NARROW] the left bar is
      * drawn at the bottom. [height] and [layout] are for the bottom only.
@@ -618,6 +620,7 @@ data class NavBar(
         background = background?.takeIf { it.length <= Theme.MAX_ID },
         line = line?.takeIf { it.length <= Theme.MAX_ID },
         active = active?.takeIf { it.length <= Theme.MAX_ID },
+        activeInk = activeInk?.takeIf { it.length <= Theme.MAX_ID },
         position = position.takeIf { it in POSITIONS } ?: BOTTOM,
     )
 

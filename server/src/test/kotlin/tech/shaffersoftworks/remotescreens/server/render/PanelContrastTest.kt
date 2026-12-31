@@ -112,10 +112,13 @@ class PanelContrastTest : RenderFixture() {
         assertEquals(WHITE, inkOfChosen(PlayerCapabilities.NONE))
     }
 
-    private fun render(palette: Palette, position: String, capabilities: PlayerCapabilities) = ScreenRenderer.render(
+    private fun render(palette: Palette, position: String, capabilities: PlayerCapabilities) =
+        render(palette = palette, bar = NavBar(show = true, position = position), capabilities = capabilities)
+
+    private fun render(palette: Palette, bar: NavBar, capabilities: PlayerCapabilities) = ScreenRenderer.render(
         screen = lightsScreen.copy(
             pages = lightsScreen.pages.map { it.copy(tiles = emptyList()) },
-            navBar = NavBar(show = true, position = position),
+            navBar = bar,
         ),
         device = Device(widthDp = 800, heightDp = 480, density = 1f),
         input = RenderInput(
@@ -138,6 +141,21 @@ class PanelContrastTest : RenderFixture() {
 
         assertTrue(render(palette, bottom, panel).declares(baked(MARKER)))
         assertFalse(render(palette, bottom, PlayerCapabilities.NONE).declares(baked(MARKER)))
+    }
+
+    @Test
+    fun aChosenInkOnTheLitButtonWinsOnTabletsAndPanels() {
+        val palette = Themes.RPI.with(roles = mapOf(Role.INK_DARK to MARKER), pastels = emptyMap())
+        val chosen = 0xFF123456.toInt()
+
+        for (capabilities in listOf(panel, PlayerCapabilities.NONE)) {
+            val hex = render(palette = palette, bar = NavBar(activeInk = "#123456"), capabilities = capabilities)
+            val role = render(palette = palette, bar = NavBar(activeInk = "ink_dark"), capabilities = capabilities)
+
+            assertTrue(hex.declares(baked(chosen)))
+            assertFalse(hex.declares(baked(MARKER)), "the panel's own choice gives way")
+            assertTrue(role.declares(baked(MARKER)))
+        }
     }
 
     @Test

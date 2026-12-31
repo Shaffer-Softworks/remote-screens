@@ -322,6 +322,8 @@ export interface NavBar {
   background?: string
   line?: string
   active?: string
+  /** The icon and name on [active]; for the bottom only, as the left bar has no fill. */
+  activeInk?: string
 }
 
 export type DrawerStyle = 'off' | 'modal'

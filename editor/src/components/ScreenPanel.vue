@@ -343,6 +343,10 @@ function pin(e: Event): string | null {
         Current page
         <ColorSwatches v-model="nav.active" :keys="BACKGROUND_SWATCHES" clear-title="The theme's" />
       </div>
+      <div v-if="!isLeft" class="field">
+        Current page icon and name
+        <ColorSwatches v-model="nav.activeInk" :keys="INK_SWATCHES" clear-title="The theme's" />
+      </div>
     </template>
 
     <template v-if="!panelsOnly">
