@@ -86,6 +86,12 @@ What you see: a Remote Compose `StateLayout` always starts on state 0, whatever 
 
 Why it was also slow: `adb logcat` showed ~55 `W/HWUI Image decoding logging dropped!` lines in 300 ms (00:07:26 local) with no state change on the page. #221 removed `isForced`, but `SlotDocuments.install` made a fresh `ShownDocument` with empty `pictureKeys`, so any MAIN rebuild (calendar agenda `rebuildEvery`, a forecast, a map, a to-do) still resent every camera still and Music Assistant cover in the one document. The player keeps `RemoteScreenState.bitmaps` across a swap and `loadSlot` applies them to the new document, so the resend was never needed. Fix: `install(keepsSentPictures = !force)` copies the sent keys and times. `ShownDocumentPictureTest` covers a rebuild and a forced send.
 
+## Red triangle on a black page (Dec 31 2026)
+
+The library draws a red ⚠ for any exception in a document's draw, and keeps it until the next document. It logs that with `System.err`, so it is in the tablet's Logcat (`Exception in draw`) but not in the add-on log or Sentry.
+
+The server rack screen hit `ConcurrentModificationException` in `RootLayoutComponent.performPartialLayoutPass`: a text that changes while it is measured adds a relayout boundary to the list the library is walking. `RemoteDocumentController.beforeDraw` asks for a full layout when the document is already dirty, but the paint applies new values itself, after that check. `DirtyBoundaries` (player, `remote/DirtyBoundaries.kt`) gives each loaded document a list that can grow while it is walked. It sets the library's private field `mDirtyBoundaries`, so check it on a Remote Compose upgrade: `DirtyBoundariesTest.theLibraryStillFailsOnItsOwn` fails once the library no longer needs it.
+
 ## Check
 
 `DocumentFlash` (detekt, `detekt-rules`) fails the build when a `rebuildWhenChanged` lambda reads a live value (`temperature`, `humidity`, `numericState`, `updatedLabel`, `lastChanged`, …) or when `beginPictureFetch` / `sendPictures` take `isForced` and would resend a bitmap the player already has. It runs with `:server:detekt` on every change.

@@ -202,6 +202,8 @@ internal fun DocContext.container(
 
     if (wrap.pinW) base = base.width(units.px(self.w))
 
+    base = keptToItsSize(base = base, node = node, mine = mine)
+
     val modifier = scrolled(
         modifier = styled(
             node = node,

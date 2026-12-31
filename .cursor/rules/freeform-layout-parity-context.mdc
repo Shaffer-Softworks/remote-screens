@@ -1,6 +1,6 @@
 ---
 description: Free-form page layout parity between the editor (HTML/CSS) and the tablet (Remote Compose), including wrapped row/column/box fill fixes
-globs: server/src/main/kotlin/**/render/freeform/FreeFormLayout.kt,server/src/main/kotlin/**/render/freeform/FreeForm.kt,server/src/test/kotlin/**/render/freeform/FreeFormTest.kt,editor/src/components/NodeView.vue
+globs: server/src/main/kotlin/**/render/freeform/FreeFormLayout.kt,server/src/main/kotlin/**/render/freeform/FreeFormFixedSize.kt,server/src/main/kotlin/**/render/freeform/FreeForm.kt,server/src/test/kotlin/**/render/freeform/FreeFormTest.kt,editor/src/components/NodeView.vue
 alwaysApply: false
 ---
 
@@ -27,6 +27,10 @@ A page that looks right in the editor and wrong on the device means CSS and Comp
 Children that `fill` or take a `weight:N` along a scroller's main axis get the exact dp share `childSizes` gives them (`sharedOut`), not a weight. Compose ignores the weight there, so the first filling child took the whole viewport and pushed the rest out (Dec 14 2026: two cards on the master bedroom keypad's page, whose root column scrolls). Test: `FreeFormTest.cardsThatFillAScrollingColumnShareItsHeight`.
 
 A child container with a dp height keeps it only while nothing inside it fills its height. A `fill` graph in a `dp:260` card in a scrolling column stretched the card to the whole viewport on the tablet (Dec 2026), so give such parts a dp height.
+
+## A dp row or column with a filling child
+
+A row with a dp width, or a column with a dp height, grows to all the room its parent has once a child takes a weight along it. The server rack screen's 72 dp rail covered the whole tablet page (Dec 2026). `keptToItsSize` in `FreeFormFixedSize.kt` adds `requiredWidthIn` / `requiredHeightIn` with that size as the maximum. ESP32 panels keep the size without it and do not know the operation, so they do not get it. Test: `FreeFormTest.aRowWithADpWidthKeepsItAroundAFillingChild`.
 
 ## Tabs
 

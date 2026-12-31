@@ -7,6 +7,7 @@ import androidx.compose.remote.core.RemoteComposeBuffer
 import androidx.compose.remote.core.operations.DrawTextAnchored
 import androidx.compose.remote.core.operations.NamedVariable
 import androidx.compose.remote.core.operations.layout.Container
+import androidx.compose.remote.core.operations.layout.LayoutComponent
 import androidx.compose.remote.core.operations.layout.animation.AnimationSpec
 import androidx.compose.remote.core.operations.layout.managers.BoxLayout
 import io.ktor.server.plugins.BadRequestException
@@ -40,6 +41,7 @@ import tech.shaffersoftworks.remotescreens.shared.NodeSize
 import tech.shaffersoftworks.remotescreens.shared.NodeStyle
 import tech.shaffersoftworks.remotescreens.shared.NodeTypes
 import tech.shaffersoftworks.remotescreens.shared.Page
+import tech.shaffersoftworks.remotescreens.shared.PlayerCapabilities
 import tech.shaffersoftworks.remotescreens.shared.Screen
 import tech.shaffersoftworks.remotescreens.shared.TapAction
 import tech.shaffersoftworks.remotescreens.shared.TapType
@@ -486,6 +488,40 @@ class FreeFormTest : FreeFormFixture() {
 
         assertTrue(shared.contentEquals(ScreenRenderer.render(screen(page("dp:200.0")), tablet, input()).bytes))
         assertFalse(shared.contentEquals(ScreenRenderer.render(screen(page("dp:400.0")), tablet, input()).bytes))
+    }
+
+    @Test
+    fun aRowWithADpWidthKeepsItAroundAFillingChild() {
+        // Without a maximum, a 72 dp rail with a filling column in it took the whole page (Dec 2026).
+        fun page(rail: Node) = Node("root", "row", size = NodeSize("fill", "fill"), children = listOf(
+            rail,
+            Node("content", "column", size = NodeSize("weight:1", "fill")),
+        ))
+
+        fun rail(keys: String) = Node("rail", "row", size = NodeSize("dp:72", "fill"), children = listOf(
+            Node("keys", "column", size = NodeSize(keys, "fill")),
+        ))
+
+        fun maximums(root: Node, capabilities: PlayerCapabilities = PlayerCapabilities.NONE): List<Float> {
+            val input = RenderInput(
+                states = ha.states.value,
+                i18n = i18n,
+                homeAssistantConfig = ha.config.value,
+                data = RenderData(),
+                capabilities = capabilities,
+            )
+
+            return ops(parse(ScreenRenderer.render(screen(root), tablet, input).bytes).operations)
+                .filterIsInstance<LayoutComponent>()
+                .mapNotNull { component -> component.widthModifier?.widthIn?.rawMax }
+        }
+
+        val railWidth = listOf(72f * tablet.density)
+
+        assertEquals(railWidth, maximums(page(rail(keys = "weight:1"))))
+        assertEquals(railWidth, maximums(page(rail(keys = "fill"))))
+        assertEquals(emptyList(), maximums(page(rail(keys = "dp:71"))))
+        assertEquals(emptyList(), maximums(page(rail(keys = "fill")), PlayerCapabilities(panel = true)))
     }
 
     @Test
