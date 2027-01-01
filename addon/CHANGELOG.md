@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.11.79
+
+### What's Changed
+* chore(release): sync 0.11.78 on main by @github-actions[bot] in https://github.com/Shaffer-Softworks/remote-screens/pull/330
+* Fix red triangle on tablets and keep fixed-size rows and columns from… by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/331
+* Add a chosen ink for the current page icon and name on the bottom bar by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/332
+* Keep a hidden bottom bar hidden after an add-on restart by @sickkick in https://github.com/Shaffer-Softworks/remote-screens/pull/333
+
+
+**Full Changelog**: https://github.com/Shaffer-Softworks/remote-screens/compare/v0.11.78...v0.11.79
+
 ## 0.11.78
 
 ### Highlights
